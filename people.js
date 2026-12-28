@@ -181,6 +181,23 @@ export class Vendor extends Person {
   }
 }
 
+// someone on their balcony: leans on the rail, takes a few steps, watches the street
+export class Neighbour extends Person {
+  static first = 'lean';
+  constructor(crowd, place, floor, r) { super(crowd, place, floor, r); this.post = place; }
+  lean(world, dt) {
+    this.still(dt);
+    if (this.sees(world)) return this.spot(world);
+    this.turn([this.pos.x - sin(this.post.yaw), 0, this.pos.z - cos(this.post.yaw)], dt, 2.5);
+    this.gesture = lerp(this.gesture, -.7, min(1, dt * 3));
+    if (this.clock > 6 + this.phase) { this.goal = this.post.along((this.r() - .5) * .8); this.enter('pace'); }
+  }
+  pace(world, dt) {
+    this.gesture = lerp(this.gesture, 0, min(1, dt * 4));
+    if (!this.walk(...this.goal, .7, dt) || this.clock > 4) this.enter('lean');
+  }
+}
+
 // someone on their way: walks, stops for a moment, and walks on
 export class Passer extends Person {
   static first = 'pause';

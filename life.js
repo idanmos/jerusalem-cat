@@ -3,7 +3,7 @@ import {CITY, inside} from './city.js';
 import {rng, lerp} from './world.js';
 import {Floor, at, shape} from './npc.js';
 import {Pigeon, Swift, StreetCat, Kitten} from './animals.js';
-import {Crowd, Vendor, Passer} from './people.js';
+import {Crowd, Vendor, Neighbour, Passer} from './people.js';
 
 const {sin, cos, PI, abs, hypot, min, max, floor, round} = Math;
 // ---------- pigeons, in flocks on the roofs of the way ----------
@@ -54,7 +54,8 @@ function wideRoof(level, r, from, to) {
   return top.holds(place.x, place.z) ? {place, floor: top} : null;
 }
 
-// ---------- people: sellers and shoppers in the lanes of the market, neighbours on the roofs, passers-by in the streets ----------
+// ---------- people: sellers and shoppers in the lanes of the market, neighbours on balconies, visitors on the walls, passers-by in the streets.
+// Nobody but animals walks on the roofs ----------
 function market(level, crowd, r) {
   return level.fx.filter((f) => f.t === 'hall').flatMap((f) => {
     const lane = {x: f.x, z: f.z, c: cos(f.yaw), s: sin(f.yaw)}, height = () => f.floor, out = [];
@@ -67,14 +68,25 @@ function market(level, crowd, r) {
     return out;
   });
 }
-// neighbours on their roofs, close enough to wave at
-function neighbours(level, crowd, r, count = 20) {
-  return Array.from({length: count}, (_, k) => {
-    const spot = realRoof(level, r, k / count, (k + 1) / count);
-    return spot && new Passer(crowd, {...spot.place, yaw: r() * 6}, spot.floor, r);
+// neighbours on the balconies that look at the way
+function neighbours(level, crowd, r) {
+  return level.balconies.map((q) => {
+    const top = new Floor(() => q.y, (x, z) => { const X = x - q.x, Z = z - q.z; return abs(X * q.c - Z * q.s) < q.w / 2 - .35 && abs(X * q.s + Z * q.c + q.depth / 2) < q.depth / 2 - .3; });
+    const along = (k) => { const p = at(q, k * q.w, -q.depth + .42); return [p.x, p.z]; };
+    const [x, z] = along((r() - .5) * .5);
+    return new Neighbour(crowd, {x, z, yaw: q.yaw, along}, top, r);
+  });
+}
+// visitors on the walls promenade, along one side of it
+function promenade(level, crowd, r) {
+  return level.plats.filter((q) => q.kind === 'roof' && q.guard === 1 && q.hz > 6).filter((q, i) => i % 2).map((q) => {
+    const side = r() < .5 ? 1 : -1, strip = {...q, ...at(q, side * (q.hx - .5), 0)};
+    const walk = new Floor(() => q.y, shape.box(strip, 0, .35, q.hz - 1), clutter(level, q.y, q.x, q.z, q));
+    const spot = [0, .5, -.5].map((k) => at(strip, 0, k * q.hz)).find((p) => walk.holds(p.x, p.z));
+    return spot && new Passer(crowd, {...spot, yaw: q.yaw}, walk, r);
   }).filter(Boolean);
 }
-function street(level, crowd, r, count = 16) {
+function street(level, crowd, r, count = 26) {
   const {b: houses, cars} = CITY.lv[level.lv], out = [], height = (x, z) => level.ground.at(x, z);
   for (let tries = 0; tries < 900 && out.length < count; tries++) {
     const k = out.length / count, {q, x, z} = around(level, r, k, k + 1 / count, 4, 11);
@@ -97,7 +109,7 @@ export class Population {
     this.scene = scene;
     this.all = [];
     this.add(...pigeons(level, r), ...Array.from({length: 7}, () => new Swift(r)), ...streetCats(level, r));
-    this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...street(level, people, r));
+    this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r));
     scene.add(people.mesh);
     this.flocks = new Set(this.all.map((n) => n.flock).filter(Boolean));
   }

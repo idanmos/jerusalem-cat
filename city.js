@@ -2,6 +2,7 @@
 // and the true height of the ground. Everything is in metres: x to the east, z to the south.
 import * as T from './three.js';
 import {U,M,NOISE,live,tex} from './gfx.js';
+import {balconies} from './balcony.js';
 const {sin,cos,PI,abs,min,max,hypot,floor,round,atan2,exp,sqrt}=Math,cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const line=a=>{const o=[];let x=0,z=0;for(let i=0;i<a.length;i+=2){x+=a[i];z+=a[i+1];o.push([x/10,z/10])}return o};
@@ -82,7 +83,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  // the house at the end of the way
  if(b.house){const{p,y}=b.house,c=cell(...p[0]),t=lin(0xfff2dc),o=inset(p,0);for(let i=0;i<4;i++){const l=hypot(p[i][0]-p[(i+1)%4][0],p[i][1]-p[(i+1)%4][1]);c.f.quad(p[(i+1)%4],p[i],y,y,y+3.3,y+3.3,t,[l,3.3,31.7+i,i===2?-1:0],0,3.3)}
   const m=q=>[(p[q][0]+p[q+1][0])/2,(p[q][1]+p[q+1][1])/2],A=[(p[0][0]+p[3][0])/2,(p[0][1]+p[3][1])/2],B=m(1),R1=[lerp(A[0],B[0],.32),y+5,lerp(A[1],B[1],.32)],R2=[lerp(A[0],B[0],.68),y+5,lerp(A[1],B[1],.68)],P=p.map(q=>[q[0],y+3.3,q[1]]),w=[1,1,1];tile(c.t,[P[0],P[1],R2],w);tile(c.t,[P[0],R2,R1],w);tile(c.t,[P[1],P[2],R2],w);tile(c.t,[P[2],P[3],R1],w);tile(c.t,[P[2],R1,R2],w);tile(c.t,[P[3],P[0],R1],w);eaves(c.t,p,y+3.3,w)}
- b.realRoofs=roofs;
+ b.realRoofs=roofs;b.balconies=balconies(roofs.filter(o=>o.r<40),way,(x,z)=>cell(x,z).b,R);
  // everything that stands on roofs, copied many times
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }

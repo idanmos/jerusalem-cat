@@ -1,0 +1,92 @@
+// What stands in the cat's way. A pattern says where the ways through are; a piece says what the thing is.
+// Patterns come from a shuffled pack, so the way through is never a fixed left, right, left.
+import * as T from './three.js';
+import * as K from './kit.js';
+
+const {round, max} = Math;
+const STEEL = 0x9aa5aa, STONE = 0xe6d0a4, CAP = 0xf6e8c8;
+
+// ---------- pieces: each fills a width with real things, and tells how high and deep it is ----------
+// `put` works on the spot: put.model(name, x, y, z, yaw, scale), put.box(x, y, z, w, h, d, color, kind),
+// put.stone(...the same, no kind), put.tube(x, y, z, radius, h, color), put.pot(x, y)
+const row = (w, size) => { const n = max(1, round(w / size)); return Array.from({length: n}, (_, i) => (i + .5 - n / 2) * w / n); };
+const PIECES = {
+  coolers: {h: .95, d: .55, build(put, w) {
+    put.box(0, 0, 0, w, .14, 1.1, 0x6f7a80, 'paint');
+    for (const x of row(w, 1.15)) put.model('ac', x, .12, 0);
+  }},
+  heaters: {h: 1.45, d: .85, build(put, w) { for (const x of row(w, 1.45)) put.model('boiler', x, 0, 0); }},
+  tanks: {h: 1.7, d: .6, build(put, w) { for (const x of row(w, 1.3)) put.model('tank', x, 0, 0, x * 3); }},
+  crates: {h: 1.05, d: .45, build(put, w, r) {
+    for (const x of row(w, .62)) for (let k = 0, n = 2 + (r() < .6); k < n; k++) put.model('crate', x, k * .36, 0, (r() - .5) * .3, 1.05);
+  }},
+  chairs: {h: .9, d: .5, build(put, w, r) { for (const x of row(w, .75)) put.model('chair', x, 0, 0, r() * 6, 1.05); }},
+  vents: {h: 1.15, d: .4, build(put, w) { for (const x of row(w, 1.2)) { put.tube(x, 0, 0, .24, .7, STEEL); put.tube(x, .7, 0, .36, .36, 0xc3cbce); put.tube(x, 1.06, 0, .2, .08, STEEL); } }},
+  barrier: {h: 1.05, d: .18, build(put, w) {
+    for (const y of [.18, 1]) put.box(0, y, 0, w, .05, .05, 0xb9c0c2, 'paint');
+    for (const x of row(w, .16)) put.box(x, .2, 0, .025, .82, .025, 0xb9c0c2, 'paint');
+    for (const s of [-1, 1]) { put.box(s * (w / 2 - .03), .05, 0, .05, 1, .05, 0xb9c0c2, 'paint'); put.box(s * (w / 2 - .25), 0, 0, .05, .05, .6, 0x8a9295, 'paint'); }
+  }},
+  duct: {h: .5, d: .32, build(put, w) {
+    put.box(0, .08, 0, w, .42, .56, STEEL, 'paint');
+    for (const x of row(w, 1.1)) { put.box(x, .05, 0, .05, .48, .64, 0xc3cbce, 'paint'); put.box(x, 0, 0, .1, .1, .5, 0x4a5358, 'plain'); }
+  }},
+  planters: {h: .85, d: .55, build(put, w, r) {
+    put.stone(0, 0, 0, w, .7, .9, STONE); put.stone(0, .7, 0, w + .12, .1, 1.02, CAP);
+    for (const x of row(w, 1.5)) put.pot(x + (r() - .5) * .3, .78);
+  }},
+  bench: {h: .55, d: .4, build(put, w) {
+    for (const x of row(w, 1.6)) put.stone(x, 0, 0, .3, .42, .6, STONE);
+    for (const z of [-.22, 0, .22]) put.box(0, .42, z, w, .07, .17, 0x8a5a36, 'plain');
+  }},
+  step: {h: .5, d: .5, build(put, w) { put.stone(0, 0, 0, w, .4, .9, STONE); put.stone(0, .4, 0, w + .08, .1, 1, CAP); }},
+};
+const PLACES = {
+  hall: {high: ['coolers', 'vents', 'coolers', 'crates'], low: ['duct']},
+  roof: {high: ['heaters', 'coolers', 'tanks', 'chairs', 'vents', 'crates'], low: ['duct', 'bench']},
+  wall: {high: ['planters', 'barrier'], low: ['step', 'bench']},
+};
+
+// ---------- patterns: parts are [middle, width] in shares of the roof, `way` is where to run ----------
+const PATTERNS = {
+  side: (s) => ({high: [[s * .24, .5]], way: -s * .27}),
+  gate: () => ({high: [[-.35, .28], [.35, .28]], way: 0}),
+  island: (s) => ({high: [[0, .34]], way: s * .33}),
+  hurdle: () => ({low: [[0, .94]], way: 0, leap: true}),
+  half: (s) => ({high: [[s * .33, .32]], low: [[-s * .17, .62]], way: -s * .2, leap: true}),
+};
+const PACK = ['side', 'hurdle', 'gate', 'side', 'island', 'half'];
+
+export class Obstacles {
+  constructor(builder) { this.b = builder; }
+  // the next card that differs from the one before it
+  draw(name, cards) {
+    const pack = this[name] ||= {};
+    if (!pack.left?.length) { pack.left = cards.map((c) => [this.b.r(), c]).sort((a, b) => a[0] - b[0]).map((c) => c[1]); }
+    let i = pack.left.findIndex((c) => c !== pack.last);
+    if (i < 0) i = 0;
+    return pack.last = pack.left.splice(i, 1)[0];
+  }
+  // one obstacle across roof `p`, `z` along it. `free` is a side that must stay clear of high things.
+  // Returns the point to run through and the fruit that shows the way
+  place(p, kind, w, z, free = 0) {
+    const {b} = this, {r} = b, name = free ? this.draw('beside', ['side', 'half']) : this.draw('patterns', PACK);
+    const side = free ? -free : r() < .5 ? -1 : 1, plan = PATTERNS[name](side), place = PLACES[kind];
+    for (const [x, share] of plan.high || []) this.build(p, this.draw(kind + 'high', place.high), x * w, z, share * w);
+    for (const [x, share] of plan.low || []) this.build(p, this.draw(kind + 'low', place.low), x * w, z, share * w);
+    const x = plan.way * w, fruit = [-1, 0, 1].map((i) => [x, plan.leap ? (i ? 1.15 : 1.9) : .8, z + i * 1.5]);
+    return {x, fruit, side: name === 'side' || name === 'half' ? side : 0};
+  }
+  build(p, piece, x, z, w) {
+    const {b} = this, bins = b.bin(), {h, d, build} = PIECES[piece], at = (lx, lz) => b.at(x + lx, z + lz, p);
+    build({
+      model: (n, lx, y, lz, yaw = 0, s = 1) => { const [a, c] = at(lx, lz); bins.model(n, a, p.y + y, c, p.yaw + yaw, s); },
+      box: (lx, y, lz, sx, sy, sz, color, kind) => { const [a, c] = at(lx, lz); bins.geo(new T.BoxGeometry(sx, sy, sz), new T.Matrix4().makeRotationY(p.yaw).setPosition(a, p.y + y + sy / 2, c), color, kind); },
+      tube: (lx, y, lz, radius, tall, color) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius, radius, tall, 18), new T.Matrix4().makeTranslation(a, p.y + y + tall / 2, c), color, 'paint'); },
+      stone: (lx, y, lz, sx, sy, sz, color) => { const [a, c] = at(lx, lz); bins.add(K.collect(() => K.box(0, 0, 0, sx, sy, sz, color, 3)), a, p.y + y, c, p.yaw); },
+      pot: (lx, y) => { const [a, c] = at(lx, 0); b.planter(a, c, p.y + y); },
+    }, w, b.r);
+    const [a, c] = at(0, 0);
+    b.plat({kind: 'crate', x: a, z: c, y: p.y + h, hx: w / 2, hz: d, b: p.y});
+  }
+}

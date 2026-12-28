@@ -4,6 +4,7 @@ import * as K from './kit.js';
 import {U,M,materials} from './gfx.js';
 import {bin} from './cat.js';
 import * as Shuk from './shuk.js';
+import {Obstacles} from './obstacles.js';
 import {CITY,Ground,streetAt} from './city.js';
 export {U,M,materials};
 
@@ -105,17 +106,13 @@ export const PALS=[
 const CREAM=[0xf6e6c8,0xf0dcb8,0xfaecd2,0xecd2a8,0xf4dcc4],DYE=[0xb33a3a,0xd98a4a,0x7f8f56,0xc65f52,0xe2b35c];
 
 class Builder{
- constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;
+ constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;this.obstacles=new Obstacles(this);
   const D=this.D=CITY.lv[L.lv],G=D.guide;this.g=[];for(let i=0;i<G.length-1;i++){const[a,b]=[G[i],G[i+1]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<l;k++)this.g.push([lerp(a[0],b[0],k/l),lerp(a[1],b[1],k/l)])}
   [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear)}
  get gy(){return this.y-(this.clr||this.L.clear)-2.5}
  // turn towards the next stretch of the real street, a little at a time
  aim(d,m=.42){let b=1e9,j=this.gi;for(let i=this.gi;i<min(this.g.length,this.gi+60);i++){const e=hypot(this.g[i][0]-this.x,this.g[i][1]-this.z);if(e<b){b=e;j=i}}this.gi=j;const q=this.g[min(this.g.length-1,j+Math.round(d)+3)];let a=(Math.atan2(this.x-q[0],this.z-q[1])-this.yaw+PI*5)%(2*PI)-PI;this.yaw+=clamp(a,-m,m)}
  pin(l,c=this.L.clear){for(let i=0;i<=l;i+=4)this.ground.pin(this.x-sin(this.yaw)*i,this.z-cos(this.yaw)*i,this.y-c)}
- // what blocks one side: stone and crates on the city wall, cooling units over the market
- block(p,s,lz,w,y,hall){const B=this.bin(),W=w*.52,lx=s*(w/2-W/2),[x,z]=this.at(lx,lz,p);if(hall){B.add(K.collect(()=>{K.box(0,0,0,W,.14,1.1,0x6f7a80,29)}),x,y,z,p.yaw);for(let i=0;i<3;i++){const[a,c]=this.at(lx+(i-1)*W/3,lz,p);Shuk.acUnit(B,a,y+.12,c,p.yaw)}}
-  else{B.add(K.collect(()=>{K.box(0,0,0,W,.7,.9,0xe6d0a4,3);K.box(0,.7,0,W+.12,.1,1.02,0xf6e8c8,4)}),x,y,z,p.yaw);const[a,c]=this.at(lx+s*W*.22,lz,p);this.planter(a,c,y+.78)}
-  this.plat({kind:'crate',x,z,y:y+(hall?.95:.8),hx:W/2,hz:.55,b:y})}
  // more roofs, until so many metres of the real street are left
  fill(n){const k=[b=>b.roof(3.8,9,{sign:1,pots:1}),b=>b.roof(4,9,{lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:1}),b=>b.line(22,3.8).roof(0,9,{lamp:-1,sign:1}),b=>b.roof(3.8,9,{bloom:this.L.red?1:0,sign:1})];for(let i=0;i<14&&this.left()>n+9;i++)k[i%5](this);return this}
  fillWall(n){for(let i=0;i<14&&this.left()>n+12;i++)i%3===2?this.roof(0,8,{wall:2,lamp:i%2?1:-1}).roof(0,16,{wall:1}):this.roof(3.8,16,{wall:1});return this}
@@ -137,11 +134,10 @@ class Builder{
   if(gap>2&&this.last&&!o.quiet)this.arc(gap,dy,1.8,3,dx);
   this.fwd(gap);[this.x,this.z]=this.at(dx,0);this.y+=dy;this.mark();const y=this.y;this.pin(len,this.clr);if(o.sign)o.sign=streetAt(this.D,...this.at(0,-len/2),this.was)||0;if(o.sign)this.was=o.sign.split('|')[0];this.fwd(len/2);this.n++;
   const p=this.plat({kind:'roof',hall:o.hall||0,x:this.x,z:this.z,y,hx:w/2,hz:len/2,b:-99,climb:o.climb||0,guard:o.wall||0});this.last=p;
-  // something to go around, on the left or on the right: [side, place along the roof]
-  const plain=!o.home&&!o.climb&&!o.kit&&!o.dome&&!o.tree&&!o.quiet&&o.wall!==2;o.dodge=!plain?[]:len>=15?[[this.zag=-(this.zag||1),len*.17],[-this.zag,-len*.2]]:len>=8.5&&gap>.2?[[o.lamp?-o.lamp:this.zag=-(this.zag||1),-len*.12]]:[];if(o.dodge.length===2)this.zag*=-1;
-  for(const[s,lz]of o.dodge){const X=-s*w*.27,[a,c]=this.at(X,lz);this.route.push([a,y,c]);for(let i=-1;i<=1;i++){const[u,v]=this.at(X,lz+i*1.5);this.pom(u,y+.8,v)}}
+  // something to go around, to squeeze through, or to jump over
+  const plain=!o.home&&!o.climb&&!o.kit&&!o.dome&&!o.tree&&!o.quiet&&o.wall!==2;const spots=!plain?[]:len>=15?[len*.18,-len*.2]:len>=8.5&&gap>.2?[o.lamp?len*.1:-len*.1]:[];o.busy=0;
+  for(const lz of spots){const q=this.obstacles.place(p,o.hall?'hall':o.wall?'wall':'roof',w-.4,lz+(this.r()-.5),spots.length<2?o.lamp||0:0);o.busy=q.side;o.dodge=1;for(const e of[1.2,-1.2]){const[a,c]=this.at(q.x,lz+e);this.route.push([a,y,c])}for(const[fx,fy,fz]of q.fruit){const[u,v]=this.at(fx,fz);this.pom(u,y+fy,v)}}
   this.building(p,w,len,y,o);
-  if(o.wall===1||o.hall)for(const[s,lz]of o.dodge)this.block(p,s,lz,w,y,o.hall);
   const c={x:this.x,z:this.z,yaw:this.yaw},pt=(lx,lz)=>this.at(lx,lz,c),R=this.r,B=this.bin();
   const put=(f,lx,lz,yy=0,rot=0,s=1)=>{const[x,z]=pt(lx,lz);B.add(f,x,y+yy,z,this.yaw+rot,s)};
   if(o.lamp){const s=o.lamp,[x,z]=pt(s*(w/2-1.1),-len*.18);this.lamp(x,y,z)}
@@ -155,7 +151,7 @@ class Builder{
   if(o.palm){const s=o.palm;put(parts.tree('broad',2,7,true),s*(w/2+2.2),0,this.gy-y,1,1.05)}
   if(o.tomb){put(K.collect(()=>{K.box(0,0,0,2.6,2.6,2.6,0xeed9b2,3);K.box(0,2.6,0,3,.3,3,0xfff0d4,4);K.pillar(0,2.9,0,1.2,.7,1.15,0xeed9b2,4,14);K.pillar(0,3.6,0,1.05,2.3,.12,0xf5e4c4,4,14)}),w/2-1.6,-len*.1)}
   if(o.secret){const s=o.secret,g=4.6;const[x,z]=pt(s*(w/2+g+1.8),-1);const q=this.plat({kind:'roof',x,z,y:y+.8,hx:1.8,hz:1.8,b:-99,climb:0,side:1});this.building(q,3.6,3.6,y+.8,{});this.items.push({t:'secret',x,y:y+1.8,z,r:1.3});this.pom(...(([a,b])=>[a,y+2.6,b])(pt(s*(w/2+g*.4),-1)))}
-  if(o.dodge.length);else if(o.wall===1)for(let i=0;i<len/2.4-1;i++){const[x,z]=pt(sin(i*.9)*1.1,len/2-1.8-i*2.4);this.pom(x,y+.8,z)}
+  if(o.dodge);else if(o.wall===1)for(let i=0;i<len/2.4-1;i++){const[x,z]=pt(sin(i*.9)*1.1,len/2-1.8-i*2.4);this.pom(x,y+.8,z)}
   else if(len>=11)for(let i=-1;i<=1;i++){const[x,z]=pt(0,i*2.2-1);this.pom(x,y+.8,z)}
   this.fwd(len/2);this.mark();return this}
  // The city wall of the first game: a tower, the walk behind the battlements, a breach to jump, and a second tower.

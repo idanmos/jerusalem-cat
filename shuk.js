@@ -46,10 +46,10 @@ export function building(b,p,w,len,y,o){const B=b.bin(),R=b.r,st=STONE[floor(R()
  if(o.bare)return;
  // what stands on it stays at the sides, away from the way through
  const busy=o.kit||0,lampS=o.lamp||0;let s=busy?-busy:lampS?-lampS:(R()<.5?1:-1);const spot=(lx,lz)=>b.at(lx,lz,p),solid=(lx,lz,hx,hz,h)=>{const[x,z]=spot(lx,lz);b.plat({kind:'crate',x,z,y:y+h,hx,hz,b:y})};
- if(o.dodge?.length){s=o.dodge[0][0];const lz=o.dodge[0][1];for(let i=0;i<3;i++){const lx=s*(w/2-.85-i*1.4),[x,z]=spot(lx,lz);boiler(B,x,y,z,p.yaw)}solid(s*(w/2-2.25),lz-.1,2.05,.85,1.45)}
+ if(o.dodge)s=o.busy||s;
  else if(w>5&&len>8.5&&!o.stall&&!o.tree){const n2=R()<.55?2:1;for(let i=0;i<n2;i++){const lx=s*(w/2-.95),lz=-len*.12+(i-(n2-1)/2)*2.5,[x,z]=spot(lx,lz);boiler(B,x,y,z,p.yaw+(s>0?-PI/2:PI/2)*.0);solid(lx,lz-.1,.62,.85,1.45)}}
  if(R()<.7){const lx=-s*(w/2-.55),lz=len/2-1.2,[x,z]=spot(lx,lz);acUnit(B,x,y,z,p.yaw+s*PI/2);solid(lx,lz,.24,.5,.78)}
- if(w>5&&len>8.5&&R()<.3){const lx=-s*(w/2-.75),lz=len*.1,[x,z]=spot(lx,lz);if(!o.lamp&&!o.kit&&!o.tree){tank(B,x,y,z,p.yaw);solid(lx,lz,.55,.55,1.7)}}
+ if(!o.dodge&&w>5&&len>8.5&&R()<.3){const lx=-s*(w/2-.75),lz=len*.1,[x,z]=spot(lx,lz);if(!o.lamp&&!o.kit&&!o.tree){tank(B,x,y,z,p.yaw);solid(lx,lz,.55,.55,1.7)}}
  if(R()<.75){const[x,z]=spot(s*(w/2-.4),-len/2+.7);dish(B,x,y,z,p.yaw+PI+.5*s)}if(R()<.55){const[x,z]=spot(-s*(w/2-.3),-len/2+.5);antenna(B,x,y,z,R()*3)}}
 
 // ---------- the clear roof over Etz Hayim Street, with the closed market under it on a Friday evening ----------
