@@ -6,6 +6,7 @@ import {bin} from './cat.js';
 import * as Shuk from './shuk.js';
 import {Obstacles} from './obstacles.js';
 import {SKINS,paths} from './nature.js';
+import {rides} from './trains.js';
 import {CITY,Ground,streetAt} from './city.js';
 export {U,M,materials};
 
@@ -75,7 +76,7 @@ export const box=(...a)=>K.collect(()=>K.box(...a));
 // ---------- Jerusalem of today, neighbourhood by neighbourhood ----------
 export const LEVELS=[
  // Agrippas Street, the covered Etz Hayim Street and its alleys, the open Mahane Yehuda Street, then the light rail
- {name:'מחנה יהודה',toy:'קופצים על גג הרכבת הקלה',item:['ארגז תפוזים','ui/i_crate.webp'],pal:0,clear:7,modern:true,at:[-60,-130],size:260,build(b){
+ {name:'מחנה יהודה',bell:'הרכבת יוצאת אל גשר המיתרים',toy:'קופצים על גג הרכבת הקלה',item:['ארגז תפוזים','ui/i_crate.webp'],pal:0,clear:7,modern:true,at:[-60,-130],size:260,build(b){
   b.roof(0,13,{pots:1,sign:1}).roof(3.4,9,{lamp:1,dy:-.6}).hall(3.6,17,{sign:1,lamp:-1}).hall(3.4,15,{sign:1}).hall(3.4,15,{sign:1,lamp:1}).hall(3.4,15,{sign:1}).awn(1.4).roof(.25,10,{dy:3.4,pic:'cat',lamp:-1,secret:1}).slide(9,3.4).hall(.8,15,{sign:1}).hall(3.4,15,{sign:1,lamp:1})
   .roof(3.8,8,{kit:1}).roof(3.8,8,{lamp:-1,sign:1}).roof(3.8,8,{dome:0,pots:1}).awn(1.4).roof(.25,10,{dy:3.2,pic:'pom'}).open(24,4.2).roof(0,10,{lamp:1,kit:-1,sign:1}).roof(3.8,9,{lamp:-1})
   .climb(9,3.4,{pots:1,quiet:1}).open(26,4.6).roof(0,10,{lamp:1,tree:1}).roof(3.8,9,{sign:1,lamp:-1}).slide(9,2.6)
@@ -100,7 +101,11 @@ export const LEVELS=[
   .terrace(3,9,{kit:-1}).steps(20,372).deck(2.6,9,{lamp:-1}).steps(8,344).terrace(3,9,{lamp:1}).cable(26)
   .deck(0,11,{lamp:1}).steps(9,276).deck(2.6,16,{}).steps(8,238).deck(2.6,10,{kit:1}).steps(10,216).terrace(3,10,{lamp:-1})
   .awn(1.4).terrace(.25,15).until(60,[b=>b.trunk(2.6,8),b=>b.terrace(3,16),b=>b.deck(3.4,10,{lamp:1}),b=>b.terrace(3.6,9,{lamp:-1})]).hide(8,3.2).awn(1.4).until(20,[b=>b.terrace(.25,9,{dy:-1})]).home(4,{})}},
- {name:'רחוב יפו',soon:true,at:[620,60],size:190},
+ // Jaffa Street: over the shops, on the trains of the red line to Zion Square, over its houses, and on to City Hall
+ {name:'רחוב יפו',toy:'קופצים מרכבת לרכבת',bell:'הקו האדום יוצא לדרך',item:['הרכבת הקלה','ui/i_tram.webp'],people:44,pal:0,clear:7,modern:true,street:true,at:[600,262],size:300,build(b){
+  b.roof(0,13,{sign:1,pots:1}).roof(3.6,9,{lamp:1}).roof(3.8,15,{}).awn(1.4).roof(.25,10,{dy:3,lamp:-1,secret:1}).roof(3.8,9,{sign:1,kit:1}).until(712,[b=>b.roof(3.8,9,{lamp:1})]).ride(5)
+  .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
+  .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
  {name:'ימין משה',soon:true,at:[1040,1480],size:170},
  {name:'עין כרם',soon:true,at:[-1800,1300],size:0},
 ];
@@ -126,6 +131,7 @@ class Builder{
  left(){this.aim(0,0);return this.g.length-this.gi}
  fwd(d){this.x-=sin(this.yaw)*d;this.z-=cos(this.yaw)*d}
  at(lx,lz,c=this){return[c.x+lx*cos(c.yaw)+lz*sin(c.yaw),c.z-lx*sin(c.yaw)+lz*cos(c.yaw)]}
+ load(){return new Bins}
  bin(){const i=floor(this.n/4);return this.chunks[i]||(this.chunks[i]=new Bins)}
  turn(d=0){this.yaw+=d*PI/180}
  mark(y=this.y){this.route.push([this.x,y,this.z])}
@@ -178,12 +184,6 @@ class Builder{
  hall(gap,len,o={}){return this.roof(gap,len,{...o,w:6.6,hall:1})}
  open(len,drop){this.aim(len,.65);this.y-=drop;this.pin(len,6.4);this.y+=drop;Shuk.street(this,len,drop);return this.line(len,drop)}
  pic(p,kind,w,h,y,lx=0,off=.16){const[x,z]=this.at(lx,p.hz+off,p);this.fx.push({t:'pic',kind,x,y,z,yaw:p.yaw,w,h})}
- // the light rail waits at the edge of the roof, and leaves when he lands on it. A canopy at the end of the bridge throws him up again
- tram(len){this.aim(len,.9);const H=3.55,y=this.y-.6,D=y-H,L=18;this.mark();this.fwd(1.1);this.y=D;for(let i=-6;i<len+8;i+=4)this.ground.pin(this.x-sin(this.yaw)*i,this.z-cos(this.yaw)*i,D);const s={x:this.x,z:this.z,yaw:this.yaw};this.n++;
-  const[x,z]=this.at(0,-L/2),q=this.plat({kind:'tram',x,z,y,hx:1.5,hz:L/2,b:D,len:len-L-.6,pos:0,v:0,h:H,L});this.fx.push({t:'tram',p:q});(this.trams||(this.trams=[])).push(q);
-  const[a,c]=this.at(0,-len/2);this.plat({kind:'deck',x:a,z:c,y:D,hx:4,hz:len/2,b:D-1});this.route.push([this.x,y,this.z]);
-  for(let i=0;i<(len-L)/4;i++){const[u,v]=this.at(sin(i*.8)*.9,-L-1-i*4);this.pom(u,y+1+(i%4===3?1.3:0),v)}
-  this.fwd(len);this.y=D+1;this.route.push([this.x,y,this.z]);return this}
  jar(x,z,y,i=0){this.fx.push({t:'jar',x,y,z,i,r:.42})}
  basket(x,z,y,a=0){const B=this.bin(),R=this.r;B.scan('basket',x,y,z,a,2.6);const f=R()<.6?'pom':'apple';for(let i=0;i<9;i++){const q=i<6?i*1.05:i*2.1+1,r=i<6?.24:.1;B.scan(f,x+cos(a+q)*r*1.15,y+.12+(i<6?0:.13),z+sin(a+q)*r*.9,R()*6,1.75,0xffffff,R()*2)}this.fx.push({t:'solid',x,y,z,r:.5})}
  planter(x,z,y){const B=this.bin(),R=this.r,f=[];B.scan('pot',x,y,z,R()*6,2.7);for(let i=0;i<16;i++){const a=R()*6.28,r=R()*.34;spray(R,f,[cos(a)*r,.72+R()*.5,sin(a)*r],[0,.55,0],.55+R()*.2,R()<.75?1:0,.75+R()*.3)}B.add(f,x,y,z)}
@@ -209,7 +209,7 @@ class Builder{
  lamp(x,y,z){this.items.push({t:'lamp',x,y,z,r:3.3})}
  awn(gap,o={}){this.aim(gap+5.6,.28);this.y+=o.dy||0;this.fwd(gap);this.mark();const l=5.6,y=this.y-.7;this.n++;this.fwd(l/2);const p=this.plat({kind:'tramp',x:this.x,z:this.z,y,hx:2.6,hz:l/2,b:y-.3,thin:1});p.fx={t:'awn',p,col:DYE[floor(this.r()*DYE.length)],gy:this.gy};this.fx.push(p.fx);
   for(let i=0;i<3;i++)this.pom(this.x,y+2.4+i*1.3,this.z);this.fwd(l/2);this.mark();return this}
- slide(len,drop){this.aim(len,.24);this.mark();const y=this.y;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2,hz:len/2,b:-1e3,thin:1,slope:drop/len});this.fx.push({t:'slide',p,len,drop,col:DYE[floor(this.r()*DYE.length)],gy:this.gy});
+ slide(len,drop,straight){if(!straight)this.aim(len,.24);this.mark();const y=this.y;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2,hz:len/2,b:-1e3,thin:1,slope:drop/len});this.fx.push({t:'slide',p,len,drop,col:DYE[floor(this.r()*DYE.length)],gy:this.gy});
   for(let i=0;i<4;i++){const t=(i+.8)/4.6,[x,z]=this.at(0,len/2-len*t);this.pom(x,y-drop*t+1,z)}this.y-=drop;this.fwd(len/2);this.mark();return this}
  line(len,drop){this.aim(len,.65);const a=this.at(0,.5),ya=this.y+.3;this.mark(this.y+1);this.fwd(len);this.y-=drop;const b=this.at(0,-.8),yb=this.y+.5;this.n++;const l={a:[a[0],ya,a[1]],b:[b[0],yb,b[1]],len:hypot(b[0]-a[0],b[1]-a[1]),sag:1.1,seed:this.r()};this.lines.push(l);
   // pomegranates weave from side to side, so leaning in the basket pays
@@ -224,6 +224,6 @@ class Builder{
  ivy(p,front,y,h){const R=this.r,f=[];for(let i=0;i<78;i++){const c=[(R()-.5)*3.5,-h+.2+R()*(h-.1),front+.16+R()*.16];spray(R,f,c,[c[0]*.6,c[1]-.4,c[2]-1.6],.62+R()*.4,1,.7+R()*.4)}this.bin().add(f,p.x,y,p.z,p.yaw)}
  bush(x,y,z,s=1){const R=this.r,f=[];for(let i=0;i<34;i++){const a=R()*6.28,q=R()*.5,c=[cos(a)*q*s,(.15+R()*.75)*s,sin(a)*q*s];spray(R,f,c,[0,.3*s,0],(.5+R()*.3)*s,R()<.7?1:0,1.05+R()*.6)}this.bin().add(f,x,y,z)}
 }
-Object.assign(Builder.prototype,paths);
+Object.assign(Builder.prototype,paths,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
 export function plan(i){const L=LEVELS[i];L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);return b}

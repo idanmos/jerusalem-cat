@@ -83,19 +83,6 @@ export function street(b,len,drop){const B=b.bin(),R=b.r,c={x:b.x,z:b.z,yaw:b.ya
    K.box(s*3.35,0,0,1.2,.75,w-.5,0x7a5232,5);for(let k=0;k<8;k++){const a=(k-4)*(w-.2)/8,e=a+(w-.2)/8,x0=s*4.1,x1=s*2.35,q=[[x0,3,a],[x0,3,e],[x1,2.35,e],[x1,2.35,a]];K.KIT.out.push([...(s>0?q:q.reverse()),k%2?0xf6efe0:col,6,1,null]);const v=[[x1,2.35,a],[x1,2.35,e],[x1,2.1,e],[x1,2.1,a]];K.KIT.out.push([...(s>0?v:v.reverse()),k%2?0xf6efe0:col,6,1,null])}}),0,0,z);
   for(let k=0;k<3;k++){const f=FRUIT[floor(R()*8)];for(let a=0;a<4;a++)for(let e=0;e<4;e++){const[x,zz]=b.at(s*3.3+(a-1.5)*.2,z+(k-1)*.86+(e-1.5)*.19,c);B.geo(FR,Mt(x,y+.85+(a%3&&e%3?.12:0),zz),f,'fruit2')}}}}
 
-// ---------- light rail ----------
-const loft=(secs,prof,closed=true)=>{const p=[],ix=[],n=prof.length;for(const[z,sx,sy]of secs)for(const[x,y]of prof)p.push(x*sx,.35+(y-.35)*sy,z);for(let i=0;i<secs.length-1;i++)for(let j=0;j<n-(closed?0:1);j++){const a=i*n+j,b=i*n+(j+1)%n;ix.push(a,b,a+n,b,b+n,a+n)}const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g};
-export function tramMesh(Bins,H,L){const b=new Bins,h=L/2,prof=[],r=.42,w=1.38,top=H;for(const[cx,cy,a0]of[[w-r,top-r,0],[-w+r,top-r,PI/2],[-w+.18,.53,PI],[w-.18,.53,PI*1.5]])for(let i=0;i<=6;i++){const a=a0+i*PI/12,q=cy>1?r:.18;prof.push([cx+cos(a)*q,cy+sin(a)*q])}
- const nose=[[0,.66,.72],[.16,.8,.84],[.45,.92,.94],[.95,.985,.99],[1.7,1,1]],half=s=>nose.map(([z,a,c])=>[s*(h-z),a,c]).concat([[s*.42,1,1]]),I=Mt();
- for(const s of[-1,1]){let sec=half(s);if(s>0)sec=sec.reverse();b.geo(loft(sec,prof),I,0xe4e8ea,'paint');
-  for(const k of[-1,1]){const strip=(y0,y1,off,c,n)=>{const q=[[k*(w+off),y0],[k*(w+off),(y0+y1)/2],[k*(w+off),y1]];b.geo(loft(sec.filter(([z])=>abs(z)<h-.4),k>0?q:q.reverse(),false),I,c,n)};strip(1.42,2.6,.012,0x1b242c,'bronze');strip(.72,.9,.012,0x3f8fc4,'paint');
-   for(const z of[-.2,.22,.62])for(const e of[-.62,0,.62])b.geo(new T.BoxGeometry(.02,2.15,.03),Mt(k*(w+.02),1.7,s*h*(.5+z*.7)+e),0x4a545c,'plain')}
-  // the driver's window and two lights
-  const z=s*h,g=new T.SphereGeometry(1,20,12,0,PI*2,0,PI/2);b.geo(g,Mt(0,1.98,z-s*.12,0,s*PI/2,0,[.8,.26,.66]),0x141c23,'bronze');for(const k of[-1,1])b.geo(new T.SphereGeometry(.1,12,8),Mt(k*.62,.95,z-s*.03),0xfff4dc,'win')}
- b.geo(loft([[.43,.95,.97],[.26,.9,.95],[.13,.95,.97],[0,.9,.95],[-.13,.95,.97],[-.26,.9,.95],[-.43,.95,.97]],prof),I,0x2b3238,'plain');
- for(const s of[-1,1])for(const z of[.28,.62]){b.geo(new T.BoxGeometry(1.5,.02,1.7),Mt(0,H+.004,s*h*z),0xb9c0c4,'bronze');for(let i=0;i<8;i++)b.geo(new T.BoxGeometry(1.4,.012,.05),Mt(0,H+.018,s*h*z-.7+i*.2),0x6d767b,'bronze')}
- for(const s of[-1,1])for(const z of[.25,.72])b.geo(new T.BoxGeometry(2.1,.42,1.9),Mt(0,.3,s*h*z),0x2b3238,'plain');return b.mesh()}
-
 // ---------- pictures: street signs and paintings of the game's own cats ----------
 const pics=new Map();
 export function picture(kind){if(pics.has(kind))return pics.get(kind);const sign=kind.startsWith('sign:'),c=document.createElement('canvas');c.width=sign?512:1024;c.height=sign?200:640;const g=c.getContext('2d'),t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;

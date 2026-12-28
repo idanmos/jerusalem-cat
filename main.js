@@ -1,6 +1,7 @@
 // The game: screens, camera, light, collecting, album and postcards.
 import * as T from './three.js';
-import {tramMesh,lantern,picture} from './shuk.js';
+import {lantern,picture} from './shuk.js';
+import {carMesh,poseCar} from './trains.js';
 import {LEVELS,PALS,U,M,materials,Bins,parts,box,plan,linePt,loadProps,loadModels,MODEL,SCAN,clamp,lerp,smooth,rng} from './world.js';
 import {live,Cloth,clothMat,flameMat,Water,Post,NOISE} from './gfx.js';
 import {CITY,dem,loadCity,loadPlace,buildCity,buildFar,rails} from './city.js';
@@ -38,7 +39,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0],AZ=[258,266,250,262];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1],AZ=[258,266,250,262,254];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -96,7 +97,7 @@ function load(i){
   else if(f.t==='stone'){const b=new Bins,sc=[['r0',.72,.42],['r2',.74,.3],['r0',.7,.4]][f.p.i%3];b.scan(sc[0],0,0,0,f.p.i*1.9,sc[1],0xf2e0c0,0,sc[2]);const gm=b.g.rock.p;let top=-9;for(let k=1;k<gm.length;k+=3)if(hypot(gm[k-1],gm[k+1])<1)top=max(top,gm[k]);f.off=-top+.06;const m=f.m=b.mesh();m.position.set(f.p.x,f.p.y+f.off,f.p.z);g.add(m);f.k=0}
   else if(f.t==='ring'){const m=f.m=new T.Group;const b=new Bins;b.geo(new T.TorusGeometry(2,.07,12,64),new T.Matrix4(),0xffc861,'gold');const fe=[];for(let k=0;k<26;k++){const a=k*PI/13,c=[cos(a)*2,sin(a)*2,0];fe.push([k,a])}m.add(b.mesh());for(const[k,a]of fe){const q=new T.Mesh(W.lf||(W.lf=(()=>{const q=new T.PlaneGeometry(.32,.7);q.translate(0,.3,0);return q})()),W.lm||(W.lm=(()=>{const t=new T.TextureLoader().load('ui/feathers.webp');t.colorSpace=T.SRGBColorSpace;t.repeat.set(.24,.49);t.offset.set(.005,.505);return new T.MeshStandardMaterial({map:t,alphaTest:.4,side:T.DoubleSide,color:0xfff4dc,emissive:0xffb24a,emissiveIntensity:.35,roughness:.8})})()));q.position.set(cos(a)*2,sin(a)*2,0);q.rotation.set(0,0,a-PI/2+(k%2?.5:-.5));q.rotateX(k%2?.35:-.35);m.add(q)}m.add(glow(0xffa838,6.4,.3));m.position.set(f.x,f.y,f.z);m.rotation.y=f.yaw;g.add(m);f.k=0}
   else if(f.t==='wind'){f.k=0}
-  else if(f.t==='tram'){f.m=tramMesh(Bins,f.p.h,f.p.L);f.m.rotation.y=f.p.yaw;g.add(f.m)}
+  else if(f.t==='car'){f.m=carMesh(f.car.hz*2,f.nose,f.car.bins);g.add(f.m)}
   else if(f.t==='hall'){for(let k=0;k<2;k++){const q=glow(0xffb45a,7,.3),z=(k-.5)*f.len*.5;q.position.set(f.x+z*sin(f.yaw),f.y,f.z+z*cos(f.yaw));g.add(q)}}
   else if(f.t==='pic'){const m=new T.Mesh(new T.PlaneGeometry(f.w,f.h),live(new T.MeshStandardMaterial({map:picture(f.kind),roughness:.62}),'plain'));m.position.set(f.x,f.y,f.z);m.rotation.y=f.yaw;m.receiveShadow=true;g.add(m)}
   else if(f.t==='home'){f.m=glow(0xffb040,9,.22);f.m.position.set(f.x,f.y+1.6,f.z);g.add(f.m);W.home=f}
@@ -150,7 +151,7 @@ function place(dt,snap){
 // a streak: every fruit, light and leap in a row counts, and a long one makes each fruit worth more
 const worth=()=>W.flow>=25?3:W.flow>=10?2:1,buzz=n=>{if(!calm)navigator.vibrate?.(n)};
 function flow(n){const o=worth();W.flow=(W.flow||0)+n;W.fl=2.6;const w=worth();if(w>o){say(w===2?'רצף! כל רימון שווה 2':'רצף מטורף! כל רימון שווה 3',1500);S.chord();buzz(18);hearts.add(sim.p[0],sim.p[1]+1,sim.p[2],9,0xffc62e,{v:2.2,up:2.8,s:.3,L:.9,g:-3})}}
-function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&sim.on?.kind!=='tram')W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
+function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&!sim.car?.train.solo)W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
 
 // ---------- one step of play ----------
 const say=(t,ms=2600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('on'),ms)};
@@ -166,7 +167,7 @@ function play(dt){
   if(e.t==='jump'){S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);if(e.n===3&&!calm)W.flip=.001;cat.squash(1.2);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
   if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(2.2,e.v*.15));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
   if(e.t==='fling'){if(!calm)W.flip=.001;S.whoosh(.09);S.bell(4,.08);S.bell(7,.08,.09);cat.squash(2.5);const a=W.L.items.filter(o=>o.l===e.l);if(a.length&&!e.l.full&&a.every(o=>o.got)){e.l.full=1;S.chord();say('סל מלא!',1800);W.poms+=10;hud();for(let k=0;k<3;k++)hearts.add(p[0],p[1]+.8+k*.3,p[2],5,[0xffc62e,0xff5a6a,0x8fd66a][k],{v:2.4,up:3.2,s:.36,L:1.1,g:-3})}}
-  if(e.t==='tram'){S.bell(5,.12);S.bell(3,.12,.22);S.whoosh(.05);say('הרכבת יוצאת אל גשר המיתרים',2200)}
+  if(e.t==='train'){S.bell(5,.12);S.bell(3,.12,.22);S.whoosh(.05);if(!W.rode)say(LEVELS[lev].bell,2200);W.rode=1}
   if(e.t==='clink')S.clay(min(.16,.04+e.v*.015));
   if(e.t==='bounce'){S.bounce();flow(2);buzz(14);{const c=e.q.fx.c;c.poke(p[0],p[1],p[2],2.6,0,-.34,0)}cat.squash(3);dust.add(p[0],p[1]+.2,p[2],8,0xffe2a0,{v:2.4,up:2,s:.2})}
   if(e.t==='stone'){W.water?.ripple(e.q.x,e.q.z,1);W.sn=((time-(W.st||-9)<2.2?W.sn:-1)+1)%11;W.st=time;S.bell(W.sn,.11)}
@@ -212,7 +213,7 @@ function animate(dt){
    if(abs(at-o)>1e-4||abs(f.dip-(f.od||0))>.003){f.od=f.dip;const n=(f.pts=rope(l,f.dip,at),f.geo());f.m.geometry.attributes.position.copy(n.attributes.position);f.m.geometry.attributes.position.needsUpdate=true;n.dispose()}
    const vv=(at-o)*l.len/max(dt,.001);f.at=at;f.pt+=((f.ov||0)-vv)*-.02;f.ov=vv;f.pv+=(-f.pt*16-f.pv*2.4)*dt;f.pt=clamp(f.pt+f.pv*dt,-.3,.3);
    const q=linePt(l,at);f.b.position.set(q[0],q[1]+HANG+(l.by||0),q[2]);if(on&&(f.tk=(f.tk||0)+abs(vv)*dt)>1.5){f.tk=0;S.tok(.022)}f.b.rotation.x=f.pt+(on?0:sin(t*1.3+f.l.seed*9)*.02);f.b.rotation.z=(l.sw||0)+(on?0:sin(t*1.1+f.l.seed*7)*.035);f.wh.rotation.x-=vv*dt*4}
-  if(f.t==='tram')f.m.position.set(f.p.x,f.p.y-f.p.h,f.p.z);
+  if(f.t==='car')poseCar(f.m,f.car);
   if(f.t==='stone'){f.k=max(0,f.k-dt*.9);f.p.dip=-.13*sin(f.k*PI)*(f.k>0?1:0);f.m.position.y=f.p.y+f.off+f.p.dip;f.m.rotation.z=sin(f.k*9)*.03*f.k}
   if(f.t==='ring'){f.k=max(0,f.k-dt*1.6);f.m.scale.setScalar(1+f.k*.35+sin(t*2.2+f.x)*.025);f.m.children.forEach(()=>0);f.m.rotation.z=t*.4}
   if(f.t==='wind'){const d=hypot(f.x-p[0],f.z-p[2]);if(d<wd){wd=d;wn=f}}if(f.t==='home')f.m.material.opacity=.16+.05*sin(t*2.2)}

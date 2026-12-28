@@ -8,17 +8,23 @@ const EARTH={kind:'real',x:0,z:0,y:0,hx:1e6,hz:1e6,c:1,s:0,yaw:0,slope:0,b:-99};
 
 export class Sim{
  constructor(L){this.L=L;this.p=[0,0,0];this.v=[0,0,0];this.face=0;this.reset()}
- reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.seg=0;this.s=0;this.events=[];this.prevJump=false;this.groundY=q.y}
+ reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.home=null;this.wind=null;this.seg=0;this.s=0;this.events=[];this.prevJump=false;this.groundY=q.y}
  ev(t,o){this.events.push({t,...o})}
  local(q){const dx=this.p[0]-q.x,dz=this.p[2]-q.z;return[dx*q.c-dz*q.s,dx*q.s+dz*q.c]}
  top(q,lx,lz){if(q.kind==='dome'){const d=hypot(lx,lz)/q.r;return d<1?q.y+q.r*sqrt(1-d*d)*.98:-1e9}
-  if(q.kind==='slide')return q.y+q.slope*lz;return q.y+(q.dip||0)}
+  return q.y+(q.slope||0)*lz+(q.dip||0)}
 
- step(dt,inp){const q=this.st==='ground'&&this.on?.kind==='tram'?this.on:null;if(this.L.trams)this.rail(dt,q);this.move(dt,inp);
-  const n=this.st==='ground'&&this.on?.kind==='tram'?this.on:null;if(q!==n){const t=q||n,k=q?1:-1;this.v[0]-=t.s*t.v*k;this.v[2]-=t.c*t.v*k;if(n&&!n.gone){n.gone=1;this.ev('tram')}}}
- // the light rail: it leaves when he is on it, and carries him along
- rail(dt,on){for(const t of this.L.trams){t.hold=on===t?1.8:(t.hold||0)-dt;let d=0;if(this.st==='carry'){d=-t.pos;t.v=0;t.gone=0}else if(t.hold>0||t.pos>0&&t.v>0){t.v=max(0,min(12,t.v+5.5*dt,sqrt(max(0,2*6*(t.len-t.pos)))));d=min(t.v*dt,t.len-t.pos);if(t.len-t.pos<.02)t.v=0}
-  t.pos+=d;t.x-=t.s*d;t.z-=t.c*d;if(on===t){this.p[0]-=t.s*d;this.p[2]-=t.c*d}}}
+ // the car under the cat: he may stand on it, or on something it carries
+ get car(){const q=this.st==='ground'?this.on:null;return q?.train?q.car||q:null}
+ // on a train the cat's speed is counted from the car, so a train that starts or stops never throws him
+ step(dt,inp){const q=this.car;if(this.L.trains)this.rail(dt,q);this.move(dt,inp);
+  const n=this.car;if(q?.train!==n?.train){for(const[t,k]of[[q,1],[n,-1]])if(t){const v=t.train.v*k;this.v[0]-=t.s*v;this.v[2]-=t.c*v}if(n&&!n.train.met){n.train.met=1;this.ev('train',{q:n.train})}}
+  // a jump from a train keeps the train's speed
+  this.wind=n?[-n.s*n.train.v,-n.c*n.train.v]:this.st==='air'?this.wind:null}
+ rail(dt,on){const back=this.home;if(back)this.safe=this.spot(back);
+  for(const t of this.L.trains){const p=this.p,rider=on?.train===t?{car:on,x:p[0],y:p[1],z:p[2]}:null;t.step(dt,rider);if(rider){p[0]=rider.x;p[1]=rider.y;p[2]=rider.z}}}
+ // the place to come back to, on a car that may be moving
+ spot({car:q,lx,lz}){return[q.x+lx*q.c+lz*q.s,this.top(q,lx,lz),q.z-lx*q.s+lz*q.c]}
  move(dt,inp){ // inp: x,z = wished direction in the world (length 0..1), jump = held
   const p=this.p,v=this.v;this.time+=dt;this.cool=max(0,this.cool-dt);this.boost=max(0,this.boost-dt);
   const press=inp.jump&&!this.prevJump;this.prevJump=inp.jump;if(press)this.buf=.16;else this.buf=max(0,this.buf-dt);
@@ -27,7 +33,7 @@ export class Sim{
   let m=hypot(inp.x,inp.z);const wx=m>0?inp.x/m:0,wz=m>0?inp.z/m:0;{const q=clamp((m-.1)/.86);m=q*(.35+.65*q)}  // the stick is analogue: a small push is a slow walk
   const fast=this.boost>0,go=this.go=clamp((this.go||0)+(m>.9&&hypot(this.v[0],this.v[2])>RUN*.8?dt/1.1*(this.st==='air'?0:1):-dt*2.5)),top=(fast?13.2:RUN+go*1.7)*m,ground=this.st==='ground',slide=ground&&this.on?.kind==='slide';
   // run
-  const acc=(ground?(m?42:36):(m?21:4))*dt;let tx=wx*top,tz=wz*top;
+  const acc=(ground?(m?42:36):(m?21:4))*dt;let tx=wx*top,tz=wz*top;if(!ground&&this.wind){tx+=this.wind[0];tz+=this.wind[1]}
   if(slide){const q=this.on;tx=-q.s*12.5+wx*3;tz=-q.c*12.5+wz*3}
   const dx=tx-v[0],dz=tz-v[2],dl=hypot(dx,dz)||1,a=min(1,acc/dl);v[0]+=dx*a;v[2]+=dz*a;
   if(hypot(v[0],v[2])>.6)this.face=turnTo(this.face,Math.atan2(-v[0],-v[2]),(ground?10:6)*dt);
@@ -81,20 +87,21 @@ export class Sim{
   // the real roofs around the way hold the cat too
   if(!best&&v[1]<=0&&this.L.realRoofs)for(const r of this.L.realRoofs){if(p[1]>r.y+.02||max(oldY,p[1])<r.y-.3||hypot(p[0]-r.cx,p[2]-r.cz)>r.r||r.y<by||!inside(r.p,p[0],p[2]))continue;by=r.y;best=r.q||(r.q={kind:'real',x:r.cx,z:r.cz,y:r.y,hx:99,hz:99,c:1,s:0,yaw:0,slope:0,b:-99})}
   // in the open country so does the ground itself
-  if(!best&&v[1]<=0&&this.L.L.skin&&this.L.ground.water(p[0],p[2])===null){const y=this.L.ground.at(p[0],p[2]);if(p[1]<=y+(was==='ground'?.35:.02)){by=y;best=EARTH}}
-  this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>7){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
+  if(!best&&v[1]<=0&&(this.L.L.skin||this.L.L.street)&&this.L.ground.water(p[0],p[2])===null){const y=this.L.ground.at(p[0],p[2]);if(p[1]<=y+(was==='ground'?.35:.02)){by=y;best=EARTH}}
+  this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>(this.L.L.street?3:7)){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){
    if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?15.4:14.3;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
    if(was==='air'&&v[1]<-3)this.ev('land',{v:-v[1],q:best});
    p[1]=by;v[1]=0;this.st='ground';this.on=best;this.groundY=by;
    if(best.kind==='stone'&&this.lastStone!==best){this.lastStone=best;best.fx.k=1;this.ev('stone',{q:best})}if(best.kind!=='stone')this.lastStone=null;
-   if(best.kind==='roof'||best.kind==='stone'){const [lx,lz]=this.local(best),k=min(1.1,best.hx*.6),X=clamp(lx,-best.hx+k,best.hx-k),Z=clamp(lz,-best.hz+k,best.hz-k);this.safe=[best.x+X*best.c+Z*best.s,best.y,best.z-X*best.s+Z*best.c]}
+   if(best.kind==='roof'||best.kind==='stone'){const [lx,lz]=this.local(best),k=min(1.1,best.hx*.6),X=clamp(lx,-best.hx+k,best.hx-k),Z=clamp(lz,-best.hz+k,best.hz-k);this.home=null;this.safe=[best.x+X*best.c+Z*best.s,best.y,best.z-X*best.s+Z*best.c]}
+   if(best.kind==='car')this.home={car:best,lx:0,lz:clamp(this.local(best)[1],-best.hz+1,best.hz-1)}
   }else if(this.st==='ground'){this.st='air';this.on=null;this.glide=this.L.L.glide||1.05}
  }
  // Generous jumps: when a landing would fall just short of a roof, lean gently towards it.
  assist(dt,m){const p=this.p,v=this.v;if(v[1]>3||this.climbing)return;let bd=2.6,bx=0,bz=0;const g=this.gliding?0:G_DOWN;
   for(const q of this.L.plats){if(q.kind==='dome'||q.kind==='crate')continue;const y=q.y;if(p[1]<y-.1||hypot(p[0]-q.x,p[2]-q.z)>q.hx+q.hz+9)continue;
-   const h=p[1]-y,t=g?(v[1]+sqrt(max(0,v[1]*v[1]+2*g*h)))/g:min(1.2,h/1.7);const X=p[0]+v[0]*t-q.x,Z=p[2]+v[2]*t-q.z,lx=X*q.c-Z*q.s,lz=X*q.s+Z*q.c;
+   const h=p[1]-y,t=g?(v[1]+sqrt(max(0,v[1]*v[1]+2*g*h)))/g:min(1.2,h/1.7);const w=(q.train?.v||0)*t,X=p[0]+v[0]*t+q.s*w-q.x,Z=p[2]+v[2]*t+q.c*w-q.z,lx=X*q.c-Z*q.s,lz=X*q.s+Z*q.c;
    const ox=lx-clamp(lx,-q.hx+.35,q.hx-.35),oz=lz-clamp(lz,-q.hz+.35,q.hz-.35),d=hypot(ox,oz);if(d<.01)return;
    if(d<bd){const wx=-(ox*q.c+oz*q.s),wz=-(-ox*q.s+oz*q.c);if((wx*v[0]+wz*v[2])>-.5*d*hypot(v[0],v[2])||m<.1){bd=d;const k=1/max(t,.18);bx=wx*k;bz=wz*k}}}
   if(bd<2.6){const l=hypot(bx,bz),k=min(1,5/l);v[0]+=bx*k*min(1,dt*9);v[2]+=bz*k*min(1,dt*9)}}

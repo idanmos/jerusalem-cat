@@ -3,12 +3,12 @@
 import * as T from './three.js';
 import * as K from './kit.js';
 
-const {round, max} = Math;
+const {round, max, min} = Math;
 const STEEL = 0x9aa5aa, STONE = 0xe6d0a4, CAP = 0xf6e8c8;
 
 // ---------- pieces: each fills a width with real things, and tells how high and deep it is ----------
 // `put` works on the spot: put.model(name, x, y, z, yaw, scale), put.box(x, y, z, w, h, d, color, kind),
-// put.stone(...the same, no kind), put.tube(x, y, z, radius, h, color), put.pot(x, y)
+// put.stone(...the same, no kind), put.tube(x, y, z, radius, h, color), put.bar(from, to, radius, color), put.pot(x, y)
 const row = (w, size) => { const n = max(1, round(w / size)); return Array.from({length: n}, (_, i) => (i + .5 - n / 2) * w / n); };
 const PIECES = {
   coolers: {h: .95, d: .55, build(put, w) {
@@ -51,11 +51,30 @@ Object.assign(PIECES, {
     for (const x of row(w - .3, .5)) put.box(x, .72, .05, .3, .26, .01, 0x7fa05a, 'plain');
   }},
 });
+Object.assign(PIECES, {           // on the roof of a train
+  cooling: {h: .8, d: .8, build(put, w) {
+    put.box(0, 0, 0, w, .7, 1.7, 0xd5dadc, 'paint'); put.box(0, .7, 0, w - .12, .06, 1.58, 0xc3cbce, 'paint');
+    for (const z of [-.42, .42]) { put.tube(0, .72, z, min(.34, w * .36), .07, 0x39434a); put.tube(0, .78, z, .1, .03, STEEL); }
+    for (let i = 0; i < 5; i++) put.box(0, .14 + i * .1, .86, w - .3, .04, .02, 0x59646b, 'plain');
+  }},
+  cooler: {h: .45, d: .45, build(put, w) { put.box(0, 0, 0, w, .4, .9, 0xd5dadc, 'paint'); put.box(0, .4, 0, w - .14, .04, .78, 0x39434a, 'plain'); }},
+  pantograph: {h: 1.2, d: .55, build(put, w) {
+    put.box(0, 0, 0, w, .12, 1.1, 0x39434a, 'paint');
+    for (const s of [-1, 1]) for (const z of [-.42, .42]) put.tube(s * (w / 2 - .14), .12, z, .06, .16, 0x8a3b2a);
+    for (const s of [-1, 1]) { // two arms with an elbow, and the bow that touches the wire
+      const x = s * (w / 2 - .16);
+      put.bar([x, .24, -.35], [x * .8, .72, .45], .035, 0xb33a32); put.bar([x * .8, .72, .45], [x * .6, 1.14, -.3], .026, 0xb33a32);
+    }
+    put.bar([-w * .4, .72, .45], [w * .4, .72, .45], .03, 0xb33a32);
+    for (const z of [-.42, -.18]) put.bar([-w / 2, 1.14, z], [w / 2, 1.14, z], .028, 0x59646b);
+  }},
+});
 const PLACES = {
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
   deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},
   hall: {high: ['coolers', 'vents', 'coolers', 'crates'], low: ['duct']},
   roof: {high: ['heaters', 'coolers', 'tanks', 'chairs', 'vents', 'crates'], low: ['duct', 'bench']},
+  car: {high: ['cooling', 'pantograph'], low: ['duct', 'cooler'], pack: ['side', 'hurdle', 'side', 'half']},
   wall: {high: ['planters', 'barrier'], low: ['step', 'bench']},
 };
 
@@ -82,7 +101,7 @@ export class Obstacles {
   // one obstacle across roof `p`, `z` along it. `free` is a side that must stay clear of high things.
   // Returns the point to run through and the fruit that shows the way
   place(p, kind, w, z, free = 0) {
-    const {b} = this, {r} = b, name = free ? this.draw('beside', ['side', 'half']) : this.draw('patterns', PACK);
+    const {b} = this, {r} = b, name = free ? this.draw('beside', ['side', 'half']) : this.draw(PLACES[kind].pack ? kind : 'patterns', PLACES[kind].pack || PACK);
     const side = free ? -free : r() < .5 ? -1 : 1, plan = PATTERNS[name](side), place = PLACES[kind];
     for (const [x, share] of plan.high || []) this.build(p, this.draw(kind + 'high', place.high), x * w, z, share * w);
     for (const [x, share] of plan.low || []) this.build(p, this.draw(kind + 'low', place.low), x * w, z, share * w);
@@ -95,6 +114,7 @@ export class Obstacles {
       model: (n, lx, y, lz, yaw = 0, s = 1) => { const [a, c] = at(lx, lz); bins.model(n, a, p.y + y, c, p.yaw + yaw, s); },
       box: (lx, y, lz, sx, sy, sz, color, kind) => { const [a, c] = at(lx, lz); bins.geo(new T.BoxGeometry(sx, sy, sz), new T.Matrix4().makeRotationY(p.yaw).setPosition(a, p.y + y + sy / 2, c), color, kind); },
       tube: (lx, y, lz, radius, tall, color) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius, radius, tall, 18), new T.Matrix4().makeTranslation(a, p.y + y + tall / 2, c), color, 'paint'); },
+      bar: (from, to, radius, color) => { const [u, v] = [from, to].map(([lx, y, lz]) => { const [a, c] = at(lx, lz); return new T.Vector3(a, p.y + y, c); }); bins.geo(new T.TubeGeometry(new T.LineCurve3(u, v), 1, radius, 8), new T.Matrix4(), color, 'paint'); },
       stone: (lx, y, lz, sx, sy, sz, color) => { const [a, c] = at(lx, lz); bins.add(K.collect(() => K.box(0, 0, 0, sx, sy, sz, color, 3)), a, p.y + y, c, p.yaw); },
       rock: (lx, y, lz, s) => { const [a, c] = at(lx, lz); bins.scan('r0', a, p.y + y, c, a * 3, s, 0xe2d3b0, 0, .9); },
       bush: (lx, y, lz, s) => { const [a, c] = at(lx, lz); b.bush(a, p.y + y, c, s); },
