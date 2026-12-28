@@ -1,0 +1,215 @@
+// Turns the faces of the original builders into three.js geometry, and lays out the seven neighbourhoods.
+import * as T from './three.js';
+import * as K from './kit.js';
+import {U,M,materials} from './gfx.js';
+import {bin} from './cat.js';
+import * as Shuk from './shuk.js';
+export {U,M,materials};
+
+const {sin,cos,PI,abs,min,max,hypot,floor,sqrt}=Math;
+export const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t);
+export function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const groupOf=t=>t===2?'block':t===3||t===1?'ashlar':t===4?'plaster':t===5?'wood':t===6||t===21||t===22||t===31?'linen':t===16||t===14?'win':t===24?'leaf':t===9?'gold':t===28||t===8?'bark':t===26||t===10?'clay':t===29?'bronze':t===101?'prop':t===102?'rock':t===103?'fruit':t===104?'ground':t===105?'glass':t===106?'tile':'plain';
+const metres={block:3,ashlar:4.6,paving:3,wood:1.7,linen:1.1,plaster:2.6,plain:1,leaf:1,win:1,gold:1,ground:4,clay:.5,bark:1.1,bronze:1,prop:1,rock:1,fruit:1,glass:1,paint:1,fruit2:1,tile:1};
+
+// ---------- a bin of triangles per material ----------
+const col3=(h,k=1)=>{const f=c=>{c=min(1,c/255*k);return c<.04045?c/12.92:((c+.055)/1.055)**2.4};return[f(h>>16),f(h>>8&255),f(h&255)]};
+export class Bins{
+ constructor(){this.g={}}
+ bin(n){return this.g[n]||(this.g[n]={p:[],n:[],c:[],u:[]})}
+ add(faces,x=0,y=0,z=0,yaw=0,s=1,tint=null){
+  const C=cos(yaw)*s,S=sin(yaw)*s,cs=cos(yaw),sn=sin(yaw),off=(x*.37+z*.61)%1;
+  for(const [a,b,c,d,col,t,ao,nor] of faces){
+   let nx,ny,nz;{const i=b[0]-a[0],j=b[1]-a[1],k=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];nx=j*w-k*v;ny=k*u-i*w;nz=i*v-j*u;const l=hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l}
+   let n=groupOf(t);if(nor&&(n==='leaf'||nx*nor[0]+ny*nor[1]+nz*nor[2]>0))[nx,ny,nz]=nor;
+   const up=abs(ny)>.68,side=abs(nx)>abs(nz);if(up&&(n==='block'||n==='ashlar'))n='plaster';
+   const o=this.bin(n),m=1/metres[n]*s,k=col3(tint??col);
+   const put=p=>{const [X,Y,Z]=p,q=(p[3]??1)*ao;o.p.push(x+X*C+Z*S,y+Y*s,z-X*S+Z*C);o.n.push(nx*cs+nz*sn,ny,-nx*sn+nz*cs);const e=n==='leaf'?q:.4+.6*min(1,q);o.c.push(k[0]*e,k[1]*e,k[2]*e);
+    if(p[4]!=null&&(n==='leaf'||t>100))o.u.push(p[4],p[5]);else o.u.push((!up&&side?Z:X)*m+off,(up?Z:Y)*m)};
+   put(a);put(b);put(c);if(d){put(a);put(c);put(d)}}
+  return this}
+ geo(three,m4,col,n='plain'){ // a three.js shape into the same bins
+  let g=three.index?three.toNonIndexed():three;g=g.clone().applyMatrix4(m4);const o=this.bin(n),p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
+  for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}for(let i=0;i<p.length/3;i++){o.c.push(...k);o.u.push((p[3*i]+p[3*i+1]*.6)*.38,(p[3*i+2]+p[3*i+1]*.6)*.38)}return this}
+ mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
+   b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));
+   const m=new T.Mesh(b,mats[n]);m.castShadow=shadow&&n!=='glass';if(n==='glass')m.renderOrder=2;m.receiveShadow=true;g.add(m)}return g}
+}
+const cache=new Map();
+const kit=(key,fn,seed=1)=>{const k=key+seed;if(!cache.has(k))cache.set(k,K.collect(fn,seed));return cache.get(k)};
+// scanned things: indexed meshes turned into faces, so that they join the same bins
+export const SCAN={};
+export async function loadProps(){const b=await bin('props'),h=new DataView(b).getUint32(0,true),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,h))),o=4+h,A=(C,[f,n])=>new C(b.slice(o+f,o+f+n*C.BYTES_PER_ELEMENT));
+ for(const k in m){const q=m[k],s=q.s||1,g=new T.BufferGeometry;g.setAttribute('position',new T.BufferAttribute(Float32Array.from(A(Int16Array,q.p),v=>v/8000*s),3));g.setAttribute('normal',new T.BufferAttribute(Float32Array.from(A(Int8Array,q.n),v=>v/127),3));g.setAttribute('uv',new T.BufferAttribute(Float32Array.from(A(Uint16Array,q.uv),v=>v/65535),2));g.setIndex(new T.BufferAttribute(A(Uint16Array,q.i),1));SCAN[k]=g}}
+Bins.prototype.scan=function(key,x,y,z,yaw=0,s=1,tint=0xffffff,rx=0,sy=1){const g=SCAN[key],n=key[0]==='r'&&key!=='rock7'?'rock':key==='pom'||key==='apple'?'fruit':'prop',o=this.bin(n),P=g.attributes.position,N=g.attributes.normal,W=g.attributes.uv,I=g.index,m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,yaw,0,'YXZ')),new T.Vector3(s,s*sy,s)),nm=new T.Matrix3().getNormalMatrix(m),v=new T.Vector3,c=col3(tint);
+ for(let i=0;i<I.count;i++){const j=I.getX(i);v.fromBufferAttribute(P,j).applyMatrix4(m);o.p.push(v.x,v.y,v.z);v.fromBufferAttribute(N,j).applyMatrix3(nm).normalize();o.n.push(v.x,v.y,v.z);o.c.push(...c);o.u.push(W.getX(j),W.getY(j))}return this};
+// a tree: the wood of the first game's trees under sprays of real leaves
+const spray=(R,out,c,mid,size,row,ao)=>{const d=[c[0]-mid[0],(c[1]-mid[1])*1.2+.25,c[2]-mid[2]],l=hypot(...d)||1,n=d.map(v=>v/l),a=R()*6.28,t=[n[0]+(R()-.5)*1.3,n[1]*.5+(R()-.5)*1.1,n[2]+(R()-.5)*1.3],L=hypot(...t)||1,f=t.map(v=>v/L);let u=[f[2],0,-f[0]];const ul=hypot(...u)||1;u=u.map(v=>v/ul);const v=[f[1]*u[2]-f[2]*u[1],f[2]*u[0]-f[0]*u[2],f[0]*u[1]-f[1]*u[0]],C=cos(a),S=sin(a),k=floor(R()*(row?3:4)),q=(i,j)=>[0,1,2].map(e=>c[e]+((i*C-j*S)*u[e]+(i*S+j*C)*v[e])*size/2).concat([ao,(k+.5+i*.37)/4,1-(row+.5+j*.37)/2]);
+ out.push([q(-1,-1),q(1,-1),q(1,1),q(-1,1),row?0xc9d2ac:0xcfd2b4,24,1,n])};
+function tree(kind,seed,h,full){const R=rng(seed*77+3),out=[],W=K.collect(()=>kind==='olive'?K.heritageOlive(0,0,h):K.cityTree(0,0,h,kind==='cypress'?1:2),seed),mean=q=>[0,1,2].map(i=>(q[0][i]+q[2][i])/2);
+ for(const q of W)if(q[5]===28)out.push([...q.slice(0,4),kind==='olive'?0xb9a184:0xa58768,28,q[6],q[7]]);
+ if(kind==='cypress'){for(let i=0;i<(full?210:70);i++){const t=(i+R())/(full?210:70),y=h*(.07+.93*t),r=h*.105*Math.pow(max(0,1-t),.62)*(.55+.45*R())*(t<.08?.7:1),a=R()*6.28;spray(R,out,[cos(a)*r,y,sin(a)*r],[0,y-.5,0],h*(full?.12:.2)*(1-.45*t),1,.5+.4*(r/(h*.105)))}return out}
+ const cs=W.filter(q=>q[5]===8||q[5]===24||q[5]===18).map(mean),mid=[0,h*.62,0];const n=full?(kind==='olive'?170:210):52,sz=h*(kind==='olive'?.27:.3)*(full?1:1.7);
+ for(let i=0;i<n;i++){const c=cs[floor(R()*cs.length)].map((v,j)=>v+(R()-.5)*h*.1);const rad=hypot(c[0],(c[1]-mid[1])*1.2,c[2])/(h*.42);spray(R,out,c,mid,sz*(.75+R()*.5),kind==='olive'?0:1,clamp(.42+.6*rad,.35,1.05))}return out}
+export const parts={
+ olive:(s=1,full=true)=>parts.tree('olive',s,5,full),cypress:(s=1,full=true)=>parts.tree('cypress',s,8,full),shade:(s=1,full=true)=>parts.tree('broad',s,7,full),
+ tree:(kind,s=1,h=5,full=true)=>{const k=['T',kind,s,h,full].join();if(!cache.has(k))cache.set(k,tree(kind,s,h,full));return cache.get(k)},
+ stall:(c,s=1)=>kit('st'+c,()=>K.stall(0,0,1,c),s),
+ pot:(c,s=1)=>kit('po'+c,()=>K.craftedPot(0,0,0,.45,c),s),
+ amphora:(s=1)=>kit('am',()=>K.craftedAmphora(0,0,0,.42,0xc06740),s),
+ basket:(s=1)=>kit('ba',()=>K.marketBasket(0,0,0),s),
+ house:(w,d,h,s=1,up=false)=>kit(`h${w},${d},${h},${up}`,()=>{K.KIT.upper=up;K.house(0,0,w,d,h);K.KIT.upper=true},s),
+};
+export const box=(...a)=>K.collect(()=>K.box(...a));
+
+// ---------- Jerusalem of today, neighbourhood by neighbourhood ----------
+export const LEVELS=[
+ // Agrippas Street, the covered Etz Hayim Street and its alleys, the open Mahane Yehuda Street, then the light rail
+ {name:'מחנה יהודה',toy:'קופצים על גג הרכבת הקלה',item:['ארגז תפוזים','ui/i_crate.webp'],pal:0,gy:-12,modern:true,at:[150,-380],area:[40,250,-520,-250],build(b){
+  b.roof(0,13,{pots:1}).roof(3.6,10,{lamp:1,dy:.6,sign:'רחוב אגריפס|Agrippas St.'}).roof(4,9,{dy:.8,turn:-8,kit:1})
+  .hall(4,17,{dy:-.8,sign:'רחוב עץ חיים|Etz Hayim St.',lamp:-1}).hall(3.4,15,{sign:'רחוב האגס|HaAgas St.'}).hall(3.4,15,{sign:'רחוב התפוח|HaTapuah St.',lamp:1}).hall(3.4,17,{sign:'רחוב האפרסק|HaAfarsek St.'})
+  .awn(1.4).roof(.25,11,{dy:3.6,pic:'cat',lamp:-1,secret:1}).roof(4.2,9,{dy:.6,turn:10,dome:0}).open(24,4.2).roof(0,10,{lamp:1,kit:-1,sign:'רחוב מחנה יהודה|Mahane Yehuda St.'})
+  .awn(1.4).awn(1.8,{dy:1.4}).roof(.25,10,{dy:3.2,pic:'pom'}).roof(4.4,9,{dy:-.6,turn:-10,lamp:-1}).slide(10,4).hall(.8,15,{sign:'רחוב השזיף|HaShazif St.'}).hall(3.4,15,{sign:'רחוב התות|HaTut St.',lamp:1}).hall(3.4,15,{sign:'רחוב השקד|HaShaked St.'})
+  .climb(9,3.6,{pots:1,quiet:1}).roof(4.2,9,{dy:.6,turn:12,lamp:-1}).open(26,4.8).roof(0,10,{lamp:1,tree:1}).roof(4.2,9,{dy:.8,sign:'רחוב יפו|Jaffa Rd.'})
+  .tram(66).awn(1.4).roof(.25,11,{dy:3.5,lamp:1,kit:1,pic:'cat'}).roof(4.2,9,{dy:.6}).home(4.4,{dy:.6})}},
+ // small stone houses with red tiles, courtyards and washing lines
+ {name:'נחלאות',toy:'מחליקים על רעפים אדומים',item:['מפתח ישן','ui/i_key.webp'],pal:1,gy:-16,modern:true,red:.8,low:true,at:[-150,-360],area:[-290,20,-500,-230],build(b){
+  b.roof(0,13,{tree:1,bloom:-1}).roof(3.6,10,{lamp:1,dy:.6,sign:'נחלאות|Nahlaot'}).tile(9,3.8).roof(.6,9,{kit:-1,bloom:1}).roof(4,9,{dy:.8,turn:10,pots:1,sign:'אוהל משה|Ohel Moshe'}).line(22,4)
+  .roof(0,10,{lamp:-1,bloom:1}).climb(9,4,{pots:1}).roof(4,8,{dy:.6,turn:-12,tree:-1}).tile(10,4.2).tile(8,3.2,.8).roof(.6,10,{lamp:1,secret:-1,sign:'מזכרת משה|Mazkeret Moshe'})
+  .awn(1.4).roof(.25,10,{dy:3.6,turn:-8,bloom:-1,kit:1}).climb(8,3.8,{lamp:-1}).roof(4.2,9,{dy:.6,pots:1}).line(26,5).roof(0,9,{bloom:1,sign:'משכנות ישראל|Mishkenot Yisrael'})
+  .roof(4,9,{dy:.9,turn:12,lamp:1,tree:-1}).climb(9,4.2,{bloom:-1}).tile(10,4.4,.8).roof(.6,9,{lamp:-1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,10,{dy:3.2,pic:'pom',tree:1})
+  .line(22,4).roof(0,9,{turn:-10,bloom:1,sign:'כנסת ישראל|Knesset Yisrael'}).climb(9,4.4,{lamp:1,kit:-1}).tile(9,3.8,.8).tile(9,3.8,.8).roof(.6,10,{pots:1,lamp:-1}).roof(4,9,{dy:.8,bloom:-1}).home(4.2,{dy:.6,turn:8})}},
+ // the ramparts walk from Jaffa Gate to Zion Gate, and the domed roofs of the Jewish Quarter
+ {name:'טיילת החומות',toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:3,gy:-15,modern:true,domes:.55,low:true,at:[-330,400],area:[-530,-130,230,570],build(b){
+  b.roof(0,13,{pots:1}).roof(3.6,9,{lamp:1,dy:.6,sign:'שער יפו|Jaffa Gate'}).climb(9,4,{bloom:1}).citadel(1).rampart({gap:3.6,dy:.4,turn:8}).roof(4,10,{dy:.6,kit:1,dome:-1}).awn(1.4)
+  .roof(.25,9,{dy:3.6,turn:-8,lamp:-1}).rampart({gap:4,dy:-.6,turn:-12}).climb(8,4.2,{pots:1}).roof(4.2,9,{dy:-.6,dome:1,secret:-1}).line(24,4.6).roof(0,10,{lamp:1,sign:'הרובע היהודי|Jewish Quarter'})
+  .roof(4.2,9,{dy:.8,turn:12,dome:-1}).roof(4.4,9,{dy:.8,dome:1,kit:-1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,9,{dy:3.2,lamp:-1,sign:'הקרדו|The Cardo'}).slide(10,4).roof(.5,9,{turn:-10,dome:1})
+  .rampart({gap:4,dy:.6,turn:10}).roof(4.2,9,{dy:.6,tree:1,sign:'שער ציון|Zion Gate'}).climb(9,4,{lamp:1,kit:1}).roof(4.4,9,{dy:.4,dome:-1}).line(24,4.4).roof(0,9,{lamp:-1,turn:8}).home(4.4,{dy:.6})}},
+ {name:'רחוב יפו',soon:true,at:[130,-30],area:[60,210,-190,120]},
+ {name:'עמק הצבאים',soon:true,at:[-850,-420],area:[-960,-740,-560,-290]},
+ {name:'עין כרם',soon:true,at:[-500,-560],area:[-620,-380,-630,-470]},
+ {name:'ימין משה',soon:true,at:[-640,40],area:[-740,-560,-60,130]},
+];
+
+// sky top, sky middle, horizon, sun colour, light on the ground side, strength of the sun
+export const PALS=[
+ [0x8fb6d6,0xf6dcc0,0xffc791,0xffe0b0,0xb98a6a,3.7],[0x9cb4d8,0xf8d3c0,0xffb98c,0xffd9a8,0xb9806c,3.7],[0x86b8cf,0xf7e2c4,0xffcf9a,0xffe6bc,0x86a09a,3.7],
+ [0xa2aed6,0xf9cdbd,0xffae86,0xffd2a0,0xb07a70,3.7],[0x98b8cc,0xf6d8b4,0xffc07a,0xffdca4,0x9a9468,3.7],[0x8cacd4,0xfad0b0,0xffb176,0xffd49c,0xba8262,3.7],[0x7fb2dc,0xfbdccb,0xffc9ae,0xffe4c4,0xa89078,3.7],[0x5f97cf,0xf3d3bd,0xffb27c,0xffd6a0,0xb0a294,3.7]];
+
+const CREAM=[0xf6e6c8,0xf0dcb8,0xfaecd2,0xecd2a8,0xf4dcc4],DYE=[0xb33a3a,0xd98a4a,0x7f8f56,0xc65f52,0xe2b35c];
+
+class Builder{
+ constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gy=L.gy||(L.water?-3.2:L.valley?-34:-15)}
+ fwd(d){this.x-=sin(this.yaw)*d;this.z-=cos(this.yaw)*d}
+ at(lx,lz,c=this){return[c.x+lx*cos(c.yaw)+lz*sin(c.yaw),c.z-lx*sin(c.yaw)+lz*cos(c.yaw)]}
+ bin(){const i=floor(this.n/4);return this.chunks[i]||(this.chunks[i]=new Bins)}
+ turn(d=0){this.yaw+=d*PI/180}
+ mark(y=this.y){this.route.push([this.x,y,this.z])}
+ pom(x,y,z){this.items.push({t:'pom',x,y,z,r:1.25})}
+ arc(g,dy,h=1.8,n=3){for(let i=1;i<=n;i++){const t=i/(n+1),[x,z]=this.at(0,-g*t);this.pom(x,this.y+dy*t+h*4*t*(1-t)*.8+1,z)}}
+ plat(o){const p={yaw:this.yaw,c:cos(this.yaw),s:sin(this.yaw),slope:0,...o};this.plats.push(p);return p}
+
+ roof(gap,len,o={}){
+  const w=o.w||(o.wall===1?4.4:7.6),dy=o.dy||0;
+  if(gap>2&&this.last&&!o.quiet)this.arc(gap,dy);
+  this.fwd(gap);this.turn(o.turn);this.y+=dy;this.mark();const y=this.y;this.fwd(len/2);this.n++;
+  const p=this.plat({kind:'roof',x:this.x,z:this.z,y,hx:w/2,hz:len/2,b:-99,climb:o.climb||0,guard:o.wall||0});this.last=p;this.building(p,w,len,y,o);
+  const c={x:this.x,z:this.z,yaw:this.yaw},pt=(lx,lz)=>this.at(lx,lz,c),R=this.r,B=this.bin();
+  const put=(f,lx,lz,yy=0,rot=0,s=1)=>{const[x,z]=pt(lx,lz);B.add(f,x,y+yy,z,this.yaw+rot,s)};
+  if(o.lamp){const s=o.lamp,[x,z]=pt(s*(w/2-1.1),-len*.18);this.lamp(x,y,z)}
+  if(o.kit){const[x,z]=pt(o.kit*(w/2-1.2),len*.22);const[bx,bz]=[o.kit*(w/2-1.2),len*.22];put(box(0,0,0,1.5,.75,1.5,0xe9d3a8,5),bx,bz);this.plat({kind:'crate',x,z,y:y+.75,hx:.75,hz:.75,b:y});this.items.push({t:'kit',x,y:y+.75,z,r:2.1,yaw:this.yaw+PI-o.kit*.5})}
+  if(o.stall){const s=o.stall,[x,z]=pt(s*(w/2-.9),-len*.05);put(parts.stall([0x9d3a34,0xb9763a,0x6f7c4a][floor(R()*3)],1+floor(R()*3)),s*(w/2-.2),-len*.1,0,s>0?-PI/2:PI/2,.8)}
+  if(o.pots){for(let i=0;i<3;i++){this.jar(...pt(-w/2+.75+i*.1,-len/2+1.4+i*1.1),y,i)}this.basket(...pt(w/2-.9,-len/2+1.5),y,R()*6)}
+  if(!o.tomb&&!o.wall&&!o.hall&&w>5){const s=R()<.5?1:-1;if(R()<.75)this.planter(...pt(s*(w/2-.55),-len/2+.6),y);if(R()<.5)this.planter(...pt(-s*(w/2-.55),len/2-.6),y);if(R()<.35)this.basket(...pt(-s*(w/2-.7),-len/2+.8),y,R()*6)}
+  if(o.tree){const s=o.tree;put(K.collect(()=>{K.box(0,0,0,1.7,.55,1.7,0xe6d2aa,4);K.box(0,.5,0,1.4,.08,1.4,0x8a6a48,0)}),s*(w/2-1),-len*.3);put(parts.olive(1+floor(R()*4)),s*(w/2-1),-len*.3,.5,R()*6,.66)}
+  if(o.dome){const s=o.dome,r=1.25,lx=s*(w/2-1.1),lz=len*.05,[x,z]=pt(lx,lz);const m=new T.Matrix4().makeTranslation(x,y+.25,z);B.geo(new T.SphereGeometry(r,20,10,0,2*PI,0,PI/2),m,0xfdf1dc,'plaster');B.geo(new T.CylinderGeometry(r+.12,r+.12,.3,20),new T.Matrix4().makeTranslation(x,y+.14,z),0xeed9b4,'plaster');B.geo(new T.SphereGeometry(.16,8,6),new T.Matrix4().makeTranslation(x,y+r+.3,z),this.L.modern?0xf1e8d6:0xe2a93c,this.L.modern?'plaster':'gold');this.plat({kind:'dome',x,z,y:y+.25,r:r+.1,hx:r,hz:r,b:y})}
+  if(o.carpet){const L2=min(len-3,9);B.add(K.collect(()=>{for(let i=0;i<18;i++){const a=L2*(i/18-.5),e=L2/18;K.box(0,.02,a+e/2,2.3,.04,e,i%6===0?0xf3d9a4:i%6===3?0xd98a4a:0xb0353a,6)}for(const s of[-1,1])K.box(s*1.22,.02,0,.16,.045,L2,0xf0cf8c,6)}),c.x,y,c.z,this.yaw);this.fx.push({t:'carpet',x:c.x,z:c.z,y,hx:1.6,hz:L2/2,yaw:this.yaw})}
+  if(o.palm){const s=o.palm;put(parts.tree('broad',2,7,true),s*(w/2+2.2),0,this.gy-y,1,1.05)}
+  if(o.tomb){put(K.collect(()=>{K.box(0,0,0,2.6,2.6,2.6,0xeed9b2,3);K.box(0,2.6,0,3,.3,3,0xfff0d4,4);K.pillar(0,2.9,0,1.2,.7,1.15,0xeed9b2,4,14);K.pillar(0,3.6,0,1.05,2.3,.12,0xf5e4c4,4,14)}),w/2-1.6,-len*.1)}
+  if(o.secret){const s=o.secret,g=4.6;const[x,z]=pt(s*(w/2+g+1.8),-1);const q=this.plat({kind:'roof',x,z,y:y+.8,hx:1.8,hz:1.8,b:-99,climb:0,side:1});this.building(q,3.6,3.6,y+.8,{});this.items.push({t:'secret',x,y:y+1.8,z,r:1.3});this.pom(...(([a,b])=>[a,y+2.6,b])(pt(s*(w/2+g*.4),-1)))}
+  if(o.wall===1)for(let i=0;i<len/2.4-1;i++){const[x,z]=pt(sin(i*.9)*1.1,len/2-1.8-i*2.4);this.pom(x,y+.8,z)}
+  else if(len>=11)for(let i=-1;i<=1;i++){const[x,z]=pt(0,i*2.2-1);this.pom(x,y+.8,z)}
+  this.fwd(len/2);this.mark();return this}
+ // The city wall of the first game: a tower, the walk behind the battlements, a breach to jump, and a second tower.
+ rampart(o={}){const t=o.turn||0;return this.roof(o.gap??3.8,8,{dy:o.dy??.8,wall:2,lamp:1,tree:0}).roof(0,17,{wall:1}).roof(3.8,13,{wall:1,dy:-.7,turn:t}).roof(0,8,{wall:2,lamp:-1,kit:o.kit,pots:o.pots})}
+ bulwark(p,w,len,y,wide){const R=this.r,B=this.bin(),W=w+1.1,G=this.gy-y-2;
+  B.add(K.collect(()=>{K.box(0,G,0,W,-G-.34,len-.02,0xdcc296,3);K.box(0,-.34,0,W+.24,.34,len,0xf0dfba,4);K.box(0,-1.5,0,W+.3,.2,len-.02,0xecd7ae,4);
+   const M=(x,z,a,b)=>{K.box(x,0,z,a,.86,b,0xe6d0a4,3);K.box(x,.86,z,a+.12,.12,b+.12,0xf6e8c8,4)};
+   for(const s of[-1,1]){K.box(s*(w/2+.27),0,0,.4,.3,len-.02,0xe6d0a4,3);const n=Math.round(len/1.7);for(let i=0;i<n;i++)M(s*(w/2+.27),(i+.5-n/2)*len/n,.44,.86);
+    for(let i=0;i<len/4.2-.5;i++)K.box(s*(W/2+.005),-3.4,(i+.5)*4.2-len/2,.03,1.15,.2,0x4a3a2c,0);
+    if(wide)for(const e of[-1,1]){M(s*2.85,e*(len/2-.25),.86,.44);K.box(s*3.1,0,e*(len/2-.25),1.5,.3,.4,0xe6d0a4,3)}}
+   if(wide)K.box(0,G,0,W+1.2,-G-9,len+1.2,0xd2b688,3)}),p.x,y,p.z,p.yaw);
+  const f=[];for(let i=0;i<46;i++){const s=i%2?1:-1,t=R(),c=[s*(W/2+.12),.1-t*t*3.6,(s*.22+(R()-.5)*.3)*len];spray(R,f,c,[c[0]-s*1.5,c[1]-.4,c[2]],.5+R()*.4,1,.7+R()*.35)}B.add(f,p.x,y,p.z,p.yaw);
+  if(wide)for(const s of[-1,1])for(const e of[-1,1]){const[x,z]=this.at(s*2.95,e*(len/2-.25),p);this.fx.push({t:'solid',x,y,z,r:.42})}}
+ // today's Jerusalem
+ tile(len,drop,gap=.25){this.fwd(gap);this.mark();const y=this.y;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2.5,hz:len/2,b:-1e3,thin:1,slope:drop/len});Shuk.tiles(this,p,len,drop);
+  for(let i=0;i<4;i++){const t=(i+.8)/4.6,[x,z]=this.at(sin(i*1.4)*1.2,len/2-len*t);this.pom(x,y-drop*t+.9,z)}this.y-=drop;this.fwd(len/2);this.mark();return this}
+ citadel(s){Shuk.citadel(this,s);return this}
+ hall(gap,len,o={}){return this.roof(gap,len,{...o,w:6.6,hall:1})}
+ open(len,drop){Shuk.street(this,len,drop);return this.line(len,drop)}
+ pic(p,kind,w,h,y,lx=0,off=.16){const[x,z]=this.at(lx,p.hz+off,p);this.fx.push({t:'pic',kind,x,y,z,yaw:p.yaw,w,h})}
+ // the light rail waits at the edge of the roof, and leaves when he lands on it. A canopy at the end of the bridge throws him up again
+ tram(len){const H=3.55,y=this.y-.6,D=y-H,L=18;this.mark();this.fwd(1.1);const s={x:this.x,z:this.z,yaw:this.yaw};this.n++;Shuk.bridge(this,len,D);
+  const[x,z]=this.at(0,-L/2),q=this.plat({kind:'tram',x,z,y,hx:1.5,hz:L/2,b:D,len:len-L-.6,pos:0,v:0,h:H,L});this.fx.push({t:'tram',p:q});(this.trams||(this.trams=[])).push(q);
+  const[a,c]=this.at(0,-len/2);this.plat({kind:'deck',x:a,z:c,y:D,hx:4,hz:len/2,b:D-1});this.route.push([this.x,y,this.z]);
+  for(let i=0;i<(len-L)/4;i++){const[u,v]=this.at(sin(i*.8)*.9,-L-1-i*4);this.pom(u,y+1+(i%4===3?1.3:0),v)}
+  this.fwd(len);this.y=D+1;this.route.push([this.x,y,this.z]);return this}
+ jar(x,z,y,i=0){this.fx.push({t:'jar',x,y,z,i,r:.42})}
+ basket(x,z,y,a=0){const B=this.bin(),R=this.r;B.scan('basket',x,y,z,a,2.6);const f=R()<.6?'pom':'apple';for(let i=0;i<9;i++){const q=i<6?i*1.05:i*2.1+1,r=i<6?.24:.1;B.scan(f,x+cos(a+q)*r*1.15,y+.12+(i<6?0:.13),z+sin(a+q)*r*.9,R()*6,1.75,0xffffff,R()*2)}this.fx.push({t:'solid',x,y,z,r:.5})}
+ planter(x,z,y){const B=this.bin(),R=this.r,f=[];B.scan('pot',x,y,z,R()*6,2.7);for(let i=0;i<16;i++){const a=R()*6.28,r=R()*.34;spray(R,f,[cos(a)*r,.72+R()*.5,sin(a)*r],[0,.55,0],.55+R()*.2,R()<.75?1:0,.75+R()*.3)}B.add(f,x,y,z)}
+ climb(len,h,o={}){return this.roof(0,len,{...o,dy:h,climb:1,quiet:1})}
+ climbgap(gap,len,o={}){return this.roof(gap,len,{...o,climb:1,quiet:1})}
+ home(gap,o={}){this.roof(gap,o.len||12,{w:11,...o,home:1});const p=this.last;this.goal=p;const[x,z]=this.at(0,2.2,{x:p.x,z:p.z,yaw:p.yaw});this.fx.push({t:'home',x,z,y:p.y});
+  const B=this.bin(),put=(f,lx,lz,r=0,s=1)=>{const[a,b]=this.at(lx,lz,p);B.add(f,a,p.y,b,p.yaw+r,s)};
+  if(!this.L.final)put(Shuk.block(6.4,4,3.4,3,true,1),0,-p.hz+2.3);
+  this.jar(...this.at(-p.hx+.8,1,p),p.y,3);this.jar(...this.at(-p.hx+.95,2.2,p),p.y,1);this.basket(...this.at(p.hx-.95,1.2,p),p.y,1);this.planter(...this.at(-p.hx+.7,-2,p),p.y);
+  put(box(0,0,0,1.7,.55,1.7,0xe6d2aa,4),p.hx-1.3,-1.6);const[a,b]=this.at(p.hx-1.3,-1.6,p);B.add(parts.tree('olive',3,5,true),a,p.y+.5,b,1,.7);return this}
+ building(p,w,len,y,o){
+  if(this.L.modern&&!o.wall){if(o.hall)Shuk.hall(this,p,w,len,y,o);else Shuk.building(this,p,w,len,y,{...o,bare:p.side||o.home});if(o.sign)this.pic(p,'sign:'+o.sign,2,.78,y-(o.hall?.95:1.35),o.hall?-2.3:-2);if(o.pic)this.pic(p,o.pic,6.4,4,y-2.9);if(o.bloom)Shuk.bloom(this,p,y,o.bloom,len*.18);if(!o.climb)return}
+  if(o.wall){this.bulwark(p,w,len,y,o.wall===2);return}
+  const R=this.r,B=this.bin(),h=o.terrace?5:7,base=y-h-.34,tint=CREAM[floor(R()*5)];
+  if(o.terrace){B.add(K.collect(()=>{K.box(0,h-2.2+.34,0,w,2.2,len,0xe9d2a4,2);K.box(0,h+.02,0,w+.3,.33,len+.3,0xf6e6c6,4);for(let i=1;i<9;i++)K.box(0,h-2.2-i*2.6+.34,0,w+i*1.5,2.65,len+i*1.5,i%2?0xdcc48e:0xe6d09c,2)}),p.x,base,p.z,p.yaw)}
+  else{const f=parts.house(w,len,h,1+floor(R()*4)).map(q=>q[4]===0xd2ac81||q[4]===0xe9cca4||q[4]===0xf1ddb8||q[4]===0xedd5b0||q[4]===0xe2c69b?[...q.slice(0,4),tint,...q.slice(5)]:q);B.add(f,p.x,base,p.z,p.yaw);
+   B.add(box(0,this.gy-base-2,0,w-.02,base-this.gy-1.9,len-.02,tint,2),p.x,base,p.z,p.yaw);
+   if(w>5){const J=kit(`jn${w},${len},${o.climb?1:0}`,()=>{const F=K.joineryPlane(0,0,len/2,1);if(!o.climb)for(const s of[-1,1])F.windowAt(s*w*.27,h-2.5,.86,1.35,false)});B.add(J,p.x,base,p.z,p.yaw);if(!o.climb&&R()<.5){const f=[],s=R()<.5?1:-1;for(let i=0;i<34;i++){const t=R(),c=[s*(w/2-.2-R()*1.7),h+.3-t*t*3.1,len/2+.16+R()*.12];spray(R,f,c,[c[0]*.8,c[1]-.5,c[2]-1.4],.5+R()*.35,1,.72+R()*.35)}B.add(f,p.x,base,p.z,p.yaw)}}}
+  if(o.climb){const H=o.dy;B.add(K.collect(()=>{for(let i=-2;i<=2;i++)K.box(i*.75,h-H+.3,len/2+.06,.09,H,.09,0x8a5a36,5);for(let j=0;j<H/.7;j++)K.box(0,h-H+.5+j*.7,len/2+.1,3.4,.08,.08,0x8a5a36,5);
+    for(let i=0;i<9;i++)K.pillar((R()-.5)*3,h-H+.6+R()*(H-1),len/2+.24,.02,.2,.1,0x7a2f52,18,6)}),p.x,base,p.z,p.yaw);const f=[];for(let i=0;i<78;i++){const c=[(R()-.5)*3.5,h-H+.5+R()*(H-.1),len/2+.2+R()*.16];spray(R,f,c,[c[0]*.6,c[1]-.4,c[2]-1.6],.62+R()*.4,1,.7+R()*.4)}B.add(f,p.x,base,p.z,p.yaw)}
+ }
+ lamp(x,y,z){this.items.push({t:'lamp',x,y,z,r:3.3})}
+ awn(gap,o={}){this.y+=o.dy||0;this.fwd(gap);this.mark();const l=5.6,y=this.y-.7;this.n++;this.fwd(l/2);const p=this.plat({kind:'tramp',x:this.x,z:this.z,y,hx:2.6,hz:l/2,b:y-.3,thin:1});p.fx={t:'awn',p,col:DYE[floor(this.r()*DYE.length)],gy:this.gy};this.fx.push(p.fx);
+  for(let i=0;i<3;i++)this.pom(this.x,y+2.4+i*1.3,this.z);this.fwd(l/2);this.mark();return this}
+ slide(len,drop){this.mark();const y=this.y;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2,hz:len/2,b:-1e3,thin:1,slope:drop/len});this.fx.push({t:'slide',p,len,drop,col:DYE[floor(this.r()*DYE.length)],gy:this.gy});
+  for(let i=0;i<4;i++){const t=(i+.8)/4.6,[x,z]=this.at(0,len/2-len*t);this.pom(x,y-drop*t+1,z)}this.y-=drop;this.fwd(len/2);this.mark();return this}
+ line(len,drop){const a=this.at(0,.5),ya=this.y+.3;this.mark(this.y+1);this.fwd(len);this.y-=drop;const b=this.at(0,-.8),yb=this.y+.5;this.n++;const l={a:[a[0],ya,a[1]],b:[b[0],yb,b[1]],len:hypot(b[0]-a[0],b[1]-a[1]),sag:1.1,seed:this.r()};this.lines.push(l);
+  // pomegranates weave from side to side, so leaning in the basket pays
+  const wy=this.r()<.5?1:-1,fx=(l.b[0]-l.a[0])/l.len,fz=(l.b[2]-l.a[2])/l.len,m=len>21?9:7;for(let i=1;i<m;i++){const q=linePt(l,i/m),w=sin(i/m*PI*2)*wy*1.65;this.pom(q[0]-fz*w,q[1]+.9+w*w*.16,q[2]+fx*w);this.items.at(-1).l=l}
+  this.route.push([...linePt(l,.5)]);this.fx.push({t:'line',l});this.mark();return this}
+ stone(gap,o={}){this.fwd(gap+1.5);this.turn(o.turn);this.y=this.gy+.8;const[x,z]=this.at((o.dx||0)*.65,0);this.n++;const p=this.plat({kind:'stone',x,z,y:this.y,hx:1.6,hz:1.6,b:-99,i:this.stones=(this.stones||0)+1});p.fx={t:'stone',p,gy:this.gy};this.fx.push(p.fx);this.route.push([x,this.y,z]);if(p.i%2)this.pom(x,this.y+1,z);this.fwd(1.5);return this}
+ ring(adv,dh,o={}){this.fwd(adv);this.turn(o.turn);this.route.push([this.x,this.y+dh,this.z]);this.fx.push({t:'ring',x:this.x,y:this.y+dh+1,z:this.z,yaw:this.yaw});return this}
+ wind(adv){this.fwd(adv);this.route.push([this.x,this.y,this.z]);this.fx.push({t:'wind',x:this.x,y:this.y-3,z:this.z,h:12});for(let i=0;i<4;i++)this.pom(this.x,this.y+2+i*2,this.z);this.fwd(1);return this}
+
+ // the city around: houses that stay lower than the path near it, and may rise far from it
+ around(){
+  const R=this.r,L=this.L,rt=this.route,B=[];let S=0;const seg=[];
+  for(let i=1;i<rt.length;i++){const l=hypot(rt[i][0]-rt[i-1][0],rt[i][2]-rt[i-1][2]);seg.push([S,l]);S+=l}
+  this.length=S;
+  const near=(x,z)=>{let d=1e9,y=0;for(const p of rt){const q=hypot(p[0]-x,p[2]-z);if(q<d){d=q;y=p[1]}}return[d,y]};
+  const taken=[];
+  for(let s=-30;s<S+90;s+=L.valley?17:11.5)for(const side of[-1,1])for(let k=0;k<(L.valley?3:4);k++){
+   let i=seg.findIndex(q=>q[0]+q[1]>=s);if(i<0)i=seg.length-1;const a=rt[i],b=rt[i+1],l=seg[i][1]||1,t=(s-seg[i][0])/l,ux=(b[0]-a[0])/l,uz=(b[2]-a[2])/l;
+   const lat=side*(15+k*13+R()*5),x=a[0]+ux*l*t-uz*lat,z=a[2]+uz*l*t+ux*lat,[d,py]=near(x,z);
+   if(d<12.5||this.avoid?.some(q=>hypot(q[0]-x,q[1]-z)<q[2])||taken.some(q=>hypot(q[0]-x,q[1]-z)<9.5))continue;taken.push([x,z]);
+   const c=B[max(0,floor(s/70))]||(B[max(0,floor(s/70))]=new Bins),yaw=Math.atan2(-ux,-uz)+(R()<.5?PI/2:0)+(R()-.5)*.3;
+   if(L.water&&k===0){if(R()<.5)c.add(parts.shade(1+floor(R()*3),true),x,this.gy+.2,z,R()*6,1.1);continue}
+   if(L.valley&&(k<2||R()<.6)){const gy=this.gy+k*6+(R()*3);const tr=R();c.add(tr<.72?parts.olive(1+floor(R()*4),k===0):parts.cypress(1+floor(R()*3),k===0),x,gy,z,R()*6,1.7+R()*.8);if(R()<.4)c.scan(['r0','r2','r10'][floor(R()*3)],x+R()*6-3,gy-.6,z+R()*6-3,R()*6,1+R()*1.2,0xf0dcb8);continue}
+   if(L.modern){const near=k<2,ww=8.5+floor(R()*3)*1.5,dd=8.5+floor(R()*3)*2,h=clamp(floor((py-4.5+k*2.4+R()*4-this.gy)/3.1)*3.1,6.2,k>2&&R()<.12?34:18);if(R()<.09){c.add(parts.cypress(1+floor(R()*3),k===0),x,this.gy,z,R()*6,1.5);continue}const red=R()<(L.red||.18)?1:0,H=L.low&&k<3?min(h,9.3):h,up=max(0,floor(py-5+k*2-this.gy-H));c.add(Shuk.block(ww,dd,H,1+floor(R()*5),near,red),x,this.gy+up,z,yaw);if(up>1)c.add(box(0,0,0,ww-.1,up+.1,dd-.1,0xe9dcc2,2),x,this.gy,z,yaw);if(!red&&R()<(L.domes||.03))c.geo(new T.SphereGeometry(2.3,18,9,0,2*PI,0,PI/2),new T.Matrix4().makeTranslation(x,this.gy+up+H+.2,z),0xf6f1e6,'plaster');continue}
+   if(R()<.13){c.add(parts.cypress(1+floor(R()*3),k===0),x,this.gy,z,R()*6,1.35);continue}
+   const w=8+floor(R()*3)*1.5,dd=8+floor(R()*3)*2,top=min(py-6.5+k*2.6+R()*3,py+7),h=clamp(floor(top-this.gy),4,13)-(R()<.5?0:1);
+   const f=parts.house(w,dd,h,1+floor(R()*3),true),up=top-this.gy-h;c.add(f,x,this.gy+max(0,up),z,yaw);if(up>1)c.add(box(0,0,0,w,max(.1,up),dd,0xe6cda0,2),x,this.gy,z,yaw);
+   if(R()<.16){const r=2.1;c.geo(new T.SphereGeometry(r,16,8,0,2*PI,0,PI/2),new T.Matrix4().makeTranslation(x,this.gy+max(0,up)+h+.34,z),0xfdf1dc,'plaster')}
+  }
+  return B}
+}
+export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
+export function plan(i){const L=LEVELS[i],b=new Builder(L,101+i*37);L.build(b);b.bg=b.around();let s=0;b.S=b.route.map((p,j)=>j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);return b}
