@@ -73,7 +73,7 @@ export function hall(b,p,w,len,y,o){const B=b.bin(),R=b.r,H=6.2,W=w+2.2,G=b.gy-y
   if(R()<.22)for(let k=0;k<3;k++){const c=[0xb5341f,0xd99a1f,0x8a5a24,0x6f7a2c,0xe2c062][floor(R()*5)];B.geo(new T.CylinderGeometry(.26,.22,.3,12),at(x-s*.1,-H+.78,z+(k-1)*.62),0xcdb48a,'linen');B.geo(new T.ConeGeometry(.25,.34,14),at(x-s*.1,-H+1.08,z+(k-1)*.62),c,'clay')}
   else for(let k=0;k<2;k++){const c=FRUIT[floor(R()*8)],zz=z+(k-.5)*.92;add(K.collect(()=>{K.box(x-s*.15,-H+.66,zz,1,.1,.84,0xb98a56,5)}));for(let a=0;a<5;a++)for(let e=0;e<4;e++){const X=x-s*.15+(a-2)*.19+R()*.03,Z=zz+(e-1.5)*.19+R()*.03,up=.8+(s*(X-x)+.5)*.18+(a>0&&a<4&&e>0&&e<3&&R()<.7?.13:0);B.geo(FR,at(X,-H+up,Z),c,'fruit2')}}}
  const nb=round(len/2.4);for(let i=0;i<nb;i++){const z=(i+.5-nb/2)*len/nb;for(const s of[-1,1]){B.geo(new T.CylinderGeometry(.008,.008,1.3,4),at(s*1.5,-1.8,z),0x2a2f33,'plain');B.geo(new T.LatheGeometry([[.24,0],[.2,.07],[.06,.16],[0,.17]].map(q=>new T.Vector2(...q)),16),at(s*1.5,-2.5,z),0x2f7f78,'plain');B.geo(new T.SphereGeometry(.08,10,8),at(s*1.5,-2.5,z),0xffe2a8,'win')}}
- b.fx.push({t:'hall',x:p.x,y:y-3.6,z:p.z,len,yaw:p.yaw})}
+ b.fx.push({t:'hall',x:p.x,y:y-3.6,z:p.z,len,yaw:p.yaw,floor:y-H+.02,half:W/2-1.93})}
 
 // ---------- the open street under the basket: two rows of shops with striped awnings ----------
 export function street(b,len,drop){const B=b.bin(),R=b.r,c={x:b.x,z:b.z,yaw:b.yaw},y=b.y-drop-6.4,G=b.gy-y-1,add=(f,lx,Y,lz)=>{const[x,z]=b.at(lx,lz,c);B.add(f,x,y+Y,z,b.yaw)};
