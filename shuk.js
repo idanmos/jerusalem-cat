@@ -26,11 +26,10 @@ export function block(w,d,h,s,near,red=0){const key=[w,d,h,s,near,red].join();if
  cache.set(key,out);return out}
 
 // ---------- things that stand on roofs ----------
-export function boiler(B,x,y,z,a){const g=(three,m,c,n)=>B.geo(three,Mt(x,y,z,a).multiply(m),c,n),cyl=(r,l,m,c,n='plain')=>g(new T.CylinderGeometry(r,r,l,18),m,c,n);
- cyl(.3,1.3,Mt(0,1.42,-.45,0,0,PI/2),0xf7f7f3);for(const s of[-1,1]){cyl(.305,.05,Mt(s*.45,1.42,-.45,0,0,PI/2),0xb9bfc2);cyl(.022,1.15,Mt(s*.5,.56,-.62),STEEL,'bronze');cyl(.022,1.15,Mt(s*.5,.56,-.28),STEEL,'bronze');cyl(.02,1.75,Mt(s*.56,.72,.36,0,PI/2-.62),STEEL,'bronze')}
- g(new T.BoxGeometry(1.2,.08,1.8),Mt(0,.76,.38,0,.62),0xb8bec2,'bronze');g(new T.BoxGeometry(1.1,.02,1.7),Mt(0,.803,.4,0,.62),0x16263e,'bronze');for(let i=-3;i<=3;i++)g(new T.BoxGeometry(.012,.012,1.68),Mt(i*.15,.816,.408,0,.62),0x4a5f7e,'bronze');cyl(.018,1.1,Mt(.42,1.05,.02,0,.62-PI/2),0xb87340,'bronze')}
-export function acUnit(B,x,y,z,a){B.geo(new T.BoxGeometry(.95,.68,.36),Mt(x,y+.42,z,a),0xeceeea,'plain');B.geo(new T.CylinderGeometry(.27,.27,.02,24),Mt(x,y+.42,z,a).multiply(Mt(-.14,0,.185,0,PI/2)),0x3a4146,'plain');for(let i=0;i<4;i++)B.geo(new T.TorusGeometry(.06+i*.062,.008,5,22),Mt(x,y+.42,z,a).multiply(Mt(-.14,0,.2)),0xc9cdca,'plain');for(const s of[-1,1])B.geo(new T.BoxGeometry(.08,.09,.4),Mt(x,y+.045,z,a).multiply(Mt(s*.32,0,0)),0x6a6e70,'plain')}
-export function dish(B,x,y,z,a){const m=Mt(x,y,z,a);B.geo(new T.CylinderGeometry(.03,.035,1.05,8),m.clone().multiply(Mt(0,.52,0)),STEEL,'bronze');B.geo(new T.SphereGeometry(.62,20,8,0,2*PI,0,.72),m.clone().multiply(Mt(0,1.1,-.42,0,PI/2-.5)),0xe9ebe8,'plain');B.geo(new T.CylinderGeometry(.012,.012,.62,6),m.clone().multiply(Mt(0,1.12,.3,0,1.2)),STEEL,'bronze');B.geo(new T.BoxGeometry(.09,.09,.14),m.clone().multiply(Mt(0,1.22,.58)),0x3a3f42,'plain')}
+export const boiler=(B,x,y,z,a)=>B.model('boiler',x,y,z,a);
+export const acUnit=(B,x,y,z,a)=>B.model('ac',x,y,z,a);
+export const dish=(B,x,y,z,a)=>B.model('dish',x,y,z,a,1.15);
+export const tank=(B,x,y,z,a)=>B.model('tank',x,y,z,a);
 export function antenna(B,x,y,z,a){const m=Mt(x,y,z,a);B.geo(new T.CylinderGeometry(.018,.022,2.6,6),m.clone().multiply(Mt(0,1.3,0)),STEEL,'bronze');for(let i=0;i<7;i++)B.geo(new T.CylinderGeometry(.008,.008,.95-i*.09,5),m.clone().multiply(Mt(0,2.45,-.55+i*.18,0,0,PI/2)),STEEL,'bronze');B.geo(new T.CylinderGeometry(.01,.01,1.2,5),m.clone().multiply(Mt(0,2.45,0,0,PI/2)),STEEL,'bronze')}
 export function lantern(B,x,y,z){const g=(q,m,c,n)=>B.geo(q,Mt(x,y,z).multiply(m),c,n);g(new T.CylinderGeometry(.13,.17,.14,16),Mt(0,.07,0),0x2c3336,'bronze');g(new T.CylinderGeometry(.032,.042,1.75,10),Mt(0,.95,0),0x2c3336,'bronze');g(new T.LatheGeometry([[.3,1.62],[.285,1.66],[.17,1.78],[.06,1.84],[.05,1.92],[0,1.94]].map(p=>new T.Vector2(...p)),24),Mt(),0x2f7f78,'plain');g(new T.LatheGeometry([[.285,1.625],[.17,1.75],[.05,1.8],[0,1.8]].map(p=>new T.Vector2(...p)),24),Mt(),0xfff2d8,'plain');g(new T.SphereGeometry(.085,14,10),Mt(0,1.6,0),0xfff0c8,'win')}
 
@@ -47,8 +46,10 @@ export function building(b,p,w,len,y,o){const B=b.bin(),R=b.r,st=STONE[floor(R()
  if(o.bare)return;
  // what stands on it stays at the sides, away from the way through
  const busy=o.kit||0,lampS=o.lamp||0;let s=busy?-busy:lampS?-lampS:(R()<.5?1:-1);const spot=(lx,lz)=>b.at(lx,lz,p),solid=(lx,lz,hx,hz,h)=>{const[x,z]=spot(lx,lz);b.plat({kind:'crate',x,z,y:y+h,hx,hz,b:y})};
- if(w>5&&len>8.5&&!o.stall&&!o.tree){const n2=R()<.55?2:1;for(let i=0;i<n2;i++){const lx=s*(w/2-.95),lz=-len*.12+(i-(n2-1)/2)*2.5,[x,z]=spot(lx,lz);boiler(B,x,y,z,p.yaw+(s>0?-PI/2:PI/2)*.0);solid(lx,lz-.1,.62,.85,1.45)}}
+ if(o.dodge?.length){s=o.dodge[0][0];const lz=o.dodge[0][1];for(let i=0;i<3;i++){const lx=s*(w/2-.85-i*1.4),[x,z]=spot(lx,lz);boiler(B,x,y,z,p.yaw)}solid(s*(w/2-2.25),lz-.1,2.05,.85,1.45)}
+ else if(w>5&&len>8.5&&!o.stall&&!o.tree){const n2=R()<.55?2:1;for(let i=0;i<n2;i++){const lx=s*(w/2-.95),lz=-len*.12+(i-(n2-1)/2)*2.5,[x,z]=spot(lx,lz);boiler(B,x,y,z,p.yaw+(s>0?-PI/2:PI/2)*.0);solid(lx,lz-.1,.62,.85,1.45)}}
  if(R()<.7){const lx=-s*(w/2-.55),lz=len/2-1.2,[x,z]=spot(lx,lz);acUnit(B,x,y,z,p.yaw+s*PI/2);solid(lx,lz,.24,.5,.78)}
+ if(w>5&&len>8.5&&R()<.3){const lx=-s*(w/2-.75),lz=len*.1,[x,z]=spot(lx,lz);if(!o.lamp&&!o.kit&&!o.tree){tank(B,x,y,z,p.yaw);solid(lx,lz,.55,.55,1.7)}}
  if(R()<.75){const[x,z]=spot(s*(w/2-.4),-len/2+.7);dish(B,x,y,z,p.yaw+PI+.5*s)}if(R()<.55){const[x,z]=spot(-s*(w/2-.3),-len/2+.5);antenna(B,x,y,z,R()*3)}}
 
 // ---------- the clear roof over Etz Hayim Street, with the closed market under it on a Friday evening ----------
@@ -95,14 +96,6 @@ export function tramMesh(Bins,H,L){const b=new Bins,h=L/2,prof=[],r=.42,w=1.38,t
  for(const s of[-1,1])for(const z of[.28,.62]){b.geo(new T.BoxGeometry(1.5,.02,1.7),Mt(0,H+.004,s*h*z),0xb9c0c4,'bronze');for(let i=0;i<8;i++)b.geo(new T.BoxGeometry(1.4,.012,.05),Mt(0,H+.018,s*h*z-.7+i*.2),0x6d767b,'bronze')}
  for(const s of[-1,1])for(const z of[.25,.72])b.geo(new T.BoxGeometry(2.1,.42,1.9),Mt(0,.3,s*h*z),0x2b3238,'plain');return b.mesh()}
 
-// the bridge: a white deck, rails, a leaning mast and its strings
-export function bridge(b,len,y){const B=b.bin(),c={x:b.x,z:b.z,yaw:b.yaw},at=(x,Y,z)=>{const[a,d]=b.at(x,z,c);return new T.Vector3(a,y+Y,d)},add=(f,z)=>{const[x,zz]=b.at(0,z,c);B.add(f,x,y,zz,b.yaw)},WH=0xf4f5f2;
- add(K.collect(()=>{K.box(0,-.3,0,8.4,.3,len,0xd9d7d0,4);K.box(0,-1.5,0,5.2,1.2,len,WH,0);for(const s of[-1,1]){K.box(s*4.15,-.55,0,.22,.85,len,WH,0);K.box(s*4.15,1.05,0,.09,.07,len,0xc4cbce,29);for(let i=0;i<len/2;i++){K.box(s*4.15,.3,-len/2+i*2+1,.06,.76,.08,0xaab2b6,29)}K.box(s*.72,0,0,.07,.05,len,0x5d5a56,29);K.box(s*.72,.0,0,.2,.012,len,0x8d8a84,0)}
-  for(let i=0;i<len/1.3;i++)for(const s of[-1,1])K.box(s*2.8,0,-len/2+(i+.5)*1.3,2.3,.006,.05,0xb9b6ae,0);const G=b.gy-y;for(const z of[-.3,.3])K.box(0,G,z*len,2.6,-G-1.5,1.6,WH,0)}),-len/2);
- const V=(x,Y,z)=>at(x,Y,-len*.5+z),P=[V(-6.4,-14,2),V(-6.8,9,3.5),V(-5.6,21,1),V(-4.6,33,-5)],tube=(a,q,r0,r1,n,col,gr='plain')=>{const d=new T.Vector3().subVectors(q,a),l=d.length(),m=new T.Matrix4().compose(a.clone().add(q).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()),new T.Vector3(1,1,1));B.geo(new T.CylinderGeometry(r1,r0,l,n),m,col,gr)};
- for(let i=0;i<3;i++)tube(P[i],P[i+1],[.95,.85,.62][i],[.85,.62,.3][i],i?10:12,WH);for(const q of P.slice(1,3))B.geo(new T.SphereGeometry(q===P[1]?.86:.63,14,10),new T.Matrix4().setPosition(q),WH,'plain');
- const N=30;for(let i=0;i<N;i++)for(const s of[-1,1]){const t=(i+1)/N,h=1-t*.9,a=h>.5?P[2].clone().lerp(P[3],(h-.5)*2):P[1].clone().lerp(P[2],h*2),q=at(-4.15,.25,-len*.5+s*(3+t*(len*.5-4)));tube(a,q,.032,.032,5,WH)}}
-
 // ---------- pictures: street signs and paintings of the game's own cats ----------
 const pics=new Map();
 export function picture(kind){if(pics.has(kind))return pics.get(kind);const sign=kind.startsWith('sign:'),c=document.createElement('canvas');c.width=sign?512:1024;c.height=sign?200:640;const g=c.getContext('2d'),t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
@@ -128,7 +121,3 @@ export function tiles(b,p,len,drop){const B=b.bin(),w=p.hx*2+.5,L=len+.3,sl=drop
  const[a,c]=b.at(w/2-.55,len*.12,p);B.add(box(0,-.6,0,.55,1.7,.55,0xf1e8d6,4),a,p.y+sl*len*.12,c,p.yaw);B.add(box(0,1.1,0,.7,.12,.7,0xb5543a,26),a,p.y+sl*len*.12,c,p.yaw)}
 // bougainvillea, spilling over the edge of a roof
 export function bloom(b,p,y,s,z,n=230){const B=b.bin(),R=b.r,C=[[0xc2246e,0xd9408a,0xb01c62],[0xd9543a,0xe67a4a,0xc8432e],[0xf2e6ea,0xf7f0ee,0xe8d3da]][R()<.7?0:R()<.6?1:2],out=[],gr=[];for(let i=0;i<n;i++){const t=R()**1.4,x=s*(p.hx-.35+R()*.75-t*.1),Y=.5-t*3.2+R()*.3,Z=z+(R()-.5)*(2.6-t*1.1),a=R()*6.28,e=R()*2-1,r=.07+R()*.06,u=[cos(a)*r,e*r,sin(a)*r],v=[-sin(a)*r*.6,r*.8,cos(a)*r*.6],o=[x,Y,Z],g=i%4===0;(g?gr:out).push([[o[0]-u[0],o[1]-u[1],o[2]-u[2]],[o[0]+v[0],o[1]+v[1],o[2]+v[2]],[o[0]+u[0],o[1]+u[1],o[2]+u[2]],[o[0]-v[0]*.6,o[1]-v[1]*.6,o[2]-v[2]*.6],g?[0x4f7a35,0x3f6a2c][i&1]:C[floor(R()*3)],0,.8+.2*R(),null])}B.add([...out,...gr],p.x,y,p.z,p.yaw)}
-// the Tower of David beside the walls: square Herodian tower, battlements, and the slim round tower
-export function citadel(b,side=-1,lat=17){const B=b.bin(),c={x:b.x,z:b.z,yaw:b.yaw},y=b.y,G=b.gy-y-1,S=0xe2cfa6,bat=(x,z,w,d,h)=>K.collect(()=>{K.box(x,G,z,w,h-G,d,S,3);K.box(x,h,z,w+.5,.35,d+.5,0xf0dfba,4);for(const s of[-1,1]){for(let i=0;i<w/1.6;i++)K.box(x-w/2+.8+i*1.6,h+.35,z+s*d/2,.95,1.1,.5,S,3);for(let i=0;i<d/1.6;i++)K.box(x+s*w/2,h+.35,z-d/2+.8+i*1.6,.5,1.1,.95,S,3)}for(let i=0;i<4;i++)for(const s of[-1,1])K.box(x+s*(w/2+.01),h*.35+i*1.2,z+(i-1.5)*d*.2,.04,1.3,.24,0x3a2e22,0)}),put=f=>{const[x,z]=b.at(side*(lat+5),-74,c);B.add(f,x,y,z,b.yaw)};{const[x,z]=b.at(side*(lat+7),-70,c);(b.avoid||(b.avoid=[])).push([x,z,24])}
- put(bat(0,0,11,13,7));put(bat(side*9,-9,8,8,4));put(bat(side*3,14,9,7,2.5));const[x,z]=b.at(side*(lat-3),-56,c),cyl=(r0,r1,h,yy,col,n='ashlar')=>B.geo(new T.CylinderGeometry(r1,r0,h,22),new T.Matrix4().makeTranslation(x,y+yy+h/2,z),col,n);
- cyl(1.9,1.7,16-G,G,0xecdcb6);cyl(2.3,2.3,.5,15.6,0xf4e6c6);for(let i=0;i<12;i++){const a=i*PI/6;B.add(box(cos(a)*2.15,16.1,sin(a)*2.15,.4,.9,.4,0xecdcb6,3),x,y,z)}cyl(1.15,1.05,5,16,0xf0e2c0);cyl(1.4,1.4,.3,21,0xf4e6c6);B.geo(new T.ConeGeometry(1.25,2.6,18),new T.Matrix4().makeTranslation(x,y+22.6,z),0x6e7f78,'bronze')}

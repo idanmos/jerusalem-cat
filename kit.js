@@ -1,5 +1,4 @@
-/* Builders from the game "The Last House" (street.js), reused as they are: house, olive tree, city trees, market stall, jars, baskets and the carved doors and windows.
-   face() below is the only new part: it gathers the faces so that this game can turn them into three.js geometry. */
+/* Small builders: trees, stalls, baskets. face() gathers the faces so that they become three.js geometry. */
 export const KIT={upper:true,out:null};
 const window={},isIOS=false,safeView=false,portable=false,iosLiteWorld=false;
 function solid(){}function height(){return 0}

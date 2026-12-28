@@ -4,22 +4,28 @@ import {WIND} from './cat.js';
 const {sin,cos,PI,min,max,hypot,floor,sqrt}=Math;
 export const U={uSat:{value:1},uWaveC:{value:new T.Vector3},uWaveR:{value:-99},uTime:WIND.uT,uSunW:{value:new T.Vector3(0,.3,-1)},uGlow:{value:new T.Color(0xffb878)}};
 const loader=new T.TextureLoader(),maps={};
-const tex=(n,srgb=true)=>maps[n]||(maps[n]=(()=>{const t=loader.load('a/'+n+'.webp');if(n==='props'||n[0]==='r')t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;return t})());
+export const tex=(n,srgb=true)=>maps[n]||(maps[n]=(()=>{const t=loader.load('a/'+n+'.webp');if(n==='props'||n[0]==='r')t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;return t})());
 export const NOISE=`float n21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(n21(i),n21(i+vec2(1,0)),f.x),mix(n21(i+vec2(0,1)),n21(i+1.),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.15;}
 `;
 // haze that glows towards the sun
 export const HAZE=`#ifdef USE_FOG
- float hz=clamp((vFogDepth-fogNear)/(fogFar-fogNear),0.,1.);hz=1.-exp(-hz*hz*3.2-hz*.55);float sc=pow(max(dot(normalize(vWP-cameraPosition),normalize(uSunW)),0.),5.);
- gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uGlow*sc*.4,hz*.96);
+ float hz=1.-exp(-pow(max(vFogDepth-fogNear,0.)/fogFar,1.15));float sc=pow(max(dot(normalize(vWP-cameraPosition),normalize(uSunW)),0.),5.);
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uGlow*sc*.16,hz*.97);
 #endif`;
 // kind: stone, plain, leaf, cloth, win, hero
 function patch(m,kind,u=U){const prev=m.onBeforeCompile;
  m.onBeforeCompile=(s,r)=>{prev?.call(m,s,r);Object.assign(s.uniforms,u,{uSunW:U.uSunW,uGlow:U.uGlow,uTime:U.uTime,uW:WIND.uW});
   s.vertexShader='varying vec3 vWP;uniform float uTime;uniform vec3 uW;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    {vec3 wp=(modelMatrix*vec4(transformed,1.)).xyz;${kind==='leaf'?`float a=uTime*1.35+wp.x*.22+wp.z*.27,g=.55+.45*sin(uTime*.37+wp.x*.03);vec3 sw=vec3(sin(a)+.4*sin(a*2.7+wp.y*2.),.25*sin(a*1.9+wp.x),cos(a*.9)+.4*sin(a*3.1+wp.x*2.));float fl=sin(uTime*7.+dot(wp,vec3(5.,3.,4.)));transformed+=(sw*.055*g+vec3(fl,fl*.6,-fl)*.012*g);`:''}
-   vWP=(modelMatrix*vec4(transformed,1.)).xyz;}`);
+   
+#ifdef USE_INSTANCING
+ vWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+#else
+ vWP=(modelMatrix*vec4(transformed,1.)).xyz;
+#endif
+}`);
   s.fragmentShader='varying vec3 vWP;uniform float uSat,uWaveR,uTime;uniform vec3 uWaveC,uSunW,uGlow;\n'+NOISE+s.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     float lit=clamp(uSat+1.-smoothstep(uWaveR-16.,uWaveR,distance(vWP.xz,uWaveC.xz)),0.,1.);
@@ -35,11 +41,15 @@ const std=(o,kind,u)=>patch(new T.MeshStandardMaterial({vertexColors:true,side:T
 // clay tiles, painted once: round backs, dark gaps, each its own shade
 const tileT=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),n=4,m=4,w=256/n,h=256/m;for(let j=0;j<m;j++)for(let i=0;i<n;i++){const s=[0,14,-12,7,-18,10,-5,18][(i*3+j*5)%8],q=g.createLinearGradient(i*w,0,(i+1)*w,0),k=(r,G,b)=>`rgb(${r+s},${G+s*.6|0},${b+s*.4|0})`;q.addColorStop(0,k(70,30,22));q.addColorStop(.14,k(140,62,42));q.addColorStop(.42,k(212,112,78));q.addColorStop(.7,k(176,80,54));q.addColorStop(1,k(64,28,20));g.fillStyle=q;g.fillRect(i*w,j*h,w,h);g.fillStyle='rgba(30,10,6,.5)';g.beginPath();g.ellipse(i*w+w/2,j*h+h-2,w*.5,7,0,0,7);g.fill();g.fillStyle='rgba(255,210,170,.22)';g.fillRect(i*w+w*.3,j*h+6,w*.2,h-18)}const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t})();
 export function materials(u=U){const N=(n,k)=>({map:tex(n),normalMap:tex(n+'_n',false),normalScale:new T.Vector2(k,k)});
- return{block:std({...N('block',1.05),roughnessMap:tex('block_a',false),roughness:1,aoMap:null},'stone',u),ashlar:std({...N('ashlar',1.3),roughness:.88},'stone',u),plaster:std({...N('plaster',.75),roughness:.94},'stone',u),
+ return{flag:std({...N('pave',1.1),roughness:.9},'stone',u),block:std({...N('block',1.05),roughnessMap:tex('block_a',false),roughness:1,aoMap:null},'stone',u),ashlar:std({...N('ashlar',1.3),roughness:.88},'stone',u),plaster:std({...N('plaster',.75),roughness:.94},'stone',u),
   wood:std({...N('wood',1),roughness:.82},'plain',u),linen:std({...N('linen',.9),roughness:.95},'cloth',u),clay:std({normalMap:tex('plaster_n',false),normalScale:new T.Vector2(.35,.35),roughness:.68},'plain',u),plain:std({roughness:.8},'plain',u),bark:std({map:tex('dirt'),normalMap:tex('dirt_n',false),normalScale:new T.Vector2(1.6,1.6),roughness:.95},'plain',u),
   leaf:std({map:tex('leaves'),alphaTest:.42,alphaToCoverage:true,roughness:.62},'leaf',u),win:std({roughness:.5},'win',u),gold:std({metalness:.92,roughness:.27,envMapIntensity:1.6},'hero',u),bronze:std({metalness:.75,roughness:.42,envMapIntensity:1.3},'plain',u),
   tile:std({map:tileT,roughness:.86},'stone',u),glass:std({transparent:true,opacity:.15,roughness:.12,metalness:.1,envMapIntensity:1.5,depthWrite:false},'plain',u),paint:std({roughness:.24,metalness:.3,envMapIntensity:1.25},'plain',u),fruit2:std({roughness:.42,envMapIntensity:1},'plain',u),prop:std({map:tex('props'),roughness:.72},'plain',u),fruit:std({map:tex('props'),roughness:.34,envMapIntensity:1.2},'hero',u),rock:std({map:tex('rock_d'),normalMap:tex('rock_n',false),roughness:.92},'stone',u),ground:std({map:tex('dirt'),normalMap:tex('dirt_n',false),normalScale:new T.Vector2(1.2,1.2),roughness:1},'stone',u)}}
 export const M=materials();
+M.rail=patch(new T.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.8,side:T.DoubleSide}),'plain');
+// the hills beyond: soil, pines and pale quarters of the city, by height and slope
+M.hill=patch((()=>{const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide,envMapIntensity:.7});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ {vec2 q=vWP.xz;float a=fbm(q*.004),b=fbm(q*.021+5.),e=fbm(q*.09);diffuseColor.rgb=mix(vec3(.40,.35,.25),vec3(.55,.48,.36),b);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.14,.075),smoothstep(.44,.6,a*.6+b*.25+e*.22));diffuseColor.rgb*=.75+.5*e;}`)};return m})(),'plain');M.hill.customProgramCacheKey=()=>'hill';
 
 // ---------- cloth: a net of points held by threads, moved by wind, weight and paws ----------
 export class Cloth{
@@ -90,18 +100,24 @@ export class Water{
 
 // ---------- the last touch: glow, sun rays, tone and grade ----------
 export class Post{
- constructor(R){this.R=R;this.q=new T.Mesh(new T.PlaneGeometry(2,2));this.q.frustumCulled=false;this.s=new T.Scene;this.s.add(this.q);this.c=new T.OrthographicCamera(-1,1,1,-1,0,1);const o={type:T.UnsignedByteType,depthBuffer:false},D='vec3 dec(vec4 q){return q.rgb*q.rgb*4.;}vec4 enc(vec3 c){return vec4(sqrt(clamp(c,0.,4.)*.25),1.);}';this.rt=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:4});this.b=[0,1,2,3].map(()=>new T.WebGLRenderTarget(8,8,o));
+ constructor(R){this.R=R;this.q=new T.Mesh(new T.PlaneGeometry(2,2));this.q.frustumCulled=false;this.s=new T.Scene;this.s.add(this.q);this.c=new T.OrthographicCamera(-1,1,1,-1,0,1);const o={type:T.UnsignedByteType,depthBuffer:false},D='vec3 dec(vec4 q){return q.rgb*q.rgb*4.;}vec4 enc(vec3 c){return vec4(sqrt(clamp(c,0.,4.)*.25),1.);}';this.rt=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:4});this.rt.depthTexture=new T.DepthTexture(8,8,T.UnsignedIntType);this.ao=new T.WebGLRenderTarget(8,8,o);this.on=true;this.b=[0,1,2,3].map(()=>new T.WebGLRenderTarget(8,8,o));
   const V='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',S=(u,f)=>new T.ShaderMaterial({uniforms:u,vertexShader:V,fragmentShader:'varying vec2 v;'+D+f,depthTest:false,depthWrite:false});
   this.br=S({t:{value:null},p:{value:new T.Vector2}},'uniform sampler2D t;uniform vec2 p;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec3 a=texture2D(t,v+p*(vec2(i%2,i/2)*2.-1.)).rgb;if(!(a.r+a.g+a.b<1e4))a=vec3(0.);c+=clamp(a,0.,6.);}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=enc(c*smoothstep(.72,1.5,l));}');
   this.bl=S({t:{value:null},p:{value:new T.Vector2}},'uniform sampler2D t;uniform vec2 p;void main(){vec3 c=dec(texture2D(t,v))*.227;c+=(dec(texture2D(t,v+p*1.385))+dec(texture2D(t,v-p*1.385)))*.316;c+=(dec(texture2D(t,v+p*3.231))+dec(texture2D(t,v-p*3.231)))*.0703;gl_FragColor=enc(c);}');
   this.ry=S({t:{value:null},s:{value:new T.Vector3}},'uniform sampler2D t;uniform vec3 s;void main(){vec2 d=(s.xy-v)/14.;vec3 c=vec3(0.);float w=1.,k=0.;vec2 q=v+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);for(int i=0;i<13;i++){vec2 e=clamp(q,0.,1.);c+=min(dec(texture2D(t,e)),vec3(1.4))*w;k+=w;w*=.93;q+=d;}gl_FragColor=enc(c/k*s.z);}');
-  this.fi=S({t:{value:null},b1:{value:null},b2:{value:null},r:{value:null},k:{value:1},tm:U.uTime,asp:{value:1}},`uniform sampler2D t,b1,b2,r;uniform float k,tm,asp;vec3 tone(vec3 c){float x=max(c.r,max(c.g,c.b));float s=.72;if(x<s)return c;float d=1.-s,n=1.-d*d/(x+d-s);c*=n/x;float g=1.-1./(.18*(x-n)+1.);return mix(c,vec3(n),g);}
-   void main(){vec3 c=max(texture2D(t,v).rgb,0.);vec2 e2=.6/vec2(textureSize(b2,0));vec3 wide=(dec(texture2D(b2,v+e2))+dec(texture2D(b2,v-e2))+dec(texture2D(b2,v+vec2(e2.x,-e2.y)))+dec(texture2D(b2,v+vec2(-e2.x,e2.y))))*.25;c+=dec(texture2D(b1,v))*.22+wide*.26+dec(texture2D(r,v))*.3;c*=k;c=tone(c);c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.17);c=pow(max(c,0.),vec3(.985,1.,1.03));vec3 e=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(.41666))-.055,step(.0031308,c));e=mix(e,e*e*(3.-2.*e),.42);vec2 q=(v-.5)*vec2(min(asp,1.)+.15,1.);e*=1.-.34*smoothstep(.28,.85,length(q));e+=(fract(sin(dot(gl_FragCoord.xy+fract(tm)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(e,1.);}`);
+  // soft shade where things meet
+  this.oc=S({d:{value:null},p:{value:new T.Vector2},n:{value:new T.Vector2},f:{value:new T.Vector2}},`uniform sampler2D d;uniform vec2 p,n,f;float Z(vec2 u){float z=texture2D(d,u).r;return n.x*n.y/(n.y-z*(n.y-n.x));}vec3 P(vec2 u){u=(floor(u/p)+.5)*p;float z=Z(u);return vec3((u*2.-1.)*f*z,z);}
+   void main(){vec2 v=v-p*.25;vec3 o=P(v);if(o.z>110.){gl_FragColor=vec4(1.);return;}vec3 a=P(v+vec2(p.x,0.))-o,b=o-P(v-vec2(p.x,0.)),c=P(v+vec2(0.,p.y))-o,e=o-P(v-vec2(0.,p.y));vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));if(N.z>0.)N=-N;
+    float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,s=0.;for(int i=0;i<10;i++){float k=(float(i)+.6)/10.,g=r+float(i)*2.4;vec2 h=vec2(cos(g),sin(g))*k*1.05/(f*o.z*2.);h=clamp(h,vec2(-.12),vec2(.12));vec3 q=P(v+h)-o;float l=length(q)+1e-4;s+=max(dot(q,N)/l-.12,0.)*smoothstep(1.9,.5,l);}
+    gl_FragColor=vec4(vec3(1.-min(.85,s/10.*3.)*smoothstep(110.,60.,o.z)),1.);}`);
+  this.fi=S({ao:{value:null},t:{value:null},b1:{value:null},b2:{value:null},r:{value:null},k:{value:1},tm:U.uTime,asp:{value:1}},`uniform sampler2D ao,t,b1,b2,r;uniform float k,tm,asp;vec3 tone(vec3 c){float x=max(c.r,max(c.g,c.b));float s=.72;if(x<s)return c;float d=1.-s,n=1.-d*d/(x+d-s);c*=n/x;float g=1.-1./(.18*(x-n)+1.);return mix(c,vec3(n),g);}
+   void main(){vec3 c=max(texture2D(t,v).rgb,0.);{vec2 u=1.1/vec2(textureSize(ao,0));float o=(texture2D(ao,v+u).r+texture2D(ao,v-u).r+texture2D(ao,v+vec2(u.x,-u.y)).r+texture2D(ao,v+vec2(-u.x,u.y)).r)*.25;c*=mix(vec3(o),vec3(1.),smoothstep(.9,2.5,max(c.r,max(c.g,c.b)))*.6)*mix(vec3(1.),vec3(1.06,1.,.95),1.-o);}vec2 e2=.6/vec2(textureSize(b2,0));vec3 wide=(dec(texture2D(b2,v+e2))+dec(texture2D(b2,v-e2))+dec(texture2D(b2,v+vec2(e2.x,-e2.y)))+dec(texture2D(b2,v+vec2(-e2.x,e2.y))))*.25;c+=dec(texture2D(b1,v))*.16+wide*.2+dec(texture2D(r,v))*.3;c*=k;c=tone(c);c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.1);c=pow(max(c,0.),vec3(.985,1.,1.03));vec3 e=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(.41666))-.055,step(.0031308,c));e=mix(e,e*e*(3.-2.*e),.34);vec2 q=(v-.5)*vec2(min(asp,1.)+.15,1.);e*=1.-.24*smoothstep(.28,.85,length(q));e+=(fract(sin(dot(gl_FragCoord.xy+fract(tm)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(e,1.);}`);
  }
- size(w,h){this.w=w;this.h=h;this.rt.setSize(w,h);const q=(w/4)|0,e=(h/4)|0;this.b[0].setSize(q,e);this.b[1].setSize(q,e);this.b[2].setSize((w/12)|0||1,(h/12)|0||1);this.b[3].setSize((w/12)|0||1,(h/12)|0||1)}
+ size(w,h){this.w=w;this.h=h;this.rt.setSize(w,h);this.ao.setSize(w>>1||1,h>>1||1);const q=(w/4)|0,e=(h/4)|0;this.b[0].setSize(q,e);this.b[1].setSize(q,e);this.b[2].setSize((w/12)|0||1,(h/12)|0||1);this.b[3].setSize((w/12)|0||1,(h/12)|0||1)}
  pass(m,to){this.q.material=m;this.R.setRenderTarget(to);this.R.render(this.s,this.c)}
  begin(){this.R.setRenderTarget(this.rt);this.R.clear()}
- end(sun){const[a,b,c,d]=this.b,br=this.br.uniforms,bl=this.bl.uniforms;br.t.value=this.rt.texture;br.p.value.set(1/this.w,1/this.h);this.pass(this.br,a);const blur=(x,y,k)=>{bl.t.value=x.texture;bl.p.value.set(k/x.width,0);this.pass(this.bl,y);bl.t.value=y.texture;bl.p.value.set(0,k/y.height);this.pass(this.bl,x)};
+ end(sun,cam){this.R.setRenderTarget(this.ao);if(this.on&&cam){const o=this.oc.uniforms,k=Math.tan(cam.fov*PI/360);o.d.value=this.rt.depthTexture;o.p.value.set(1/this.w,1/this.h);o.n.value.set(cam.near,cam.far);o.f.value.set(k*cam.aspect,k);this.pass(this.oc,this.ao)}else{const c=this.R.getClearColor(new T.Color),a=this.R.getClearAlpha();this.R.setClearColor(0xffffff,1);this.R.clear();this.R.setClearColor(c,a)}
+  const[a,b,c,d]=this.b,br=this.br.uniforms,bl=this.bl.uniforms;br.t.value=this.rt.texture;br.p.value.set(1/this.w,1/this.h);this.pass(this.br,a);const blur=(x,y,k)=>{bl.t.value=x.texture;bl.p.value.set(k/x.width,0);this.pass(this.bl,y);bl.t.value=y.texture;bl.p.value.set(0,k/y.height);this.pass(this.bl,x)};
   blur(a,b,1);bl.t.value=a.texture;bl.p.value.set(1/a.width,0);this.pass(this.bl,c);blur(c,d,1);blur(c,d,2.1);this.ry.uniforms.t.value=c.texture;this.ry.uniforms.s.value.copy(sun);this.pass(this.ry,b);
-  const f=this.fi.uniforms;f.t.value=this.rt.texture;f.b1.value=a.texture;f.b2.value=c.texture;f.r.value=b.texture;f.asp.value=this.w/this.h;this.pass(this.fi,null)}
+  const f=this.fi.uniforms;f.ao.value=this.ao.texture;f.t.value=this.rt.texture;f.b1.value=a.texture;f.b2.value=c.texture;f.r.value=b.texture;f.asp.value=this.w/this.h;this.pass(this.fi,null)}
 }

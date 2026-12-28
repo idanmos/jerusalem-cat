@@ -1,4 +1,5 @@
 // The cat's movement: run, jump, glide, climb, slide on lines and awnings, bounce. No drawing here.
+import {inside} from './city.js';
 import {linePt,clamp,lerp} from './world.js';
 const {sin,cos,abs,hypot,min,max,sqrt,sign}=Math;
 const RUN=7.7,JUMP=9.5,G_UP=15,G_CUT=23,G_DOWN=21,R=.34;
@@ -71,8 +72,13 @@ export class Sim{
     if(q.climb&&nz>0){this.climbing=true;v[1]=5.6;v[0]*=.5;v[2]*=.5;this.st='air';this.on=null;this.glide=0;this.face=turnTo(this.face,Math.atan2(wnx,wnz),16*dt);if(need<.7)v[1]=6.5}
     else if(need<1.5&&this.st==='air'||need<.95){if(v[1]<sqrt(2*G_DOWN*(need+.25)))v[1]=sqrt(2*G_DOWN*(need+.25))*.92;this.st='air';this.on=null;this.mantle=.2}}
   }
+  // at the end of the way the cat stops in front of the house, however far it jumped
+  {const q=this.L.goal;if(q&&q.stop!=null&&p[1]>q.y-1){const[lx,lz]=this.local(q);if(abs(lx)<q.hx+1&&lz<q.stop&&lz>-q.hz-1){const d=q.stop-lz;p[0]+=d*q.s;p[2]+=d*q.c;const vn=v[0]*q.s+v[2]*q.c;if(vn<0){v[0]-=vn*q.s;v[2]-=vn*q.c}}}}
   // battlements keep the cat on the wall walk
   for(const q of this.L.plats)if(q.guard){const[lx,lz]=this.local(q),e=q.hx-.12;if(abs(lz)<q.hz&&abs(lx)>e&&abs(lx)<q.hx+.7&&p[1]>q.y-.2&&p[1]<q.y+.8){const d=clamp(lx,-e,e)-lx;p[0]+=d*q.c;p[2]-=d*q.s;const vn=v[0]*q.c-v[2]*q.s;if(vn*d<0){v[0]-=vn*q.c;v[2]+=vn*q.s}}}
+  // the real roofs around the way hold the cat too
+  if(!best&&v[1]<=0&&this.L.realRoofs)for(const r of this.L.realRoofs){if(p[1]>r.y+.02||max(oldY,p[1])<r.y-.3||hypot(p[0]-r.cx,p[2]-r.cz)>r.r||r.y<by||!inside(r.p,p[0],p[2]))continue;by=r.y;best=r.q||(r.q={kind:'real',x:r.cx,z:r.cz,y:r.y,hx:99,hz:99,c:1,s:0,yaw:0,slope:0,b:-99})}
+  this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>7){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){
    if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?15.4:14.3;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
    if(was==='air'&&v[1]<-3)this.ev('land',{v:-v[1],q:best});

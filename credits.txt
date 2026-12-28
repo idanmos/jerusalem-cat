@@ -1,5 +1,6 @@
-Golden Roofs reuses the models, scans, sounds and interface pictures of "The Last House", Jerusalem 66 CE.
-From that game: the Temple Mount, houses, stalls, jars, lamps' joinery and olive wood (street.js), the feathered bird (bird.js), interface pictures, music and fonts.
-Stone, wood, linen and soil textures, scanned rocks, pomegranate, apple, basket and flower pot: Poly Haven (polyhaven.com), CC0.
-Cat, kittens, kerchief, dove shape, water, cloth and the seven neighbourhoods: made for this game.
+Hatul Yerushalmi (Jerusalem Cat): a cat on the roofs of today's Jerusalem.
+Map: building outlines, streets, trees, light rail and city walls (c) OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and Overture Maps Foundation (overturemaps.org). Many building heights are estimates.
+Height of the ground: Terrain Tiles on AWS (SRTM and other public sources).
+Sky photographs, stone, roof, tile, asphalt, wood, linen and soil textures, scanned pomegranate, apple, basket and flower pot: Poly Haven (polyhaven.com), CC0.
+Solar boilers, cooling units, dishes, water tanks, chairs, gas bottles, crates and cars: modelled for this game in Blender.
 three.js (MIT).

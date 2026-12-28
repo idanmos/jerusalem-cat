@@ -1,4 +1,4 @@
-// Music and air from the first game, with small synthesised bells, meows and the dove's coo (its coo is the first game's own).
+// Music and air, with small synthesised bells, meows and the dove's coo.
 let A,out,wet,music,mg,ambG={},buf={},muted=false,started=false;
 const NOTES=[0,2,4,7,9,12,14,16,19,21,24];
 export function init(m){muted=m}
