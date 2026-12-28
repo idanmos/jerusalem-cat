@@ -4,3 +4,4 @@ Height of the ground: Terrain Tiles on AWS (SRTM and other public sources).
 Sky photographs, stone, roof, tile, asphalt, wood, linen and soil textures, scanned pomegranate, apple, basket and flower pot: Poly Haven (polyhaven.com), CC0.
 Solar boilers, cooling units, dishes, water tanks, chairs, gas bottles, crates and cars: modelled for this game in Blender.
 three.js (MIT).
+Music, city air and all effects: made for this game from code (sound/make.py), no recordings.
