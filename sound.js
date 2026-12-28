@@ -1,5 +1,5 @@
 // The song and the air of the city (written by sound/make.py), with bells, meows and the dove's coo made here.
-let A,out,wet,music,mg,ambG={},buf={},muted=false,started=false;
+let A,out,wet,music,mg,lp,ambG={},buf={},muted=false,started=false;
 const NOTES=[0,2,4,7,9,12,14,16,19,21,24];
 export function init(m){muted=m}
 export function start(){
@@ -7,11 +7,13 @@ export function start(){
  A=new (window.AudioContext||window.webkitAudioContext);out=A.createGain();out.gain.value=muted?0:1;out.connect(A.destination);
  const n=A.sampleRate*2.4|0,ir=A.createBuffer(2,n,A.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3}
  wet=A.createConvolver();wet.buffer=ir;const w=A.createGain();w.gain.value=.32;wet.connect(w).connect(out);
- music=new Audio('s/music.mp3');music.loop=true;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=9500;mg=A.createGain();mg.gain.value=0;A.createMediaElementSource(music).connect(lp).connect(mg).connect(out);mg.gain.linearRampToValueAtTime(.23,A.currentTime+4);music.play().catch(()=>{});
+ music=new Audio('s/music.mp3');music.loop=true;lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;mg=A.createGain();mg.gain.value=0;A.createMediaElementSource(music).connect(lp).connect(mg).connect(out);mg.gain.linearRampToValueAtTime(.23,A.currentTime+4);music.play().catch(()=>{});
  for(const k of['birds','wind'])fetch(`s/${k}.mp3`).then(r=>r.arrayBuffer()).then(b=>A.decodeAudioData(b)).then(b=>{const s=A.createBufferSource(),g=ambG[k]=A.createGain();g.gain.value=0;s.buffer=b;s.loop=true;s.connect(g).connect(out);s.start();if(want[k])g.gain.setTargetAtTime(want[k],A.currentTime,1.5)}).catch(()=>{});
 }
 const want={};
 export function air(o){for(const k of['birds','wind']){want[k]=o[k]||0;ambG[k]?.gain.setTargetAtTime(want[k],A.currentTime,1.2)}}
+// a streak opens the music up
+let up=0;export function lift(k){if(!lp||Math.abs(k-up)<.04&&(k||!up))return;up=k;lp.frequency.setTargetAtTime(5200*3.2**k,A.currentTime,.25)}
 export function mute(v){muted=v;if(out)out.gain.setTargetAtTime(v?0:1,A.currentTime,.05)}
 export function pause(v){if(!A)return;if(v){A.suspend();music.pause()}else{A.resume();music.play().catch(()=>{})}}
 function tone(type,f0,f1,len,at,v,dry=1){const o=A.createOscillator(),g=A.createGain(),t=A.currentTime+at;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+len);o.connect(g);if(dry)g.connect(out);g.connect(wet);o.start(t);o.stop(t+len+.05)}
