@@ -1,41 +1,17 @@
-// People. One mesh draws everyone: the limbs move in the shader, and each person brings a pose, clothes and colours.
-// The parts come from Blender (make.py --people), named limb_paint.
+// People: how they look, how their limbs move, and how they live. The parts come from Blender (make.py --people).
 import * as T from './three.js';
-import {bin} from './cat.js';
-import {U, live} from './gfx.js';
-import {lerp, readModels} from './world.js';
+import {lerp} from './world.js';
 import {Walker} from './npc.js';
+import {puppets} from './puppets.js';
 
 const {sin, cos, PI, min, max, floor} = Math;
-const MOST = 48;       // people drawn at once
 const PAINT = ['skin', 'top', 'low', 'hair', 'extra', 'shoe', 'fix', 'sleeve'];
 const WEAR = ['person', 'short_hair', 'long_hair', 'skirt', 'apron', 'brim_hat', 'kippa', 'shopping', 'backpack', 'long_sleeves']; // the last is a colour, not a part
-const PER_PERSON = {aPose: 4, aTop: 4, aLow: 3, aHair: 3, aSkin: 4, aExtra: 3};
-
-// ---------- the shared body ----------
-let shared;
-export async function loadPeople() {
-  const parts = readModels(await bin('people')), pos = [], nor = [], col = [], tag = [], idx = [];
-  WEAR.forEach((wear, w) => {
-    for (const [name, g] of Object.entries(parts[wear] || {})) {
-      const [limb, paint] = name.split('_'), first = pos.length / 3;
-      pos.push(...g.attributes.position.array);
-      nor.push(...g.attributes.normal.array);
-      col.push(...g.attributes.color.array);
-      for (let i = first; i < pos.length / 3; i++) tag.push(+limb, PAINT.indexOf(paint), w);
-      for (const i of g.index.array) idx.push(first + i);
-    }
-  });
-  shared = {pos, nor, col, tag, idx};
-}
 
 // limbs: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.
 // aPose: x step phase, y stride 0..1, z gesture (0..1 waves, 0..-1 works with the hands), w turn of the head. aTop.w: the head looks up.
 const LIMBS = `
-attribute vec3 aTag, aLow, aHair, aExtra; attribute vec4 aPose, aTop, aSkin;
-vec3 spinX(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x, v.y*c-v.z*s, v.y*s+v.z*c); }
-vec3 spinY(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x*c+v.z*s, v.y, v.z*c-v.x*s); }
-vec3 spinZ(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x*c-v.y*s, v.x*s+v.y*c, v.z); }
+attribute vec3 aLow, aHair, aExtra; attribute vec4 aPose, aTop, aSkin;
 bool has(float k){ return mod(floor(aSkin.w/exp2(k)+.001),2.)>.5; }
 bool worn(){ return aTag.z<.5 || has(aTag.z); }
 // place: 1 for a point, 0 for a direction
@@ -59,67 +35,12 @@ vec3 limb(vec3 v, float place){
   }
   v.y-=place*.035*st*abs(sin(ph));
   return v;
-}`;
-function limbs(shader) {
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + LIMBS)
-    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=limb(objectNormal,0.);')
-    .replace('#include <begin_vertex>', 'vec3 transformed=worn()?limb(position,1.):vec3(0.);')
-    .replace('#include <color_vertex>', `#include <color_vertex>
-      {float p=aTag.y; vColor.rgb*=p<.5?aSkin.rgb:p<1.5?aTop.rgb:p<2.5?aLow:p<3.5?aHair:p<4.5?aExtra:p<5.5?vec3(.035,.03,.028):p<6.5?vec3(1.):has(9.)?aTop.rgb:aSkin.rgb;}`);
 }
-let cloth, depth;
-function materials() {
-  if (cloth) return;
-  cloth = new T.MeshStandardMaterial({vertexColors: true, roughness: .86});
-  live(cloth, 'plain'); // adds light, haze and time around the usual chunks, so the limbs go in after it
-  const lit = cloth.onBeforeCompile;
-  cloth.onBeforeCompile = (s, r) => { lit(s, r); limbs(s); };
-  cloth.customProgramCacheKey = () => 'people';
-  depth = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking});
-  depth.onBeforeCompile = (s) => { s.uniforms.uTime = U.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader; limbs(s); };
-  depth.customProgramCacheKey = () => 'people-shadow';
-}
+vec3 paint(vec3 rest){ float p=aTag.y; return p<.5?aSkin.rgb:p<1.5?aTop.rgb:p<2.5?aLow:p<3.5?aHair:p<4.5?aExtra:p<5.5?vec3(.035,.03,.028):p<6.5?vec3(1.):has(9.)?aTop.rgb:aSkin.rgb; }`;
 
-// ---------- the crowd: people join it, and it draws those who are in sight ----------
-export class Crowd {
-  constructor() {
-    materials();
-    const g = new T.BufferGeometry(), {pos, nor, col, tag, idx} = shared;
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    g.setAttribute('aTag', new T.Float32BufferAttribute(tag, 3));
-    g.setIndex(idx);
-    for (const [name, size] of Object.entries(PER_PERSON)) g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(MOST * size), size).setUsage(T.DynamicDrawUsage));
-    this.mesh = new T.InstancedMesh(g, cloth, MOST);
-    Object.assign(this.mesh, {castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: depth, count: 0});
-    this.people = [];
-  }
-  join(looks) {
-    const body = {g: new T.Object3D(), pose: [0, 0, 0, 0], up: 0, ...looks};
-    this.people.push(body);
-    return body;
-  }
-  draw() {
-    const {attributes: a} = this.mesh.geometry;
-    let n = 0;
-    for (const p of this.people) {
-      if (!p.g.visible || n === MOST) continue;
-      p.g.updateMatrix();
-      this.mesh.setMatrixAt(n, p.g.matrix);
-      a.aPose.set(p.pose, n * 4);
-      a.aTop.set([...p.top, p.up], n * 4);
-      a.aLow.set(p.low, n * 3);
-      a.aHair.set(p.hair, n * 3);
-      a.aSkin.set([...p.skin, p.wear], n * 4);
-      a.aExtra.set(p.extra, n * 3);
-      n++;
-    }
-    this.mesh.count = n;
-    this.mesh.visible = n > 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    for (const name in PER_PERSON) a[name].needsUpdate = true;
-  }
+export let Crowd;
+export async function loadPeople() {
+  Crowd = await puppets({name: 'people', most: 48, models: WEAR, paints: PAINT, limbs: LIMBS, each: {aPose: 4, aTop: 4, aLow: 3, aHair: 3, aSkin: 4, aExtra: 3}});
 }
 
 // ---------- how people of the city look ----------
@@ -139,7 +60,7 @@ function looks(r, vendor) {
   if (!woman && r() < .35) wear.push('kippa');
   else if (r() < .18) wear.push('brim_hat');
   if (r() < .6) wear.push('long_sleeves');
-  return {skin: pick(SKIN), hair: pick(HAIR), top: pick(TOPS), low: pick(LOWS), extra: pick(EXTRA), wear: wearing(...wear), size: .92 + r() * .12};
+  return {aPose: [0, 0, 0, 0], aSkin: [...pick(SKIN), wearing(...wear)], aHair: pick(HAIR), aTop: [...pick(TOPS), 0], aLow: pick(LOWS), aExtra: pick(EXTRA), size: .92 + r() * .12};
 }
 
 // ---------- behaviour: everyone may notice the cat ----------
@@ -164,8 +85,8 @@ class Person extends Walker {
     this.step += this.speed * dt * 4.1 / this.body.size;
     const watching = this.state === 'notice', aside = this.aside(hero.p), k = min(1, dt * 5);
     this.head = lerp(this.head, watching ? max(-1, min(1, aside)) : sin(this.clock * .7 + this.phase) * .35, k);
-    this.body.up = lerp(this.body.up, watching ? min(.6, Math.atan2(hero.p[1] - this.pos.y - 1.5, max(1, this.near))) : 0, k);
-    this.body.pose = [this.step, min(1, this.speed / 1.25), this.gesture, this.head];
+    this.body.aTop[3] = lerp(this.body.aTop[3], watching ? min(.6, Math.atan2(hero.p[1] - this.pos.y - 1.5, max(1, this.near))) : 0, k);
+    this.body.aPose = [this.step, min(1, this.speed / 1.25), this.gesture, this.head];
   }
 }
 

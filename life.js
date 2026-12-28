@@ -1,8 +1,10 @@
 // Who lives where: places the same kinds of Npc in every neighbourhood, by its own map.
-import {CITY, inside} from './city.js';
+import {CITY, inside, polyIn} from './city.js';
 import {rng, lerp} from './world.js';
 import {Floor, at, shape} from './npc.js';
-import {Pigeon, Swift, StreetCat, Kitten} from './animals.js';
+import {Pigeon, Swift, Duck, StreetCat, Kitten} from './animals.js';
+import {Herd, Gazelle} from './gazelles.js';
+import {near} from './nature.js';
 import {Crowd, Vendor, Neighbour, Passer} from './people.js';
 
 const {sin, cos, PI, abs, hypot, min, max, floor, round} = Math;
@@ -101,23 +103,70 @@ function street(level, crowd, r, count = 26) {
   return out;
 }
 
+// ---------- the open country: visitors on the paths, gazelles on the meadows, ducks on the water ----------
+const open = (level, grow = .6) => (x, z) => level.ground.water(x, z) === null && !level.plats.some((q) => hypot(q.x - x, q.z - z) < q.hx + q.hz + 2 && shape.box(q, grow)(x, z));
+function visitors(level, crowd, r, count = 16) {
+  const {paths} = CITY.lv[level.lv], height = (x, z) => level.ground.at(x, z), free = open(level), out = [];
+  for (let tries = 0; tries < 600 && out.length < count; tries++) {
+    const l = paths[floor(r() * paths.length)], i = floor(r() * (l.length - 1)), t = r(), x = lerp(l[i][0], l[i + 1][0], t), z = lerp(l[i][1], l[i + 1][1], t);
+    if (!level.route.some((q) => hypot(q[0] - x, q[2] - z) < 30)) continue;
+    const floor_ = new Floor(height, (a, b) => free(a, b) && paths.some((p) => p.some((q, k) => k && near(a, b, p[k - 1], q) < 1.4)));
+    if (floor_.holds(x, z)) out.push(new Passer(crowd, {x, z, yaw: r() * 6}, floor_, r));
+  }
+  return out;
+}
+function gazelles(level, stage, r, herds) {
+  const free = open(level, 1.2), {b: houses} = CITY.lv[level.lv], out = [];
+  const clear = (x, z) => free(x, z) && !houses.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && polyIn(p, x, z) < 3);
+  const floor_ = new Floor((x, z) => level.ground.at(x, z), clear);
+  const run = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= d; t += 1.5) if (![-4, 0, 4].every((o) => clear(lerp(a[0], b[0], t / d) + o, lerp(a[1], b[1], t / d) + o))) return false; return true; };
+  const spots = Array.from({length: 500}, () => { const q = around(level, r, 0, 1, 7, 13); return [q.x, q.z, q.q]; }).filter(([x, z]) => clear(x, z));
+  for (let h = 0; h < herds; h++) {
+    // each herd has two or three meadows with a clear run between them
+    const from = level.route[floor((h + .5) / herds * level.route.length)], first = spots.filter(([x, z]) => hypot(x - from[0], z - from[2]) < 75);
+    let best = [];
+    for (const a of first.slice(0, 25)) {
+      const b = spots.find((s) => { const d = hypot(s[0] - a[0], s[1] - a[1]); return d > 26 && d < 60 && run(a, s); });
+      if (b) { const c = spots.find((s) => { const d = hypot(s[0] - b[0], s[1] - b[1]); return d > 26 && d < 60 && hypot(s[0] - a[0], s[1] - a[1]) > 20 && run(b, s) && run(s, a); }); best = c ? [a, b, c] : best.length ? best : [a, b]; if (c) break; }
+    }
+    if (!best.length) continue;
+    const herd = {meadows: best, at: 0, alarm: 0};
+    for (let k = 0, n = 6 + floor(r() * 3); k < n; k++) { const a = k * 2.4, d = 2 * Math.sqrt(k); if (clear(best[0][0] + cos(a) * d, best[0][1] + sin(a) * d)) out.push(new Gazelle(stage, herd, floor_, [cos(a) * d, sin(a) * d], r)); }
+  }
+  return out;
+}
+function ducks(level, r, count) {
+  const ponds = level.waters.map((w) => {
+    const free = open(level, .3), holds = (x, z) => inside(w.p, x, z) && polyIn(w.p, x, z) > 1.2 && !level.plats.some((q) => hypot(q.x - x, q.z - z) < 14 && shape.box(q, .5)(x, z));
+    const spot = (near, d = 30) => { for (let i = 0; i < 60; i++) { const q = near || level.way[floor(r() * level.way.length)], a = r() * 6.28, x = (q.x ?? q[0]) + sin(a) * d * r(), z = (q.z ?? q[1]) + cos(a) * d * r(); if (holds(x, z)) return [x, z]; } return near ? [near.x, near.z] : null; };
+    return {y: w.y, holds, spot};
+  }).filter((w) => w.spot());
+  return Array.from({length: ponds.length ? count : 0}, (_, k) => { const w = ponds[k % ponds.length]; return w.spot() && new Duck({...w, spot: (n, d) => w.spot(n, d) || w.spot() || [0, 0]}, r); }).filter(Boolean);
+}
+
 // ---------- everyone in one neighbourhood ----------
 export class Population {
   constructor(level, scene, seed) {
-    const r = rng(seed), people = new Crowd();
-    this.people = people;
+    const r = rng(seed), wild = level.L.skin;
     this.scene = scene;
     this.all = [];
-    this.add(...pigeons(level, r), ...Array.from({length: 7}, () => new Swift(r)), ...streetCats(level, r));
-    this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r));
-    scene.add(people.mesh);
-    this.flocks = new Set(this.all.map((n) => n.flock).filter(Boolean));
+    this.stages = [new Crowd()];
+    const [people] = this.stages;
+    this.add(...pigeons(level, r, wild ? 2 : 4), ...Array.from({length: 7}, () => new Swift(r)), ...streetCats(level, r, wild ? 3 : 6));
+    if (wild) {
+      const herd = new Herd();
+      this.stages.push(herd);
+      this.all.push(...visitors(level, people, r), ...gazelles(level, herd, r, level.L.herds));
+      this.add(...ducks(level, r, level.L.ducks));
+    } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r));
+    scene.add(...this.stages.map((s) => s.mesh));
+    this.flocks = new Set(this.all.map((n) => n.flock || n.herd).filter(Boolean));
   }
   add(...npcs) { for (const n of npcs) { this.all.push(n); this.scene.add(n.body.g); } return npcs[0]; }
   kitten(place, coat) { return this.add(new Kitten(place, coat)); }
   update(world, dt, t) {
     for (const f of this.flocks) f.alarm -= dt;
     for (const n of this.all) n.update(world, dt, t);
-    this.people.draw();
+    for (const s of this.stages) s.draw();
   }
 }

@@ -29,10 +29,10 @@ const feather = (() => {
   return parts;
 })();
 
-function birdBody(color, scale) {
+function birdBody(color, scale, neckColor) {
   const g = new T.Group();
   const coat = new T.MeshStandardMaterial({color, roughness: .8, side: T.DoubleSide});
-  const neck = new T.MeshStandardMaterial({color: new T.Color(color).multiplyScalar(.6), roughness: .45, metalness: .2});
+  const neck = new T.MeshStandardMaterial({color: neckColor ?? new T.Color(color).multiplyScalar(.6), roughness: .45, metalness: .2});
   const wings = feather.wings.map((w) => { const m = new T.Mesh(w, coat); m.position.y = .035; return m; });
   g.add(new T.Mesh(feather.body, coat), new T.Mesh(feather.head, neck), ...wings);
   g.children.forEach((c) => { c.castShadow = true; });
@@ -86,6 +86,45 @@ export class Pigeon extends Npc {
     this.yaw = atan2(-this.v.x, -this.v.z);
     this.body.g.rotation.set(-.35 * clamp(this.v.y, -1, 1), this.yaw, .2);
     this.body.flap(sin(t * 34) * .95 + .15);
+  }
+}
+
+// ---------- ducks: drift on the water, and hurry away from splashes and paws ----------
+export class Duck extends Npc {
+  static first = 'drift';
+  constructor(water, r) {
+    const drake = r() < .5, [x, z] = water.spot();
+    super(birdBody(drake ? 0xb9b4a8 : 0x8a6a48, [2.1, 2, 2.2], drake ? 0x1d5a3a : 0x6b4f34), {x, y: water.y - .02, z, yaw: r() * 6, range: 110});
+    Object.assign(this, {water, r, speed: 0, goal: [x, z]});
+    this.body.fold();
+  }
+  swim(top, dt) {
+    const d = hypot(this.goal[0] - this.pos.x, this.goal[1] - this.pos.z);
+    this.speed = lerp(this.speed, d > .6 ? top : 0, min(1, dt * 2));
+    if (d > .6) this.yaw = turnTo(this.yaw, atan2(this.pos.x - this.goal[0], this.pos.z - this.goal[1]), dt * (top > 1 ? 5 : 1.4));
+    const x = this.pos.x - sin(this.yaw) * this.speed * dt, z = this.pos.z - cos(this.yaw) * this.speed * dt;
+    if (this.water.holds(x, z)) { this.pos.x = x; this.pos.z = z; } else this.goal = this.water.spot();
+    return d > .6;
+  }
+  show(world, dt, t) { this.pos.y = this.water.y - .02 + sin(t * 1.9) * .015; this.body.g.rotation.x = this.dip || 0; }
+  scared({hero, emit}) {
+    if (this.near > 5 || hypot(hero.v[0], hero.v[2]) < 2) return false;
+    const k = 14 / max(this.near, .3), x = this.pos.x + (this.pos.x - hero.p[0]) * k, z = this.pos.z + (this.pos.z - hero.p[2]) * k;
+    this.goal = this.water.holds(x, z) ? [x, z] : this.water.spot();
+    emit('flutter', this);
+    this.enter('hurry');
+    return true;
+  }
+  drift(world, dt, t) {
+    this.body.fold();
+    this.dip = lerp(this.dip || 0, sin(t * .5) > .86 ? .9 : 0, min(1, dt * 4)); // head under water, tail up
+    if (this.scared(world)) return;
+    if (!this.swim(.35, dt) && this.clock > 5) { this.goal = this.water.spot(this.pos, 9); this.clock = 0; }
+  }
+  hurry(world, dt, t) {
+    this.dip = lerp(this.dip || 0, 0, min(1, dt * 9));
+    this.body.flap(sin(t * 26) * .8 + .5);
+    if (!this.swim(4.6, dt) || this.clock > 3) this.enter('drift');
   }
 }
 

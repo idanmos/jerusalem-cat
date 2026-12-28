@@ -41,7 +41,19 @@ const PIECES = {
   }},
   step: {h: .5, d: .5, build(put, w) { put.stone(0, 0, 0, w, .4, .9, STONE); put.stone(0, .4, 0, w + .08, .1, 1, CAP); }},
 };
+Object.assign(PIECES, {
+  boulders: {h: .95, d: .6, build(put, w, r) { for (const x of row(w, 1.05)) put.rock(x, .32, (r() - .5) * .2, .27 + r() * .06); }},
+  bushes: {h: .9, d: .5, build(put, w, r) { for (const x of row(w, .85)) put.bush(x, 0, 0, 1 + r() * .25); }},
+  trunk: {h: .52, d: .3, build(put, w) { put.trunk(0, .26, 0, w, .27); }},
+  board: {h: 1.15, d: .2, build(put, w) {        // what lives here: a sign for visitors
+    for (const s of [-1, 1]) put.box(s * (w / 2 - .12), 0, .05, .1, .95, .1, 0x8a6a48, 'wood');
+    put.box(0, .55, 0, w, .6, .06, 0x4f6b3a, 'plain'); put.box(0, .6, .035, w - .12, .5, .02, 0xefe6cf, 'plain');
+    for (const x of row(w - .3, .5)) put.box(x, .72, .05, .3, .26, .01, 0x7fa05a, 'plain');
+  }},
+});
 const PLACES = {
+  terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
+  deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},
   hall: {high: ['coolers', 'vents', 'coolers', 'crates'], low: ['duct']},
   roof: {high: ['heaters', 'coolers', 'tanks', 'chairs', 'vents', 'crates'], low: ['duct', 'bench']},
   wall: {high: ['planters', 'barrier'], low: ['step', 'bench']},
@@ -84,6 +96,9 @@ export class Obstacles {
       box: (lx, y, lz, sx, sy, sz, color, kind) => { const [a, c] = at(lx, lz); bins.geo(new T.BoxGeometry(sx, sy, sz), new T.Matrix4().makeRotationY(p.yaw).setPosition(a, p.y + y + sy / 2, c), color, kind); },
       tube: (lx, y, lz, radius, tall, color) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius, radius, tall, 18), new T.Matrix4().makeTranslation(a, p.y + y + tall / 2, c), color, 'paint'); },
       stone: (lx, y, lz, sx, sy, sz, color) => { const [a, c] = at(lx, lz); bins.add(K.collect(() => K.box(0, 0, 0, sx, sy, sz, color, 3)), a, p.y + y, c, p.yaw); },
+      rock: (lx, y, lz, s) => { const [a, c] = at(lx, lz); bins.scan('r0', a, p.y + y, c, a * 3, s, 0xe2d3b0, 0, .9); },
+      bush: (lx, y, lz, s) => { const [a, c] = at(lx, lz); b.bush(a, p.y + y, c, s); },
+      trunk: (lx, y, lz, long, radius) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius * .92, radius, long, 14), new T.Matrix4().makeRotationY(p.yaw).multiply(new T.Matrix4().makeRotationZ(Math.PI / 2)).setPosition(a, p.y + y, c), 0x8f8274, 'bark'); },
       pot: (lx, y) => { const [a, c] = at(lx, 0); b.planter(a, c, p.y + y); },
     }, w, b.r);
     const [a, c] = at(0, 0);

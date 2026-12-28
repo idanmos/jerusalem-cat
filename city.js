@@ -9,14 +9,23 @@ const line=a=>{const o=[];let x=0,z=0;for(let i=0;i<a.length;i+=2){x+=a[i];z+=a[
 export const CITY={lv:{}};
 const get=async(n,k='json')=>{const r=await fetch('g/'+n);if(!r.ok)throw Error(n);return r[k]()},ints=t=>new Int16Array(Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer);
 export async function loadCity(){const[a,d,f]=await Promise.all([get('all.json'),get('dem.txt','text'),get('far.txt','text')]);const h=ints(d),n=a.near[3]**2;Object.assign(CITY,a,{hn:h.subarray(0,n),hf:h.subarray(n),fb:ints(f)})}
-export async function loadPlace(i){if(!CITY.lv[i]&&i<3){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));CITY.lv[i]=d}return CITY.lv[i]}
+export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};d.water=(d.water||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
 const grid=(h,[cx,cz,half,n],x,z)=>{const u=cl((x-cx+half)/(2*half)*(n-1),0,n-1.001),v=cl((z-cz+half)/(2*half)*(n-1),0,n-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j;return(lerp(lerp(h[j*n+i],h[j*n+i+1],a),lerp(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)+7000)/10};
-export function dem(x,z){const[cx,cz,h]=CITY.near,e=max(abs(x-cx),abs(z-cz)),k=cl((h-e)/300);return k<=0?grid(CITY.hf,CITY.far,x,z):k>=1?grid(CITY.hn,CITY.near,x,z):lerp(grid(CITY.hf,CITY.far,x,z),grid(CITY.hn,CITY.near,x,z),k)}
+// finer heights lie over the coarse ones, and fade into them at their edges
+const HILLS=[];
+export function dem(x,z){let y=grid(CITY.hf,CITY.far,x,z);const over=(h,g,soft)=>{const k=cl((g[2]-max(abs(x-g[0]),abs(z-g[1])))/soft);if(k>0)y=lerp(y,grid(h,g,x,z),k)};over(CITY.hn,CITY.near,300);for(const[h,g]of HILLS)over(h,g,120);return y}
 // the ground under a route. It is the true one, eased by a metre or two where the path needs it
-export class Ground{constructor(x,z,clear){this.h0=dem(x,z)+clear;this.q=[]}
+export class Ground{constructor(x,z,clear,waters=[]){this.h0=dem(x,z)+clear;this.q=[];
+  // a lake lies as high as the lower part of its shore
+  this.waters=waters.map(p=>{const h=p.map(q=>this.raw(...q)).sort((a,b)=>a-b),xs=p.map(q=>q[0]),zs=p.map(q=>q[1]);return{p,y:h[floor(h.length*.3)],x0:min(...xs)-12,x1:max(...xs)+12,z0:min(...zs)-12,z1:max(...zs)+12}})}
+ // the height of the water at a place, or null on dry land
+ water(x,z){for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1&&inside(w.p,x,z))return w.y;return null}
+ // what a path is built above: the water or the land
+ base(x,z){return this.water(x,z)??this.raw(x,z)}
  raw(x,z){return dem(x,z)-this.h0}
  pin(x,z,y){this.q.push([x,z,y-this.raw(x,z)])}
- at(x,z){let s=0,w=1e-9,d=1e9;for(const q of this.q){const e=(q[0]-x)**2+(q[1]-z)**2;if(e>8100)continue;if(e<d)d=e;const k=exp(-e/200)+1e-7;w+=k;s+=k*q[2]}const f=cl((90-sqrt(d))/70);return this.raw(x,z)+s/w*f*f*(3-2*f)}}
+ at(x,z){let y=this.land(x,z);for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1){const d=polyIn(w.p,x,z);if(inside(w.p,x,z))return w.y-.15-min(1.6,d*.3);if(d<12)y=lerp(max(w.y+.1+d*.05,min(y,w.y+.3+d*.45)),y,cl(d/12))}return y}
+ land(x,z){let s=0,w=1e-9,d=1e9;for(const q of this.q){const e=(q[0]-x)**2+(q[1]-z)**2;if(e>8100)continue;if(e<d)d=e;const k=exp(-e/200)+1e-7;w+=k;s+=k*q[2]}const f=cl((90-sqrt(d))/70);return this.raw(x,z)+s/w*f*f*(3-2*f)}}
 export const inside=(p,x,z)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if(p[i][1]>z!==p[j][1]>z&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c};
 const segD=(x,z,a,b)=>{const X=b[0]-a[0],Z=b[1]-a[1],t=cl(((x-a[0])*X+(z-a[1])*Z)/(X*X+Z*Z||1));return hypot(x-a[0]-X*t,z-a[1]-Z*t)};
 const polyD=(p,x,z)=>{if(inside(p,x,z))return 0;let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
@@ -83,7 +92,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  // the house at the end of the way
  if(b.house){const{p,y}=b.house,c=cell(...p[0]),t=lin(0xfff2dc),o=inset(p,0);for(let i=0;i<4;i++){const l=hypot(p[i][0]-p[(i+1)%4][0],p[i][1]-p[(i+1)%4][1]);c.f.quad(p[(i+1)%4],p[i],y,y,y+3.3,y+3.3,t,[l,3.3,31.7+i,i===2?-1:0],0,3.3)}
   const m=q=>[(p[q][0]+p[q+1][0])/2,(p[q][1]+p[q+1][1])/2],A=[(p[0][0]+p[3][0])/2,(p[0][1]+p[3][1])/2],B=m(1),R1=[lerp(A[0],B[0],.32),y+5,lerp(A[1],B[1],.32)],R2=[lerp(A[0],B[0],.68),y+5,lerp(A[1],B[1],.68)],P=p.map(q=>[q[0],y+3.3,q[1]]),w=[1,1,1];tile(c.t,[P[0],P[1],R2],w);tile(c.t,[P[0],R2,R1],w);tile(c.t,[P[1],P[2],R2],w);tile(c.t,[P[2],P[3],R1],w);tile(c.t,[P[2],R1,R2],w);tile(c.t,[P[3],P[0],R1],w);eaves(c.t,p,y+3.3,w)}
- b.realRoofs=roofs;b.balconies=balconies(roofs.filter(o=>o.r<40),way,(x,z)=>cell(x,z).b,R);
+ b.way=way;b.realRoofs=roofs;b.balconies=balconies(roofs.filter(o=>o.r<40),way,(x,z)=>cell(x,z).b,R);
  // everything that stands on roofs, copied many times
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
@@ -104,13 +113,13 @@ let ST;function stuff(Bins,shuk){if(ST)return ST;const grab=b=>b.mesh().children
 
 // ---------- streets: asphalt, stone paving and soil, painted from the map ----------
 let GM;const gt={};
-function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.map(q=>q[0])))/2,mz=(min(...gl.map(q=>q[1]))+max(...gl.map(q=>q[1])))/2,S=1100,n=130,g=new T.PlaneGeometry(S,S,n,n).rotateX(-PI/2),P=g.attributes.position,u=g.attributes.uv,c=[];for(let i=0;i<P.count;i++){const x=P.getX(i)+mx,z=P.getZ(i)+mz;P.setXYZ(i,x,G.at(x,z)-.05-cl((hypot(x-mx,z-mz)-440)/90)*3,z);u.setXY(i,x/3.6,z/3.6);c.push(1,1,1)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
+function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.map(q=>q[0])))/2,mz=(min(...gl.map(q=>q[1]))+max(...gl.map(q=>q[1])))/2,S=1100,n=G.waters.length?230:130,g=new T.PlaneGeometry(S,S,n,n).rotateX(-PI/2),P=g.attributes.position,u=g.attributes.uv,c=[];for(let i=0;i<P.count;i++){const x=P.getX(i)+mx,z=P.getZ(i)+mz;P.setXYZ(i,x,G.at(x,z)-.05-cl((hypot(x-mx,z-mz)-440)/90)*3,z);u.setXY(i,x/3.6,z/3.6);c.push(1,1,1)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
  const t=gt[lv]||(gt[lv]=(()=>{const q=new T.TextureLoader().load(`g/gr${lv}.webp`);q.flipY=false;q.anisotropy=4;return q})()),[x0,z0,w]=D.ground;
- if(!GM){GM=new T.MeshStandardMaterial({map:tex('dirt'),normalMap:tex('pave_n',false),normalScale:new T.Vector2(.5,.5),vertexColors:true,roughness:.93});GM.uf={gm:{value:t},gb:{value:new T.Vector3},ta:{value:tex('asph')},tp:{value:tex('pave')}};
-  GM.onBeforeCompile=s=>{Object.assign(s.uniforms,GM.uf);s.fragmentShader='uniform sampler2D gm,ta,tp;uniform vec3 gb;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ if(!GM){GM=new T.MeshStandardMaterial({map:tex('dirt'),normalMap:tex('pave_n',false),normalScale:new T.Vector2(.5,.5),vertexColors:true,roughness:.93});GM.uf={gw:{value:0},gm:{value:t},gb:{value:new T.Vector3},ta:{value:tex('asph')},tp:{value:tex('pave')}};
+  GM.onBeforeCompile=s=>{Object.assign(s.uniforms,GM.uf);s.fragmentShader='uniform sampler2D gm,ta,tp;uniform vec3 gb;uniform float gw;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    {vec2 m=(vWP.xz-gb.xy)/gb.z;vec3 k=texture2D(gm,m).rgb;float e=smoothstep(0.,.03,min(min(m.x,m.y),min(1.-m.x,1.-m.y)));k=mix(vec3(.25,.3,.45),k,e);k+=vec3(.0,.12,.1);k.g+=(.5-k.r)*.2*vn(vWP.xz*.3);k/=dot(k,vec3(1.));vec2 q=vWP.xz;
-    vec3 so=diffuseColor.rgb*mix(vec3(.82,.72,.58),vec3(.4,.46,.24),smoothstep(.3,.7,fbm(q*.35)));vec3 as=texture2D(ta,q*.31).rgb*.62*(.8+.35*fbm(q*.23));vec3 pa=texture2D(tp,q*.42).rgb*vec3(.80,.86,.95)*(.8+.3*fbm(q*.17+3.));diffuseColor.rgb=so*k.g+as*k.r+pa*k.b;}`)};live(GM,'plain');GM.customProgramCacheKey=()=>'ground'}
- GM.uf.gm.value=t;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
+    vec3 so=diffuseColor.rgb*mix(vec3(.82,.72,.58),vec3(.4,.46,.24),smoothstep(.3,.7,fbm(q*.35)));so=mix(so,diffuseColor.rgb*mix(vec3(.27,.50,.13),vec3(.50,.60,.24),smoothstep(.42,.75,fbm(q*.05+7.)*.6+fbm(q*.6)*.4)),gw);vec3 as=texture2D(ta,q*.31).rgb*.62*(.8+.35*fbm(q*.23));vec3 pa=texture2D(tp,q*.42).rgb*vec3(.80,.86,.95)*(.8+.3*fbm(q*.17+3.));diffuseColor.rgb=so*k.g+as*k.r+pa*k.b;}`)};live(GM,'plain');GM.customProgramCacheKey=()=>'ground'}
+ GM.uf.gm.value=t;GM.uf.gw.value=G.waters.length?1:0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
 
 function trees(D,G,wd,parts,Bins,roofs){const L={},o=[];for(let i=0;i<D.trees.length;i+=2){const x=D.trees[i]/10,z=D.trees[i+1]/10,d=wd(x,z);if(d<5||roofs.some(q=>hypot(x-q.cx,z-q.cz)<q.r&&inside(q.p,x,z)))continue;const r=rng(i*7+3),k=(r()<.3?'cypress':r()<.55?'olive':'broad'),f=d<26?1:0,s=f?1+floor(r()*2):1,id=[k,f,s,floor(x/(f?120:260)),floor(z/(f?120:260))].join();(L[id]||(L[id]=[])).push([x,G.at(x,z)-.1,z,r()*6.3,k==='cypress'?.9+r()*.6:.75+r()*.55])}
  const M4=new T.Matrix4,q=new T.Quaternion,Y=new T.Vector3(0,1,0);for(const id in L){const[k,f,s]=id.split(','),key='g'+k+f+s;const gs=CITY[key]||(CITY[key]=new Bins().add(parts.tree(k,+s,k==='cypress'?8:k==='olive'?5:7,f==='1')).mesh().children.map(m=>(m.geometry.keep=true,[m.geometry,m.material])));for(const[ge,m]of gs){const I=new T.InstancedMesh(ge,m,L[id].length);L[id].forEach((t,i)=>I.setMatrixAt(i,M4.compose(new T.Vector3(t[0],t[1],t[2]),q.setFromAxisAngle(Y,t[3]),new T.Vector3(t[4],t[4],t[4]))));I.castShadow=I.receiveShadow=true;I.computeBoundingSphere();o.push(I)}}return o}

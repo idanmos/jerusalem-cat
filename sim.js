@@ -4,6 +4,7 @@ import {linePt,clamp,lerp} from './world.js';
 const {sin,cos,abs,hypot,min,max,sqrt,sign}=Math;
 const RUN=7.7,JUMP=9.5,G_UP=15,G_CUT=23,G_DOWN=21,R=.34;
 export const HANG=2.35;
+const EARTH={kind:'real',x:0,z:0,y:0,hx:1e6,hz:1e6,c:1,s:0,yaw:0,slope:0,b:-99};
 
 export class Sim{
  constructor(L){this.L=L;this.p=[0,0,0];this.v=[0,0,0];this.face=0;this.reset()}
@@ -48,10 +49,11 @@ export class Sim{
   const oldY=p[1];p[0]+=v[0]*dt;p[1]+=v[1]*dt;p[2]+=v[2]*dt;
   this.collide(oldY,dt,inp,m,wx,wz);
   this.zones(dt,inp);
-  if(this.p[1]<this.floor()){this.ev(this.L.L.water?'splash':'fall');this.falls++;this.st='carry';this.ct=0;this.cf=[...p];this.gliding=false}
+  const wet=this.L.ground.water(p[0],p[2]);
+  if(wet!==null&&this.p[1]<wet-.05||this.p[1]<this.floor()){this.ev(wet!==null?'splash':'fall',{y:wet});this.falls++;this.st='carry';this.ct=0;this.cf=[...p];this.gliding=false}
   this.track();
  }
- floor(){const r=this.L.route,a=r[max(0,this.seg-1)][1],b=r[min(r.length-1,this.seg+2)][1];return this.L.L.water?this.L.gy+.1:min(a,b,this.safe[1])-7}
+ floor(){const r=this.L.route,a=r[max(0,this.seg-1)][1],b=r[min(r.length-1,this.seg+2)][1];return min(a,b,this.safe[1])-7}
 
  collide(oldY,dt,inp,m,wx,wz){
   const p=this.p,v=this.v;let best=null,by=-1e9;const was=this.st;
@@ -78,6 +80,8 @@ export class Sim{
   for(const q of this.L.plats)if(q.guard){const[lx,lz]=this.local(q),e=q.hx-.12;if(abs(lz)<q.hz&&abs(lx)>e&&abs(lx)<q.hx+.7&&p[1]>q.y-.2&&p[1]<q.y+.8){const d=clamp(lx,-e,e)-lx;p[0]+=d*q.c;p[2]-=d*q.s;const vn=v[0]*q.c-v[2]*q.s;if(vn*d<0){v[0]-=vn*q.c;v[2]+=vn*q.s}}}
   // the real roofs around the way hold the cat too
   if(!best&&v[1]<=0&&this.L.realRoofs)for(const r of this.L.realRoofs){if(p[1]>r.y+.02||max(oldY,p[1])<r.y-.3||hypot(p[0]-r.cx,p[2]-r.cz)>r.r||r.y<by||!inside(r.p,p[0],p[2]))continue;by=r.y;best=r.q||(r.q={kind:'real',x:r.cx,z:r.cz,y:r.y,hx:99,hz:99,c:1,s:0,yaw:0,slope:0,b:-99})}
+  // in the open country so does the ground itself
+  if(!best&&v[1]<=0&&this.L.L.skin&&this.L.ground.water(p[0],p[2])===null){const y=this.L.ground.at(p[0],p[2]);if(p[1]<=y+(was==='ground'?.35:.02)){by=y;best=EARTH}}
   this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>7){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){
    if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?15.4:14.3;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
