@@ -44,7 +44,7 @@ const Loading={FILES:.75,from:0,at:0,q:s=>document.querySelector(s),
  // a stage: the first one goes on from where the files ended, the others start from nothing
  stage(t){this.watch.disconnect();if(this.opened)this.at=this.from=0;else this.from=this.at;this.opened=true;this.name(t);this.to(this.from)},
  step(p){this.to(this.from+(1-this.from)*p)},
- fail(){this.name('הטעינה נכשלה, כדאי לרענן');this.q('#wL').classList.add('bad')}};
+ fail(){this.name(document.createElement('canvas').getContext('webgl2')?'הטעינה נכשלה, כדאי לרענן':'הדפדפן הזה לא מציג גרפיקה תלת־ממדית');this.q('#wL').classList.add('bad')}};
 // a device without 3D graphics, or a file that did not arrive: say so, and do not leave the bar standing
 addEventListener('error',e=>{if(!window.__ready&&(e.error||e.target.tagName==='SCRIPT'))Loading.fail()},true);
 {const weigh=n=>/three\.js/.test(n)?14:/\.js$/.test(n)?.5:/\.(txt|json)$/.test(n)?6:/\.webp$/.test(n)?3:0,ALL=165;let got=0;
