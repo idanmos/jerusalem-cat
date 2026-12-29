@@ -28,6 +28,12 @@ function level(c, {Track, Train}) {
     if (q.on) { const t = trains[q.on[0]], car = t.cars[q.on[1]]; Object.assign(o, {train: t, car}); t.take(car, [o]); }
     return o;
   });
+  const lines = c.lines.map((l) => ({...l, len: hypot(l.b[0] - l.a[0], l.b[2] - l.a[2])})), count = {};
+  const items = c.items.map((q) => {
+    const o = {t: q.kind, x: q.at[0], y: q.at[1], z: q.at[2], r: q.reach, l: lines[q.line], i: count[q.kind] = (count[q.kind] ?? -1) + 1};
+    if (q.on) trains[q.on[0]].take(trains[q.on[0]].cars[q.on[1]], [o]);
+    return o;
+  });
   const goal = plats[c.goal], squares = new Map(c.ground.map((g) => [g.x / 32 + ',' + g.z / 32, g]));
   const ground = {
     at(x, z) {
@@ -48,7 +54,7 @@ function level(c, {Track, Train}) {
     L: {glide: c.glide, skin: c.open && !c.street, street: c.street}, route, S, line: route.filter((p) => !p.around), goal, ground, trains: trains.length ? trains : undefined,
     plats: [...plats, ...trains.flatMap((t) => t.cars)],
     course: c.course.map((q) => { const p = pairs(q), x = p.reduce((n, a) => n + a[0], 0) / 4, z = p.reduce((n, a) => n + a[1], 0) / 4; return {p, x, z, r: max(...p.map((a) => hypot(a[0] - x, a[1] - z)))}; }),
-    lines: c.lines.map((l) => ({...l, len: hypot(l.b[0] - l.a[0], l.b[2] - l.a[2])})),
+    lines, items,
     fx: c.zones.map((f) => ({t: f.kind, x: f.at[0], y: f.at[1], z: f.at[2], yaw: f.yaw || 0, hx: f.half?.[0], hz: f.half?.[1], r: f.radius, h: f.high})),
     realRoofs: c.roofs.map((q) => { const p = pairs(q.p), x = p.reduce((n, a) => n + a[0], 0) / p.length, z = p.reduce((n, a) => n + a[1], 0) / p.length; return {y: q.y, p, cx: x, cz: z, r: max(...p.map((a) => hypot(a[0] - x, a[1] - z)))}; }),
   };
@@ -70,6 +76,9 @@ function player(sim, pilot, how, seed) {
     // aside to where the way goes round something
     let want = off;
     for (const q of L.route) if (q.around && hypot(q[0] - p[0], q[2] - p[2]) < 4.5) want = (q[0] - p[0]) * -fz + (q[2] - p[2]) * fx + (pilot.side?.off || 0);
+    // over to a small roof beside the way, where the golden pomegranate is
+    const beside = how === 'stick' && ground && near.find((q) => { const a = q.x - p[0], b = q.z - p[2], f = a * fx + b * fz; return q.side && f > 1 && f < 6 && hypot(a, b) < 11; });
+    if (beside) { want = ((beside.x - p[0]) * -fz + (beside.z - p[2]) * fx) * 3; if (abs(pilot.lane) > pilot.room - .15 && hold <= 0) hold = .4; }
     const o = {jump: hold > 0, press: sim.st === 'air' && v[1] < -2 && random() < .02, dive: how === 'swipe' && sim.st === 'air' && random() < .004};
     if (how === 'swipe') { const to = abs(want) < 1 ? 0 : sign(want) * 2.1; if (abs(to - pilot.lane) > .3 && random() < .3) o.step = sign(to - pilot.lane); o.brake = stop > 0; }
     else if (how === 'tilt') Object.assign(o, {side: max(-1, min(1, want / 2.6)), ahead: stop > 0 ? 0 : 1, place: true});
@@ -82,28 +91,61 @@ function player(sim, pilot, how, seed) {
 // one step of the game, as main.js puts it together
 function drive(sim, pilot, o, dt) {
   if (o.step) pilot.step(o.step);
-  const push = 'side' in o ? {side: o.side, ahead: o.ahead, place: Boolean(o.place)} : null, way = pilot.steer(dt, Boolean(o.brake), push);
-  sim.step(dt, {auto: true, hand: Boolean(push), ...way, jump: o.jump, press: Boolean(o.press), dive: Boolean(o.dive)});
+  const push = 'side' in o ? {side: o.side, ahead: o.ahead, place: Boolean(o.place)} : null, way = pilot.steer(dt, Boolean(o.brake), push), inp = {auto: true, hand: Boolean(push), ...way, jump: o.jump, press: Boolean(o.press), dive: Boolean(o.dive)};
+  sim.step(dt, inp);
+  return inp;
+}
+
+// the collecting, copied from play() in main.js without what is seen and heard: a change there has to be made here too
+function tally(sim) {
+  const L = sim.L, W = {hearts: 3, flow: 0, fl: 0, poms: 0, lit: 0, kmask: 0, secret: 0, home: 0}, {hypot, abs, min, floor} = Math;
+  const worth = () => W.flow >= 25 ? 3 : W.flow >= 10 ? 2 : 1, flow = (n) => { W.flow += n; W.fl = 2.6; };
+  return (dt, inp, fast) => {
+    const p = sim.p;
+    if (fast > 5 && inp.x * inp.x + inp.z * inp.z > .5 && hypot(sim.v[0], sim.v[2]) < 2.5) W.flow = 0;
+    for (const e of sim.events) {
+      if (e.t === 'land') { if (W.leap && sim.on?.kind !== 'crate') { flow(2); W.poms += worth(); } W.leap = null; }
+      if (e.t === 'fling') { const a = L.items.filter((o) => o.l === e.l); if (a.length && !e.l.full && a.every((o) => o.got)) { e.l.full = 1; W.poms += 10; } }
+      if (e.t === 'bounce') flow(2);
+      if (e.t === 'fall' || e.t === 'splash') { W.flow = 0; W.leap = null; W.hearts--; }
+    }
+    for (const o of L.items) {
+      if (o.got) continue;
+      if (o.t === 'pom' && !o.l) { const a = p[0] - o.x, b = p[1] + .5 - o.y, c = p[2] - o.z, d = hypot(a, b, c); if (d < 2.1 && d > .01) { const k = min(1, dt * (14 - d * 4) / d); o.x += a * k; o.y += b * k; o.z += c * k; } }
+      const dx = o.x - p[0], dz = o.z - p[2], dy = o.y - p[1] - (o.t === 'kit' ? 0 : .3);
+      if (dx * dx + dz * dz > o.r * o.r || abs(dy) > (o.t === 'lamp' ? 2.6 : 1.9)) continue;
+      o.got = true;
+      if (o.t === 'pom') { flow(1); const was = W.poms; W.poms += worth(); if (floor(W.poms / 40) > floor(was / 40) && W.hearts < 3) W.hearts++; }
+      if (o.t === 'lamp') { W.lit++; flow(2); }
+      if (o.t === 'kit') { flow(3); W.kmask |= 1 << o.i; }
+      if (o.t === 'secret') W.secret = 1;
+    }
+    if (sim.st === 'air') for (const q of L.plats) if (q.kind === 'crate' && !q.leapt && p[1] > q.y - .05 && p[1] < q.y + 1.7) { const [lx, lz] = sim.local(q); if (abs(lx) < q.hx && abs(lz) < q.hz) { q.leapt = 1; W.leap = q; } }
+    if (sim.st !== 'carry' && sim.st !== 'line' && !sim.car?.train.solo) W.fl -= dt;
+    if (W.fl <= 0) W.flow = 0;
+    if (sim.on === L.goal && sim.st === 'ground' && sim.local(L.goal)[1] < L.goal.hz - 2.6) W.home = 1;
+    return [W.poms, W.flow, W.hearts, W.lit, W.kmask, W.secret, W.home];
+  };
 }
 
 (async () => {
   const R = await rules(), EVERY = 6, HOW = ['stick', 'swipe', 'tilt'];
   for (const n of only.length ? only : [...Array(12).keys()]) for (const [k, how] of HOW.entries()) {
-    const c = JSON.parse(fs.readFileSync(path.join(here, `../Data/Courses/${n}.json`))), L = level(c, R), sim = new R.Sim(L), pilot = new R.Pilot(sim), play = player(sim, pilot, how, 7 + n * 10 + k);
-    const presses = [], places = [], events = [];
-    let last = '', done = 0, t = 0;
+    const c = JSON.parse(fs.readFileSync(path.join(here, `../Data/Courses/${n}.json`))), L = level(c, R), sim = new R.Sim(L), pilot = new R.Pilot(sim), play = player(sim, pilot, how, 7 + n * 10 + k), count = tally(sim);
+    const presses = [], places = [], events = [], score = [];
+    let last = '', sum = '', done = 0, t = 0;
     for (; t < 60 * 300 && done < 60; t++) {
       const o = play(), key = JSON.stringify([o.jump ? 1 : 0, o.press ? 1 : 0, o.dive ? 1 : 0, o.brake ? 1 : 0, o.step || 0, ...'side' in o ? [o.side, o.ahead] : []]);
       if (key !== last) { presses.push([t, ...JSON.parse(key)]); last = key; }
-      drive(sim, pilot, o, 1 / 60);
+      const fast = sim.st === 'ground' ? Math.hypot(sim.v[0], sim.v[2]) : 0, now = count(1 / 60, drive(sim, pilot, o, 1 / 60), fast);
+      if (String(now) !== sum) { score.push([t, ...now]); sum = String(now); }
       for (const e of sim.events) events.push([t, e.t]);
       if (sim.events.some((e) => e.t === 'set')) pilot.restart();
       sim.events.length = 0;
       if (t % EVERY === 0) places.push(...sim.p.map((v) => +v.toFixed(4)));
       if (sim.on === L.goal) done++;
     }
-    fs.writeFileSync(path.join(here, `linux/runs/${n}-${how}.json`), JSON.stringify({course: n, how, steps: t, every: EVERY, presses, places, events}));
-    const count = {}; for (const [, e] of events) count[e] = (count[e] || 0) + 1;
-    console.log(n, c.name, how, done ? 'home' : `stopped at ${sim.s | 0} of ${c.long | 0} m`, (t / 60 | 0) + ' s', JSON.stringify(count));
+    fs.writeFileSync(path.join(here, `linux/runs/${n}-${how}.json`), JSON.stringify({course: n, how, steps: t, every: EVERY, presses, places, events, score}));
+    console.log(n, c.name, how, done ? 'home' : `stopped at ${sim.s | 0} of ${c.long | 0} m`, (t / 60 | 0) + ' s, pomegranates, streak, hearts, lanterns, kittens, golden, home:', sum);
   }
 })();

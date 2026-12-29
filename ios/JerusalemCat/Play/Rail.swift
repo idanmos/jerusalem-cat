@@ -22,7 +22,7 @@ final class Train {
     let track: Track, rear, long, travel, top, pull: Double
     let cars: [Plat], offsets: [Double]
     var pos = 0.0, speed = 0.0, hold = 0.0, met = false
-    private var load: [(car: Int, plat: Plat)] = []
+    private var load: [(car: Int, plat: Plat)] = [], goods: [(car: Int, item: Course.Item)] = []
     var solo: Bool { cars.count == 1 }
 
     init(_ track: Track, rear: Double, cars n: Int, long: Double, travel: Double, top: Double, pull: Double) {
@@ -33,6 +33,7 @@ final class Train {
         set()
     }
     func take(_ q: Plat, on car: Int) { (q.train, q.car) = (self, cars[car]); load.append((car, q)) }
+    func take(_ o: Course.Item, on car: Int) { goods.append((car, o)) }
     private func set() {
         for (q, off) in zip(cars, offsets) { track.place(rear + off + pos, long: long * 0.7, q); q.bottom = q.y; q.y += Self.high }
     }
@@ -59,6 +60,7 @@ final class Train {
             let p = was[i].carry([o.x, o.y, o.z], to: cars[i])
             (o.x, o.y, o.z, o.yaw, o.c, o.s, o.bottom) = (p.x, p.y, p.z, cars[i].yaw, cars[i].c, cars[i].s, cars[i].y)
         }
+        for (i, o) in goods where !o.got { o.at = was[i].carry(o.at, to: cars[i]) }
         guard let rider, let on, let i = cars.firstIndex(where: { $0 === on }) else { return rider }
         return was[i].carry(rider, to: on)
     }

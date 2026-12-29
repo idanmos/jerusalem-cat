@@ -24,7 +24,7 @@ final class Runner {
     let course: Course
     private(set) var p = D3.zero, v = D3.zero, face = 0.0, state = State.air
     private(set) var on: Plat?, rope: Rope?
-    private(set) var s = 0.0, off = 0.0, falls = 0, boost = 0.0, gliding = false, climbing = false
+    private(set) var s = 0.0, off = 0.0, time = 0.0, falls = 0, boost = 0.0, gliding = false, climbing = false
     private(set) var ladder: Plat?, blocked: Plat?   // the cat stands before something, and waits for the player's jump
     var events: [Event] = []
     private var safe = D3.zero, home: (car: Plat, x: Double, z: Double)?, from = D3.zero, carried = 0.0
@@ -65,7 +65,7 @@ final class Runner {
     private func spot(_ q: Plat, _ x: Double, _ z: Double) -> D3 { let w = q.world(x, z); return [w.x, q.top(x, z), w.z] }
 
     private func move(_ dt: Double, _ wish: Wish) {
-        cool = max(0, cool - dt); boost = max(0, boost - dt)
+        time += dt; cool = max(0, cool - dt); boost = max(0, boost - dt)
         let press = wish.press || wish.jump && !pressed
         pressed = wish.jump
         buffer = press ? early : max(0, buffer - dt)

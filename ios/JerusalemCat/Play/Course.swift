@@ -55,8 +55,15 @@ final class Zone {
 final class Course {
     struct Spot { let p: D3, s: Double, around: Bool }                                    // a point of the way, `s` metres from the start
     struct Piece { let corners: [SIMD2<Double>], middle: SIMD2<Double>, radius: Double }  // the ground plan of the way
-    struct Item { let kind: String, at: D3, reach: Double, line: Int?, on: [Int]? }
     struct Roof { let y: Double, outline: Piece, plat: Plat }
+    /// Something to collect. `number` counts the things of its kind, so a kitten keeps its place in what is saved.
+    final class Item {
+        enum Kind: String, Decodable { case pom, lamp, kit, secret }
+        let kind: Kind, number: Int, reach: Double
+        weak var rope: Rope?
+        var at: D3, got = false
+        init(_ kind: Kind, _ number: Int, at: D3, reach: Double) { (self.kind, self.number, self.at, self.reach) = (kind, number, at, reach) }
+    }
 
     let name, hint, find: String
     let hard: Int, night, open, street: Bool, glide: Double
@@ -68,7 +75,7 @@ final class Course {
         let f = try JSONDecoder().decode(File.self, from: data)
         (name, hint, find, hard, night, open, street, glide) = (f.name, f.hint, f.find, f.hard, f.night, f.open, f.street, f.glide)
         let tracks = f.tracks.map(Track.init)
-        trains = f.trains.map { Train(tracks[$0.track], rear: $0.rear, cars: $0.cars, long: $0.long, travel: $0.travel, top: $0.top, pull: $0.pull) }
+        let trains = f.trains.map { Train(tracks[$0.track], rear: $0.rear, cars: $0.cars, long: $0.long, travel: $0.travel, top: $0.top, pull: $0.pull) }
         var plats: [Plat] = []
         for q in f.plats {
             let o = Plat(q.kind, x: q.at[0], y: q.at[1], z: q.at[2], halfX: q.half[0], halfZ: q.half[1], bottom: q.bottom)
@@ -78,7 +85,7 @@ final class Course {
             if let on = q.on { trains[on[0]].take(o, on: on[1]) }
             plats.append(o)
         }
-        goal = plats[f.goal]
+        (goal, self.trains) = (plats[f.goal], trains)
         self.plats = plats + trains.flatMap(\.cars)
         var s = 0.0
         way = f.way.enumerated().map { i, p in
@@ -87,9 +94,17 @@ final class Course {
         }
         line = way.filter { !$0.around }
         pieces = f.course.map(Self.piece)
-        ropes = f.lines.map { Rope(a: D3($0.a), b: D3($0.b), sag: $0.sag) }
+        let ropes = f.lines.map { Rope(a: D3($0.a), b: D3($0.b), sag: $0.sag) }
         zones = f.zones.map(Zone.init)
-        items = f.items.map { Item(kind: $0.kind, at: D3($0.at), reach: $0.reach, line: $0.line, on: $0.on) }
+        var count: [Item.Kind: Int] = [:], items: [Item] = []
+        for q in f.items {
+            let o = Item(q.kind, count[q.kind, default: 0], at: D3(q.at), reach: q.reach)
+            count[q.kind, default: 0] += 1
+            o.rope = q.line.map { ropes[$0] }
+            if let on = q.on { trains[on[0]].take(o, on: on[1]) }
+            items.append(o)
+        }
+        (self.ropes, self.items) = (ropes, items)
         roofs = f.roofs.map { let p = Self.piece($0.p); return Roof(y: $0.y, outline: p, plat: Plat(.real, x: p.middle.x, y: $0.y, z: p.middle.y)) }
         for g in f.ground { ground[[g.x / 32, g.z / 32]] = g }
     }
@@ -152,7 +167,7 @@ final class Course {
         struct Plat: Decodable { let kind: PlatKind, at: [Double], yaw: Double, half: [Double], bottom: Double, slope, peak, dip, radius, stop: Double?, `guard`, thin, climb, side: Bool?, on: [Int]? }
         struct Line: Decodable { let a, b: [Double], sag: Double }
         struct Ride: Decodable { let track: Int, rear: Double, cars: Int, long, travel, top, pull: Double }
-        struct Item: Decodable { let kind: String, at: [Double], reach: Double, line: Int?, on: [Int]? }
+        struct Item: Decodable { let kind: Course.Item.Kind, at: [Double], reach: Double, line: Int?, on: [Int]? }
         struct Zone: Decodable { let kind: String, at: [Double], yaw: Double?, half: [Double]?, radius, high: Double? }
         struct Roof: Decodable { let y: Double, p: [Double] }
         struct Square: Decodable { let x, z: Int, h: [Double], w: [Double?]? }

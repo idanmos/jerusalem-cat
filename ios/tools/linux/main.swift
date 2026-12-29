@@ -5,12 +5,13 @@ import Foundation
 import simd
 // the rules of a course against a recording of the web game: main <folder of courses> run <recordings…>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
-    struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark] }
+    struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }
     struct Mark: Decodable, Equatable { let step: Int, name: String; init(_ s: Int, _ n: String) { (step, name) = (s, n) }; init(from d: Decoder) throws { var c = try d.unkeyedContainer(); step = try c.decode(Int.self); name = try c.decode(String.self) } }
     var failed = false
     for file in CommandLine.arguments[3...] {
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
-        let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat)
+        let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat), score = Score(cat.course)
+        var sums: [[Int]] = []
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()
         for t in 0..<r.steps {
@@ -19,7 +20,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             if now[5] != 0 { pilot.step(now[5]) }
             var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
+            let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
             cat.step(1 / 60, w)
+            score.step(1 / 60, cat, w, fast: fast)
+            let sum = [score.poms, score.flow, score.hearts, score.lanterns, score.kittens, score.golden ? 1 : 0, score.home == nil ? 0 : 1]
+            if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
             for e in cat.events { events.append(Mark(t, e.name)); if case .set = e { pilot.restart() } }
             cat.events.removeAll()
             if t % r.every == 0 {
@@ -28,9 +33,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if d > 0.01, first == nil { first = t }
             }
         }
-        let same = events == r.events, ok = worst < 0.01 && same
+        let same = events == r.events, even = sums == r.score, ok = worst < 0.01 && same && even
         if !ok { failed = true; for (a, b) in zip(events, r.events) where a != b { print("  first other event: here", a, "there", b); break } }
-        print(ok ? "same " : "OTHER", r.course, r.how, "\(r.steps / 60) s, furthest \(worst) m at step \(where_), over 1 cm from \(first.map(String.init) ?? "never"), events \(events.count) of \(r.events.count) \(same ? "in the same order" : ""), \(Date().timeIntervalSince(from) / Double(r.steps) * 1e6) us a step")
+        if !even { for (a, b) in zip(sums, r.score) where a != b { print("  first other score: here", a, "there", b); break } }
+        print(ok ? "same " : "OTHER", r.course, r.how, "\(r.steps / 60) s, furthest \(worst) m at step \(where_), over 1 cm from \(first.map(String.init) ?? "never"), events \(events.count) of \(r.events.count) \(same ? "in the same order" : ""), score \(sums.last!.dropFirst().map(String.init).joined(separator: " ")) after \(sums.count) changes \(even ? "the same" : "OTHER"), \(Date().timeIntervalSince(from) / Double(r.steps) * 1e6) us a step")
     }
     exit(failed ? 1 : 0)
 }
