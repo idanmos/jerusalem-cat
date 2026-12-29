@@ -151,6 +151,7 @@ export class Swift extends Npc {
 
 // ---------- street cats: rest, stroll, come to meet the hero, run along, and jump out of the way ----------
 export class StreetCat extends Walker {
+  kin = true; // the hero is glad to see it
   static first = 'rest';
   constructor(place, floor, coat, r) {
     super(makeCat({coat, scarf: false, low: true, layers: 6}), {...place, range: 48}, floor);
@@ -202,6 +203,7 @@ export class StreetCat extends Walker {
 const SEAT = [[0, -.5, 0], [-.36, .3, .7], [.36, .3, -.7]];  // in the basket: aside, back, turn
 const CIRCLE = [1.9, -1.9, 2.75];                            // around a hero at rest
 export class Kitten extends Npc {
+  kin = true; // the hero is glad to see it
   static first = 'wait';
   constructor(place, coat) {
     super(makeCat({coat, scarf: false, kit: true, layers: 9}), place);

@@ -126,8 +126,8 @@ function visitors(level, crowd, r, count = 16) {
 }
 function gazelles(level, stage, r, herds) {
   const free = open(level, 1.2), {b: houses} = CITY.lv[level.lv], out = [];
-  const clear = once((x, z) => free(x, z) && !houses.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && polyIn(p, x, z) < 3));
-  const floor_ = new Floor((x, z) => level.ground.at(x, z), clear);
+  const clear = (x, z) => free(x, z) && !houses.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && polyIn(p, x, z) < 3);
+  const floor_ = new Floor((x, z) => level.ground.at(x, z), once(clear));
   const run = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= d; t += 1.5) if (![-4, 0, 4].every((o) => clear(lerp(a[0], b[0], t / d) + o, lerp(a[1], b[1], t / d) + o))) return false; return true; };
   const spots = Array.from({length: 500}, () => { const q = around(level, r, 0, 1, 7, 13); return [q.x, q.z, q.q]; }).filter(([x, z]) => clear(x, z));
   for (let h = 0; h < herds; h++) {

@@ -22,6 +22,7 @@ import {loadLion} from './lions.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Tilt} from './tilt.js';
+import {Gaze} from './gaze.js';
 import {Sight,Flock,lighter,upload} from './scatter.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
@@ -227,9 +228,13 @@ function play(dt){
  if(!W.told&&!lesson.left.length&&sim.s>4&&sim.time>3.2){W.told=1;say(LEVELS[lev].toy,1800)}
  if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
+const gaze=new Gaze;
+// all that could catch the cat's eye just now
+function sights(){const o=[],p=sim.p;for(const q of W.pl)if(!q.got&&hypot(q.x-p[0],q.z-p[2])<9)o.push({p:[q.x,q.y,q.z],pull:1});
+ for(const n of W.npc.all)if(n.near<9&&n.range<1e9)o.push({p:[n.pos.x,n.pos.y+(n.body.g?.2:1.3),n.pos.z],pull:n.flock?3:2.4,glad:n.kin});return o}
 function animate(dt){
- sight.look(cam);for(const q of W.stones)q?.draw(sight);const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
- if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
+ sight.look(cam);for(const q of W.stones)q?.draw(sight);const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null,seen=!look&&state==='play'?gaze.look(dt,p,sim.face,sights):null;if(seen)look=[clamp(seen.side*.75,-1.1,1.1),clamp(seen.up*.7,-.4,.5)];if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
+ if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,glad:!!kn||seen?.glad,sit:W.idle>5||sim.st==='line',t})}
  
  cape.step(dt,t,sim.gliding&&state==='play');
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
