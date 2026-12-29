@@ -11,7 +11,7 @@
 צריך Xcode 16 ומעלה ואייפון עם iOS 18 ומעלה.
 
 ```sh
-git clone --depth 1 -b claude/native-ios-concept https://github.com/idanmos/jerusalem-cat.git jerusalem-cat-ios
+git clone --depth 1 -b claude/native-ios-game https://github.com/idanmos/jerusalem-cat.git jerusalem-cat-ios
 open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 ```
 
@@ -42,6 +42,6 @@ open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 
 אם משהו לא נטען, המשחק ממשיך בלעדיו ומופיע פס אדום. נגיעה בשורת הקצב מעתיקה גם את הרשימה שלו.
 
-המצב המלא, מה נבדק ומה הלאה: [STATUS.md](STATUS.md)
+המצב המלא, מה נבדק ומה הלאה: [STATUS.md](STATUS.md). לסוכן AI שממשיך: [AGENTS.md](../AGENTS.md)
 
 מפה: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. השמיים והטקסטורות מהמשחק בדפדפן, והמקורות שלהם ב־[TASKS.md](../TASKS.md).
