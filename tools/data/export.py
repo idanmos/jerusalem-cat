@@ -41,6 +41,7 @@ WILD={3:'עמק הצבאים',9:'גן סאקר',10:'גן החיות התנכי'}
 B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 and p['class']!='roof']
 alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
 stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8,'כנסיית יוחנן בהרים':-1,'כנסיית הביקור':-1,'מסגד המעיין':-1,'כנסיית המנזר הרוסי':-1,'בניין כלל':56,'מרכז כלל':11,'מוזיאון אסירי המחתרות':6.5,'בית מעצר ירושלים':9,'בית משפט השלום':9.5,'Nikolai Pilgrims Hostel':10.5,'בתי פיינגולד':10}
+QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
 WHITE={'בניין כלל','מרכז כלל','בצלאל אקדמיה לאמנות ועיצוב'} # smooth white stone; height of the tower: Wikipedia, 15 floors, 56 m
 def parcels(p,q,R):
@@ -99,6 +100,7 @@ for lv,g in enumerate(GU):
         if a<55:h=3.2+R.random()
         elif old:h=R.choice([4.2,6.6,7.2,8.4,9.8])+R.random()
         elif q.intersects(box(-20,-98,38,100)):h=5.6+R.random()*1.6
+        elif q.intersects(QUARTERS):h=R.choice([4.4,4.8,5,7.2,7.6,7.8] if R.random()<.85 else [10.4])+R.random()*.6 # one and two floors, now and then a later addition
         elif lv==8 and a>600:h=R.choice([10.4,13.5,16.6])+R.random()
         elif lv==4 and a>260:h=R.choice([10.4,13.5,16.6,19.7])+R.random()
         elif hp:h=R.choice([4.4,5,7.2,7.8] if nahl else [7.4,8,10.6])+R.random()*.6
@@ -187,6 +189,7 @@ for lv,g in enumerate(GU):
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
     J['park']=ring(park.simplify(1).exterior.coords)
   if lv==0:J['own']={'sun':ring(shapely.geometry.polygon.orient(SUN,1).exterior.coords)}
+  if lv==1:J['own']={'wells':[[43,187,.1],[109,196,.05]]}
   if lv==4:J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in JAFFA.items() for p,q in B if p['names']==n};J['palms']=[ring(q.exterior.coords) for p,q in use+land if p['names']=='רחבת הדקלים'][0]
   if lv==4:J['tracks']=[I(t) for t in TR]
   if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
