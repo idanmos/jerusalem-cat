@@ -3,3 +3,5 @@ __pycache__/
 node_modules/
 tools/data/*.json
 .DS_Store
+tools/data/*.npy
+.venv/
