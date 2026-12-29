@@ -96,8 +96,9 @@ export class Lakes {
     this.water.mat.uniforms.fc.value.copy(fog);
     this.g = new T.Group();
     for (const {p, y} of waters) {
-      const c = [0, 1].map((k) => p.reduce((s, q) => s + q[k], 0) / p.length);
-      const shape = new T.Shape(p.map(([x, z]) => { const d = hypot(x - c[0], z - c[1]), k = 1 + 5 / d; return new T.Vector2(c[0] + (x - c[0]) * k, -(c[1] + (z - c[1]) * k)); }));
+      // the shore is the outline of the map, rounded; the ground is too coarse to cut the water neatly by itself
+      const shore = new T.CatmullRomCurve3(p.map(([x, z]) => new T.Vector3(x, 0, z)), true, 'centripetal').getPoints(p.length * 5);
+      const shape = new T.Shape(shore.map((q) => new T.Vector2(q.x, -q.z)));
       const m = new T.Mesh(new T.ShapeGeometry(shape).rotateX(-PI / 2), this.water.mat);
       m.position.y = y;
       this.g.add(m);
