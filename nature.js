@@ -4,12 +4,14 @@ import * as K from './kit.js';
 import {M, Water, live} from './gfx.js';
 import {inside, polyIn} from './city.js';
 import {rng} from './world.js';
+import {souk} from './oldcity.js';
 
 const {sin, cos, PI, hypot, min, max, floor, round, abs, atan2} = Math;
 const WOOD = 0x9a7450, PLANK = [0xb08a62, 0xa57f58, 0xba966e, 0x9c7750], FIELD = [0xe2d3b0, 0xd4c39c, 0xeadcbc];
 
 // ---------- what the cat runs on. Each draws one platform `p` with its top at y ----------
 export const SKINS = {
+  souk,
   // an old farming terrace: a wall of field stones, filled with earth
   terrace(b, p, w, len, y) {
     const B = b.bin(), {r} = b, deep = 3.4;

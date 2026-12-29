@@ -69,7 +69,18 @@ Object.assign(PIECES, {           // on the roof of a train
     for (const z of [-.42, -.18]) put.bar([-w / 2, 1.14, z], [w / 2, 1.14, z], .028, 0x59646b);
   }},
 });
+Object.assign(PIECES, {           // on the plastered roofs of the Old City
+  shafts: {h: 1.1, d: .6, build(put, w) { // light for the market below: a stone box with slits and a slab
+    for (const x of row(w, 1.5)) {
+      put.box(x, 0, 0, 1.2, .95, 1.1, 0xeadfc8, 'plaster'); put.box(x, .95, 0, 1.42, .14, 1.32, 0xf6efe0, 'plaster');
+      for (const z of [-.56, .56]) for (const i of [-1, 0, 1]) put.box(x + i * .32, .4, z, .16, .4, .02, 0x2a2620, 'plain');
+    }
+  }},
+  cupolas: {h: 1.05, d: .7, build(put, w) { for (const x of row(w, 1.6)) { put.tube(x, 0, 0, .76, .3, 0xe2d6bd, 'plaster'); put.dome(x, .3, 0, .72, 0xf3ecdc); } }},
+  vault: {h: .5, d: .55, build(put, w) { put.vault(0, 0, 0, w, .56, .9, 0xefe6d3); }},
+});
 const PLACES = {
+  souk: {high: ['shafts', 'cupolas', 'tanks', 'vents', 'shafts', 'crates'], low: ['vault', 'step', 'vault', 'duct']},
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
   deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},
   hall: {high: ['coolers', 'vents', 'coolers', 'crates'], low: ['duct']},
@@ -113,7 +124,9 @@ export class Obstacles {
     build({
       model: (n, lx, y, lz, yaw = 0, s = 1) => { const [a, c] = at(lx, lz); bins.model(n, a, p.y + y, c, p.yaw + yaw, s); },
       box: (lx, y, lz, sx, sy, sz, color, kind) => { const [a, c] = at(lx, lz); bins.geo(new T.BoxGeometry(sx, sy, sz), new T.Matrix4().makeRotationY(p.yaw).setPosition(a, p.y + y + sy / 2, c), color, kind); },
-      tube: (lx, y, lz, radius, tall, color) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius, radius, tall, 18), new T.Matrix4().makeTranslation(a, p.y + y + tall / 2, c), color, 'paint'); },
+      tube: (lx, y, lz, radius, tall, color, kind = 'paint') => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(radius, radius, tall, 18), new T.Matrix4().makeTranslation(a, p.y + y + tall / 2, c), color, kind); },
+      dome: (lx, y, lz, radius, color) => { const [a, c] = at(lx, lz); bins.geo(new T.SphereGeometry(radius, 20, 9, 0, 2 * Math.PI, 0, Math.PI / 2), new T.Matrix4().makeTranslation(a, p.y + y, c), color, 'plaster'); },
+      vault: (lx, y, lz, long, depth, flat, color) => { const [a, c] = at(lx, lz); bins.geo(new T.CylinderGeometry(depth, depth, long, 20, 1, false, 0, Math.PI), new T.Matrix4().makeRotationY(p.yaw).multiply(new T.Matrix4().makeRotationZ(Math.PI / 2)).multiply(new T.Matrix4().makeScale(flat, 1, 1)).setPosition(a, p.y + y, c), color, 'plaster'); },
       bar: (from, to, radius, color) => { const [u, v] = [from, to].map(([lx, y, lz]) => { const [a, c] = at(lx, lz); return new T.Vector3(a, p.y + y, c); }); bins.geo(new T.TubeGeometry(new T.LineCurve3(u, v), 1, radius, 8), new T.Matrix4(), color, 'paint'); },
       stone: (lx, y, lz, sx, sy, sz, color) => { const [a, c] = at(lx, lz); bins.add(K.collect(() => K.box(0, 0, 0, sx, sy, sz, color, 3)), a, p.y + y, c, p.yaw); },
       rock: (lx, y, lz, s) => { const [a, c] = at(lx, lz); bins.scan('r0', a, p.y + y, c, a * 3, s, 0xe2d3b0, 0, .9); },

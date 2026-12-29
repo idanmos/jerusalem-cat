@@ -112,7 +112,17 @@ export const LEVELS=[
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
  {name:'ימין משה',soon:true,at:[1121,1441],size:170},
  {name:'עין כרם',soon:true,at:[-4745,1930],size:260},
- {name:'העיר העתיקה',soon:true,at:[1812,810],size:240},
+ {name:'העיר העתיקה',toy:'על הגגות, מהרובע היהודי עד ויה דולורוזה',item:['פינג׳אן של קפה','ui/i_coffee.webp'],people:30,pal:1,clear:7,modern:true,domes:.6,low:true,at:[1812,810],size:240,build(b){
+  // the Jewish Quarter, above Habad Street
+  b.roof(0,10,{lamp:1,tree:1}).roof(3.8,16,{}).roof(4,9,{dome:-1,pots:1}).awn(1.4).roof(.25,10,{dy:3.2,sign:1,lamp:-1}).line(24,3.6).roof(0,16,{}).roof(4,9,{dome:1,kit:-1}).roof(3.8,10,{bloom:1,sign:1,lamp:1})
+  .climb(9,3.4,{pots:1}).slide(10,3.4).roof(.6,15,{}).roof(4,9,{dome:-1,secret:1})
+  .fill(470,[b=>b.roof(3.8,16,{}),b=>b.roof(4,9,{dome:1,lamp:-1}),b=>b.awn(1.4).roof(.25,10,{dy:3,sign:1}),b=>b.line(22,3.6).roof(0,15,{})],30)
+  // over the covered markets, from David Street along Beit HaBad Street
+  .line(26,3.4).roof(0,17,{skin:'souk'}).roof(3.8,17,{skin:'souk'}).roof(3.8,9,{skin:'souk',lamp:1,dome:-1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,17,{skin:'souk',dy:2.6}).roof(4,10,{skin:'souk',kit:1}).slide(10,3.4).roof(.5,17,{skin:'souk'})
+  .fill(215,[b=>b.roof(3.8,17,{skin:'souk'}),b=>b.roof(3.8,10,{skin:'souk',lamp:1}),b=>b.line(23,3.4).roof(0,17,{skin:'souk'}),b=>b.roof(4,9,{dome:1,sign:1}),b=>b.awn(1.4).roof(.25,17,{skin:'souk',dy:2.8})],30)
+  // along Via Dolorosa, up to the viewing roof of the Austrian Hospice
+  .roof(4,10,{sign:1,bloom:-1,lamp:-1}).roof(3.8,16,{}).line(24,3.6).roof(0,9,{kit:1,tree:-1}).roof(4,9,{dome:1,secret:-1}).climb(9,3.4,{pots:1}).slide(9,3.4).roof(.6,15,{})
+  .fill(50,[b=>b.roof(3.8,9,{lamp:1,sign:1}),b=>b.roof(4,16,{}),b=>b.awn(1.4).roof(.25,10,{dy:3,dome:-1})],30).climb(9,3.2,{}).home(4,{})}},
  {name:'הר הצופים',soon:true,at:[2900,-876],size:380},
  {name:'גן סאקר',soon:true,at:[-393,477],size:260},
  {name:'גן החיות התנ״כי',soon:true,at:[-3610,4225],size:330},
@@ -134,7 +144,7 @@ class Builder{
  aim(d,m=.42){let b=1e9,j=this.gi;for(let i=this.gi;i<min(this.g.length,this.gi+60);i++){const e=hypot(this.g[i][0]-this.x,this.g[i][1]-this.z);if(e<b){b=e;j=i}}this.gi=j;const q=this.g[min(this.g.length-1,j+Math.round(d)+3)];let a=(Math.atan2(this.x-q[0],this.z-q[1])-this.yaw+PI*5)%(2*PI)-PI;this.yaw+=clamp(a,-m,m)}
  pin(l,c=this.L.clear){for(let i=0;i<=l;i+=4)this.ground.pin(this.x-sin(this.yaw)*i,this.z-cos(this.yaw)*i,this.y-c)}
  // more roofs, until so many metres of the real street are left
- fill(n){const k=[b=>b.roof(3.8,9,{sign:1,pots:1}),b=>b.roof(4,9,{lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:1}),b=>b.line(22,3.8).roof(0,9,{lamp:-1,sign:1}),b=>b.roof(3.8,9,{bloom:this.L.red?1:0,sign:1})];for(let i=0;i<14&&this.left()>n+9;i++)k[i%5](this);return this}
+ fill(n,deck,most=14){const k=deck||[b=>b.roof(3.8,9,{sign:1,pots:1}),b=>b.roof(4,9,{lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:1}),b=>b.line(22,3.8).roof(0,9,{lamp:-1,sign:1}),b=>b.roof(3.8,9,{bloom:this.L.red?1:0,sign:1})];for(let i=0;i<most&&this.left()>n+9;i++)k[i%k.length](this);return this}
  fillWall(n){for(let i=0;i<14&&this.left()>n+12;i++)i%3===2?this.roof(0,8,{wall:2,lamp:i%2?1:-1}).roof(0,16,{wall:1}):this.roof(3.8,16,{wall:1});return this}
  left(){this.aim(0,0);return this.g.length-this.gi}
  fwd(d){this.x-=sin(this.yaw)*d;this.z-=cos(this.yaw)*d}
