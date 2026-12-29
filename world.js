@@ -157,7 +157,15 @@ export const LEVELS=[
   .until(250,[b=>b.frame(8,3.4).chute(10,3.4).lawn(.6,15),b=>b.lawn(3.8,9,{lamp:1}),b=>b.deck(3,11,{}),b=>b.lawn(3.2,16)])
   .frame(8,3.4,{lamp:-1}).cable(26,1.5).lawn(0,15).lawn(3.6,10,{kit:1}).lawn(3.8,9,{secret:-1})
   .until(50,[b=>b.table(2.6,7),b=>b.lawn(3,16),b=>b.awn(1.4).lawn(.25,10,{lamp:1,dy:-.6}),b=>b.lawn(3.8,15)]).frame(8,3.4).chute(10,3.4).lawn(.6,9).home(3.8,{})}},
- {name:'גן החיות התנ״כי',soon:true,at:[-3610,4225],size:330},
+ // the Biblical Zoo: from the lake with the two islands, along the savannah and Elephants' Road, to Noah's Ark
+ {name:'גן החיות התנ״כי',hard:1,toy:'ליד הפילים והג׳ירפות, עד תיבת נח',item:['תיבת נח','ui/i_ark.webp'],people:30,ducks:7,parakeets:7,beasts:true,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-3790,4390],size:330,build(b){
+  b.lawn(0,13,{tree:1}).lawn(2.8,9,{lamp:1}).deck(2.8,14,{}).lawn(3,16).table(2.4,7).lawn(2.8,10,{kit:1}).awn(1.4).lawn(.25,15,{dy:-.6})
+  .until(760,[b=>b.deck(3,12,{lamp:1}),b=>b.lawn(3.4,16),b=>b.trunk(2.6,8)]).hide(8,3.2).cable(26,1.5).lawn(0,10,{tree:-1,secret:1})
+  .until(560,[b=>b.lawn(3.4,9,{lamp:-1}),b=>b.lawn(3.6,16),b=>b.trunk(2.6,8),b=>b.deck(3,14,{})]).frame(8,3.4,{lamp:1}).chute(10,3.4).lawn(.6,16)
+  .lawn(3.2,10,{kit:-1}).awn(1.4).awn(1.8,{dy:1.2}).lawn(.25,15,{lamp:1})
+  .until(300,[b=>b.table(2.6,7),b=>b.lawn(3.2,16),b=>b.deck(3,11,{lamp:-1}),b=>b.lawn(3.4,9)]).hide(8,3.2,{lamp:1}).cable(26,1.5).lawn(0,15)
+  .until(120,[b=>b.lawn(3.2,9,{lamp:1}),b=>b.deck(3,14,{}),b=>b.lawn(3.4,16)]).lawn(3,10,{kit:1}).lawn(3.4,9,{secret:-1})
+  .until(34,[b=>b.trunk(2.6,8),b=>b.lawn(3,15,{lamp:-1})]).home(3.4,{open:true})}},
 ];
 
 // sky top, sky middle, horizon, sun colour, light on the ground side, strength of the sun
@@ -170,7 +178,7 @@ const CREAM=[0xf6e6c8,0xf0dcb8,0xfaecd2,0xecd2a8,0xf4dcc4],DYE=[0xb33a3a,0xd98a4
 class Builder{
  constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;this.obstacles=new Obstacles(this);this.scatter=new Scatter;
   const D=this.D=CITY.lv[L.lv],G=D.guide;this.g=[];for(let i=0;i<G.length-1;i++){const[a,b]=[G[i],G[i+1]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<l;k++)this.g.push([lerp(a[0],b[0],k/l),lerp(a[1],b[1],k/l)])}
-  [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear,D.water);this.waters=this.ground.waters;this.tufts=[]}
+  [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear,D.water,D.isles);this.waters=this.ground.waters;this.tufts=[]}
  get gy(){return this.y-(this.clr||this.L.clear)-2.5}
  // turn towards the next stretch of the real street, a little at a time
  aim(d,m=.42){let b=1e9,j=this.gi;for(let i=this.gi;i<min(this.g.length,this.gi+60);i++){const e=hypot(this.g[i][0]-this.x,this.g[i][1]-this.z);if(e<b){b=e;j=i}}this.gi=j;const q=this.g[min(this.g.length-1,j+Math.round(d)+3)];let a=(Math.atan2(this.x-q[0],this.z-q[1])-this.yaw+PI*5)%(2*PI)-PI;this.yaw+=clamp(a,-m,m)}
@@ -243,7 +251,7 @@ class Builder{
  climbgap(gap,len,o={}){return this.roof(gap,len,{...o,climb:1,quiet:1})}
  home(gap,o={}){this.roof(gap,o.len||12,{w:11,...o,home:1});const p=this.last;this.goal=p;const[x,z]=this.at(0,2.2,{x:p.x,z:p.z,yaw:p.yaw});this.fx.push({t:'home',x,z,y:p.y});
   const B=this.bin(),put=(f,lx,lz,r=0,s=1)=>{const[a,b]=this.at(lx,lz,p);B.add(f,a,p.y,b,p.yaw+r,s)};
-  {this.house={p:[[-3.2,-2],[3.2,-2],[3.2,2],[-3.2,2]].map(([a,b])=>this.at(a,b-p.hz+2.3,p)),y:p.y};put(box(0,0,2.02,1.05,2.15,.1,0x2f6f78,0),0,-p.hz+2.3);put(box(0,0,2.03,1.35,2.3,.05,0xf4ead6,4),0,-p.hz+2.3);put(box(.36,1,2.09,.05,.16,.05,0xd9b45a,9),0,-p.hz+2.3);p.stop=.9}
+  if(!o.open){this.house={p:[[-3.2,-2],[3.2,-2],[3.2,2],[-3.2,2]].map(([a,b])=>this.at(a,b-p.hz+2.3,p)),y:p.y};put(box(0,0,2.02,1.05,2.15,.1,0x2f6f78,0),0,-p.hz+2.3);put(box(0,0,2.03,1.35,2.3,.05,0xf4ead6,4),0,-p.hz+2.3);put(box(.36,1,2.09,.05,.16,.05,0xd9b45a,9),0,-p.hz+2.3)}p.stop=.9;
   this.jar(...this.at(-p.hx+.8,1,p),p.y,3);this.jar(...this.at(-p.hx+.95,2.2,p),p.y,1);this.basket(...this.at(p.hx-.95,1.2,p),p.y,1);this.planter(...this.at(-p.hx+.7,-2,p),p.y);
   put(box(0,0,0,1.7,.55,1.7,0xe6d2aa,4),p.hx-1.3,-1.6);const[a,b]=this.at(p.hx-1.3,-1.6,p);B.add(parts.tree('olive',3,5,true),a,p.y+.5,b,1,.7);return this}
  building(p,w,len,y,o){

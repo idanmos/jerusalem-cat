@@ -11,12 +11,15 @@ vec3 spinY(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x*c+v.z*s, 
 vec3 spinZ(vec3 v, float a){ float c=cos(a), s=sin(a); return vec3(v.x*c-v.y*s, v.x*s+v.y*c, v.z); }
 `;
 
-// name: also the file in a/ ; most: how many are drawn at once
+const files = {}, models_ = (file) => files[file] ||= bin(file);
+
+// file: the models, a/<file>.txt ; name: also the file, when it has one of its own ; most: how many are drawn at once
 // models: which models of the file to use, in order ; paints: the names of the paints, in order
 // each: the numbers of one body, as {attribute: size}
+// skin: instead of `paint`, for a coat with a fine pattern: GLSL with `vec3 skin(vec3 rest, vec3 tag)`, drawn for every point of the picture
 // limbs: GLSL with `vec3 limb(vec3 v, float place)` (place is 1 for a point, 0 for a direction), `bool worn()` and `vec3 paint(vec3 rest)`
-export async function puppets({name, most, models, paints, each, limbs}) {
-  const parts = readModels(await bin(name)), pos = [], nor = [], col = [], tag = [], idx = [];
+export async function puppets({name, file = name, most, models, paints, each, limbs, skin}) {
+  const parts = readModels(await models_(file)), pos = [], nor = [], col = [], tag = [], idx = [];
   models.forEach((model, m) => {
     for (const [part, g] of Object.entries(parts[model] || {})) {
       const [limb, paint] = part.split('_'), first = pos.length / 3;
@@ -27,14 +30,18 @@ export async function puppets({name, most, models, paints, each, limbs}) {
       for (const i of g.index.array) idx.push(first + i);
     }
   });
-  const move = (s) => {
+  const move = (s, coated) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SPIN + limbs)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=limb(objectNormal,0.);')
       .replace('#include <begin_vertex>', 'vec3 transformed=worn()?limb(position,1.):vec3(0.);')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb*=paint(position);');
+      .replace('#include <color_vertex>', '#include <color_vertex>\n' + (!skin ? 'vColor.rgb*=paint(position);' : coated ? 'vRest=position; vTag=aTag;' : ''));
+    if (!skin || !coated) return;
+    s.vertexShader = 'varying vec3 vRest; flat varying vec3 vTag;\n' + s.vertexShader;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vRest; flat varying vec3 vTag;\n' + skin + '\nvoid main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=skin(vRest,vTag);');
   };
   const coat = live(new T.MeshStandardMaterial({vertexColors: true, roughness: .86}), 'plain'), lit = coat.onBeforeCompile;
-  coat.onBeforeCompile = (s, r) => { lit(s, r); move(s); }; // light and haze first: they wrap the usual chunks
+  coat.onBeforeCompile = (s, r) => { lit(s, r); move(s, true); }; // light and haze first: they wrap the usual chunks
   coat.customProgramCacheKey = () => name;
   const depth = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking});
   depth.onBeforeCompile = (s) => { s.uniforms.uTime = U.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader; move(s); };

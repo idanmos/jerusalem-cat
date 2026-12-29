@@ -5,16 +5,17 @@
 const v3 = ([y, z]) => `vec3(0.,${y.toFixed(3)},${z.toFixed(3)})`;
 
 // at: the joints as [height, z]; hips and knees are [front, behind]. wag: GLSL for the tail, a point v from `place`.
+// bow: how far the neck swings when the head goes down to the ground
 // The kind adds its own `bool worn()` and `vec3 paint(vec3 rest)`
-export const quadruped = (at, wag) => `
+export const quadruped = (at, wag, bow = 2.12) => `
 attribute vec4 aGait, aLook;
 vec3 about(vec3 v, vec3 o, float place, float a){ return spinX(v-o*place,a)+o*place; }
 vec3 limb(vec3 v, float place){
   float l=aTag.x, ph=aGait.x, walk=aGait.y, run=aGait.z, leap=aGait.w, down=aLook.x;
   if(l>.5 && l<2.5){
     vec3 neck=${v3(at.neck)}, nape=${v3(at.nape)};
-    if(l>1.5){ v=about(v,nape,place,down*.95+.05*sin(uTime*2.1+ph)*down); v=spinY(v-nape*place,aLook.y*.6)+nape*place; }
-    v=about(v,neck,place,-down*2.12-run*.35+.05*sin(ph*2.)*walk);
+    if(l>1.5){ v=about(v,nape,place,down*${(bow * .45).toFixed(3)}+.05*sin(uTime*2.1+ph)*down); v=spinY(v-nape*place,aLook.y*.6)+nape*place; }
+    v=about(v,neck,place,-down*${bow.toFixed(3)}-run*.35+.05*sin(ph*2.)*walk);
     v=spinY(v-neck*place,aLook.y*.5*(1.-down))+neck*place;
   } else if(l>2.5 && l<10.5){
     bool front=l<6.5; float side=mod(floor((l-3.)/2.),2.), lower=mod(l,2.)<.5?1.:0.;
