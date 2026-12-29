@@ -2,7 +2,7 @@
 import {CITY, inside, polyIn} from './city.js';
 import {rng, lerp} from './world.js';
 import {Floor, at, shape} from './npc.js';
-import {Pigeon, Swift, Duck, StreetCat, Kitten} from './animals.js';
+import {Birds, Pigeon, Swift, Duck, StreetCat, Kitten} from './animals.js';
 import {Herd, Gazelle} from './gazelles.js';
 import {Pack, Dog} from './dogs.js';
 import {Beast, beastStage} from './beasts.js';
@@ -112,6 +112,8 @@ function street(level, crowd, r, count = 26) {
 
 // ---------- the open country: visitors on the paths, gazelles on the meadows, ducks on the water ----------
 const open = (level, grow = .6) => (x, z) => level.ground.water(x, z) === null && !level.plats.some((q) => hypot(q.x - x, q.z - z) < q.hx + q.hz + 2 && shape.box(q, grow)(x, z));
+// asked about the same ground again and again: every half metre is worked out once
+const once = (f) => { const known = new Map(); return (x, z) => { const k = Math.round(x * 2) * 65536 + Math.round(z * 2); let v = known.get(k); if (v === undefined) known.set(k, v = f(x, z)); return v; }; };
 function visitors(level, crowd, r, count = 16) {
   const {paths} = CITY.lv[level.lv], height = (x, z) => level.ground.at(x, z), free = open(level), out = [];
   for (let tries = 0; tries < 600 && out.length < count; tries++) {
@@ -124,7 +126,7 @@ function visitors(level, crowd, r, count = 16) {
 }
 function gazelles(level, stage, r, herds) {
   const free = open(level, 1.2), {b: houses} = CITY.lv[level.lv], out = [];
-  const clear = (x, z) => free(x, z) && !houses.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && polyIn(p, x, z) < 3);
+  const clear = once((x, z) => free(x, z) && !houses.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && polyIn(p, x, z) < 3));
   const floor_ = new Floor((x, z) => level.ground.at(x, z), clear);
   const run = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= d; t += 1.5) if (![-4, 0, 4].every((o) => clear(lerp(a[0], b[0], t / d) + o, lerp(a[1], b[1], t / d) + o))) return false; return true; };
   const spots = Array.from({length: 500}, () => { const q = around(level, r, 0, 1, 7, 13); return [q.x, q.z, q.q]; }).filter(([x, z]) => clear(x, z));
@@ -195,10 +197,11 @@ export class Population {
       if (level.L.beasts) { const {stages, all} = yards(level, r); this.stages.push(...stages); this.all.push(...all); }
       this.add(...ducks(level, r, level.L.ducks));
     } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r, level.L.people));
+    this.stages.push(new Birds(this.all.filter((n) => n.body.colors)));
     scene.add(...this.stages.flatMap((s) => s.meshes));
     this.flocks = new Set(this.all.map((n) => n.flock || n.herd).filter(Boolean));
   }
-  add(...npcs) { for (const n of npcs) { this.all.push(n); this.scene.add(n.body.g); } return npcs[0]; }
+  add(...npcs) { for (const n of npcs) { this.all.push(n); if (!n.body.colors) this.scene.add(n.body.g); } return npcs[0]; }
   kitten(place, coat) { return this.add(new Kitten(place, coat)); }
   update(world, dt, t) {
     for (const f of this.flocks) f.alarm -= dt;

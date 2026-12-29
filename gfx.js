@@ -44,6 +44,10 @@ function patch(m,kind,u=U){const prev=m.onBeforeCompile;
    .replace('#include <fog_fragment>',HAZE)};
  m.customProgramCacheKey=()=>kind+(m.normalMap?1:0);return m}
 export const live=patch;
+// a material that dresses both single things and things drawn many at once makes three.js look its shader up again at every change between them, many times a picture.
+// So those drawn many at once get a twin: it answers with all the values of the first, also when they change later
+const twin=new WeakMap;
+export function twins(root){root.traverse(o=>{const m=o.material;if(!o.isInstancedMesh||!m||m.twin)return;const k=o.instanceColor?1:0,t=twin.get(m)||twin.set(m,[]).get(m);o.material=t[k]||=Object.assign(Object.create(m),{twin:true,_listeners:{}})})}
 const std=(o,kind,u)=>patch(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,metalness:0,envMapIntensity:.85,...o}),kind,u);
 // clay tiles, painted once: round backs, dark gaps, each its own shade
 const tileT=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),n=4,m=4,w=256/n,h=256/m;for(let j=0;j<m;j++)for(let i=0;i<n;i++){const s=[0,14,-12,7,-18,10,-5,18][(i*3+j*5)%8],q=g.createLinearGradient(i*w,0,(i+1)*w,0),k=(r,G,b)=>`rgb(${r+s},${G+s*.6|0},${b+s*.4|0})`;q.addColorStop(0,k(70,30,22));q.addColorStop(.14,k(140,62,42));q.addColorStop(.42,k(212,112,78));q.addColorStop(.7,k(176,80,54));q.addColorStop(1,k(64,28,20));g.fillStyle=q;g.fillRect(i*w,j*h,w,h);g.fillStyle='rgba(30,10,6,.5)';g.beginPath();g.ellipse(i*w+w/2,j*h+h-2,w*.5,7,0,0,7);g.fill();g.fillStyle='rgba(255,210,170,.22)';g.fillRect(i*w+w*.3,j*h+6,w*.2,h-18)}const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t})();

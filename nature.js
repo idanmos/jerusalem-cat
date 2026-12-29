@@ -175,7 +175,7 @@ let kinds;
 // patches of plants, each kind drawn in one go. Far away fewer of them are drawn, so the field looks as full
 class Meadow {
   constructor(patches) { this.patches = patches; this.meshes = Object.values(patches).map((k) => k.mesh); this.sight = new Sight; this.age = 0; }
-  see(cam) {
+  see(cam, share = 1) {
     if (this.age++ % 6 && !this.sight.old(cam)) return;
     this.age = 1;
     this.sight.look(cam);
@@ -184,7 +184,7 @@ class Meadow {
       let n = 0;
       for (const {at, center: c, r} of list) {
         if (!this.sight.has(c.x, c.y, c.z, r + (mesh.castShadow ? 6 : 0))) continue;
-        const m = Math.ceil(at.length / 16 * min(1, max(.3, 1.25 - max(0, hypot(c.x - x, c.z - z) - r) / 48)));
+        const m = Math.ceil(at.length / 16 * share * min(1, max(.3, 1.25 - max(0, hypot(c.x - x, c.z - z) - r) / 48)));
         mesh.instanceMatrix.array.set(at.subarray(0, m * 16), n * 16);
         n += m;
       }

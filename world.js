@@ -44,7 +44,7 @@ export class Bins{
   const flat=three.type==='BoxGeometry'||three.type==='ExtrudeGeometry',tower=three.type==='CylinderGeometry'&&three.attributes.uv.array,round=tower&&2*PI*Math.max(three.parameters.radiusTop,three.parameters.radiusBottom);
   for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...(shade?k.map(v=>v*shade[i/3]):k));
    if(tower&&abs(q[i+1])<.68)o.u.push(tower[i/3*2]*round*.38,y*.38);else if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
- mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
+ mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n];if(!o.i.length)continue;const b=new T.BufferGeometry;
    b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));b.setIndex(o.i);
    const m=new T.Mesh(b,mats[n]);m.castShadow=shadow&&n!=='glass';if(n==='glass')m.renderOrder=2;m.receiveShadow=true;g.add(m)}return g}
 }

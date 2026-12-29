@@ -5,6 +5,7 @@ import {makeDove} from './dove.js';
 import {clamp, lerp} from './world.js';
 import {turnTo} from './sim.js';
 import {Npc, Walker} from './npc.js';
+import {Flock} from './scatter.js';
 
 const {sin, cos, PI, abs, hypot, min, max, atan2} = Math;
 
@@ -30,18 +31,22 @@ const feather = (() => {
 })();
 
 function birdBody(color, scale, neckColor) {
-  const g = new T.Group();
-  const coat = new T.MeshStandardMaterial({color, roughness: .8, side: T.DoubleSide});
-  const neck = new T.MeshStandardMaterial({color: neckColor ?? new T.Color(color).multiplyScalar(.6), roughness: .45, metalness: .2});
-  const wings = feather.wings.map((w) => { const m = new T.Mesh(w, coat); m.position.y = .035; return m; });
-  g.add(new T.Mesh(feather.body, coat), new T.Mesh(feather.head, neck), ...wings);
-  g.children.forEach((c) => { c.castShadow = true; });
+  const g = new T.Group(), coat = new T.Color(color), neck = neckColor == null ? coat.clone().multiplyScalar(.6) : new T.Color(neckColor);
+  const [body, head, ...wings] = [0, 1, 2, 3].map(() => new T.Object3D);
+  for (const w of wings) w.position.y = .035;
+  g.add(body, head, ...wings);
   g.scale.set(...scale);
   return {
-    g,
+    g, colors: [coat, neck, coat, coat].map((c) => c.toArray()),
     fold() { wings.forEach((w, i) => { const s = i ? 1 : -1; w.scale.x = .32; w.rotation.set(0, s * 1.25, -s * .25); }); },
     flap(a) { wings.forEach((w, i) => { w.scale.x = 1; w.rotation.set(0, 0, i ? a : -a); }); },
   };
+}
+
+// all the birds of a place, drawn together
+const COAT = new T.MeshStandardMaterial({roughness: .8, side: T.DoubleSide}), NECK = new T.MeshStandardMaterial({roughness: .45, metalness: .2});
+export class Birds extends Flock {
+  constructor(birds) { super([[feather.body, COAT], [feather.head, NECK], ...feather.wings.map((w) => [w, COAT])]); for (const b of birds) this.add(b.body.g, b.body.colors); }
 }
 
 export class Pigeon extends Npc {

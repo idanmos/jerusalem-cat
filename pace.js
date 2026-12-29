@@ -14,13 +14,15 @@ export function firstLevel(chip, cores, touch) {
 }
 
 export class Pace {
-  constructor(level, change) { this.level = level; this.change = change; this.lock = false; this.start(); }
+  constructor(level, change) { this.level = level; this.change = change; this.lock = false; this.all = this.slow = 0; this.start(); }
   start() { this.mean = .016; this.time = this.frames = 0; this.steps = 0; }
   get fps() { return 1 / this.mean; }
   // `dt` is the true time between two frames, in seconds
   frame(dt) {
     if (dt > .5) return; // the page was away
     this.time += dt;
+    this.all++;
+    if (dt > .05) this.slow++;
     this.mean += (dt - this.mean) * min(.12, max(.03, dt * 2));
     if (this.lock || this.time < LOOK || ++this.frames < 12) return;
     if (this.mean > LATE) this.down();

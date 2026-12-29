@@ -1,10 +1,12 @@
 // The dove that leads the way: every feather of the first game's bird, in white, with a flight of its own.
 import * as T from './three.js';
 import './bird.js';
+import {lighter} from './scatter.js';
 const {sin,cos,PI,min,max,hypot,exp}=Math,lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>max(a,min(b,v));
 export function makeDove(){
  const b=window.__bird.build(T),g=new T.Group;g.add(b);b.head.scale.setScalar(1.18);
- b.traverse(o=>{if(o.material){o.material.envMapIntensity=1;if(o.material.map){o.material.emissive?.set?.(0xffffff);o.material.emissiveMap=o.material.map;o.material.emissiveIntensity=.1}}});
+ b.traverse(o=>{if(o.geometry?.index?.count>9e3)o.geometry=lighter(o.geometry,34); // it never comes closer than a few steps
+  if(o.material){o.material.envMapIntensity=1;if(o.material.map){o.material.emissive?.set?.(0xffffff);o.material.emissiveMap=o.material.map;o.material.emissiveIntensity=.1}}});
  g.scale.setScalar(.62);const S={x:0,y:0,z:0,h:0,pitch:.1,bank:0,v:9,beat:1,ph:0,fold:0,legs:0,brake:0,stand:0,raise:0,walk:0,stride:0,crouch:0};
  const v=new T.Vector3,o=new T.Vector3;let h=0,beat=1,glide=0,climb=0;
  return{g,S,
