@@ -1,0 +1,85 @@
+import Foundation
+import RealityKit
+import simd
+
+/// The free roaming in Nahlaot: a cat as large as life, and everything that lives there.
+@MainActor
+final class Roaming: Stage {
+    let root = Entity()
+    private(set) var hud = Hud()
+    private(set) var eye = Eye()
+    private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
+    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose()
+    private var frame = 0, time: Float = 0
+    private var word: (line: String, seconds: Float)? = ("הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס", 5)
+
+    init(_ tools: Tools) throws {
+        self.tools = tools
+        let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place)
+        things = try Things(world: tools.world, life: life)
+        body = try CatBody(.hero, fur: tools.fur, world: tools.world)
+        kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }
+        cats = try life.cats.indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: tools.fur, world: tools.world) }
+        self.life = life
+        walker = Walker(place: place, on: life.start, yaw: 0)
+        camera = FollowCamera(behind: walker)
+        for cat in [body] + kittens + cats { root.addChild(cat.root) }
+        root.addChild(things.root)
+        hud.allPoms = life.poms.count
+        tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]])
+    }
+
+    func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
+
+    func update(_ dt: Float, _ hands: Hands, lean: V2?) {
+        time += dt
+        let thumb = hands.stick == .zero ? lean ?? .zero : hands.stick
+        let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
+        let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
+        life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping)
+        tell()
+        camera.drag(hands.takeDrag())
+        camera.update(dt, walker)
+        pose.update(dt, walker, act: life.antics.act, gaze: life.gaze(from: walker.position))
+        draw()
+        eye = Eye(position: camera.position, target: camera.target)
+        tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
+        for event in life.events { tools.feel.hear(event) }
+    }
+
+    /// All that is seen of the cats and the things. Cats far away are moved only every third picture.
+    private func draw() {
+        frame += 1
+        var moved = [(body: body, pose: pose)]
+        body.place(walker)
+        func other(_ body: CatBody, _ cat: Walker, _ pose: CatPose, _ i: Int, size: Float) {
+            let far = simd_length(cat.position - walker.position)
+            body.root.isEnabled = far < 45
+            guard far < 12 || far < 45 && (frame + i) % 3 == 0 || frame < 4 else { return }
+            moved.append((body, pose)); body.place(cat, size: size)
+        }
+        for (i, k) in life.kittens.enumerated() { other(kittens[i], k.walker, k.pose, i, size: 0.5) }
+        for (i, k) in life.cats.enumerated() { other(cats[i], k.walker, k.pose, i + 1, size: 1) }
+        things.show(life, time: time, near: walker.position)
+        tools.fur.draw(moved, time: time)
+    }
+
+    /// What happened, for the numbers and the words on the screen.
+    private func tell() {
+        (hud.poms, hud.kittens, hud.golden) = (life.taken, 1 << life.found - 1, life.golden.taken)
+        hud.use = life.antics.near(walker).map { life.antics.spots[$0].kind }
+        for event in life.events {
+            switch event {
+            case .kitten: word = (["גור ראשון נמצא, והוא הולך אחריך", "עוד גור מצטרף", "כל השלושה איתך!"][min(2, life.found - 1)], 3.5)
+            case .golden: word = ("מצאת רימון זהב נסתר", 3.5)
+            default: break
+            }
+        }
+    }
+
+    /// The button: a meow, or what the thing beside the cat is good for.
+    func act() {
+        if life.press(walker) { return }
+        pose.meow(); tools.feel.meow()
+    }
+}

@@ -1,0 +1,156 @@
+import Foundation
+import RealityKit
+import simd
+
+/// A course, from the first roof to the house at its end. The rules are in Runner, Pilot and Score; here they are seen, heard and felt.
+@MainActor
+final class Run: Stage {
+    enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
+    static let steering = [Save.Steering.stick: "האגודל בצד ימין מוביל, והאגודל בצד שמאל קופץ", .swipe: "החתול רץ לבד: החלקה לצד, למעלה קפיצה", .tilt: "הטיית הטלפון מובילה, ונגיעה קופצת"]
+
+    let root = Entity()
+    let number: Int, course: Course
+    private(set) var score: Score, phase = Phase.running
+    private(set) var hud = Hud(), eye = Eye()
+    var steering: Save.Steering
+    private(set) var waiting = true                          // the cat stands ready behind the title
+    private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]
+    private let cat: Runner, pilot: Pilot, kittens: [Kit]
+    private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps()
+    private var slack = D3.zero, time = 0.0, ended = 0.0
+    private var word: (line: String, seconds: Float)?
+
+    init(_ tools: Tools, _ number: Int, steering: Save.Steering, aspect: Float) throws {
+        (self.tools, self.number, self.steering) = (tools, number, steering)
+        course = try Course(Files.data("Courses/\(number)", "json"))
+        (score, cat) = (Score(course), Runner(course))
+        pilot = Pilot(cat)
+        camera = CourseCamera(cat, pilot, aspect: Double(aspect))
+        shown = CourseCat(course)
+        things = try CourseThings(tools.world, number, course)
+        body = try CatBody(.hero, fur: tools.fur, world: tools.world)
+        let course = course
+        kittens = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
+        bodies = try kittens.map { try CatBody(.other(coat: [2, 4, 3][$0.number % 3]), fur: tools.fur, world: tools.world) }
+        for cat in [body] + bodies { root.addChild(cat.root) }
+        root.addChild(things.root)
+        tell()
+    }
+    func begin(_ steering: Save.Steering) { self.steering = steering; waiting = false; word = (Run.steering[steering]!, 4.5) }
+
+    func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
+    func act() { pose.meow(); tools.feel.meow() }
+
+    func update(_ dt: Float, _ hands: Hands, lean: V2?) {
+        let dt = Double(dt)
+        time += dt
+        switch phase {
+        case .running: if !waiting { play(dt, hands, lean) }
+        case .home: ended += dt; if ended > 4.2 { phase = .done }
+        case .out, .done: ended += dt
+        }
+        let home = phase == .home || phase == .done
+        show(dt, home: home)
+        if home { arrive(dt) } else { eye = Eye(position: V3(SIMD3<Float>(camera.position)), target: V3(SIMD3<Float>(camera.target)), tilt: Float(camera.tilt), field: Float(camera.field)) }
+        cat.events.removeAll(); score.news.removeAll()
+        tell()
+    }
+
+    // MARK: the rules
+
+    private func play(_ dt: Double, _ hands: Hands, _ lean: V2?) {
+        func soft(_ v: Float) -> Double { let a = Double(abs(v)); return a < 0.12 ? 0 : pow((a - 0.12) / 0.88, 1.25) * (v < 0 ? -1 : 1) } // a small push is a small step
+        var push: Pilot.Push?, brake = false
+        switch steering {
+        case .stick: push = .init(side: soft(hands.stick.x), ahead: soft(-hands.stick.y))
+        case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
+        case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground
+        }
+        let press = hands.takePress(), fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
+        var left = dt, first = true
+        while left > 1e-6 { // the rules were made for sixty steps a second or more
+            let h = min(left, 1 / 60)
+            var wish = pilot.steer(h, brake: brake, push: push)
+            wish.jump = hands.jumping || press && first
+            wish.press = press && first
+            wish.dive = steering == .swipe && hands.down && cat.state == .air
+            let at = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
+            cat.step(h, wish)
+            slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, h)
+            score.step(h, cat, wish, fast: first ? fast : 0)
+            if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart() }
+            left -= h; first = false
+        }
+        steps.update(dt, cat)
+        if score.lost { phase = .out; ended = 0; tools.feel.sad() }
+        else if score.home != nil { phase = .home; ended = 0; tools.feel.arrive(cat.p) }
+    }
+
+    // MARK: what is seen and heard
+
+    private func show(_ dt: Double, home: Bool) {
+        for e in cat.events {
+            switch e {
+            case .land(let v, _): camera.land(v)
+            case .glide: camera.glide(lane: pilot.lane)
+            default: break
+            }
+            tools.feel.hear(e, cat)
+        }
+        for n in score.news { hear(n) }
+        if phase == .running { camera.update(dt, cat, pilot, shown: cat.p + slack) }
+        shown.follow(cat, slack: slack, sitting: home)
+        if home { shown.face(eye.position, ease: Float(1 - exp(-dt * 5))) }
+        let lost = kittens.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 9 }
+        pose.update(Float(dt), shown, act: .init(glad: home || lost != nil), gaze: lost.map { V3(SIMD3<Float>($0.item.at)) / CourseCat.size })
+        body.place(shown)
+        var moved = [(body: body, pose: pose)]
+        let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
+        for (kit, body) in zip(kittens, bodies) {
+            let far = hypot(kit.item.at.x - cat.p.x, kit.item.at.z - cat.p.z)
+            body.root.isEnabled = kit.item.got || far < 70
+            guard body.root.isEnabled else { continue }
+            kit.update(dt, hero: cat, trail: steps, view: view, home: home)
+            if kit.calls { tools.feel.mew(kit.item.at, soft: far / 26) }
+            body.place(kit.cat, size: 0.5)
+            moved.append((body, kit.pose))
+        }
+        tools.fur.draw(moved, time: Float(time))
+        things.update(dt, time: time, near: camera.position, hero: cat, home: home ? ended : nil)
+        tools.feel.update(shown, pose, purring: home && ended > 1.5 || pose.sitting && cat.state != .line, eye: eye.position)
+    }
+
+    private func hear(_ n: Score.News) {
+        tools.feel.hear(n, cat)
+        switch n {
+        case .pom(let o, _): things.burst(o.at, 5, .pom)
+        case .lantern(let o): things.burst(o.at + D3(0, 1.6, 0), 9, .flame)
+        case .kitten(let o, let count):
+            kittens.first { $0.item === o }?.join(count - 1)
+            things.burst(o.at + D3(0, 0.9, 0), 8, .heart)
+            word = (["חתול ראשון חזר", "עוד אחד בדרך הביתה", "כל השלושה איתך"][min(2, count - 1)], 3)
+        case .golden(let o): things.burst(o.at, 14, .flame); word = ("מצאת רימון זהב נסתר", 3)
+        case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); word = ("לב חזר אליך", 2.2)
+        case .streak(let worth): word = (worth == 2 ? "רצף! כל רימון שווה 2" : "רצף מטורף! כל רימון שווה 3", 1.8)
+        case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); word = ("סל מלא!", 1.8)
+        case .leap: things.burst(cat.p + D3(0, 0.5, 0), 6, .flame)
+        case .bump: break
+        }
+    }
+
+    /// The end: the picture comes round to the cat's face, and the cats sit together before the house.
+    private func arrive(_ dt: Double) {
+        let k = smooth(0, 1, Float(ended / 4)), way = camera.target - camera.position, yaw = Float(atan2(-way.x, -way.z)) + 0.32 * k
+        let p = shown.position * CourseCat.size, r = lerp(11, 6.2, k), ease = 1 - exp(-Float(dt) * 3)
+        eye.position += (p + V3(sin(yaw) * r, lerp(4.3, 1.9, k), cos(yaw) * r) - eye.position) * ease
+        eye.target += (p + V3(0, lerp(1.2, 0.55, k), 0) - eye.target) * ease
+        eye.tilt += -eye.tilt * ease
+    }
+
+    private func tell() {
+        var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
+        now.run = .init(hearts: max(0, score.hearts), lanterns: score.lanterns, allLanterns: score.lanternsInAll, worth: score.worth, streak: score.flow >= 4 ? score.flow : 0,
+                        warm: score.flow >= 4 ? Int(score.warm * 20) * 5 : 0, way: Int(clamp(cat.s / course.long) * 100))
+        if now != hud { hud = now }
+    }
+}

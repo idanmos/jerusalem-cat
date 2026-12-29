@@ -27,9 +27,10 @@ struct CourseCamera {
 
     private func heading(_ cat: Runner) -> Double { let a = cat.along(cat.s - 1.5), b = cat.along(cat.s + 11); return atan2(a.x - b.x, a.z - b.z) }
 
-    mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot) {
+    /// `shown`: where the cat is seen, when that is not where the rules have it
+    mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot, shown: D3? = nil) {
         func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
-        let p = cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
+        let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
         turning = lerp(turning, clamp(d * 1.9, -1.3, 1.3), ease(3.5))
         yaw += turning * dt
         // a jump lifts the picture only a little

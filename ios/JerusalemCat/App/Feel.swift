@@ -12,8 +12,25 @@ final class Feel {
     private var purr: CHHapticAdvancedPatternPlayer?
     private var hum: AudioPlaybackController?
     private var purring = false
+    private weak var root: Entity?
+    private var singers: [Entity] = []
+    private var size: Float = 1, ears = V3.zero                 // on a course all is larger than life and further away: sounds are brought as much closer to the ear
+
+    /// Birds sing from the trees of a place that is about as large as life. On a course they are in the wind.
+    func birds(at trees: [V3]) {
+        singers.forEach { $0.isEnabled = false; root?.removeChild($0) }
+        singers = trees.enumerated().map { i, tree in
+            let bird = Entity()
+            bird.position = tree
+            bird.components.set(SpatialAudioComponent(gain: -4 - Double(i) * 3))
+            root?.addChild(bird)
+            if let song = sounds["birds"] { bird.playAudio(song).seek(to: .seconds(i * 7)) }
+            return bird
+        }
+    }
 
     init(world: Entity, problems: inout [String]) async {
+        root = world
         let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe"]
         for name in once + ["purr", "birds", "wind", "music"] {
             let loop = !once.contains(name)
@@ -29,13 +46,6 @@ final class Feel {
         world.addChild(air)
         if let song = sounds["music"] { air.playAudio(song).gain = -21 }
         if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
-        for (i, tree) in ([[4, 5, -36], [16, 5, -58], [-34, 6, -44]] as [V3]).enumerated() {
-            let bird = Entity()
-            bird.position = tree
-            bird.components.set(SpatialAudioComponent(gain: -4 - Double(i) * 3))
-            world.addChild(bird)
-            if let song = sounds["birds"] { bird.playAudio(song).seek(to: .seconds(i * 7)) }
-        }
         if CHHapticEngine.capabilitiesForHardware().supportsHaptics {
             engine = try? CHHapticEngine()
             engine?.isAutoShutdownEnabled = true
@@ -44,8 +54,9 @@ final class Feel {
         }
     }
 
-    func update(_ cat: Walker, _ pose: CatPose, _ events: [Life.Event], napping: Bool) {
-        source.position = cat.position
+    func update(_ cat: some Mover, _ pose: CatPose, purring content: Bool, eye: V3 = .zero) {
+        (size, ears) = (cat.size, eye)
+        source.position = near(cat.position * cat.size)
         for event in cat.events {
             switch event {
             case .jump: tap(0.35, 0.5)
@@ -55,13 +66,44 @@ final class Feel {
             case .glide: play("cape", -10); tap(0.3, 0.2)
             }
         }
-        for _ in pose.steps { play("step\(Int.random(in: 1...3))", -26 + Double(cat.speed) * 3); if cat.speed > 2.5 { tap(0.12, 0.35) } }
-        let content = pose.sitting || napping
+        for _ in pose.steps { play("step\(Int.random(in: 1...3))", -26 + Double(cat.speed * cat.haste) * 3); if cat.speed * cat.haste > 2.5 { tap(0.12, 0.35) } }
         if content != purring { content ? startPurr() : stopPurr() }
-        for event in events { hear(event) }
     }
+    private func near(_ p: V3) -> V3 { size == 1 ? p : ears + (p - ears) / size }
 
-    private func hear(_ event: Life.Event) {
+    /// What happened on a course
+    func hear(_ e: Runner.Event, _ cat: Runner) {
+        switch e {
+        case .jump(let n): if n > 1 { play("bell\(n)", -14) }
+        case .bounce: play("push", -4); play("cape", -8); tap(0.8, 0.2)
+        case .line: play("cape", -6); play("claws", -14); tap(0.6, 0.4)
+        case .fling: play("cape", -5); play("bell4", -10); tap(0.4, 0.4)
+        case .ring, .boost, .wind: play("cape", -4); play("bell5", -10)
+        case .clink(let v): play("push", -12 + min(8, v)); tap(0.4, 0.8)
+        case .train: play("bell4", -6); tap(0.5, 0.3)
+        case .stone: play("bell\(Int.random(in: 1...5))", -12); tap(0.3, 0.6)
+        case .fall, .splash: play("mew", -4); play("cape", -4); tap(1, 0.1)
+        default: break
+        }
+    }
+    func hear(_ n: Score.News, _ cat: Runner) {
+        let p = V3(SIMD3<Float>(cat.p))
+        switch n {
+        case .pom(let o, let chain): play("bell\(min(5, chain + 1))", -10, at: V3(SIMD3<Float>(o.at))); tap(0.3, 0.7)
+        case .lantern(let o): play("bell3", -7, at: V3(SIMD3<Float>(o.at))); play("bell5", -9, at: p); tap(0.5, 0.5)
+        case .kitten(let o, _): play("chord", -6, at: p); play("mew", -1, at: V3(SIMD3<Float>(o.at))); beatTwice()
+        case .golden, .heart: play("chord", -4, at: p); beatTwice()
+        case .basket: play("chord", -6, at: p); beatTwice()
+        case .streak(let worth): play("bell\(worth + 2)", -5, at: p)
+        case .leap: play("bell5", -9, at: p)
+        case .bump: play("push", -5); tap(0.7, 0.3)
+        }
+    }
+    func mew(_ p: D3, soft: Double) { play("mew", -3 - soft * 14, at: V3(SIMD3<Float>(p))) }
+    func arrive(_ p: D3) { play("chord", -2, at: V3(SIMD3<Float>(p))); beatTwice(); Task { try? await Task.sleep(for: .seconds(0.9)); meow() } }
+    func sad() { play("meow", -8); tap(0.8, 0.1) }
+
+    func hear(_ event: Life.Event) {
         switch event {
         case .pom(let p): // one after the other they climb the scale
             streak = Date().timeIntervalSince(quiet) < 2.5 ? min(5, streak + 1) : 1
@@ -83,7 +125,7 @@ final class Feel {
     private func play(_ name: String, _ gain: Double, at p: V3) {
         guard let sound = sounds[name] else { return }
         turn = (turn + 1) % others.count
-        others[turn].position = p
+        others[turn].position = near(p)
         others[turn].playAudio(sound).gain = min(0, gain)
     }
 

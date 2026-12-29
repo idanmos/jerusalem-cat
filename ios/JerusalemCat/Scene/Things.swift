@@ -5,23 +5,20 @@ import RealityKit
 @MainActor
 final class Things {
     let root = Entity()
-    private var parts: [String: [(mesh: MeshResource, material: String)]] = [:]
-    private let world: World
+    private let shapes: Shapes
     private var poms: [Entity] = [], pots: [Entity?] = [], people: [(entity: Entity, model: Entity, material: CustomMaterial)] = []
     private var golden = Entity()
 
     init(world: World, life: Life) throws {
-        self.world = world
-        for piece in try Piece.read(Files.data("Things", "mesh")) {
-            parts[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append((try World.mesh(piece), piece.material))
-        }
+        shapes = try Shapes(world, .roaming)
+        func make(_ name: String, on parent: Entity? = nil) -> Entity { let e = shapes.make(name); (parent ?? root).addChild(e); return e }
         poms = life.poms.map { _ in make("pom") }
         golden = make("golden")
         golden.scale = V3(repeating: 1.8)
         for (i, spot) in life.antics.spots.enumerated() {
             let e = make("spot\(i)")
             (e.position, e.scale, e.orientation) = (spot.at, V3(repeating: spot.size), simd_quatf(angle: spot.yaw, axis: [0, 1, 0]))
-            pots.append(parts["pot\(i)"] == nil ? nil : make("pot\(i)", on: e))
+            pots.append(!shapes.has("pot\(i)") ? nil : make("pot\(i)", on: e))
         }
         for i in life.people.indices {
             let e = make("body\(i)")
@@ -55,17 +52,5 @@ final class Things {
             people[i].material.custom.value = [p.stride, min(1, p.speed / 1.25), p.wave, p.head]
             people[i].model.components[ModelComponent.self]?.materials = [people[i].material]
         }
-    }
-
-    private func make(_ name: String, on parent: Entity? = nil) -> Entity {
-        let e = Entity()
-        for part in parts[name] ?? [] {
-            let m = Entity()
-            m.components.set(ModelComponent(mesh: part.mesh, materials: [world.material(part.material)]))
-            m.components.set(DynamicLightShadowComponent(castsShadow: true))
-            e.addChild(m)
-        }
-        (parent ?? root).addChild(e)
-        return e
     }
 }

@@ -245,6 +245,14 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     finish(p, s);
 }
 
+// ---- a soft ball of light: flames, sparks, the shine of what is looked for. custom_parameter: its colour and strength
+[[visible]] void glowSurface(realitykit::surface_parameters p) {
+    float4 light = p.uniforms().custom_parameter();
+    float facing = saturate(dot(normalize(p.geometry().normal()), normalize(p.geometry().view_direction())));
+    p.surface().set_emissive_color(half3(light.rgb));
+    p.surface().set_opacity(half(saturate(facing * facing * facing * light.w)));
+}
+
 // ---- people. The limbs move here; the first texture number says which one a point belongs to: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.
 // custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand, w turn of the head. As LIMBS in people.js
 static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }

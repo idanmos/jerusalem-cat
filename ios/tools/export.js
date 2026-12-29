@@ -66,7 +66,7 @@ async function gather({cx, cz}) {
         if (course && kind === 'ground') { a = (v.x - gx) / gw; b = 1 - (v.z - gz) / gw; } // its place on the painted map
         t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : loose, A ? A.getZ(j) : 0]);
       }
-      if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; [1.08, 1.01, .9].forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .8 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
+      if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; (kind === 'plaster' ? [1.02, 1.1, 1.26] : [1.08, 1.01, .9]).forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .85 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
       const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
       if (off(x, z) > far || skip?.(x, z, t)) continue;
       for (const p of t) q.push(...p);
@@ -97,7 +97,7 @@ async function gather({cx, cz}) {
   const S = L.scatter, at = new T.Matrix4, count = () => IDS.reduce((n, k) => n + soup[k].length / 42, 0), told = [['built', count()]];
   for (const [name, k] of Object.entries(S.kinds)) {
     if (['pom', 'apple'].includes(name)) continue;
-    const light = k.parts.map(([g, m]) => [lighter(g, course ? 7 : 10), m]), full = course ? k.parts.map(([g, m]) => [lighter(g, name === 'basket' ? 30 : 20), m]) : k.parts; // the camera of a course is never close
+    const light = k.parts.map(([g, m]) => [lighter(g, 10), m]), full = course ? k.parts.map(([g, m]) => [lighter(g, 30), m]) : k.parts; // the camera of a course is never close
     k.at.forEach((e, i) => {
       const d = off(e[12], e[14], e[13]), c = new T.Color(k.tints[i]);
       if (d > (k.plain ? WOODS + 20 : SMALL)) return;
@@ -188,7 +188,7 @@ async function gather({cx, cz}) {
     for (const [g, m, k, tint, more] of list) add(k, g, new T.Matrix4().multiplyMatrices(back, m), {tint, ...more});
     for (const k of kinds) { things.push([`${k}.${name}`, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]); soup[k] = kept[k]; }
   };
-  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', new T.Color(S.kinds.pom.tints[0]).toArray()]);
+  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', course ? [.62, .055, .05] : new T.Color(S.kinds.pom.tints[0]).toArray()]);
   thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
   const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, near: near.length, told: [...told, ['walls', count()]], ...json}});
   const partsOf = (root, skip) => { const l = []; root.updateMatrixWorld(true); root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };

@@ -8,7 +8,7 @@ struct CourseCat: Mover {
     let course: Course
     private(set) var position = V3.zero, velocity = V3.zero, yaw: Float = 0, state = Walker.State.ground, events: [Walker.Event] = []
     private(set) var gliding = false, sits = false, swing: Float = 0
-    private var near: [Plat] = [], ground: Float = 0
+    private var near: [Plat] = [], ground: Float = 0, turned: Float = 0
     let haste: Float = 1.35
     var size: Float { CourseCat.size }
 
@@ -16,10 +16,10 @@ struct CourseCat: Mover {
 
     /// The hero, `slack` metres from where the rules say: a sudden step of the rules is seen as a glide.
     mutating func follow(_ cat: Runner, slack: D3, sitting: Bool) {
-        show(cat.p + slack, velocity: cat.state == .line || cat.state == .carry ? .zero : cat.v, yaw: cat.face, state: cat.climbing ? .climb : cat.state == .air || cat.state == .carry ? .air : .ground, ground: cat.ground)
+        show(cat.p + slack, velocity: sitting || cat.state == .line || cat.state == .carry ? .zero : cat.v, yaw: cat.face, state: cat.climbing ? .climb : cat.state == .air || cat.state == .carry ? .air : .ground, ground: cat.ground)
         gliding = cat.gliding || cat.state == .carry
         sits = sitting || cat.state == .line
-        swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : 0
+        swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : abs(swing) < 0.01 ? 0 : swing * 0.85 // out of the basket it straightens in the air
         events = cat.events.compactMap { e in
             switch e {
             case .jump, .bounce: .jump
@@ -29,11 +29,23 @@ struct CourseCat: Mover {
             }
         }
     }
+    /// A step of the rules that is longer than the cat's speed allows is seen as a short glide: this is how far the picture still lags behind.
+    static func ease(_ slack: D3, from: D3, to cat: Runner, speed: Double, _ dt: Double) -> D3 {
+        let d = cat.p - from, long = hypot3(d.x, d.y, d.z), most = max(speed, hypot3(cat.v.x, cat.v.y, cat.v.z)) * dt + 0.12
+        let more = long > most && cat.state != .carry && !cat.events.contains { if case .set = $0 { true } else { false } } ? d * (1 - most / long) : .zero
+        return (slack - more) * exp(-dt * 9)
+    }
     /// Any other cat of the course: a kitten that waits, or goes along.
     mutating func show(_ p: D3, velocity v: D3, yaw: Double, state: Walker.State, ground: Double, sits: Bool = false, swing: Double = 0) {
         (position, velocity) = (V3(SIMD3<Float>(p)) / CourseCat.size, V3(SIMD3<Float>(v)) / CourseCat.size)
         (self.yaw, self.state, self.sits, self.swing, self.ground) = (Float(yaw), state, sits, Float(swing), Float(ground) / CourseCat.size)
         near = course.plats.filter { $0.kind != .car && abs($0.x - p.x) < $0.halfX + $0.halfZ + 2 && abs($0.z - p.z) < $0.halfX + $0.halfZ + 2 }
+    }
+    /// turns towards a point, as at the end of the way
+    mutating func face(_ q: V3, ease: Float) {
+        let d = q / size - position
+        turned += turn(from: yaw + turned, to: atan2(-d.x, -d.z)) * ease
+        yaw += turned
     }
     func floor(_ p: V2, below y: Float) -> Float {
         let x = Double(p.x * size), z = Double(p.y * size), top = Double(y * size)

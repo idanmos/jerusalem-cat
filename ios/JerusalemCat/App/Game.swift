@@ -4,146 +4,129 @@ import Observation
 import RealityKit
 import SwiftUI
 
-/// Holds the parts together: the thumb moves the cat, the camera follows, the body shows it, and the phone sounds and trembles with it.
+/// Holds the game together: opens a place, runs its stage, looks through its eye, and knows which screen lies over it.
 @MainActor @Observable
 final class Game {
-    enum Stage { case loading, playing, failed(String) }
-    struct Score: Equatable { var poms = 0, allPoms = 0, kittens = 0, golden = false; var use: Antics.Kind? } // `use` is what the button does now, a meow if nothing
+    enum Screen: Equatable { case loading, title, playing, paused, out, result, failed(String) }
+    struct Result { let score: Score, first, best: Bool }
 
-    private(set) var stage = Stage.loading
+    private(set) var screen = Screen.loading
     private(set) var problems: [String] = []
+    private(set) var hud = Hud()
+    private(set) var word: String?                        // a line in the middle of the screen, for a moment
+    private(set) var result: Result?
+    private(set) var site = World.Site.course(1)
+    private(set) var save = Save.load()
+    private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
-    private(set) var tilting = false
-    @ObservationIgnored private let tilt = Tilt()
+    @ObservationIgnored var aspect: Float = 0.46
+
     @ObservationIgnored private var world: World?
-    private(set) var score = Score()
-    private(set) var word: String?                        // a line in the middle of the screen, for a moment
-    @ObservationIgnored private var life: Life?
-    @ObservationIgnored private var things: Things?
-    @ObservationIgnored private var fur: CatFur?
-    @ObservationIgnored private var body: CatBody?
-    @ObservationIgnored private var kittens: [CatBody] = []
-    @ObservationIgnored private var cats: [CatBody] = []
-    @ObservationIgnored private var frame = 0
-    @ObservationIgnored private var feel: Feel?
-    @ObservationIgnored private var walker: Walker?
-    @ObservationIgnored private var pose = CatPose()
-    @ObservationIgnored private var camera: FollowCamera?
-    @ObservationIgnored private let eye = Entity()
+    @ObservationIgnored private var tools: Tools?
+    @ObservationIgnored private var stage: (any Stage)?
+    private let scene = Entity(), eye = Entity(), tilt = Tilt()
+    @ObservationIgnored private var field: Float = 0
+    @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var updates: EventSubscription?
-    @ObservationIgnored private var time: Float = 0
+
+    // MARK: opening
 
     func start(_ content: inout RealityViewCameraContent) async {
         let from = Date()
         content.camera = .virtual
+        content.add(scene)
+        content.add(eye)
+        content.audioListener = eye
+        updates = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in self?.update(Float(event.deltaTime)) }
         do {
             guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else { throw Files.Missing.file("Metal") }
-            let place = try Place(Files.data("Nahlaot", "json")), world = World(library: library)
-            try await world.load(look: look)
-            var problems = world.problems
-            if let light = await Sky.light(&problems) { content.environment = .skybox(light) }
-            var walker = Walker(place: place, at: [-4, 6], yaw: 0)
-            do {
-                let life = try Life(Files.data("Life", "json"), place: place)
-                walker = Walker(place: place, on: life.start, yaw: 0)
-                things = try Things(world: world, life: life)
-                self.life = life
-            } catch { problems.append("Life: \(error)") }
-            do {
-                let fur = try CatFur(device: device, library: library)
-                self.fur = fur
-                body = try CatBody(.hero, fur: fur, world: world)
-                kittens = try (life?.kittens ?? []).indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: fur, world: world) }
-                cats = try (life?.cats ?? []).indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: fur, world: world) }
-            } catch { problems.append("CatBody: \(error)") }
-            eye.components.set(PerspectiveCameraComponent(near: 0.05, far: 12000, fieldOfViewInDegrees: 62))
-            content.add(world.root)
-            for cat in [body].compactMap(\.self) + kittens + cats { content.add(cat.root) }
-            if let things { content.add(things.root) }
-            content.add(eye)
-            content.audioListener = eye
-            feel = await Feel(world: world.root, problems: &problems)
-            (self.world, self.walker, camera) = (world, walker, FollowCamera(behind: walker))
-            score.allPoms = life?.poms.count ?? 0
-            updates = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in self?.update(Float(event.deltaTime)) }
-            self.problems = problems
-            problems.forEach { print("JerusalemCat:", $0) }
+            let world = World(library: library)
+            self.world = world
+            scene.addChild(world.root)
+            await world.prepare(look)
+            var troubles: [String] = []
+            if let light = await Sky.light(&troubles) { content.environment = .skybox(light) }
+            let feel = await Feel(world: world.root, problems: &troubles)
+            tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
+            problems = troubles
+            try await open(site)
             pace.loaded(in: Date().timeIntervalSince(from))
-            stage = .playing
-            say("הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס", for: 5)
-        } catch {
-            stage = .failed("\(error)")
-        }
+            screen = .title
+        } catch { screen = .failed("\(error)") }
     }
 
+    private func open(_ site: World.Site) async throws {
+        guard let world, let tools else { return }
+        if let stage { scene.removeChild(stage.root) }
+        stage = nil
+        self.site = site
+        try await world.open(site, look)
+        let new: any Stage = switch site {
+        case .roaming: try Roaming(tools)
+        case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
+        }
+        problems += world.takeProblems()
+        problems.forEach { print("JerusalemCat:", $0) }
+        stage = new
+        scene.addChild(new.root)
+        hud = new.hud
+    }
+
+    // MARK: what the buttons do
+
+    func play(_ site: World.Site) {
+        hands.letGo(); word = nil; result = nil
+        if let run = stage as? Run, run.waiting, site == self.site { return begin() } // it stands ready behind the title
+        screen = .loading
+        Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
+    }
+    private func begin() {
+        if let run = stage as? Run { run.begin(save.steering); save.steering == .tilt ? tilt.start() : tilt.stop() } else { tilt.stop() }
+        tilting = tilt.isOn
+        screen = .playing
+    }
+    func again() { play(site) }
+    func pause() { if screen == .playing { screen = .paused; rest() } }
+    func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
+    func toTitle() { rest(); word = nil; screen = .title }
+    func steer(_ how: Save.Steering) {
+        save.steering = how; keep()
+        if let run = stage as? Run, !run.waiting { run.steering = how; how == .tilt ? tilt.start() : tilt.stop() }
+    }
+    func lean() { tilt.toggle(); tilting = tilt.isOn }
+    func act() { stage?.act() }
+    func rest() { hands.letGo(); tools?.feel.rest() }
+    private func keep() { do { try save.store() } catch { problems.append("Save: \(error)") } }
+
+    // MARK: a picture
+
     private func update(_ delta: Float) {
-        guard var cat = walker, var camera else { return }
+        guard let stage, screen != .loading, screen != .paused else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
-        time += dt
-        let thumb = hands.stick == .zero ? tilt.stick : hands.stick
-        let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
-        let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s), press = hands.takePress()
-        if var life {
-            self.life = nil // the only copy is the one that changes
-            life.update(dt, hero: &cat, wish: wish, press: press, held: hands.jumping)
-            tell(life, dt)
-            self.life = life
-        } else { cat.move(dt, wish: wish, press: press, held: hands.jumping) }
-        camera.drag(hands.takeDrag())
-        camera.update(dt, cat)
-        pose.update(dt, cat, act: life?.antics.act ?? .init(), gaze: life?.gaze(from: cat.position))
-        draw(cat)
-        eye.look(at: camera.target, from: camera.position, relativeTo: nil)
-        feel?.update(cat, pose, life?.events ?? [], napping: life?.antics.act.nap ?? false)
-        (walker, self.camera) = (cat, camera)
+        stage.update(dt, hands, lean: tilt.isOn ? (stage is Run ? V2(tilt.aside, 0) : tilt.stick) : nil)
+        let now = stage.eye
+        if now.field != field { field = now.field; eye.components.set(PerspectiveCameraComponent(near: stage is Run ? 0.25 : 0.05, far: 12000, fieldOfViewInDegrees: field)) }
+        eye.look(at: now.target, from: now.position, relativeTo: nil)
+        if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
+        if stage.hud != hud { hud = stage.hud }
+        if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
+        if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
+        if screen == .playing, let run = stage as? Run { follow(run) }
     }
 
-    /// All that is seen of the cats and the things. Cats far away are moved only every third picture.
-    private func draw(_ cat: Walker) {
-        frame += 1
-        var moved: [(body: CatBody, pose: CatPose)] = []
-        if let body { moved.append((body, pose)); body.place(cat) }
-        if let life {
-            func other(_ body: CatBody, _ walker: Walker, _ pose: CatPose, _ i: Int, size: Float) {
-                let far = simd_length(walker.position - cat.position)
-                body.root.isEnabled = far < 45
-                guard far < 12 || far < 45 && (frame + i) % 3 == 0 || frame < 4 else { return }
-                moved.append((body, pose)); body.place(walker, size: size)
-            }
-            for (i, k) in life.kittens.enumerated() where i < kittens.count { other(kittens[i], k.walker, k.pose, i, size: 0.5) }
-            for (i, k) in life.cats.enumerated() where i < cats.count { other(cats[i], k.walker, k.pose, i + 1, size: 1) }
-            things?.show(life, time: time, near: cat.position)
+    private func follow(_ run: Run) {
+        switch run.phase {
+        case .out: screen = .out; rest()
+        case .done:
+            let (first, best) = save.home(run.number, run.score)
+            result = Result(score: run.score, first: first, best: best)
+            keep()
+            screen = .result
+        default: break
         }
-        fur?.draw(moved, time: time)
     }
-
-    /// What happened, for the numbers and the words on the screen.
-    private func tell(_ life: Life, _ passed: Float) {
-        var now = score
-        (now.poms, now.kittens, now.golden) = (life.taken, life.found, life.golden.taken)
-        now.use = walker.flatMap { life.antics.near($0) }.map { life.antics.spots[$0].kind }
-        if now != score { score = now }
-        for event in life.events {
-            switch event {
-            case .kitten: say(["גור ראשון נמצא, והוא הולך אחריך", "עוד גור מצטרף", "כל השלושה איתך!"][min(2, life.found - 1)], for: 3.5)
-            case .golden: say("מצאת רימון זהב נסתר", for: 3.5)
-            default: break
-            }
-        }
-        if let left = wordLeft { wordLeft = left - passed; if left < 0 { word = nil; wordLeft = nil } }
-    }
-    @ObservationIgnored private var wordLeft: Float?
-    private func say(_ line: String, for seconds: Float) { word = line; wordLeft = seconds }
-
-    func lean() { tilt.toggle(); tilting = tilt.isOn }
-    /// The button: a meow, or what the thing beside the cat is good for.
-    func act() {
-        guard let walker, life?.press(walker) != true else { return }
-        pose.meow(); feel?.meow()
-    }
-    func rest() { hands.letGo(); feel?.rest() }
 }

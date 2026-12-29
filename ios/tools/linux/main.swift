@@ -52,6 +52,60 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     print(back && calm ? "the save comes back the same" : "THE SAVE IS OTHER"); if !(back && calm) { failed = true }
     exit(failed ? 1 : 0)
 }
+// what is drawn of a course while a recording is played: counts what jumps, and writes scenes for preview.cpp
+// main <folder of courses> view <recording> <out folder> [seconds…]; the last scene is the end of the way
+if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
+    struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
+    let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3])))
+    let course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json"))), cat = Runner(course), pilot = Pilot(cat), score = Score(course)
+    let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
+    var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).map { Double($0)! }, shot = 0
+    var bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
+    func write(_ eye: D3, _ look: D3) throws {
+        var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
+        for (coat, p) in [(0, pose)] + kits.filter({ hypot($0.cat.position.x - shown.position.x, $0.cat.position.z - shown.position.z) < 14 }).map({ ([2, 4, 3][$0.number % 3], $0.pose) }) {
+            o += "cat \(coat) \(p.lid)\n"
+            for m in [p.body] + p.skin { for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { o += "\(c.x) \(c.y) \(c.z) \(c.w) " }; o += "\n" }
+        }
+        for i in course.items where !i.got && (i.kind == .pom || i.kind == .secret) && hypot(i.at.x - eye.x, i.at.z - eye.z) > 2.4 { o += "thing \(i.kind == .pom ? "pom" : "golden") \(i.at.x) \(i.at.y - 0.24) \(i.at.z) \(i.at.x) 0 \(i.kind == .pom ? 4.7 : 6)\n" }
+        for (i, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() { o += "thing awning\(i) \(q.x) \(q.y) \(q.z) 0 0 1\n" }
+        for l in course.ropes { let q = l.point(l.at); o += "thing basket \(q.x) \(q.y + Runner.hang + l.bob) \(q.z) \(atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z))) 0 1\n" }
+        try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
+    }
+    for t in 0..<r.steps {
+        if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
+        if now[5] != 0 { pilot.step(now[5]) }
+        var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+        (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
+        let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0, at = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
+        cat.step(1 / 60, w)
+        slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, 1 / 60)
+        score.step(1 / 60, cat, w, fast: fast)
+        for case .kitten(let o, let count) in score.news { kits.first { $0.item === o }?.join(count - 1) }
+        steps.update(1 / 60, cat)
+        for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) }; if case .set = e { pilot.restart() } }
+        camera.update(1 / 60, cat, pilot, shown: cat.p + slack)
+        let from = Date()
+        shown.follow(cat, slack: slack, sitting: false)
+        pose.update(1 / 60, shown)
+        spent += Date().timeIntervalSince(from)
+        let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
+        for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
+        // the body as it is seen: its middle, in the world
+        let seen = pose.body.point(pose.skin[1].point([0, 2.2, 0.2])), set = cat.events.contains { $0.name == "set" }
+        if t > 5, cat.state != .carry, !set, simd_length(V2(seen.x - last.x, seen.z - last.z)) > 0.3 { print("  a long step at \(Double(t) / 60) s: \(cat.state), slack \(slack), \(cat.events.map(\.name))") }
+        if t > 5, cat.state != .carry, !set { leap = max(leap, simd_length(V2(seen.x - last.x, seen.z - last.z))); lift = max(lift, abs(seen.y - last.y)) }
+        if cat.state == .ground, Double(seen.y) < cat.p.y + 0.15 { sunk += 1 }
+        last = seen
+        for (i, k) in kits.enumerated() { let p = k.cat.position * CourseCat.size; if k.item.got, t > 5, cat.state != .carry, !set { kitLeap = max(kitLeap, simd_length(p - lastKits[i])); behind = max(behind, hypot(Double(p.x) - cat.p.x, Double(p.z) - cat.p.z)) }; lastKits[i] = p }
+        if !(seen.x + pose.skin[24].place.y + kits.reduce(0) { $0 + $1.pose.body.place.y }).isFinite { bad += 1 }
+        cat.events.removeAll(); score.news.removeAll()
+        if let s = times.first, Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
+    }
+    try write(camera.position, camera.target)
+    print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk) | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
+    exit(0)
+}
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
