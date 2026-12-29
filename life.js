@@ -195,7 +195,7 @@ export class Population {
       if (level.L.beasts) { const {stages, all} = yards(level, r); this.stages.push(...stages); this.all.push(...all); }
       this.add(...ducks(level, r, level.L.ducks));
     } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r, level.L.people));
-    scene.add(...this.stages.map((s) => s.mesh));
+    scene.add(...this.stages.flatMap((s) => s.meshes));
     this.flocks = new Set(this.all.map((n) => n.flock || n.herd).filter(Boolean));
   }
   add(...npcs) { for (const n of npcs) { this.all.push(n); this.scene.add(n.body.g); } return npcs[0]; }
@@ -203,6 +203,6 @@ export class Population {
   update(world, dt, t) {
     for (const f of this.flocks) f.alarm -= dt;
     for (const n of this.all) n.update(world, dt, t);
-    for (const s of this.stages) s.draw();
+    for (const s of this.stages) s.draw(world.sight, world.eye);
   }
 }

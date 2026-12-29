@@ -5,10 +5,17 @@ const {sin,cos,PI,min,max,hypot,floor,sqrt}=Math;
 export const U={uSat:{value:1},uWaveC:{value:new T.Vector3},uWaveR:{value:-99},uTime:WIND.uT,uSunW:{value:new T.Vector3(0,.3,-1)},uGlow:{value:new T.Color(0xffb878)}};
 const loader=new T.TextureLoader(),maps={};
 export const tex=(n,srgb=true)=>maps[n]||(maps[n]=(()=>{const t=loader.load('a/'+n+'.webp');if(n==='props'||n[0]==='r')t.flipY=false;if(srgb)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;return t})());
-export const NOISE=`float n21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(n21(i),n21(i+vec2(1,0)),f.x),mix(n21(i+vec2(0,1)),n21(i+1.),f.x),f.y);}
-float fbm(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.15;}
+// soft noise, painted once into a small picture (one value in red, three layers together in green): a look into it costs far less than working it out for every point
+const noise=(()=>{const n=512,cell=8,r=(()=>{let s=5;return()=>(s=s*16807%2147483647)/2147483647})(),d=new Uint8Array(n*n*2),even=[1,2,4].map(k=>{const m=n/cell*k;return{m,v:Float32Array.from({length:m*m},r)}});
+ const at=({m,v},x,y)=>{const i=floor(x),j=floor(y);let f=x-i,g=y-j;f*=f*(3-2*f);g*=g*(3-2*g);const a=j%m*m,b=(j+1)%m*m,p=i%m,q=(i+1)%m;return(v[a+p]*(1-f)+v[a+q]*f)*(1-g)+(v[b+p]*(1-f)+v[b+q]*f)*g};
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5)/cell,w=(y+.5)/cell,a=at(even[0],u,w),k=(y*n+x)*2;d[k]=a*255;d[k+1]=(a*.55+at(even[1],u*2,w*2)*.3+at(even[2],u*4,w*4)*.15)*255}
+ const t=new T.DataTexture(d,n,n,T.RGFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})();
+export const NOISE=`uniform sampler2D uNoise;
+float n21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){return texture2D(uNoise,p*.015625).r;}
+float fbm(vec2 p){return texture2D(uNoise,p*.015625).g;}
 `;
+U.uNoise={value:noise};
 // haze that glows towards the sun
 export const HAZE=`#ifdef USE_FOG
  float hz=1.-exp(-pow(max(vFogDepth-fogNear,0.)/fogFar,1.15));float sc=pow(max(dot(normalize(vWP-cameraPosition),normalize(uSunW)),0.),5.);
@@ -16,7 +23,7 @@ export const HAZE=`#ifdef USE_FOG
 #endif`;
 // kind: stone, plain, leaf, cloth, win, hero
 function patch(m,kind,u=U){const prev=m.onBeforeCompile;
- m.onBeforeCompile=(s,r)=>{prev?.call(m,s,r);Object.assign(s.uniforms,u,{uSunW:U.uSunW,uGlow:U.uGlow,uTime:U.uTime,uW:WIND.uW});
+ m.onBeforeCompile=(s,r)=>{prev?.call(m,s,r);Object.assign(s.uniforms,u,{uNoise:U.uNoise,uSunW:U.uSunW,uGlow:U.uGlow,uTime:U.uTime,uW:WIND.uW});
   s.vertexShader='varying vec3 vWP;uniform float uTime;uniform vec3 uW;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    {vec3 wp=(modelMatrix*vec4(transformed,1.)).xyz;${kind==='leaf'?`float a=uTime*1.35+wp.x*.22+wp.z*.27,g=.55+.45*sin(uTime*.37+wp.x*.03);vec3 sw=vec3(sin(a)+.4*sin(a*2.7+wp.y*2.),.25*sin(a*1.9+wp.x),cos(a*.9)+.4*sin(a*3.1+wp.x*2.));float fl=sin(uTime*7.+dot(wp,vec3(5.,3.,4.)));transformed+=(sw*.055*g+vec3(fl,fl*.6,-fl)*.012*g);`:''}
    
@@ -73,7 +80,7 @@ export function clothMat(a,b,n=0,w=1){const k=[a,b,n].join();if(dye.has(k))retur
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;const nm=tex('linen_n',false).clone();nm.repeat.set(5*w,4);const m=patch(new T.MeshStandardMaterial({map:t,normalMap:nm,normalScale:new T.Vector2(.8,.8),roughness:.92,side:T.DoubleSide,envMapIntensity:.8}),'cloth');dye.set(k,m);return m}
 
 // ---------- fire of an oil lamp ----------
-export const flameMat=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`attribute vec4 at;varying vec2 q;varying float s;void main(){q=uv;s=at.w;vec4 c=viewMatrix*modelMatrix*vec4(at.xyz,1.);float on=step(0.,at.w);c.xy+=(uv-vec2(.5,.12))*vec2(.42,.78)*on;gl_Position=projectionMatrix*c;}`,
+export const flameMat=new T.ShaderMaterial({uniforms:{uTime:U.uTime,uNoise:U.uNoise},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`attribute vec4 at;varying vec2 q;varying float s;void main(){q=uv;s=at.w;vec4 c=viewMatrix*modelMatrix*vec4(at.xyz,1.);float on=step(0.,at.w);c.xy+=(uv-vec2(.5,.12))*vec2(.42,.78)*on;gl_Position=projectionMatrix*c;}`,
  fragmentShader:NOISE+`uniform float uTime;varying vec2 q;varying float s;void main(){float t=uTime*1.9+s*17.;vec2 p=q;p.x+=(vn(vec2(p.y*3.-t*1.6,s*9.))-.5)*.34*p.y+(vn(vec2(p.y*7.-t*3.1,s*5.))-.5)*.12*p.y;float y=p.y;float w=.2*smoothstep(0.,.18,y)*pow(max(1.-y,0.),.72)*(.9+.2*vn(vec2(t,s)));float d=abs(p.x-.5)/max(w,.001);float f=smoothstep(1.,.25,d)*smoothstep(1.,.8,y)*smoothstep(0.,.05,y);vec3 c=mix(vec3(1.,.28,.04),vec3(1.,.86,.5),smoothstep(.95,.1,d)*smoothstep(1.,.15,y));c=mix(c,vec3(.25,.4,1.),smoothstep(.16,.02,y)*.5);gl_FragColor=vec4(c*f*3.4,f);}`});
 
 // ---------- water: reflects the real roofs, trees and sky ----------
@@ -85,7 +92,7 @@ export class Water{
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,dx=h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n],dy=h[((y+1)%n)*n+x]-h[((y+n-1)%n)*n+x],l=hypot(dx*1.7,dy*1.7,1);d[i]=128-dx*1.7/l*127;d[i+1]=128-dy*1.7/l*127;d[i+2]=255/l;d[i+3]=255}
   const nt=new T.DataTexture(d,n,n);nt.wrapS=nt.wrapT=T.RepeatWrapping;nt.minFilter=T.LinearMipmapLinearFilter;nt.magFilter=T.LinearFilter;nt.generateMipmaps=true;nt.anisotropy=8;nt.needsUpdate=true;
   this.rip=Array.from({length:6},()=>new T.Vector4(0,0,-1,0));
-  this.mat=new T.ShaderMaterial({uniforms:{uTime:U.uTime,nt:{value:nt},rt:{value:this.rt.texture},tm:{value:this.tm},uSunW:U.uSunW,uGlow:U.uGlow,fc:{value:new T.Color},sc:{value:new T.Color(0xffd9a0)},rip:{value:this.rip}},vertexShader:'uniform mat4 tm;varying vec3 w;varying vec4 r;varying float f;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;r=tm*q;vec4 v=viewMatrix*q;f=-v.z;gl_Position=projectionMatrix*v;}',
+  this.mat=new T.ShaderMaterial({uniforms:{uTime:U.uTime,uNoise:U.uNoise,nt:{value:nt},rt:{value:this.rt.texture},tm:{value:this.tm},uSunW:U.uSunW,uGlow:U.uGlow,fc:{value:new T.Color},sc:{value:new T.Color(0xffd9a0)},rip:{value:this.rip}},vertexShader:'uniform mat4 tm;varying vec3 w;varying vec4 r;varying float f;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;r=tm*q;vec4 v=viewMatrix*q;f=-v.z;gl_Position=projectionMatrix*v;}',
    fragmentShader:NOISE+`uniform float uTime;uniform sampler2D nt,rt;uniform vec3 uSunW,uGlow,fc,sc;uniform vec4 rip[6];varying vec3 w;varying vec4 r;varying float f;
    void main(){vec2 p=w.xz;float t=uTime;vec3 n=(texture2D(nt,p*.055+vec2(t*.012,t*.009)).xyz+texture2D(nt,p.yx*.12-vec2(t*.021,-t*.013)).xyz+texture2D(nt,p*.33+vec2(-t*.03,t*.041)).xyz*.7)/1.35-1.;n.xy*=1./(1.+f*.03);
     for(int i=0;i<6;i++){vec4 q=rip[i];if(q.z>=0.){vec2 d=p-q.xy;float l=length(d),a=exp(-pow((l-q.z*2.6)*2.6,2.))*exp(-q.z*1.3)*q.w;n.xy+=normalize(d+1e-4)*sin((l-q.z*2.6)*11.)*a*1.4;}}

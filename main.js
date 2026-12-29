@@ -22,6 +22,7 @@ import {loadLion} from './lions.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Tilt} from './tilt.js';
+import {Sight,lighter,upload} from './scatter.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
 import * as S from './sound.js';
@@ -74,7 +75,7 @@ class Sparks{constructor(map,n){this.n=n;this.a=[];this.g=new T.BufferGeometry;t
  step(dt){const P=this.g.attributes.position,K=this.g.attributes.color,Z=this.g.attributes.sz;this.a=this.a.filter(q=>(q.l+=dt)<q.L);this.a.forEach((q,i)=>{for(let j=0;j<3;j++)q.p[j]+=q.v[j]*dt;q.v[1]+=q.g*dt;q.v[0]*=.98;q.v[2]*=.98;const f=1-q.l/q.L;P.setXYZ(i,...q.p);K.setXYZW(i,q.c.r,q.c.g,q.c.b,f);Z.setX(i,q.s*(.5+.5*f))});this.g.setDrawRange(0,this.a.length);P.needsUpdate=K.needsUpdate=Z.needsUpdate=true;this.m.material.uniforms.k.value=R.domElement.height*.9}}
 const dust=new Sparks(dot,260),hearts=new Sparks(heartT,40);sceneA.add(dust.m,hearts.m);
 
-let pomGeo,cat,cape,dove;
+let pomGeo,farPom,cat,cape,dove;const sight=new Sight; // what the camera sees now
 const blob=new T.Mesh(new T.PlaneGeometry(1.5,1.5).rotateX(-PI/2),new T.MeshBasicMaterial({map:dot,color:0x1a100c,transparent:true,opacity:.28,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));sceneA.add(blob);
 
 // ---------- a neighbourhood ----------
@@ -88,7 +89,7 @@ function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.patches)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
+ const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.meshes)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -115,7 +116,7 @@ function load(i){
   else if(f.t==='jar'){const b=new Bins;b.model(['chair','gas','crate'][f.i%3],0,0,0,f.i*2.3,1.1);f.m=b.mesh();f.m.position.set(f.x,f.y,f.z);g.add(f.m);f.ax=f.az=0;f.wx=f.wz=0;W.jars.push(f)}
  }
  const winds=L.fx.filter(f=>f.t==='wind');W.winds=winds;
- const poms=L.items.filter(o=>o.t==='pom');W.pomTotal=poms.length;W.pm=new T.InstancedMesh(pomGeo,M.fruit,poms.length);W.pm.frustumCulled=false;W.pm.castShadow=true;poms.forEach((o,k)=>o.k=k);W.pl=poms;g.add(W.pm);
+ const poms=L.items.filter(o=>o.t==='pom');W.pomTotal=poms.length;W.pm=new T.InstancedMesh(pomGeo,M.fruit,poms.length);W.pm.frustumCulled=false;W.pm.castShadow=true;W.pf=new T.InstancedMesh(farPom||=lighter(pomGeo,9),M.fruit,poms.length);W.pf.frustumCulled=false;W.pf.castShadow=true;poms.forEach((o,k)=>o.k=k);W.pl=poms;g.add(W.pm,W.pf);
  // loose fruit that rolls when it is touched
  W.balls=[];for(const p of L.plats)if(p.kind==='roof'&&!p.side&&W.balls.length<26&&rng(p.x*9|0)()<.55){const r=rng(p.z*7|0);for(let k=0;k<3;k++){const lx=(r()-.5)*p.hx*1.5,lz=(r()-.5)*p.hz*1.4;W.balls.push({p:[p.x+lx*p.c+lz*p.s,p.y+.13,p.z-lx*p.s+lz*p.c],v:[0,0,0],q:new T.Quaternion(r(),r(),r(),1).normalize(),on:p,r:.13})}}
  W.bm=new T.InstancedMesh(SCAN.apple,M.fruit,max(1,W.balls.length));W.bm.castShadow=W.bm.receiveShadow=true;W.bm.frustumCulled=false;g.add(W.bm);
@@ -226,7 +227,7 @@ function play(dt){
  if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
 function animate(dt){
- const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
+ sight.look(cam);const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
  if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
  
  cape.step(dt,t,sim.gliding&&state==='play');
@@ -238,7 +239,7 @@ function animate(dt){
  const at=W.fg.attributes.at;W.lamps.forEach((o,i)=>{const on=o.got||state==='end'&&W.endT*14>hypot(o.x-p[0],o.z-p[2]);o.a=lerp(o.a||0,on?1:0,min(1,dt*4));const fl=.85+.1*sin(t*11+i*3)+.07*sin(t*23+i);o.h.material.opacity=o.a*.5*fl;if(on&&!o.on){o.on=1;if(!W.modern)for(let k=0;k<6;k++)at.setW(o.fi*6+k,((i*.37)%1)*.9+.05);at.needsUpdate=true}});
  {const a=W.lamps.filter(o=>o.a>.02).sort((a,b)=>hypot(a.x-p[0],a.z-p[2])-hypot(b.x-p[0],b.z-p[2]));lampL.forEach((l,i)=>{const o=a[i];if(o){l.position.set(o.fx,o.fy+.75,o.fz);l.intensity=lerp(l.intensity,o.a*4.6*(.88+.09*sin(t*12+i)+.06*sin(t*19)),min(1,dt*10))}else l.intensity=0})}
  // only the fruit around the cat is drawn: small in the distance, and gone right in front of the camera
- {let n=0;W.pl.forEach((o,i)=>{const d=hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z),k=clamp((d-2.4)/1.8)*clamp((80-d)/12);if(o.got||k<=0||state==='end')return;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(4.7*k));W.pm.setMatrixAt(n++,Mx)});W.pm.count=n}W.pm.instanceMatrix.needsUpdate=true;
+ {const near=W.pm,far=W.pf;near.count=far.count=0;W.pl.forEach((o,i)=>{const d=hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z),k=clamp((d-2.4)/1.8)*clamp((80-d)/12);if(o.got||k<=0||state==='end'||d>9&&!sight.has(o.x,o.y,o.z,.6))return;const m=d>13?far:near;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(4.7*k));m.setMatrixAt(m.count++,Mx)});for(const m of[near,far])upload(m.instanceMatrix,m.count)}
  for(const o of W.L.items)if(o.t==='secret'&&!o.got){o.m.rotation.y=t*1.5;o.m.position.y=o.y+sin(t*2)*.12-.3}
  // cloth near the cat is alive; far cloth sleeps
  const ball=[p[0],p[1]+.3,p[2],.42];for(const[c,x,z,far=1e9]of W.cloths){const d=hypot(x-p[0],z-p[2]);c.m.visible=d<far;if(d<reach)c.step(dt,t,d<8&&sim.st!=='line'?ball:null)}
@@ -255,7 +256,7 @@ function animate(dt){
  creatures(dt,t);
  // the dove leads the way, or carry the cat back
  const wait=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<15),q=wait?[wait.x,wait.y,wait.z]:sim.along(sim.s+9.5);
- Object.assign(W.world,{lead:q,resting:W.rest>.12,home:state==='end',thrift:level>1});W.npc.update(W.world,dt,t);dove.update(W.world,dt,t);
+ Object.assign(W.world,{lead:q,resting:W.rest>.12,home:state==='end',thrift:level>1,sight,eye:cam.position});W.npc.update(W.world,dt,t);dove.update(W.world,dt,t);
 
  U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;motes.material.uniforms.c.value.copy(cam.position);
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
@@ -377,7 +378,7 @@ const SP=new T.Vector3;
 function sky(c,pm){dome.position.copy(c.position);far.position.copy(c.position);far.quaternion.copy(c.quaternion);far.updateMatrixWorld();if(pm){far.projectionMatrix.copy(pm);far.projectionMatrixInverse.copy(pm).invert()}else far.updateProjectionMatrix();R.render(back,far)}
 function draw(dt=0){R.info.reset();cam.updateMatrixWorld();FUR.uF.value=state==='photo'?40:30;
  if(state!=='map'&&W?.water&&(level<3||tock%2))W.water.render(sim.p,R,sceneA,sky,cam,dt);
- if(state!=='map'&&W){W.L.scatter.see(cam);W.meadow?.see(cam.position.x,cam.position.z)}
+ if(state!=='map'&&W){W.L.scatter.see(cam,sun);W.meadow?.see(cam)}
  if(level>0)R.shadowMap.needsUpdate=(++tock%2)===0;post.begin();sky(cam);R.clearDepth();R.render(state==='map'?mapS:sceneA,cam);
  SP.copy(U.uSunW.value).multiplyScalar(1000).add(cam.position).project(far);const f=V.copy(U.uSunW.value).dot(cam.getWorldDirection(V1)),o=max(0,max(abs(SP.x),abs(SP.y))-1);post.end(SP.set(SP.x*.5+.5,SP.y*.5+.5,f>0&&state!=='map'?clamp(f*1.4)*clamp(1-o*.8)*.85:0),state==='map'?null:cam)}
 function tick(ms){requestAnimationFrame(tick);const real=(ms-last)/1000||.016,dt=min(.05,real);last=ms;if(state==='title'||window.__hold)return;frame(dt);

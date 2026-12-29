@@ -11,7 +11,7 @@ for(const s of at.split(',').map(Number))console.log(l,s,await p.evaluate(async 
  const T={},root=W.g.parent;const tri=o=>{const g=o.geometry,n=Math.min(g.drawRange.count,g.index?g.index.count:g.attributes.position?.count||0)/3;return n*(o.isInstancedMesh?o.count:1)};
  const nm=o=>(o.userData.kind||'')+(o.isInstancedMesh?'I:':o.isSkinnedMesh?'S:':'')+(names.get(o.material)||o.material.name||o.material.type.slice(0,8))+(o.isInstancedMesh?'/'+Math.round(tri(o)/o.count):'');
  let pass='main';const add=(o,w)=>{const k=w+' '+nm(o);(T[k]||(T[k]=[0,0]))[0]+=tri(o);T[k][1]++;const t='= '+w;(T[t]||(T[t]=[0,0]))[0]+=tri(o);T[t][1]++};
- root.traverse(o=>{if(!o.isMesh&&!o.isPoints)return;const a=o.onBeforeRender;o.__a??=a;o.onBeforeRender=function(...x){const rt=R.getRenderTarget();add(o,rt===G.post.rt?'main':'water');o.__a.apply(o,x)};o.onBeforeShadow=()=>add(o,'shadow')});
+ root.traverse(o=>{if(!o.isMesh&&!o.isPoints)return;const a=o.onBeforeRender;o.__a??=a;o.onBeforeRender=function(...x){const rt=R.getRenderTarget();add(o,rt===G.post.rt?'main':'water');o.__a.apply(o,x)};const q=o.onBeforeShadow;o.onBeforeShadow=()=>{q.call(o);add(o,'shadow')}});
  G.frame(1/60);G.frame(1/60);for(const k in T){T[k][0]/=2;T[k][1]/=2}
  return 's '+sim.s.toFixed(0)+' js '+js.toFixed(1)+'ms\n'+Object.entries(T).sort((a,b)=>b[1][0]-a[1][0]).slice(0,+(26)).map(([k,v])=>`  ${k}  ${Math.round(v[0]/1000)}k / ${v[1]}`).join('\n')},s));
 await b.close()})()

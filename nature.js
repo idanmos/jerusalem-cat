@@ -4,6 +4,7 @@ import * as K from './kit.js';
 import {M, Water, live} from './gfx.js';
 import {inside, polyIn} from './city.js';
 import {rng} from './world.js';
+import {Sight, upload} from './scatter.js';
 import {souk} from './oldcity.js';
 import {mishkenot} from './moshe.js';
 import {PARK_SKINS} from './park.js';
@@ -171,13 +172,25 @@ function anemone(r) {
 }
 const PATCH = 26;
 let kinds;
-// patches of plants. Far away fewer of them are drawn, so the field looks as full
+// patches of plants, each kind drawn in one go. Far away fewer of them are drawn, so the field looks as full
 class Meadow {
-  constructor(patches) { this.patches = patches; }
-  see(x, z) {
-    for (const I of this.patches) {
-      const {center, radius} = I.boundingSphere, d = max(0, hypot(center.x - x, center.z - z) - radius);
-      I.count = Math.ceil(I.full * min(1, max(.3, 1.25 - d / 48)));
+  constructor(patches) { this.patches = patches; this.meshes = Object.values(patches).map((k) => k.mesh); this.sight = new Sight; this.age = 0; }
+  see(cam) {
+    if (this.age++ % 6 && !this.sight.old(cam)) return;
+    this.age = 1;
+    this.sight.look(cam);
+    const {x, z} = cam.position;
+    for (const {mesh, list} of Object.values(this.patches)) {
+      let n = 0;
+      for (const {at, center: c, r} of list) {
+        if (!this.sight.has(c.x, c.y, c.z, r + (mesh.castShadow ? 6 : 0))) continue;
+        const m = Math.ceil(at.length / 16 * min(1, max(.3, 1.25 - max(0, hypot(c.x - x, c.z - z) - r) / 48)));
+        mesh.instanceMatrix.array.set(at.subarray(0, m * 16), n * 16);
+        n += m;
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      upload(mesh.instanceMatrix, n);
     }
   }
 }
@@ -208,16 +221,19 @@ export function meadow(b, D, way) {
       if (!way.some((q) => hypot(q[0] - x, q[1] - z) < 3.2)) put('reeds', x, min(y, ground.at(x, z)) - .1, z, .7 + r() * .55);
     }
   });
-  const m = new T.Matrix4(), out = [];
+  const m = new T.Matrix4(), out = {};
   for (const k in cells) {
-    const [kind] = k.split(','), I = new T.InstancedMesh(...kinds[kind], cells[k].length);
     // in no order, so that a part of the patch is spread over all of it
-    cells[k].map((q) => [r(), q]).sort((a, b) => a[0] - b[0]).forEach(([, [x, y, z, s]], i) => I.setMatrixAt(i, m.makeRotationY(x * 9 + z * 5).scale(new T.Vector3(s, s, s)).setPosition(x, y, z)));
-    I.receiveShadow = true;
-    I.castShadow = kind === 'reeds';
-    I.computeBoundingSphere();
-    I.full = I.count;
-    out.push(I);
+    const [kind] = k.split(','), list = cells[k].map((q) => [r(), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), at = new Float32Array(list.length * 16), box = new T.Box3;
+    list.forEach(([x, y, z, s], i) => { m.makeRotationY(x * 9 + z * 5).scale(new T.Vector3(s, s, s)).setPosition(x, y, z).toArray(at, i * 16); box.expandByPoint(new T.Vector3(x, y, z)); });
+    const ball = box.getBoundingSphere(new T.Sphere);
+    (out[kind] ||= {list: [], n: 0}).list.push({at, center: ball.center, r: ball.radius + (kind === 'reeds' ? 2.5 : 1)});
+    out[kind].n += list.length;
+  }
+  for (const kind in out) {
+    const I = out[kind].mesh = new T.InstancedMesh(...kinds[kind], out[kind].n);
+    I.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    Object.assign(I, {receiveShadow: true, castShadow: kind === 'reeds', frustumCulled: false});
   }
   return new Meadow(out);
 }
