@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/user/lion')
+import sys;sys.path.insert(0,'tools/lion')
 import bpy;from view import shot
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import json,struct
