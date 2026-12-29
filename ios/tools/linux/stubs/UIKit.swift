@@ -16,5 +16,8 @@ public final class UIColor: @unchecked Sendable { public init(red: CGFloat, gree
 @MainActor public final class UIScreen { public static let main = UIScreen(); public var maximumFramesPerSecond = 60 }
 @MainActor public final class UIDevice { public static let current = UIDevice(); public var model = "", systemVersion = "" }
 @MainActor public final class UIPasteboard { public static let general = UIPasteboard(); public var string: String? }
-@MainActor public final class UIApplication { public static let shared = UIApplication(); public var isIdleTimerDisabled = false }
+@MainActor public final class UIApplication { public static let shared = UIApplication(); public var isIdleTimerDisabled = false; public var connectedScenes: Set<UIScene> = [] }
+@MainActor public class UIScene: @preconcurrency Hashable { public nonisolated static func == (a: UIScene, b: UIScene) -> Bool { a === b }; public nonisolated func hash(into h: inout Hasher) {} }
+@MainActor public final class UIWindowScene: UIScene { public var interfaceOrientation = UIInterfaceOrientation.portrait }
+public enum UIInterfaceOrientation: Int { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight }
 extension ProcessInfo { public enum ThermalState: Int { case nominal, fair, serious, critical }; public var thermalState: ThermalState { .nominal } }

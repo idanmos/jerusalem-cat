@@ -173,7 +173,8 @@ struct Piece: Sendable {
 enum Files {
     enum Missing: Error { case file(String) }
     static func url(_ name: String, _ kind: String) throws -> URL {
-        guard let url = Bundle.main.url(forResource: name, withExtension: kind) else { throw Missing.file(name + "." + kind) }
+        let folder = kind == "wav" || kind == "mp3" ? "Sound" : "Data"
+        guard let url = Bundle.main.url(forResource: name, withExtension: kind, subdirectory: folder) else { throw Missing.file(name + "." + kind) }
         return url
     }
     static func data(_ name: String, _ kind: String) throws -> Data { try Data(contentsOf: url(name, kind), options: .mappedIfSafe) }

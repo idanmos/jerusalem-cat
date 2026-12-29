@@ -34,6 +34,7 @@ struct GameView: View {
                     .onTapGesture { UIPasteboard.general.string = game.pace.makeReport(); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
                     .onLongPressGesture { tuning.toggle() }
                 Spacer()
+                Button(game.tilting ? "הטיה פועלת" : "הטיה") { game.lean() }.buttonStyle(.bordered)
                 Button("מיאו") { game.meow() }.buttonStyle(.bordered)
             }
             if tuning {

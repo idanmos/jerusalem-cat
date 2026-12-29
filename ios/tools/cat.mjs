@@ -39,5 +39,5 @@ for (const side of [-1, 1]) {
   for (const q of skin.points.slice(from)) q.writeInt16LE(1, 6);
 }
 const head = Buffer.alloc(20); head.write('BODY'); [skin, fur].forEach((m, i) => { head.writeUInt32LE(m.points.length, 4 + i * 8); head.writeUInt32LE(m.index.length, 8 + i * 8); });
-fs.writeFileSync(new URL('ios/JerusalemCat/Data/cat.body', root), Buffer.concat([head, ...[skin, fur].flatMap((m) => [...m.points, Buffer.from(new Uint32Array(m.index).buffer)])]));
+fs.writeFileSync(new URL('ios/Data/cat.body', root), Buffer.concat([head, ...[skin, fur].flatMap((m) => [...m.points, Buffer.from(new Uint32Array(m.index).buffer)])]));
 console.log('skin', skin.points.length, skin.index.length / 3, 'fur', fur.points.length, fur.index.length / 3);

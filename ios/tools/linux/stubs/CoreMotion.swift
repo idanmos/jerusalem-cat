@@ -1,0 +1,4 @@
+@_exported import Foundation
+public struct CMAcceleration { public var x = 0.0, y = 0.0, z = 0.0 }
+public final class CMDeviceMotion { public var gravity = CMAcceleration() }
+public final class CMMotionManager { public init() {}; public var isDeviceMotionActive = false; public var deviceMotionUpdateInterval: TimeInterval = 0; public var deviceMotion: CMDeviceMotion?; public func startDeviceMotionUpdates() {}; public func stopDeviceMotionUpdates() {} }

@@ -13,6 +13,8 @@ final class Game {
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
+    private(set) var tilting = false
+    @ObservationIgnored private let tilt = Tilt()
     @ObservationIgnored private var world: World?
     @ObservationIgnored private var body: CatBody?
     @ObservationIgnored private var feel: Feel?
@@ -54,7 +56,8 @@ final class Game {
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
         time += dt
-        let s = sin(camera.yaw), c = cos(camera.yaw), thumb = hands.stick // where the thumb points on the screen is where the cat goes
+        let thumb = hands.stick == .zero ? tilt.stick : hands.stick
+        let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
         cat.move(dt, wish: [thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s], press: hands.takePress(), held: hands.jumping)
         camera.drag(hands.takeDrag())
         camera.update(dt, cat)
@@ -65,6 +68,7 @@ final class Game {
         (walker, self.camera) = (cat, camera)
     }
 
+    func lean() { tilt.toggle(); tilting = tilt.isOn }
     func meow() { pose.meow(); feel?.meow() }
     func rest() { hands.letGo(); feel?.rest() }
 }
