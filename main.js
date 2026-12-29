@@ -29,6 +29,7 @@ const {sin,cos,PI,abs,min,max,hypot,floor,round}=Math,$=s=>document.querySelecto
 // ---------- save ----------
 const KEY='goldroofs.1';let save={done:{},mute:false};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+if(save.ctl!==2){save.ctl=2;save.stick=true} // the joystick is the default, once also for those who played before
 if(save.v!==3){if(Object.keys(save.done).length)save.old=save.done;save.done={};save.v=3} // the city moved to our own day: the seven places are new
 const hot=window.claude?.hot;if(hot?.data?.save&&Object.keys(hot.data.save.done||{}).length>=Object.keys(save.done).length)save=hot.data.save;
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch{const c=JSON.parse(JSON.stringify(save));for(const k in c.done)delete c.done[k].card;try{localStorage.setItem(KEY,JSON.stringify(c))}catch{}}};
@@ -182,6 +183,7 @@ const hand={press:false,hop:0,up:false,dive:false}; // strokes: a hop lasts long
 // every jump, by finger, key or button, is asked for once, so even the shortest press between two pictures counts
 const press=()=>{hand.press=true;hand.hop=.4},pressed=()=>{const p=hand.press;hand.press=false;return p};
 function steer(dt){
+ if(save.stick&&input.z<-.2)lesson.did('side'); // the first push ahead: understood
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
   return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0,dive:air&&(hand.dive||input.z>.5),press:pressed()}}
  const k=1-Math.exp(-dt*11);stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
@@ -323,7 +325,7 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');const how=document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe';lesson.words=lesson.of(how);if(save.taught!==2||how==='stick'&&!save.taughtStick)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');const how=document.body.classList.contains('keys')?save.stick?'stickKeys':'keys':save.stick?'stick':'swipe';lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
@@ -335,7 +337,7 @@ tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#ne
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
 const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'ג׳ויסטיק: ריצה לכל כיוון, וכשעוזבים עוצרים. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',()=>{save.stick=!save.stick;input.x=input.z=stick.x=stick.z=0;store();sides()}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');lesson.did('side')});
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
