@@ -16,6 +16,7 @@ import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
 import {MapView} from './mapview.js';
 import {loadDogs} from './dogs.js';
+import {loadBeasts} from './beasts.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Lakes,streams,meadow} from './nature.js';
@@ -47,7 +48,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0],AZ=[258,266,250,262,254,256,0,250,258,262];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0,0],AZ=[258,266,250,262,254,256,0,250,258,262,256];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -307,10 +308,10 @@ function photoFrame(){const p=sim.p,h=p[1]+.9;cam.position.set(p[0]+sin(photo.ya
 function snap(){draw();const w=1080,h=1350,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fbf0da';g.fillRect(0,0,w,h);const m=54,iw=w-2*m,ih=1010,s=R.domElement,k=max(iw/s.width,ih/s.height),sw=iw/k,sh=ih/k;g.drawImage(s,(s.width-sw)/2,(s.height-sh)/2,sw,sh,m,m,iw,ih);
  g.fillStyle='#e8b23a';g.fillRect(w/2-60,1112,120,8);g.direction='rtl';g.textAlign='center';g.fillStyle='#6b3423';g.font='900 66px Frank';g.fillText(LEVELS[lev].name,w/2,1236);g.fillStyle='#a0603c';g.font='600 34px Fredoka';g.fillText('ירושלים',w/2,1294);
  shot=c;const t=document.createElement('canvas');t.width=324;t.height=405;t.getContext('2d').drawImage(c,0,0,324,405);save.done[lev]={...save.done[lev]};const th=t.toDataURL('image/jpeg',.72);if(save.done[lev].t)save.done[lev].card=th;else{delete save.done[lev];W.card=th}store();S.shutter();$('#pcI').src=c.toDataURL('image/jpeg',.9);show('postcard')}
-function saveCard(save){const b=$('#dl');b.hidden=false;b.onclick=()=>shot?.toBlob(async q=>{try{await save(`jerusalem-cat-${tour.number(lev)}.jpg`,q);say('הגלויה נשמרה')}catch{}},'image/jpeg',.92)}
-// inside claude.ai the page asks for the downloads tool; on an ordinary site a plain link does it
-if(window.claude?.use)window.claude.use('downloads').then(d=>d&&saveCard((filename,data)=>d.save({filename,data}))).catch(()=>{});
-else saveCard((name,q)=>{const a=document.createElement('a');a.href=URL.createObjectURL(q);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)});
+// the postcard is saved by claude.ai's own way when the game runs there, and as an ordinary download anywhere else
+let saver=null;window.claude?.use?.('downloads').then(d=>saver=d).catch(()=>{});
+function saveCard(q){const filename=`jerusalem-cat-${tour.number(lev)}.jpg`;if(saver)return saver.save({filename,data:q});const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(q),download:filename});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+$('#dl').hidden=!!window.claude&&!window.claude.use;$('#dl').onclick=()=>shot?.toBlob(async q=>{try{await saveCard(q);say('הגלויה נשמרה')}catch{}},'image/jpeg',.92);
 
 // ---------- screens and controls ----------
 function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);$('#hud').hidden=!(state==='play');if(state!=='play'){input.x=input.z=0;input.jump=false}}
@@ -318,7 +319,7 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts()]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);

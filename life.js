@@ -5,6 +5,7 @@ import {Floor, at, shape} from './npc.js';
 import {Pigeon, Swift, Duck, StreetCat, Kitten} from './animals.js';
 import {Herd, Gazelle} from './gazelles.js';
 import {Pack, Dog} from './dogs.js';
+import {Beast, beastStage} from './beasts.js';
 import {near} from './nature.js';
 import {Crowd, Vendor, Neighbour, Passer} from './people.js';
 
@@ -151,6 +152,22 @@ function dogs(level, pack, r, count) {
   }
   return out;
 }
+// the animals of the zoo, each kind in its own yard; flamingos and elephants also wade along the edge of their water
+function yards(level, r) {
+  const height = (x, z) => level.ground.at(x, z), stages = {}, out = [], pools = level.waters.map((w) => w.p);
+  for (const yard of CITY.lv[level.lv].yards || []) {
+    const {kind, x: x0, z: z0} = yard, wades = kind === 'flamingo', round_ = shape.round(x0, z0, yard.r - (wades ? 0 : 1.6));
+    const shallow = (x, z) => { const p = pools.find((p) => inside(p, x, z)); return p ? polyIn(p, x, z) < (wades ? 2.6 : 2) : !wades || pools.some((p) => polyIn(p, x, z) < 1.5); };
+    const floor_ = new Floor(height, (x, z) => round_(x, z) && shallow(x, z) && !level.plats.some((q) => hypot(q.x - x, q.z - z) < q.hx + q.hz + 3 && shape.box(q, 2)(x, z)));
+    const stage = stages[kind] ||= kind === 'gazelle' ? new Herd() : beastStage(kind);
+    const spot = () => { for (let i = 0; i < 80; i++) { const a = r() * 2 * PI, d = Math.sqrt(r()) * yard.r, x = x0 + sin(a) * d, z = z0 + cos(a) * d; if (floor_.holds(x, z)) return {x, z, yaw: r() * 6}; } return null; };
+    if (kind === 'gazelle') {
+      const herd = {meadows: [[x0 - yard.r * .4, z0], [x0 + yard.r * .4, z0]], at: 0, alarm: 0};
+      for (let k = 0; k < yard.n; k++) out.push(new Gazelle(stage, herd, floor_, [cos(k * 2.4) * 1.6 * Math.sqrt(k), sin(k * 2.4) * 1.6 * Math.sqrt(k)], r));
+    } else for (let k = 0; k < yard.n; k++) { const place = spot(); if (place) out.push(new Beast(kind, stage, place, floor_, yard, r)); }
+  }
+  return {stages: Object.values(stages), all: out};
+}
 function ducks(level, r, count) {
   const ponds = level.waters.map((w) => {
     const free = open(level, .3), holds = (x, z) => inside(w.p, x, z) && polyIn(w.p, x, z) > 1.2 && !level.plats.some((q) => hypot(q.x - x, q.z - z) < 14 && shape.box(q, .5)(x, z));
@@ -175,6 +192,7 @@ export class Population {
       if (herds) { const herd = new Herd(); this.stages.push(herd); this.all.push(...gazelles(level, herd, r, herds)); }
       if (count) { const pack = new Pack(); this.stages.push(pack); this.all.push(...dogs(level, pack, r, count)); }
       this.add(...pigeons(level, r, crows, 3, CROWS), ...Array.from({length: parakeets}, () => new Swift(r, PARAKEET)));
+      if (level.L.beasts) { const {stages, all} = yards(level, r); this.stages.push(...stages); this.all.push(...all); }
       this.add(...ducks(level, r, level.L.ducks));
     } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r, level.L.people));
     scene.add(...this.stages.map((s) => s.mesh));
