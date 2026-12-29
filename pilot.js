@@ -5,16 +5,18 @@ import {clamp, lerp} from './world.js';
 const {hypot, min, max, abs, sign, round} = Math;
 const LANE = 2.1, LOOK = 2.4, EDGE = .42, WAIT = .6; // metres ahead; space kept from an edge; a breath before the run begins
 const TURN = .85, OFF = 1.15;                          // the most the cat turns aside from the way, and when it is far off it
-const EASE = 8.6, SOFT = 48, HOLD = 8;                 // how soon a new lane is reached, the most it is hurried (m/s2), and how firmly the cat keeps to it
+const EASE = {ground: 7.8, air: 5.4, glide: 4.2};       // how soon a new lane is reached: softer without a footing, softest in a glide
+const SOFT = 44, HOLD = 8;                             // the most the cat is hurried (m/s2), and how firmly it keeps to its line
 
 // the line the cat follows from lane to lane: it leaves at once, and slows down before it arrives
 class Drift {
-  constructor() { this.set(0); }
+  constructor() { this.ease = EASE.ground; this.set(0); }
   set(x) { this.x = x; this.v = 0; }
   // answers how fast to go sideways, for a cat that is `here`
-  to(lane, here, dt) {
+  to(lane, here, dt, how = 'ground') {
+    const e = this.ease = lerp(this.ease, EASE[how], min(1, dt * 12));
     if (abs(here - this.x) > 1.2) this.set(here); // after a fall or a bump it starts again from the cat
-    this.v += clamp(EASE * EASE * (lane - this.x) - 2 * EASE * this.v, -SOFT, SOFT) * dt;
+    this.v += clamp(e * e * (lane - this.x) - 2 * e * this.v, -SOFT, SOFT) * dt;
     this.x += this.v * dt;
     return this.v + (this.x - here) * HOLD;
   }
@@ -75,7 +77,7 @@ export class Pilot {
     const a = this.ahead(.2), q = this.ahead(LOOK), dx = q[0] - a[0], dz = q[1] - a[1], l = hypot(dx, dz) || 1, fx = dx / l, fz = dz / l;
     this.room = lerp(this.room, this.width(q), min(1, dt * 9));
     const n = line[at], m = line[at + 1], here = (p[0] - lerp(n[0], m[0], this.t)) * -fz + (p[2] - lerp(n[2], m[2], this.t)) * fx;
-    const miss = clamp(this.lane, -this.room, this.room) - here, most = abs(miss) > 3.2 ? OFF : TURN, speed = max(6, sim.v[0] * fx + sim.v[2] * fz), turn = clamp(Math.atan(this.drift.to(here + miss, here, dt) / speed), -most, most), c = Math.cos(turn), k = Math.sin(turn);
+    const miss = clamp(this.lane, -this.room, this.room) - here, most = abs(miss) > 3.2 ? OFF : TURN, speed = max(6, sim.v[0] * fx + sim.v[2] * fz), turn = clamp(Math.atan(this.drift.to(here + miss, here, dt, sim.gliding ? 'glide' : sim.st === 'air' ? 'air' : 'ground') / speed), -most, most), c = Math.cos(turn), k = Math.sin(turn);
     this.side = {off: here, x: -fz, z: fx}; // how far to the right of the middle, and which way that is
     // `pace` keeps the speed ahead the same while the cat crosses over
     return {x: fx * c - fz * k, z: fz * c + fx * k, pace: min(1.5, 1 / c), ahead: [fx, fz]};
@@ -141,7 +143,7 @@ export class Pilot {
     const left = lz + car.hz - 1.3, end = front && left < 1.6;
     this.waiting = front && !air && left < 1.5 && Boolean(next || there);
     this.side = {off: lx, x: car.c, z: -car.s};
-    return this.inCar(car, end ? 0 : this.drift.to(clamp(this.lane, -this.room, this.room), lx, dt) / 8.5, end ? -clamp(left / 1.6) : -1);
+    return this.inCar(car, end ? 0 : this.drift.to(clamp(this.lane, -this.room, this.room), lx, dt, air ? 'air' : 'ground') / 8.5, end ? -clamp(left / 1.6) : -1);
   }
   // a way to run, given in the frame of a car
   inCar(car, x, z) { const l = max(1, hypot(x, z)); return {x: (x * car.c + z * car.s) / l, z: (-x * car.s + z * car.c) / l}; }
