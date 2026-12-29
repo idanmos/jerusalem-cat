@@ -93,7 +93,7 @@ export const LEVELS=[
   .tile(10,4,.8).roof(.6,9,{lamp:-1}).roof(4,9,{dy:.9,lamp:1,tree:-1,sign:1}).climb(9,4,{bloom:-1}).line(24,4).roof(0,9,{pic:'pom',tree:1})
   .roof(4,9,{bloom:1,sign:1}).awn(1.4).roof(.25,9,{dy:3.4,lamp:1,kit:-1}).tile(9,3.6,.8).roof(.6,10,{pots:1}).roof(4,9,{bloom:-1,lamp:1}).fill(16).home(4.2,{})}},
  // the ramparts walk from the Tower of David to Zion Gate, and the domed roofs of the Jewish Quarter up to the Hurva
- {name:'טיילת החומות',toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:1,clear:8,modern:true,domes:.55,low:true,at:[1640,960],size:430,build(b){
+ {name:'טיילת החומות',toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:1,clear:8,modern:true,domes:.55,low:true,at:[1470,1240],size:430,build(b){
   b.roof(0,8,{wall:2,lamp:1}).roof(0,17,{wall:1}).roof(3.8,15,{wall:1}).rampart({gap:3.6}).awn(1.4).roof(.25,9,{dy:3.4,wall:2,lamp:-1}).slide(9,3.4).roof(.6,18,{wall:1}).roof(3.8,16,{wall:1}).rampart({gap:4,kit:1})
   .line(26,3.6).roof(0,17,{wall:1}).roof(3.8,9,{wall:2,lamp:1}).roof(0,18,{wall:1}).roof(3.8,16,{wall:1,secret:0}).rampart({gap:3.8}).line(26,3.2).roof(0,17,{wall:1}).climb(8,3.4,{pots:1}).slide(9,3.4).roof(.6,17,{wall:1}).fillWall(330).rampart({gap:4,kit:-1})
   .roof(4,10,{sign:1,lamp:1}).roof(4,9,{dome:1,secret:-1}).line(24,3.6).roof(0,10,{lamp:-1,tree:1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,9,{dy:3,dome:-1}).slide(10,3.6).roof(.5,14,{kit:1,sign:1})
@@ -110,8 +110,12 @@ export const LEVELS=[
   b.roof(0,13,{sign:1,pots:1}).roof(3.6,9,{lamp:1}).roof(3.8,15,{}).awn(1.4).roof(.25,10,{dy:3,lamp:-1,secret:1}).roof(3.8,9,{sign:1,kit:1}).until(712,[b=>b.roof(3.8,9,{lamp:1})]).ride(5)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
- {name:'ימין משה',soon:true,at:[1040,1480],size:170},
- {name:'עין כרם',soon:true,at:[-1800,1300],size:0},
+ {name:'ימין משה',soon:true,at:[1121,1441],size:170},
+ {name:'עין כרם',soon:true,at:[-4745,1930],size:260},
+ {name:'העיר העתיקה',soon:true,at:[1812,810],size:240},
+ {name:'הר הצופים',soon:true,at:[2900,-876],size:380},
+ {name:'גן סאקר',soon:true,at:[-393,477],size:260},
+ {name:'גן החיות התנ״כי',soon:true,at:[-3610,4225],size:330},
 ];
 
 // sky top, sky middle, horizon, sun colour, light on the ground side, strength of the sun
@@ -195,7 +199,7 @@ class Builder{
  climbgap(gap,len,o={}){return this.roof(gap,len,{...o,climb:1,quiet:1})}
  home(gap,o={}){this.roof(gap,o.len||12,{w:11,...o,home:1});const p=this.last;this.goal=p;const[x,z]=this.at(0,2.2,{x:p.x,z:p.z,yaw:p.yaw});this.fx.push({t:'home',x,z,y:p.y});
   const B=this.bin(),put=(f,lx,lz,r=0,s=1)=>{const[a,b]=this.at(lx,lz,p);B.add(f,a,p.y,b,p.yaw+r,s)};
-  if(!this.L.final){this.house={p:[[-3.2,-2],[3.2,-2],[3.2,2],[-3.2,2]].map(([a,b])=>this.at(a,b-p.hz+2.3,p)),y:p.y};put(box(0,0,2.02,1.05,2.15,.1,0x2f6f78,0),0,-p.hz+2.3);put(box(0,0,2.03,1.35,2.3,.05,0xf4ead6,4),0,-p.hz+2.3);put(box(.36,1,2.09,.05,.16,.05,0xd9b45a,9),0,-p.hz+2.3);p.stop=.9}
+  {this.house={p:[[-3.2,-2],[3.2,-2],[3.2,2],[-3.2,2]].map(([a,b])=>this.at(a,b-p.hz+2.3,p)),y:p.y};put(box(0,0,2.02,1.05,2.15,.1,0x2f6f78,0),0,-p.hz+2.3);put(box(0,0,2.03,1.35,2.3,.05,0xf4ead6,4),0,-p.hz+2.3);put(box(.36,1,2.09,.05,.16,.05,0xd9b45a,9),0,-p.hz+2.3);p.stop=.9}
   this.jar(...this.at(-p.hx+.8,1,p),p.y,3);this.jar(...this.at(-p.hx+.95,2.2,p),p.y,1);this.basket(...this.at(p.hx-.95,1.2,p),p.y,1);this.planter(...this.at(-p.hx+.7,-2,p),p.y);
   put(box(0,0,0,1.7,.55,1.7,0xe6d2aa,4),p.hx-1.3,-1.6);const[a,b]=this.at(p.hx-1.3,-1.6,p);B.add(parts.tree('olive',3,5,true),a,p.y+.5,b,1,.7);return this}
  building(p,w,len,y,o){
