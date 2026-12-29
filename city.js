@@ -9,6 +9,7 @@ import {market} from './market.js';
 import {nahlaot} from './nahlaot.js';
 import {sacher} from './sacher.js';
 import {ramparts} from './walls.js';
+import {moshe} from './moshe.js';
 import {scopus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -96,7 +97,7 @@ const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.
 
 // ---------- the neighbourhood itself ----------
 // buildings made by hand: `own` in the data of a place holds their true outlines, `put` where other things stand
-const BY_LEVEL={0:market,1:nahlaot,2:ramparts,4:jaffa,6:karem,9:sacher};
+const BY_LEVEL={0:market,1:nahlaot,2:ramparts,4:jaffa,5:moshe,6:karem,9:sacher};
 export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/420)+','+floor(z/420);return wide[k]||(wide[k]={})},tight={},close=(x,z)=>{const k=floor(x/180)+','+floor(z/180);return tight[k]||(tight[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
  const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
@@ -149,7 +150,7 @@ function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.m
    {vec2 m=(vWP.xz-gb.xy)/gb.z;vec3 k=texture2D(gm,m).rgb;float lush=gw<0.?smoothstep(.92,.98,k.g):gw; // below zero: only the garden is green, where the paint is full
     float e=smoothstep(0.,.03,min(min(m.x,m.y),min(1.-m.x,1.-m.y)));k=mix(vec3(.25,.3,.45),k,e);k+=vec3(.0,.12,.1);k.g+=(.5-k.r)*.2*vn(vWP.xz*.3);k/=dot(k,vec3(1.));vec2 q=vWP.xz;
     vec3 so=diffuseColor.rgb*mix(vec3(.82,.72,.58),vec3(.4,.46,.24),smoothstep(.3,.7,fbm(q*.35)));so=mix(so,diffuseColor.rgb*mix(vec3(.27,.50,.13),vec3(.50,.60,.24),smoothstep(.42,.75,fbm(q*.05+7.)*.6+fbm(q*.6)*.4)),lush);vec3 as=texture2D(ta,q*.31).rgb*.62*(.8+.35*fbm(q*.23));vec3 pa=texture2D(tp,q*.42).rgb*vec3(.80,.86,.95)*(.8+.3*fbm(q*.17+3.));diffuseColor.rgb=so*k.g+as*k.r+pa*k.b;}`)};live(GM,'plain');GM.customProgramCacheKey=()=>'ground'}
- GM.uf.gm.value=t;GM.uf.gw.value=D.park?1:D.garden?-1:D.green||0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
+ GM.uf.gm.value=t;GM.uf.gw.value=D.park?1:D.garden||D.lawn?-1:D.green||0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
 
 function trees(D,G,wd,parts,Bins,roofs){const L={},o=[];for(let i=0;i<D.trees.length;i+=2){const x=D.trees[i]/10,z=D.trees[i+1]/10,d=wd(x,z);if(d<5||D.put?.pads?.some(q=>hypot(x-q[0],z-q[1])<q[2]+1)||roofs.some(q=>hypot(x-q.cx,z-q.cz)<q.r&&inside(q.p,x,z)))continue;const r=rng(i*7+3),k=D.palms&&inside(D.palms,x,z)?'palm':r()<.3?'cypress':r()<.55?'olive':'broad',f=d<26?1:0,s=f?1+floor(r()*2):1,id=[k,f,s,floor(x/(f?120:260)),floor(z/(f?120:260))].join();(L[id]||(L[id]=[])).push([x,G.at(x,z)-.1,z,r()*6.3,k==='cypress'?.9+r()*.6:.75+r()*.55])}
  const M4=new T.Matrix4,q=new T.Quaternion,Y=new T.Vector3(0,1,0);for(const id in L){const[k,f,s]=id.split(','),key='g'+k+f+s;const gs=CITY[key]||(CITY[key]=new Bins().add(parts.tree(k,+s,{cypress:8,olive:5,palm:9}[k]||7,f==='1')).mesh().children.map(m=>(m.geometry.keep=true,[m.geometry,m.material])));for(const[ge,m]of gs){const I=new T.InstancedMesh(ge,m,L[id].length);L[id].forEach((t,i)=>I.setMatrixAt(i,M4.compose(new T.Vector3(t[0],t[1],t[2]),q.setFromAxisAngle(Y,t[3]),new T.Vector3(t[4],t[4],t[4]))));I.castShadow=I.receiveShadow=true;I.computeBoundingSphere();o.push(I)}}return o}
