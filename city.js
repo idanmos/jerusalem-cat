@@ -98,28 +98,38 @@ const lin=h=>{const c=new T.Color(h);return[c.r,c.g,c.b]},STONES=[0xf6ead2,0xf0e
 const tri=p=>T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]);
 const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.length],l1=hypot(q[0]-a[0],q[1]-a[1])||1,l2=hypot(b[0]-q[0],b[1]-q[1])||1,n1=[-(q[1]-a[1])/l1,(q[0]-a[0])/l1],n2=[-(b[1]-q[1])/l2,(b[0]-q[0])/l2],k=min(2.2,1/max(.3,(1+n1[0]*n2[0]+n1[1]*n2[1])));return[q[0]+(n1[0]+n2[0])*d*k,q[1]+(n1[1]+n2[1])*d*k]});
 
+// the top of a tiled roof: four corners meet in a ridge, any other shape in a point
+const ridge=(o,y0,top)=>{const P=o.map(([x,z])=>[x,y0,z]),n=P.length,PITCH=.48;let y1=top;const mid=(a,b,t=.5)=>[lerp(a[0],b[0],t),y1,lerp(a[2],b[2],t)];
+ if(n!==4){const c=[0,2].map(k=>P.reduce((s,q)=>s+q[k],0)/n);y1=min(top,y0+PITCH*min(...P.map(q=>hypot(q[0]-c[0],q[2]-c[1]))));return P.map((q,i)=>[q,P[(i+1)%n],[c[0],y1,c[1]]])}
+ const l=(a,b)=>hypot(a[0]-b[0],a[2]-b[2]),s=l(P[0],P[1])<l(P[1],P[2])?0:1,[a,b,c,d]=[0,1,2,3].map(i=>P[(i+s)%4]);y1=min(top,y0+PITCH*l(a,b)/2);const A=mid(a,b),B=mid(c,d),k=min(.5,l(a,b)/2/(l(A,B)||1)),E=mid(A,B,k),F=mid(B,A,k);
+ return[[a,b,E],[b,c,F],[b,F,E],[c,d,F],[d,a,E],[d,E,F]]};
+
 // ---------- the neighbourhood itself ----------
 // buildings made by hand: `own` in the data of a place holds their true outlines, `put` where other things stand
 const BY_LEVEL={0:market,1:nahlaot,2:ramparts,3:valley,4:jaffa,5:moshe,6:karem,8:campus,9:sacher,10:gardens};
 export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},span=cl(200*sqrt(1500/D.b.length),200,600),tight={},cell=(x,z)=>{const k=floor(x/span)+','+floor(z/span);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
- const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
+ const way=[],free=!!b.streets;for(const p of b.plats){if(free||p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
  // nothing stands on the way of a train, and the houses beside it keep their height: the street is a canyon
  for(const t of b.trains||[])for(let s=t.rear;s<t.last;s+=2){const p=t.track.place(s);for(const lx of[-1.5,0,1.5])way.push([p.x+lx*p.c,p.z-lx*p.s,p.y+3.5,4.5,true])}
  for(const l of b.lines)for(let i=0;i<=16;i++){const t=i/16;way.push([lerp(l.a[0],l.b[0],t),lerp(l.a[2],l.b[2],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),1.6])}
- for(let i=0;i<b.route.length-1;i++){const[a,c]=[b.route[i],b.route[i+1]],l=hypot(c[0]-a[0],c[2]-a[2]);if(l<7)for(let t=.2;t<1;t+=.2)way.push([lerp(a[0],c[0],t),lerp(a[2],c[2],t),min(a[1],c[1]),1.15])}
+ // where the cat roams freely every house keeps its own height
+ for(const[x,z,y]of b.streets||[])way.push([x,z,y,0,true]);
+ if(!free)for(let i=0;i<b.route.length-1;i++){const[a,c]=[b.route[i],b.route[i+1]],l=hypot(c[0]-a[0],c[2]-a[2]);if(l<7)for(let t=.2;t<1;t+=.2)way.push([lerp(a[0],c[0],t),lerp(a[2],c[2],t),min(a[1],c[1]),1.15])}
  const wd=(x,z)=>{let d=1e9;for(const q of way){const e=(q[0]-x)**2+(q[1]-z)**2;if(e<d)d=e}return sqrt(d)};
  for(const e of D.b){const p=e.p;let cx=0,cz=0,r=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;for(const q of p)r=max(r,hypot(q[0]-cx,q[1]-cz));let lo=1e9,mid=0;for(const q of p){const h=G.at(q[0],q[1]);lo=min(lo,h);mid+=h/p.length}
   let top=max(mid,lo+.5)+e.h,cap=1e9,near=1e9,touch=false;for(const q of way){const d0=hypot(q[0]-cx,q[1]-cz)-r;if(d0>16)continue;const d=polyD(p,q[0],q[1]);near=min(near,d);if(d<.35){touch=!q[4];cap=min(cap,q[2]-q[3])}else if(q[4])continue;else if(d<7)cap=min(cap,q[2]+.4+d*.25);else if(d<14)cap=min(cap,q[2]+4)}
   const far=near>1e8?wd(cx,cz)-r:near,cut=top>cap;if(cut)top=cap;if(top<lo+2.1)continue;const q=rng(e.s*31+round(cx)),st=STONES[floor(q()*6)],k=e.k===1&&!cut?1:e.k===2&&!touch?2:0,c=cell(cx,cz),H=top-lo,shop=lv===0&&cz>-130&&cz<120&&cx>-60&&cx<60?(cz>-99&&cz<102?2:1):(lv===0&&q()<.25||lv===4&&near<60)?1:0;
-  const n=p.length,para=k!==1&&far<150?(touch?.12:.55+q()*.35):0,sd=floor(q()*997)/7,tint=e.k===4?lin(0xf4efe4):st.map(v=>v*(.86+.16*q()));
+  const n=p.length,para=k!==1&&far<150?(touch?.12:free?.25+q()*.2:.55+q()*.35):0,sd=floor(q()*997)/7,tint=e.k===4?lin(0xf4efe4):st.map(v=>v*(.86+.16*q()));
   for(let i=0;i<n;i++){const a=p[i],d=p[(i+1)%n],l=hypot(a[0]-d[0],a[1]-d[1]);if(l<.05)continue;c.f.quad(d,a,lo-1,lo-1,top+para,top+para,tint,[l,H,sd+i*1.31,shop],-1,H+para)}
   // uv starts a metre under the street, so lift it
-  if(k===1){const tt=TILES[floor(q()*4)];for(const[z0,z1,o,...holes]of e.hip){const pts=[...o,...holes.flat()],ho=holes.map(h=>h.map(v=>new T.Vector2(...v))),ts=T.ShapeUtils.triangulateShape(o.map(v=>new T.Vector2(...v)),ho);for(const t of ts){const P=t.map(i=>[pts[i][0],top+(i<o.length?z0:z1),pts[i][1]]);if(!holes.length)for(const v of P)v[1]=top+z0+(z1-z0)*.25;tile(c.t,P,tt)}}eaves(c.t,p,top,tt)}
+  const tris=[];
+  if(k===1){const tt=TILES[floor(q()*4)];for(const[z0,z1,o,...holes]of e.hip){const pts=[...o,...holes.flat()],ho=holes.map(h=>h.map(v=>new T.Vector2(...v))),ts=T.ShapeUtils.triangulateShape(o.map(v=>new T.Vector2(...v)),ho);for(const t of ts){const P=t.map(i=>[pts[i][0],top+(i<o.length?z0:z1),pts[i][1]]);if(holes.length)tris.push(P)}if(!holes.length)tris.push(...ridge(o,top+z0,top+z1))}for(const P of tris)tile(c.t,P,tt);eaves(c.t,p,top,tt)}
   else{const rt=ROOFS[floor(q()*6)],I=para?inset(p,.24):p;for(const t of tri(p))for(const i of t)c.r.v(p[i][0],top,p[i][1],0,1,0,p[i][0]/3.4,p[i][1]/3.4,rt);if(para){for(let i=0;i<n;i++){const j=(i+1)%n,A=p[i],B=p[j],C=I[j],E=I[i],y=top+para,V=(a,h)=>c.r.v(a[0],h,a[1],0,1,0,a[0]/3.4,a[1]/3.4,st);V(A,y);V(C,y);V(B,y);V(A,y);V(E,y);V(C,y);c.f.quad(I[i],I[j],top-.02,top-.02,y,y,tint,[.1,.5,0,0],0,para)}}
    if(k===2){const rr=cl(r*.42,1.6,4.2);if(inside(p,cx,cz)){c.b.geo(new T.SphereGeometry(rr,20,9,0,2*PI,0,PI/2),new T.Matrix4().makeTranslation(cx,top+.35,cz),0xece4d4,'plaster');c.b.geo(new T.CylinderGeometry(rr+.12,rr+.12,.5,20),new T.Matrix4().makeTranslation(cx,top+.2,cz),0xe0d2b6,'plaster')}}
    roofs.push({p,y:top,cx,cz,r,lo});
-   if(far<240&&r>3.6&&e.k!==3){const N=k===2?1:min(touch?14:7,1+floor(r/(touch?2.2:3)));for(let i=0,t=0;i<N&&t<(touch?70:30);t++){const x=cx+(q()-.5)*r*1.5,z=cz+(q()-.5)*r*1.5;if(!inside(p,x,z)||polyIn(p,x,z)<1.3||k===2&&hypot(x-cx,z-cz)<5)continue;const dw=touch?wd(x,z):99;if(dw<6.5)continue;i++;const w=q(),kd=w<.42?'boiler':w<.52?'dish':w<.62?'ac':w<.7?'tank':w<.8?'laundry':w<.89?'mast':w<.95||touch?'light':'hut',yw=w<.42?PI+(q()-.5)*.5:q()*6.3,nr=(touch?dw:far)<40,to=nr?tight:wide;(to[kd]||(to[kd]=[])).push([x,top,z,yw,touch?dw:far]);if(touch)b.fx.push({t:'solid',x,y:top,z,r:kd==='mast'?.15:kd==='dish'?.45:.95})}}}
+   if(far<240&&r>3.6&&e.k!==3){const N=k===2?1:min(touch?14:7,1+floor(r/(touch?2.2:3)));for(let i=0,t=0;i<N&&t<(touch?70:30);t++){const x=cx+(q()-.5)*r*1.5,z=cz+(q()-.5)*r*1.5;if(!inside(p,x,z)||polyIn(p,x,z)<1.3||k===2&&hypot(x-cx,z-cz)<5)continue;const dw=touch?wd(x,z):99;if(dw<6.5)continue;i++;const w=q(),kd=w<.42?'boiler':w<.52?'dish':w<.62?'ac':w<.7?'tank':w<.8?'laundry':w<.89?'mast':w<.95||touch?'light':'hut',yw=w<.42?PI+(q()-.5)*.5:q()*6.3,nr=(touch?dw:far)<40,to=nr?tight:wide;(to[kd]||(to[kd]=[])).push([x,top,z,yw,touch?dw:far]);if(touch||free)b.fx.push({t:'solid',x,y:top,z,r:kd==='mast'?.15:kd==='dish'?.45:.95})}}}
+  if(free)(b.houses||=[]).push({p,y:k===2?top+9:top,para,cx,cz,r,lo,tris:k===1?tris:null}); // a dome is not for climbing
  }
  // the house at the end of the way
  if(b.house){const{p,y}=b.house,c=cell(...p[0]),t=lin(0xfff2dc),o=inset(p,0);for(let i=0;i<4;i++){const l=hypot(p[i][0]-p[(i+1)%4][0],p[i][1]-p[(i+1)%4][1]);c.f.quad(p[(i+1)%4],p[i],y,y,y+3.3,y+3.3,t,[l,3.3,31.7+i,i===2?-1:0],0,3.3)}

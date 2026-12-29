@@ -20,6 +20,7 @@ import {loadDogs} from './dogs.js';
 import {loadBeasts} from './beasts.js';
 import {loadLion} from './lions.js';
 import {Pilot} from './pilot.js';
+import {Roam,Free,follow} from './roam.js';
 import {Swipe} from './swipe.js';
 import {Tilt} from './tilt.js';
 import {Gaze} from './gaze.js';
@@ -92,7 +93,7 @@ const lathe=(pts,seg=22)=>new T.LatheGeometry(pts.map(([a,b])=>new T.Vector2(a,b
 const clothes=[[0xf0e2c6,0x9a3b34],[0xd8c39c,0x4d6b7c],[0x9d2f36,0xe8d3a4],[0xc89a55,0x7a4a2c],[0x7e8a5c,0xe9dcb8],[0xf4ead6,0xc08a4a]];
 function rope(l,dip,at){const a=[];for(let k=0;k<=30;k++){const e=.9/l.len,t=-e+k/30*(1+2*e),q=linePt(l,t);q[1]+=HANG+dip*(1-max(0,1-abs(t-at)*l.len/6)**1.4)*clamp(5*min(t,1-t));a.push(q)}return a}
 function load(i){
- clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,stones:[],hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
+ clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,stones:[],hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};const free=!!D.roam;sim=free?new Roam(L):new Sim(L);W.pilot=free?new Free(view):new Pilot(sim);W.free=free;sides();
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  const night=!!D.night;W.night=night;nightfall(night,sceneA,back);palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
  const D0=CITY.lv[L.lv];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,L.lv,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.meshes)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,L.lv);W.sails=W.back.getObjectByName('sails');back.add(W.back);
@@ -126,7 +127,7 @@ function load(i){
  const poms=L.items.filter(o=>o.t==='pom');W.pomTotal=poms.length;W.pm=new T.InstancedMesh(pomGeo,M.fruit,poms.length);W.pm.frustumCulled=false;W.pm.castShadow=true;W.pf=new T.InstancedMesh(farPom||=lighter(pomGeo,9),M.fruit,poms.length);W.pf.frustumCulled=false;W.pf.castShadow=true;poms.forEach((o,k)=>o.k=k);W.pl=poms;g.add(W.pm,W.pf);
  // loose fruit that rolls when it is touched
  W.balls=[];for(const p of L.plats)if(p.kind==='roof'&&!p.side&&W.balls.length<26&&rng(p.x*9|0)()<.55){const r=rng(p.z*7|0);for(let k=0;k<3;k++){const lx=(r()-.5)*p.hx*1.5,lz=(r()-.5)*p.hz*1.4;W.balls.push({p:[p.x+lx*p.c+lz*p.s,p.y+.13,p.z-lx*p.s+lz*p.c],v:[0,0,0],q:new T.Quaternion(r(),r(),r(),1).normalize(),on:p,r:.13})}}
- W.bm=new T.InstancedMesh(SCAN.apple,M.fruit,max(1,W.balls.length));W.bm.castShadow=W.bm.receiveShadow=true;W.bm.frustumCulled=false;g.add(W.bm);
+ W.bm=new T.InstancedMesh(SCAN.apple,M.fruit,max(1,W.balls.length));W.bm.count=W.balls.length;W.bm.castShadow=W.bm.receiveShadow=true;W.bm.frustumCulled=false;g.add(W.bm);
  let kn=0;const FA=[],FU=[];for(const o of L.items){
   if(o.t==='lamp'){lantern(stat,o.x,o.y,o.z);o.fx=o.x;o.fz=o.z;o.fy=o.y+1.42;o.fi=FA.length/24;for(const[u,v]of[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){FA.push(o.fx,o.fy,o.fz,-1);FU.push(u,v)}o.h=glow(0xff9a30,3.4,0);o.h.position.set(o.fx,o.fy+.18,o.fz);g.add(o.h);W.lamps.push(o)}
   if(o.t==='kit'){o.i=kn;o.beam=glow(0xffe2a0,2.6,.25);o.beam.position.set(o.x,o.y+.5,o.z);g.add(o.beam);kn++;W.kits.push(o)}
@@ -164,6 +165,7 @@ function peek(){if(calm||lesson.left.length||time-(W.peeked??-1e9)<PEEK.rest)ret
 function aside(dt,p){view.peek=(view.peek??9)+dt;const on=view.peek<PEEK.long&&sim.gliding?1:0,k=min(1,dt*6);view.pa=lerp(view.pa||0,on,k);view.pb=lerp(view.pb||0,view.pa,k);const b=view.pb;if(b<.002)return;
  const a=view.yaw+view.from*PEEK.angle*b,d=view.D*(1-.36*b);V.set(p[0]+sin(a)*d,view.pos.y-b*2.3,p[2]+cos(a)*d);view.pos.lerp(V,min(1,b*3));V.set(p[0]-sin(view.yaw)*2.6,p[1]+.7,p[2]-cos(view.yaw)*2.6);view.look.lerp(V,b)}
 function place(dt,snap){
+ if(W.free){follow(view,sim,dt,snap,tall);view.side=view.quick=0;view.kick=(view.kick||0)*Math.exp(-dt*9);cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(abs(cam.fov-fov0)>.02)for(const q of[cam,far]){q.fov=fov0;q.updateProjectionMatrix()}return}
  const p=sim.p,a=sim.along(sim.s-1.5),b=sim.along(sim.s+11),want=Math.atan2(a[0]-b[0],a[2]-b[2]);view.yv=snap?0:lerp(view.yv||0,clamp(((want-view.yaw+PI*5)%(2*PI)-PI)*1.9,-1.3,1.3),min(1,dt*3.5));view.yaw=snap?want:view.yaw+view.yv*dt;
  const air=sim.st==='air'&&!sim.climbing&&!sim.gliding,ty=air&&p[1]>sim.groundY-1&&p[1]<sim.groundY+3.4?sim.groundY+(p[1]-sim.groundY)*.35:p[1];view.y=snap?ty:lerp(view.y,ty,min(1,dt*(p[1]<sim.groundY-1?6:3.6)));
  const D=lerp(9.8,12,tall)+(sim.boost>0?.9:0)+(sim.go||0)*.75+(sim.gliding?.8:0);view.D=lerp(view.D||D,D,min(1,dt*2));const s=sin(view.yaw),c=cos(view.yaw);
@@ -193,6 +195,7 @@ const hand={press:false,hop:0,up:false,dive:false}; // strokes: a hop lasts long
 const tilt=new Tilt;
 const press=()=>{hand.press=true;hand.hop=.4},pressed=()=>{const p=hand.press;hand.press=false;return p};
 function steer(dt){
+ if(W.free){const k=1-Math.exp(-dt*11);stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;return{...W.pilot.steer(soft(stick.x),soft(stick.z)),jump:input.jump,press:pressed()}}
  if(save.stick&&input.z<-.2)lesson.did('side'); // the first push ahead: understood
  if(save.tilt&&tilt.on){const side=clamp(tilt.step(dt)+input.x,-1,1);if(abs(side)>.3)lesson.did('side');return{auto:true,hand:true,...W.pilot.steer(dt,false,{side,place:true,ahead:hand.rest||input.z>.5?0:1}),jump:input.jump,press:pressed()}}
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
@@ -241,13 +244,14 @@ function play(dt){
   if(o.t==='lamp'){W.lit++;flow(2);S.bell(4,.1);S.bell(7,.07,.1);dust.add(o.x,o.y+1.7,o.z,14,0xffc24a,{v:1.6,up:2,s:.2,L:1})}
   if(o.t==='kit'){flow(3);buzz(22);W.kmask|=1<<o.i;W.follow.push(o);o.npc.join(W.follow.length-1);o.beam.visible=false;S.meow(1.7);setTimeout(()=>S.meow(1.15,.06),420);hearts.add(o.x,o.y+.9,o.z,7,0xff6a72,{v:1,up:2,s:.42,L:1.3,g:-.6});say(['חתול ראשון חזר','עוד אחד בדרך הביתה','כל השלושה איתך'][W.follow.length-1])}
   if(o.t==='secret'){W.secret=true;o.m.visible=o.gl.visible=false;S.chord();dust.add(o.x,o.y,o.z,30,0xffcf50,{v:3,up:3,s:.26,L:1.2});say('מצאת רימון זהב נסתר')}
+  if(W.free&&(o.t==='kit'||o.t==='secret'))keep();
   hud()}
  if(sim.st==='air')for(const q of W.L.plats)if(q.kind==='crate'&&!q.leapt&&p[1]>q.y-.05&&p[1]<q.y+1.7){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){q.leapt=1;W.leap=q}}
  streak(dt);
- W.sat=.82+.1*(W.lit/W.lamps.length)+.08*(W.follow.length/3);
+ W.sat=.82+.1*(W.lit/(W.lamps.length||1))+.08*(W.follow.length/3);
  // hints, the first time a toy is near
  if(!W.told&&!lesson.left.length&&sim.s>4&&sim.time>3.2){W.told=1;say(LEVELS[lev].toy,1800)}
- if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
+ if(W.L.goal&&sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
 const gaze=new Gaze;let act=null; // what the cat is up to
 // all that could catch the cat's eye just now
@@ -259,7 +263,7 @@ function animate(dt){
  
  cape.step(dt,t,sim.gliding&&state==='play');
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
- let by=-1e9;for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar(.7+.5*bh);blob.material.opacity=(p[1]-by>.15?.42:.24)*bh;
+ let by=W.free?sim.floor(p[0],p[2],p[1]+.3):-1e9;if(!W.free)for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar(.7+.5*bh);blob.material.opacity=(p[1]-by>.15?.42:.24)*bh;
  const H=W.hist;if(!H.length||hypot(H[0][0]-p[0],H[0][1]-p[1],H[0][2]-p[2])>.12){H.unshift([...p,sim.face,sim.st]);if(H.length>90)H.pop()}
  const calmly=sim.st==='ground'&&sim.on&&hypot(sim.v[0],sim.v[2])<1||state==='end';W.rest=calmly?(W.rest||0)+dt:0;
  for(const o of W.kits)o.beam.material.opacity=.16+.08*sin(t*3);
@@ -289,6 +293,8 @@ function animate(dt){
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
 
 // ---------- the evening ends: light spreads over the neighbourhood ----------
+// roaming has no end, so what was found is kept at once
+function keep(){const d=save.done[lev]||{};save.done[lev]={...d,k:(d.k||0)|W.kmask,s:!!d.s||W.secret};store()}
 function finish(){
  state='end';show(null);W.endT=0;const d=save.done[lev]||{},t=sim.time,first=!save.done[lev];
  W.res={t,first,best:!d.t||t<d.t,newSecret:W.secret&&!d.s};save.done[lev]={...d,t:d.t?min(d.t,t):t,k:(d.k||0)|W.kmask,l:max(d.l||0,W.lit),s:!!d.s||W.secret,p:max(d.p||0,W.poms)};store();
@@ -299,7 +305,7 @@ function ending(dt){W.endT+=dt;const e=W.endT,p=sim.p;U.uWaveR.value=e*e*7+e*9;f
  const D=LEVELS[lev],k=smooth(clamp(e/4)),y=W.tdir,s=sin(y+.32*k),c=cos(y+.32*k),r=lerp(view.D,lerp(5.2,5.8,tall),k);
  V.set(p[0]+s*r,p[1]+lerp(4.3,1.75,k),p[2]+c*r);cam.position.lerp(V,min(1,dt*3));{const wide=(1-tall)*k,a=y+.32*k-wide*.30,q=9*Math.tan(lerp(-.2,lerp(-.16,-.47,tall),k));V.set(p[0]+s*r-sin(a)*9,p[1]+lerp(4.3,1.75,k)+q,p[2]+c*r-cos(a)*9)}view.look.lerp(V,min(1,dt*3));cam.lookAt(view.look);sim.face=turnTo(sim.face,y+PI+.25,dt*(e>1?5:0));if(!W.hop&&e>1.5){W.hop=1;cat.squash(3);hearts.add(p[0],p[1]+1.2,p[2],9,0xff5a6a,{v:1.2,up:2.4,s:.4,L:1.5,g:-.6})}}
 const mmss=t=>`${floor(t/60)}:${String(floor(t%60)).padStart(2,'0')}`;
-function results(){const D=LEVELS[lev],r=W.res,last=tour.ready.every(i=>save.done[i]);const end=tour.after(lev)===undefined;$('#next').textContent=end?'למפת העיר':'למקום הבא';$('#eMap').hidden=end;$('#rT').textContent=last?'כל החתולים בבית':'השכונה מוארת';$('#rN').textContent=D.name;
+function results(){const D=LEVELS[lev],r=W.res,last=tour.runs.every(i=>save.done[i]);const end=tour.after(lev)===undefined;$('#next').textContent=end?'למפת העיר':'למקום הבא';$('#eMap').hidden=end;$('#rT').textContent=last?'כל החתולים בבית':'השכונה מוארת';$('#rN').textContent=D.name;
  $('#rS').innerHTML=`<div><b dir="ltr">${W.lit}/${W.lamps.length}</b>פנסים</div><div><b>${W.poms}</b>רימונים</div><div><b dir="ltr">${mmss(r.t)}</b>${r.best&&!r.first?'שיא חדש':'זמן'}</div>`;
  $('#rI').innerHTML=(r.first?`<img src="${D.item[1]}" alt=""><span>נוסף לאלבום: ${D.item[0]}</span>`:'')+(r.newSecret?`<img class="p" src="ui/pom.webp" alt=""><span>רימון זהב</span>`:'');$('#rI').hidden=!r.first&&!r.newSecret;$('#rK').innerHTML=[0,1,2].map(j=>`<i class="${W.kmask>>j&1?'on':''}" style="--i:${j}">${CATICON}</i>`).join('');$('#next').hidden=false;$('#end').classList.toggle('fin',last);show('end')}
 
@@ -326,18 +332,18 @@ function buildMap(){
   const q=new T.InstancedMesh(dg,new T.MeshStandardMaterial({roughness:.5}),pts.length);pts.forEach(([x,z],j)=>q.setMatrixAt(j,up.makeTranslation(x,Y(x/k,z/k)+.11,z)));q.castShadow=true;g.add(q);map.trail.push(q)}
  map.view=new MapView(cam,()=>state==='map',()=>{const q=map.spots[mapSel].p;return[q.x+g.position.x,q.z+g.position.z]},[wx/2-2,wz/2-1.6]);g.position.set(-cx,0,-cz)}
 const LOCK='<svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0110 0v3h1.500v10h-13V10zm2.600 0h4.800V7a2.400 2.400 0 00-4.800 0z"/></svg>';
-function toMap(){clear();state='map';size();cat.g.visible=false;for(const o of[dove.body.g,blob])o.visible=false;palette(0);if(!map)buildMap();mapSel=toMap.keep??tour.waiting();toMap.keep=null;S.air({birds:.12,wind:.05});
+function toMap(){clear();sides();state='map';size();cat.g.visible=false;for(const o of[dove.body.g,blob])o.visible=false;palette(0);if(!map)buildMap();mapSel=toMap.keep??tour.waiting();toMap.keep=null;S.air({birds:.12,wind:.05});
  map.spots.forEach((s,i)=>{const d=save.done[i];s.u.uSat.value=d?1:tour.open(i)?.5:.12;s.ball.material.color.set(d?0xffc64a:tour.open(i)?0xd2343f:0xb9aca0);s.pin.gl.material.opacity=d?.6:0;s.ball.visible=s.pin.children[1].visible=false});map.trail.forEach((q,i)=>q.material.color.set(save.done[tour.order[i]]?0xffc62e:0xfff4dc));map.ox=map.oz=0;map.lx=map.lz=undefined; // the camera opens on the chosen place
- const box=$('#pins'),next=tour.waiting();box.innerHTML='';tour.order.forEach(i=>{const L=LEVELS[i],d=save.done[i],o=tour.open(i),b=el('button','pin'+(d?' done':o?'':' lock'),(i===next&&!save.done[i]?`<em>${tour.ready.some(j=>save.done[j])?'הבא במסלול':'מתחילים כאן'}</em>`:'')+`<span>${o?tour.number(i):LOCK}</span>`+(o?`<u>${[0,1,2].map(j=>`<i class="${(d?.k||0)>>j&1?'on':''}">${CATICON}</i>`).join('')}</u>${effort(L.hard)}`:''));b.setAttribute('aria-label',L.name+(o?`, ${EFFORT[L.hard]}`:''));b.onclick=()=>{S.click();mapSel=i;map.view.center();card()};box.append(b);map.spots[i].b=b});card();show('map')}
+ const box=$('#pins'),next=tour.waiting();box.innerHTML='';tour.order.forEach(i=>{const L=LEVELS[i],d=save.done[i],o=tour.open(i),b=el('button','pin'+(d?' done':o?'':' lock'),(i===next&&!save.done[i]?`<em>${tour.ready.some(j=>save.done[j])?'הבא במסלול':'מתחילים כאן'}</em>`:'')+`<span>${o?tour.number(i):LOCK}</span>`+(o?`<u>${[0,1,2].map(j=>`<i class="${(d?.k||0)>>j&1?'on':''}">${CATICON}</i>`).join('')}</u>${L.hard?effort(L.hard):''}`:''));b.setAttribute('aria-label',L.name+(o&&L.hard?`, ${EFFORT[L.hard]}`:''));b.onclick=()=>{S.click();mapSel=i;map.view.center();card()};box.append(b);map.spots[i].b=b});card();show('map')}
 const EFFORT=['','קל','בינוני','מאתגר'],effort=n=>`<s class="e${n}">${'<i></i>'.repeat(3)}</s>`; // how hard a place is, as one to three bars
 function card(){const L=LEVELS[mapSel],d=save.done[mapSel],o=tour.open(mapSel);$('#mN').textContent=L.name;$('#mD').textContent=o?L.toy:'המקום הזה עוד נבנה';
- $('#mS').innerHTML=!o?'':`<span class="hard">${effort(L.hard)}${EFFORT[L.hard]}</span>`+(d?`<span>${bits(d.k)}/3 חתולים</span>${d.t?`<span dir="ltr">${mmss(d.t)}</span>`:""}<span>${d.s?'רימון הזהב נמצא':'יש סוד שעוד לא נמצא'}</span>`:'');$('#mS').hidden=!o;$('#go').disabled=!o;$('#go').textContent=!o?'בקרוב':d?'לצאת שוב':'יוצאים לדרך';map.spots.forEach((s,i)=>s.b?.classList.toggle('sel',i===mapSel))}
+ $('#mS').innerHTML=!o?'':(L.hard?`<span class="hard">${effort(L.hard)}${EFFORT[L.hard]}</span>`:'')+(d?`<span>${bits(d.k)}/3 חתולים</span>${d.t?`<span dir="ltr">${mmss(d.t)}</span>`:""}<span>${d.s?'רימון הזהב נמצא':'יש סוד שעוד לא נמצא'}</span>`:'');$('#mS').hidden=!o;$('#go').disabled=!o;$('#go').textContent=!o?'בקרוב':d?'לצאת שוב':'יוצאים לדרך';map.spots.forEach((s,i)=>s.b?.classList.toggle('sel',i===mapSel))}
 function mapFrame(dt){const s=map.spots[mapSel],v=map.view,[px,pz]=v.place(),first=map.lx===undefined,k=first?1:1-Math.exp(-dt*(v.held?24:4));map.lx=lerp(map.lx??0,px+v.x,k);map.lz=lerp(map.lz??0,pz+v.z,k);map.zoom=lerp(map.zoom??v.zoom,v.zoom,first?1:1-Math.exp(-dt*24));map.sun.target.position.set(map.lx,0,map.lz);map.sun.position.set(map.lx-9,8,map.lz+2);
  const n=map.zoom,a=sin(time*.18)*.05,r=lerp(6.4,7.6,tall)*n,side=-1.5*(1-tall)*n,up=lerp(5.4,8.4,tall)*n;v.far=hypot(up,r)/n;v.pitch=up/hypot(up,r);cam.position.set(map.lx+sin(a)*r+side,up,map.lz+cos(a)*r+lerp(0,.8,tall)*n);cam.lookAt(map.lx+side,(s.p.y-.6)*min(1,n),map.lz+lerp(.2,1.5,tall)*n);
  map.spots.forEach(q=>{V.copy(q.p).add(map.g.position);V.y-=.72;const f=clamp(lerp(8.4,11,tall)/V.distanceTo(cam.position),.42,1.1);V.project(cam);q.b.style.transform=`translate(${(V.x*.5+.5)*innerWidth}px,${(-V.y*.5+.5)*innerHeight}px) scale(${f})`;q.b.style.zIndex=round(f*50)})}
 
 // ---------- album and postcards ----------
-function album(){$('#aI').innerHTML=tour.ready.map(i=>{const L=LEVELS[i],d=save.done[i];return`<div class="${d?'':'no'}"><img src="${L.item[1]}" alt=""><span>${d?L.item[0]:'?'}</span><img class="p ${d?.s?'':'no'}" src="ui/pom.webp" alt="${d?.s?'רימון זהב נמצא':'רימון זהב חסר'}"></div>`}).join('');
+function album(){$('#aI').innerHTML=tour.runs.map(i=>{const L=LEVELS[i],d=save.done[i];return`<div class="${d?'':'no'}"><img src="${L.item[1]}" alt=""><span>${d?L.item[0]:'?'}</span><img class="p ${d?.s?'':'no'}" src="ui/pom.webp" alt="${d?.s?'רימון זהב נמצא':'רימון זהב חסר'}"></div>`}).join('');
  const cs=tour.ready.map(i=>[i,save.done[i]?.card]).filter(q=>q[1]);$('#aC').innerHTML=cs.length?cs.map(([i,c])=>`<img src="${c}" alt="גלויה: ${LEVELS[i].name}">`).join(''):'<p>עוד אין גלויות. בזמן המשחק לוחצים על המצלמה.</p>';$('#aN').textContent=`${saved()} מתוך ${tour.ready.length*3} חתולים בבית`;show('album')}
 let photo=null,shot=null;
 function photoMode(){$('#say').classList.remove('on');photo={yaw:sim.face+PI-.55,pit:.16,d:4.6,from:state};$('#zoom').value=4.6;state='photo';show('photo')}
@@ -364,7 +370,7 @@ function warm(){const all=[];for(const s of[sceneA,back])s.traverse(o=>{if(o===s
  const v=post.rt.viewport,[w,h]=[v.z,v.w];v.z=v.w=1;try{draw()}finally{v.z=w;v.w=h;for(const[o,a,b]of all){o.visible=a;o.frustumCulled=b}}W.L.scatter.age=0}
 // what this player has not learned yet of the way they chose to play
 const way=()=>save.tilt?'tilt':document.body.classList.contains('keys')?save.stick?'stickKeys':'keys':save.stick?'stick':'swipe';
-function teach(){const how=W.how=way();lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick||save.tilt&&!save.taughtTilt)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[lev].name,1500),400)}}
+function teach(){if(W.free){lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[lev].toy,3200),500);return}const how=W.how=way();lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick||save.tilt&&!save.taughtTilt)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[lev].name,1500),400)}}
 async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(placeOf(i)),loadSky(SK[placeOf(i)]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();await shaders();Loading.step(.85);await settled();warm();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=hand.rest=false;tilt.center();pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');teach()}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
@@ -375,7 +381,8 @@ tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{tilt.center();s
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{const n=tour.after(lev);if(n===undefined){toMap.keep=tour.beside(lev,1);return toMap()}begin(n)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);document.body.classList.toggle('tilt',!!save.tilt);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.tilt?'שליטה: הטיית הטלפון':save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();
+// roaming is always done with the thumb, whatever steers the runs
+const sides=()=>{const free=!!W?.free;for(const[name,on]of[['swap',save.swap],['auto',!save.stick&&!free],['tilt',save.tilt&&!free],['free',free]])document.body.classList.toggle(name,!!on);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.tilt?'שליטה: הטיית הטלפון':save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();
 // joystick, swipes, tilt, and round again. The phone may refuse the tilt: then the button says so, and it is the joystick again
 const control=(thumb,tilted)=>{save.stick=thumb;save.tilt=tilted;if(!tilted)tilt.stop();input.x=input.z=stick.x=stick.z=0;store();sides()};
 const lean=async()=>{if(!await tilt.start())control(true,false)};
@@ -387,14 +394,14 @@ document.querySelectorAll('.pick').forEach(b=>b.addEventListener('click',async e
 addEventListener('click',()=>{if(save.tilt&&!tilt.on)lean()}); // each visit the phone wants a tap before it tells how it is held
 document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();S.click();choose(state)}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(save.tilt){hand.rest=true;return}if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');});
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(save.tilt&&!W?.free){hand.rest=true;return}if(joyId!==null||!save.stick&&!W?.free)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
-const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
-const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.035);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],3,0xfff0d4,{v:1.1,up:.3,s:.22,L:.35,g:0})}),up:running(()=>{press();hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
+const running=f=>(...a)=>{if(!save.stick&&!W.free&&state==='play')f(...a)};
+const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.035);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],3,0xfff0d4,{v:1.1,up:.3,s:.22,L:.35,g:0})}),up:running(()=>{press();hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick&&!W?.free)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{hand.rest=false;if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 const ab=$('#antic');ab.addEventListener('pointerdown',e=>{e.stopPropagation();ab.setPointerCapture(e.pointerId);nonsense()});jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;press();jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
-canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,e.pointerId]});for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(drag?.[2]===e.pointerId)drag=null});addEventListener('pointermove',e=>{if(drag?.[2]!==e.pointerId)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY,e.pointerId];if(state==='play'&&W.free){view.yaw-=dx*.006;view.pit=clamp(view.pit+dy*.004,.05,1);view.held=1.6}if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
 addEventListener('wheel',e=>{if(state==='photo')photo.d=clamp(photo.d+e.deltaY*.01,2.4,16)},{passive:true});
 $('#zoom').addEventListener('input',e=>photo.d=+e.target.value);
 const touch=v=>{document.body.classList.toggle('keys',!v)};touch(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},true);

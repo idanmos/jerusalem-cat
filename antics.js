@@ -47,6 +47,8 @@ export class Antics {
     const r = rng(seed);
     this.spots = []; this.now = null; this.call = 0; this.shards = [];
     const order = L.L.skin ? ['pot', 'trunk', 'nap'] : ['pot', 'rug', 'nap'];
+    for (const o of L.spots || []) Object.assign(this.put(o.kind, o, group, r), {boxes: [], rounds: []});
+    if (L.spots) return;
     let last = L.S[0] - APART + 34;
     for (const [i, q] of L.route.entries()) {
       const p = L.plats.find((o) => o.kind === 'roof' && !o.side && !o.hall && o.hx >= 2.9 && o.hz >= 3 && abs(o.y - q[1]) < .1 && hypot(o.x - q[0], o.z - q[2]) < 3);

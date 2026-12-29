@@ -92,20 +92,22 @@ function promenade(level, crowd, r) {
     return spot && new Passer(crowd, {...spot, yaw: q.yaw}, walk, r);
   }).filter(Boolean);
 }
-function street(level, crowd, r, count = 26) {
+// whoever walks on the ground between the houses; `put` makes it for its place
+function street(level, put, r, count = 26) {
   const rides = [...new Set((level.trains || []).map((t) => t.track))];
   const {b: houses, cars} = CITY.lv[level.lv], out = [], height = (x, z) => level.ground.at(x, z);
   for (let tries = 0; tries < 900 && out.length < count; tries++) {
     const k = out.length / count, {q, x, z} = around(level, r, k, k + 1 / count, 4, 11);
-    if (height(x, z) > q[1] - 1.5) continue;
+    if (!level.streets && height(x, z) > q[1] - 1.5) continue;
     const near = houses.filter(({p}) => p.some(([a, b]) => hypot(a - x, b - z) < 45)).map(({p}) => shape.outline(p, .45));
     const parked = [];
     for (let i = 0; i < cars.length; i += 3) if (hypot(cars[i] / 10 - x, cars[i + 1] / 10 - z) < 30) parked.push(shape.round(cars[i] / 10, cars[i + 1] / 10, 2.3));
+    const loose = (level.boxes || []).filter((o) => hypot(o.cx - x, o.cz - z) < 40).map((o) => shape.outline(o.p, .4));
     const built = level.plats.filter((o) => hypot(o.x - x, o.z - z) < 40).map((o) => shape.box(o, o.kind === 'hall' || o.hall ? 5 : .5));
     const rails = (x, z) => rides.some((t) => { const p = t.at(t.near(x, z)); return hypot(p.x - x, p.z - z) < 2.3; });
     const seats = level.tables.filter(([a, b]) => hypot(a - x, b - z) < 30).map(([a, b]) => shape.round(a, b, 1.3));
-    const floor = new Floor(height, shape.round(x, z, 26), [...near, ...parked, ...built, ...seats, rails]);
-    if (floor.holds(x, z)) out.push(new Passer(crowd, {x, z, yaw: r() * 6}, floor, r));
+    const floor = new Floor(height, shape.round(x, z, 26), [...near, ...parked, ...built, ...loose, ...seats, rails]);
+    if (floor.holds(x, z)) out.push(put({x, z, yaw: r() * 6}, floor, out.length));
   }
   return out;
 }
@@ -187,7 +189,7 @@ export class Population {
     this.all = [];
     this.stages = [new Crowd()];
     const [people] = this.stages;
-    this.add(...pigeons(level, r, wild ? 2 : 4), ...Array.from({length: 7}, () => new Swift(r)), ...streetCats(level, r, wild ? 3 : 6));
+    this.add(...pigeons(level, r, wild ? 2 : 4), ...Array.from({length: 7}, () => new Swift(r)), ...(level.streets ? street(level, (place, floor, i) => new StreetCat(place, floor, 1 + i % 4, r), r, 6) : streetCats(level, r, wild ? 3 : 6)));
     if (wild) {
       const {people: most, herds, dogs: count, crows = 0, parakeets = 0} = level.L;
       this.all.push(...visitors(level, people, r, most));
@@ -196,7 +198,7 @@ export class Population {
       this.add(...pigeons(level, r, crows, 3, CROWS), ...Array.from({length: parakeets}, () => new Swift(r, PARAKEET)));
       if (level.L.beasts) { const {stages, all} = yards(level, r); this.stages.push(...stages); this.all.push(...all); }
       this.add(...ducks(level, r, level.L.ducks));
-    } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r, level.L.people));
+    } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, (place, floor) => new Passer(people, place, floor, r), r, level.L.people));
     this.stages.push(new Birds(this.all.filter((n) => n.body.colors)));
     scene.add(...this.stages.flatMap((s) => s.meshes));
     this.flocks = new Set(this.all.map((n) => n.flock || n.herd).filter(Boolean));
