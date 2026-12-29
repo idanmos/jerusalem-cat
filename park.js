@@ -1,4 +1,4 @@
-// The big city park: lawns with a stone curb, picnic tables, and a playground to climb and slide down. And the Knesset on its hill.
+// The big city park: lawns with a stone curb, picnic tables, and a playground with steps and a slide. And the Knesset on its hill.
 import * as T from './three.js';
 import * as K from './kit.js';
 
@@ -22,17 +22,14 @@ export const PARK_SKINS = {
     }), p.x, y, p.z, p.yaw);
     b.tufts.push(...Array.from({length: round(len * 2.6)}, () => { const [x, z] = b.at((b.r() < .5 ? -1 : 1) * (w / 2 - .6 - b.r() * b.r() * 1.4), (b.r() - .5) * (len - 1.4), p); return [x, y - .04, z, .42 + b.r() * .25]; }));
   },
-  // a tower of the playground: painted posts, a deck of planks, and a net to climb
+  // a tower of the playground: painted posts, and a deck of planks
   frame(b, p, w, len, y, o) {
-    const {r} = b, first = (r() * 4) | 0, h = o.dy, B = b.bin(), c = (i) => PLAY[(first + i) % 4];
+    const {r} = b, first = (r() * 4) | 0, h = o.rise, B = b.bin(), c = (i) => PLAY[(first + i) % 4];
     const pole = (lx, lz, low, high, radius, color) => { const [x, z] = b.at(lx, lz, p); B.geo(new T.CylinderGeometry(radius, radius, high - low, 12), new T.Matrix4().makeTranslation(x, y + (low + high) / 2, z), color, 'paint'); };
     B.add(K.collect(() => {
       planks(r, w, len, 0);
       K.box(0, -.3, 0, w - .2, .22, len - .2, 0x8c9498, 9);
       for (const s of [-1, 1]) for (let i = 0, n = round(len / .5); i < n; i++) K.box(s * (w / 2 - .06), .08, (i + .5 - n / 2) * len / n, .06, .5, .3, c(1 + i % 2), 0);
-      // the net, in squares of rope
-      for (let i = 0; i <= 8; i++) K.beam([(i / 8 - .5) * (w - .7), -h, len / 2 + .16], [(i / 8 - .5) * (w - .7), 0, len / 2 + .03], .028, 0xd8433a, 6, 6);
-      for (let j = 0; j < h / .42; j++) K.beam([-(w - .7) / 2, -j * .42 - .1, len / 2 + .04 + j * .42 / h * .12], [(w - .7) / 2, -j * .42 - .1, len / 2 + .04 + j * .42 / h * .12], .028, 0xd8433a, 6, 6);
       // a panel of play below, for small hands
       for (const s of [-1, 1]) K.box(s * (w / 2 - .1), -h + .5, -len * .18, .06, 1.3, len * .4, c(2), 0);
     }), p.x, y, p.z, p.yaw);

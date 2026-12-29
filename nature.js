@@ -39,14 +39,14 @@ export const SKINS = {
       for (const s of [-1, 1]) K.box(s * (w / 2 - .3), -.27, 0, .14, .2, len, WOOD, 5);
       for (let i = 0, m = max(1, round(len / 2.6)); i <= m; i++) for (const s of [-1, 1]) {
         const z = (i / m - .5) * (len - .3);
-        K.box(s * (w / 2 + .04), -3, z, .15, o.climb || !o.rail ? 2.95 : 3.75, .15, WOOD, 5);
+        K.box(s * (w / 2 + .04), -3, z, .15, !o.rail ? 2.95 : 3.75, .15, WOOD, 5);
       }
       if (o.rail) for (const s of [-1, 1]) for (const h of [.36, .66]) K.beam([s * (w / 2 + .04), h, -len / 2 + .15], [s * (w / 2 + .04), h, len / 2 - .15], .022, 0xcbb58a, 6, 6);
     }), p.x, y, p.z, p.yaw);
   },
-  // a hide for watching birds: a cabin of planks with long slits, ivy on the side the cat climbs
+  // a hide for watching birds: a cabin of planks with long slits
   hide(b, p, w, len, y, o) {
-    const B = b.bin(), {r} = b, h = o.dy + 1.6;
+    const B = b.bin(), {r} = b, h = o.rise + 1.6;
     B.add(K.collect(() => {
       for (let i = 0, n = round(len / .3); i < n; i++) K.box(0, -.08, (i + .5 - n / 2) * len / n, w + .5, .08, len / n - .02, PLANK[floor(r() * 4)], 5);
       K.box(0, -.26, 0, w + .2, .18, len - .1, WOOD, 5);
@@ -56,7 +56,6 @@ export const SKINS = {
       }
       K.box(0, -h, 0, w - .3, h - .4, len - .5, 0x241a12, 0);
     }), p.x, y, p.z, p.yaw);
-    b.ivy(p, len / 2 + .04, y, o.dy);
   },
 };
 

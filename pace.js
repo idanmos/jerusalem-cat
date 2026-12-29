@@ -1,29 +1,41 @@
 // Keeps the game smooth on every phone: when frames come late it gives up detail one step at a time, and takes a step
 // back when there is time to spare. The level it settles on is remembered for the next visit.
-const LATE = .0225, EASY = .0176, LAST = 4;
-const LOOK = 50, CALM = 720; // frames before a step down, and before trying a step up
+const LATE = .0225, SLOW = .037, EASY = .0176;
+const {min, max} = Math;
+const LOOK = .8, CALM = 12; // seconds before a step down, and before trying a step up
+export const LAST = 5;
+
+// where to begin: phones with a small graphics chip start light and need no stutter to find it out
+export function firstLevel(chip, cores, touch) {
+  if (!touch) return 0;
+  if (/Mali-(T|G3|G5[12]|G68 MC[1-3]\b)|Adreno.*? [2-5]\d\d\b|Adreno.*? 6[01]\d\b|PowerVR/i.test(chip)) return LAST;
+  if (/Mali-(G57|G7[126])\b|Adreno.*? 6[1-4]\d\b/i.test(chip)) return 3;
+  return cores <= 4 ? 1 : 0;
+}
 
 export class Pace {
   constructor(level, change) { this.level = level; this.change = change; this.lock = false; this.start(); }
-  start() { this.mean = .016; this.frames = 0; this.steps = 0; }
-  // `dt` is the time between two frames, in seconds
+  start() { this.mean = .016; this.time = this.frames = 0; this.steps = 0; }
+  get fps() { return 1 / this.mean; }
+  // `dt` is the true time between two frames, in seconds
   frame(dt) {
-    if (this.lock) return;
-    this.frames++;
-    this.mean += (dt - this.mean) * .03;
-    if (this.frames < LOOK) return;
+    if (dt > .5) return; // the page was away
+    this.time += dt;
+    this.mean += (dt - this.mean) * min(.12, max(.03, dt * 2));
+    if (this.lock || this.time < LOOK || ++this.frames < 12) return;
     if (this.mean > LATE) this.down();
-    else if (this.mean < EASY && this.frames > CALM && this.level > 0) this.up();
+    else if (this.mean < EASY && this.time > CALM && this.level > 0) this.up();
   }
   down() {
     if (!this.steps) { this.from = this.level; this.first = this.mean; }
-    // two steps that changed nothing: the phone itself holds the frames back, as in low power mode, so detail is not to blame
-    else if (this.steps > 1 && this.mean > this.first * .92) { this.lock = true; return this.go(this.from); }
+    // an even 30 a second that two steps did not change: the phone itself holds the frames back, as in low power mode, so detail is not to blame.
+    // A phone that is slower than that is simply busy, and goes on down
+    else if (this.steps > 1 && this.first < SLOW && this.mean > this.first * .92) { this.lock = true; return this.go(this.from); }
     if (this.level === LAST) return;
     if (this.rose) this.lock = true;
     this.steps++;
-    this.go(this.level + 1);
+    this.go(min(LAST, this.level + (this.mean > SLOW ? 2 : 1)));
   }
   up() { this.rose = true; this.steps = 0; this.go(this.level - 1); }
-  go(level) { this.level = level; this.frames = 0; this.mean = .016; this.change(level); }
+  go(level) { this.level = level; this.time = this.frames = 0; this.mean = .016; this.change(level); }
 }

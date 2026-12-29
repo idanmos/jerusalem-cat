@@ -54,7 +54,7 @@ function realRoof(level, r, from, to) {
   return null;
 }
 function wideRoof(level, r, from, to) {
-  const wide = level.plats.filter((q) => q.kind === 'roof' && q.hx > 1.8 && !q.climb && q !== level.goal), q = wide[floor(lerp(from, min(1, to), r()) * (wide.length - 1))];
+  const wide = level.plats.filter((q) => q.kind === 'roof' && q.hx > 1.8 && q !== level.goal), q = wide[floor(lerp(from, min(1, to), r()) * (wide.length - 1))];
   if (!q) return null;
   const place = at(q, (r() < .5 ? 1 : -1) * (q.hx - .9), (r() - .5) * q.hz), top = new Floor(() => q.y, shape.box(q, -.7), clutter(level, q.y, q.x, q.z, q));
   return top.holds(place.x, place.z) ? {place, floor: top} : null;

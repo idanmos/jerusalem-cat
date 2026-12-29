@@ -9,7 +9,7 @@ import * as Shuk from './shuk.js';
 import {Sim,turnTo,HANG} from './sim.js';
 import {makeCat,loadCat,WIND,FUR} from './cat.js';
 import {Dove} from './animals.js';
-import {Pace} from './pace.js';
+import {Pace,firstLevel} from './pace.js';
 import {Tour} from './tour.js';
 import {Lesson,MOVES} from './lesson.js';
 import {Cape} from './cape.js';
@@ -372,12 +372,14 @@ function draw(dt=0){R.info.reset();cam.updateMatrixWorld();FUR.uF.value=state===
  if(state!=='map'&&W){W.L.scatter.see(cam);W.meadow?.see(cam.position.x,cam.position.z)}
  if(level>0)R.shadowMap.needsUpdate=(++tock%2)===0;post.begin();sky(cam);R.clearDepth();R.render(state==='map'?mapS:sceneA,cam);
  SP.copy(U.uSunW.value).multiplyScalar(1000).add(cam.position).project(far);const f=V.copy(U.uSunW.value).dot(cam.getWorldDirection(V1)),o=max(0,max(abs(SP.x),abs(SP.y))-1);post.end(SP.set(SP.x*.5+.5,SP.y*.5+.5,f>0&&state!=='map'?clamp(f*1.4)*clamp(1-o*.8)*.85:0),state==='map'?null:cam)}
-function tick(ms){requestAnimationFrame(tick);const dt=min(.05,(ms-last)/1000||.016);last=ms;if(state==='title'||window.__hold)return;frame(dt);
- if(state==='play'||state==='end')pace.frame(dt)}
-function quality(){post.on=level<2;ratio=min(devicePixelRatio||1,[1.75,1.4,1.15,1,1][level]);if(cat)cat.detail(level>2?3:level>1?2:1);reach=[34,30,22,16,12][level];sun.shadow.autoUpdate=true;R.shadowMap.autoUpdate=level<1;if(level===3||level===4){const n=level>3?1024:1536;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}}size()}
+function tick(ms){requestAnimationFrame(tick);const real=(ms-last)/1000||.016,dt=min(.05,real);last=ms;if(state==='title'||window.__hold)return;frame(dt);
+ if(state==='play'||state==='end')pace.frame(real)}
+function quality(){post.on=level<2;ratio=min(devicePixelRatio||1,[1.75,1.4,1.15,1,1,1][level]);if(cat)cat.detail(level>2?3:level>1?2:1);reach=[34,30,22,16,12,8][level];sun.shadow.autoUpdate=true;R.shadowMap.autoUpdate=level<1;if(level>2){const n=level>3?1024:1536;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}}size()}
 function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTime.value=time}
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim,sim.st==='ground'&&(!!sim.blocked||W.pilot.waiting)));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
-const pace=new Pace(save.level??((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0?1:0),l=>{level=save.level=l;store();quality()});level=pace.level;if(level)quality();
+const chip=(()=>{const g=R.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER))})();
+if(save.pace!==2){save.pace=2;delete save.level} // slow phones could be left on full detail
+const pace=new Pace(save.level??firstLevel(chip,navigator.hardwareConcurrency||8,navigator.maxTouchPoints>0),l=>{level=save.level=l;store();quality()});level=pace.level;if(level)quality();
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});cape=new Cape(cat,clothMat(0xa81e26,0xd8a850));sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);

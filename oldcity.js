@@ -13,20 +13,20 @@ export function souk(b, p, w, len, y, o) {
   B.add(K.collect(() => {
     K.box(0, G, 0, w, -G - .3, len, 0xe4d6b8, 2);
     K.box(0, -.3, 0, w + .1, .3, len, tint, 4);
-    if (!o.climb) for (const s of [-1, 1]) {
+    for (const s of [-1, 1]) {
       K.box(s * (w + 2.6) / 2, G, 0, 2.6, -G - .9, len - .1, 0xddcdac, 2);
       K.box(s * (wide / 2 - .08), -.95, 0, .3, .5, len - .1, tint, 4);
       K.box(s * (w / 2 - .1), 0, 0, .2, .14, len, tint, 4);
     }
   }), p.x, y, p.z, p.yaw);
   // the front: the tall arch over the lane, with the dark of the market behind it
-  if (!o.climb) {
+  if (!o.rise) {
     B.geo(new T.CircleGeometry(1.7, 20, 0, PI), at(0, -3.1, len / 2 + .05), 0xcbb98f, 'ashlar');
     B.geo(new T.CircleGeometry(1.42, 20, 0, PI), at(0, -3.1, len / 2 + .08), 0x1c1712, 'plain');
     B.geo(new T.PlaneGeometry(2.84, 4), at(0, -5.1, len / 2 + .08), 0x1c1712, 'plain');
-  } else b.ivy(p, len / 2 + .04, y, o.dy);
+  }
   // vaults, each open to the sky by a small shaft
-  if (!o.climb) for (const s of [-1, 1]) for (let i = 0; i < bays; i++) {
+  for (const s of [-1, 1]) for (let i = 0; i < bays; i++) {
     const z = (i + .5) * bay - len / 2, x = s * (w / 2 + 1.25);
     B.geo(new T.SphereGeometry(1.24, 18, 8, 0, 2 * PI, 0, PI / 2), at(x, -.92, z).multiply(new T.Matrix4().makeScale(1, .8, bay / 2.6)), tint, 'plaster');
     if ((i + (s > 0)) % 2 === 0) { // a skylight under an angular tin roof
