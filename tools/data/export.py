@@ -48,6 +48,23 @@ def rounded(q): # a shore is rounder than its few points on the map
   return t if q.area>1000 and t.geom_type=='Polygon' and t.area>q.area*.85 else q.simplify(1)
 AVIARY=dict(tropical='צפרייה טרופית',lories='צפריית הלורים')
 ABBEY=[1561,1403]
+def terraces(ln,h,H,roads,near,flat): # farming terraces: walls of field stone along the true height lines of the open slopes; which slopes have them is an estimate
+  import contourpy
+  cx,cz,half,n=H;ax=np.linspace(-half,half,n);lines=contourpy.contour_generator(ax+cx,ax+cz,h);R=random.Random(6);walls=[];vines=[]
+  keep=ln.buffer(120).difference(unary_union([ln.buffer(8),roads.buffer(1)]+[Point(x,z).buffer(r+6) for x,z,r in flat]))
+  for up in np.arange(h.min()//3*3,h.max(),3):
+    for c in lines.lines(up):
+      if len(c)<3:continue
+      for part in getattr(o:=LineString(c).simplify(.6).intersection(keep),'geoms',[o]):
+        at=0
+        while part.geom_type=='LineString' and at<part.length-9:
+          long=min(R.uniform(14,46),part.length-at);w=shapely.ops.substring(part,at,at+long);at+=long+R.uniform(3,14)
+          if near.query(w.buffer(3),predicate='intersects').size or w.length<8:continue
+          walls.append(I(w.coords))
+          if R.random()<.3:
+            v=w.parallel_offset(2.6,'left' if R.random()<.5 else 'right')
+            if v.geom_type=='LineString' and v.length>8 and keep.contains(v) and not near.query(v.buffer(2),predicate='intersects').size:vines+=[[round(q.x,1),round(q.y,1)] for q in(v.interpolate(t) for t in np.arange(1,v.length,2.2))]
+  return dict(walls=walls,vines=vines)
 QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
 WHITE={'בניין כלל','מרכז כלל','בצלאל אקדמיה לאמנות ועיצוב'} # smooth white stone; height of the tower: Wikipedia, 15 floors, 56 m
@@ -216,6 +233,7 @@ for lv,g in enumerate(GU):
     c=ln.envelope.centroid;H=[round(c.x),round(c.y),560,141];h=hills(*H)
     J['hills']={'grid':H,'h':np.round(h*10-7000).astype(int).ravel().tolist()}
   if lv==6:J['green']=.6;J['steep']=.5;J['level']=[[-5188,2257,24],[-5202,2398,30],[-4683,1877,26]];J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in dict(john='כנסיית יוחנן בהרים',visit='כנסיית הביקור',spring='מסגד המעיין').items() for p,q in B if p['names']==n}
+  if lv==6:J['put']=terraces(ln,h,H,roads,near,J['level'])
   if lv==8:J.update(J_garden)
   if yards:J['yards']=[dict(kind=k,x=x,z=z,r=rr,n=n) for k,x,z,rr,n in yards]
   if lv in WILD:
