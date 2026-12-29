@@ -81,6 +81,7 @@ for lv,g in enumerate(GU):
   ln=LineString(g);random.seed(5+lv);out=[];A=[];area=ln.buffer(340 if lv in(2,3,6,7,8,9) else 330);old=lv in OLD
   for p,q in B:
     if not area.intersects(q):continue
+    if lv==0 and q.contains(Point(38,-114)):SUN=Polygon([(33.7,-109),(43.3,-106),(50.3,-128),(41,-131)]).intersection(q);q=q.difference(SUN.buffer(.02)) # the sundial house, one narrow front of the row
     if lv==4 and p['names'] in JAFFA.values():continue # drawn by hand in jaffa.js
     if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
     yemin=lv==6 and R0(q)<.3 or lv==5 and q.intersects(box(1080,1205,1236,1462))
@@ -185,6 +186,7 @@ for lv,g in enumerate(GU):
     J['streams']=[I(q.simplify(.5).coords) for p,q in wet if q.geom_type=='LineString' and q.intersects(park)]
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
     J['park']=ring(park.simplify(1).exterior.coords)
+  if lv==0:J['own']={'sun':ring(shapely.geometry.polygon.orient(SUN,1).exterior.coords)}
   if lv==4:J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in JAFFA.items() for p,q in B if p['names']==n};J['palms']=[ring(q.exterior.coords) for p,q in use+land if p['names']=='רחבת הדקלים'][0]
   if lv==4:J['tracks']=[I(t) for t in TR]
   if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
