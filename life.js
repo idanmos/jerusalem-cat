@@ -99,7 +99,8 @@ function street(level, crowd, r, count = 26) {
     for (let i = 0; i < cars.length; i += 3) if (hypot(cars[i] / 10 - x, cars[i + 1] / 10 - z) < 30) parked.push(shape.round(cars[i] / 10, cars[i + 1] / 10, 2.3));
     const built = level.plats.filter((o) => hypot(o.x - x, o.z - z) < 40).map((o) => shape.box(o, o.kind === 'hall' || o.hall ? 5 : .5));
     const rails = (x, z) => rides.some((t) => { const p = t.at(t.near(x, z)); return hypot(p.x - x, p.z - z) < 2.3; });
-    const floor = new Floor(height, shape.round(x, z, 26), [...near, ...parked, ...built, rails]);
+    const seats = level.tables.filter(([a, b]) => hypot(a - x, b - z) < 30).map(([a, b]) => shape.round(a, b, 1.3));
+    const floor = new Floor(height, shape.round(x, z, 26), [...near, ...parked, ...built, ...seats, rails]);
     if (floor.holds(x, z)) out.push(new Passer(crowd, {x, z, yaw: r() * 6}, floor, r));
   }
   return out;

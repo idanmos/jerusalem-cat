@@ -2,6 +2,7 @@
 // and the true height of the ground. Everything is in metres: x to the east, z to the south.
 import * as T from './three.js';
 import {U,M,NOISE,live,tex} from './gfx.js';
+import {storefronts} from './storefront.js';
 import {balconies} from './balcony.js';
 const {sin,cos,PI,abs,min,max,hypot,floor,round,atan2,exp,sqrt}=Math,cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -71,7 +72,7 @@ const tri=p=>T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]
 const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.length],l1=hypot(q[0]-a[0],q[1]-a[1])||1,l2=hypot(b[0]-q[0],b[1]-q[1])||1,n1=[-(q[1]-a[1])/l1,(q[0]-a[0])/l1],n2=[-(b[1]-q[1])/l2,(b[0]-q[0])/l2],k=min(2.2,1/max(.3,(1+n1[0]*n2[0]+n1[1]*n2[1])));return[q[0]+(n1[0]+n2[0])*d*k,q[1]+(n1[1]+n2[1])*d*k]});
 
 // ---------- the neighbourhood itself ----------
-export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/260)+','+floor(z/260);return wide[k]||(wide[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins,s:{}})};
+export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/420)+','+floor(z/420);return wide[k]||(wide[k]={})},tight={},close=(x,z)=>{const k=floor(x/180)+','+floor(z/180);return tight[k]||(tight[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
  const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
  // nothing stands on the way of a train, and the houses beside it keep their height: the street is a canyon
@@ -89,16 +90,17 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
   else{const rt=ROOFS[floor(q()*6)],I=para?inset(p,.24):p;for(const t of tri(p))for(const i of t)c.r.v(p[i][0],top,p[i][1],0,1,0,p[i][0]/3.4,p[i][1]/3.4,rt);if(para){for(let i=0;i<n;i++){const j=(i+1)%n,A=p[i],B=p[j],C=I[j],E=I[i],y=top+para,V=(a,h)=>c.r.v(a[0],h,a[1],0,1,0,a[0]/3.4,a[1]/3.4,st);V(A,y);V(C,y);V(B,y);V(A,y);V(E,y);V(C,y);c.f.quad(I[i],I[j],top-.02,top-.02,y,y,tint,[.1,.5,0,0],0,para)}}
    if(k===2){const rr=cl(r*.42,1.6,4.2);if(inside(p,cx,cz)){c.b.geo(new T.SphereGeometry(rr,20,9,0,2*PI,0,PI/2),new T.Matrix4().makeTranslation(cx,top+.35,cz),0xece4d4,'plaster');c.b.geo(new T.CylinderGeometry(rr+.12,rr+.12,.5,20),new T.Matrix4().makeTranslation(cx,top+.2,cz),0xe0d2b6,'plaster')}}
    roofs.push({p,y:top,cx,cz,r,lo});
-   if(far<240&&r>3.6){const N=k===2?1:min(touch?14:7,1+floor(r/(touch?2.2:3)));for(let i=0,t=0;i<N&&t<(touch?70:30);t++){const x=cx+(q()-.5)*r*1.5,z=cz+(q()-.5)*r*1.5;if(!inside(p,x,z)||polyIn(p,x,z)<1.3||k===2&&hypot(x-cx,z-cz)<5)continue;const dw=touch?wd(x,z):99;if(dw<6.5)continue;i++;const w=q(),kd=w<.42?'boiler':w<.52?'dish':w<.62?'ac':w<.7?'tank':w<.8?'laundry':w<.89?'mast':w<.95||touch?'light':'hut',yw=w<.42?PI+(q()-.5)*.5:q()*6.3,nr=(touch?dw:far)<13,to=nr?c.s:cells2(cx,cz);(to[kd]||(to[kd]=[])).push([x,top,z,yw,touch?dw:far]);if(touch)b.fx.push({t:'solid',x,y:top,z,r:kd==='mast'?.15:kd==='dish'?.45:.95})}}}
+   if(far<240&&r>3.6){const N=k===2?1:min(touch?14:7,1+floor(r/(touch?2.2:3)));for(let i=0,t=0;i<N&&t<(touch?70:30);t++){const x=cx+(q()-.5)*r*1.5,z=cz+(q()-.5)*r*1.5;if(!inside(p,x,z)||polyIn(p,x,z)<1.3||k===2&&hypot(x-cx,z-cz)<5)continue;const dw=touch?wd(x,z):99;if(dw<6.5)continue;i++;const w=q(),kd=w<.42?'boiler':w<.52?'dish':w<.62?'ac':w<.7?'tank':w<.8?'laundry':w<.89?'mast':w<.95||touch?'light':'hut',yw=w<.42?PI+(q()-.5)*.5:q()*6.3,nr=(touch?dw:far)<13,to=nr?close(cx,cz):cells2(cx,cz);(to[kd]||(to[kd]=[])).push([x,top,z,yw,touch?dw:far]);if(touch)b.fx.push({t:'solid',x,y:top,z,r:kd==='mast'?.15:kd==='dish'?.45:.95})}}}
  }
  // the house at the end of the way
  if(b.house){const{p,y}=b.house,c=cell(...p[0]),t=lin(0xfff2dc),o=inset(p,0);for(let i=0;i<4;i++){const l=hypot(p[i][0]-p[(i+1)%4][0],p[i][1]-p[(i+1)%4][1]);c.f.quad(p[(i+1)%4],p[i],y,y,y+3.3,y+3.3,t,[l,3.3,31.7+i,i===2?-1:0],0,3.3)}
   const m=q=>[(p[q][0]+p[q+1][0])/2,(p[q][1]+p[q+1][1])/2],A=[(p[0][0]+p[3][0])/2,(p[0][1]+p[3][1])/2],B=m(1),R1=[lerp(A[0],B[0],.32),y+5,lerp(A[1],B[1],.32)],R2=[lerp(A[0],B[0],.68),y+5,lerp(A[1],B[1],.68)],P=p.map(q=>[q[0],y+3.3,q[1]]),w=[1,1,1];tile(c.t,[P[0],P[1],R2],w);tile(c.t,[P[0],R2,R1],w);tile(c.t,[P[1],P[2],R2],w);tile(c.t,[P[2],P[3],R1],w);tile(c.t,[P[2],R1,R2],w);tile(c.t,[P[3],P[0],R1],w);eaves(c.t,p,y+3.3,w)}
  b.way=way;b.realRoofs=roofs;b.balconies=balconies(roofs.filter(o=>o.r<40),way,(x,z)=>cell(x,z).b,R);
+ const tracks=[...new Set((b.trains||[]).map(t=>t.track))];b.tables=[];if(tracks.length){const loose=new Bins(b.scatter),front=storefronts(roofs.filter(o=>o.r<60),tracks,(x,z)=>cell(x,z).b,(x,z)=>G.at(x,z),(...m)=>loose.model(...m),rng(lv*13+5));b.tables=front.tables;if(front.mesh)g.add(front.mesh)}
  // everything that stands on roofs, copied many times
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
- for(const[S,nr]of[...Object.values(cells).map(c=>[c.s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
+ for(const[S,nr]of[...Object.values(tight).map(s=>[s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
  g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);return g}
 export const polyIn=(p,x,z)=>{let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
 function tile(m,P,c){let[a,b,d]=P,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n);if(l<1e-6)return;n=n.map(q=>q/l);if(n[1]<0)n=n.map(q=>-q);const h=hypot(n[0],n[2]),dx=h>.05?n[0]/h:0,dz=h>.05?n[2]/h:1;for(const q of P)m.v(...q,...n,(q[0]*dz-q[2]*dx)/2.3,-(q[0]*dx+q[2]*dz)/2.3*1.09,c)}
