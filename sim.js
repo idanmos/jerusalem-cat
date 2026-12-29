@@ -47,14 +47,13 @@ export class Sim{
   // three jumps in a row, each right after landing: the third is a little higher
   if(ground)this.rest=(this.rest||0)+dt;
   if(ground){this.up=null;this.small=this.leapt=false;this.spring=this.on?.kind==='tramp'?this.on:null}
-  if(this.buf>0&&this.ladder){this.up=this.ladder;this.buf=0;this.ev('jump',{n:1})}
-  else if(this.buf>0&&this.coyote>0&&this.spring){const q=this.spring;this.spring=null;v[1]=12.2;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;q.fx.k=1;this.ev('bounce',{q})}
+  if(this.buf>0&&this.ladder){this.up=this.ladder;this.leapt=true;this.buf=0;this.ev('jump',{n:1})}
+  else if(this.buf>0&&this.coyote>0&&this.spring){const q=this.spring;this.spring=null;v[1]=12.2;this.leapt=true;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;q.fx.k=1;this.ev('bounce',{q})}
   // from a standstill in front of something low: a hop just over it, which does not carry the cat off the far edge
-  else if(this.buf>0&&this.blocked){v[1]=sqrt(2*G_UP*(this.blocked.y-p[1]+.3));this.small=true;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:1})}
-  else if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.02,1.07][this.combo];this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
+  else if(this.buf>0&&this.blocked){v[1]=sqrt(2*G_UP*(this.blocked.y-p[1]+.3));this.small=this.leapt=true;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:1})}
+  else if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.02,1.07][this.combo];this.leapt=true;this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
   else if(press&&this.st==='air'&&!this.landing()){this.soar=true;this.ev('soar')} // a second press, in the air: glide from here on
   if(this.st!=='air'||inp.dive)this.soar=false;
-  if(this.buf===0&&v[1]>2&&this.st==='air')this.leapt=true;
   // climb
   this.climbing=false;this.ladder=this.blocked=null;
   // gravity and glide
@@ -93,7 +92,8 @@ export class Sim{
    if(into>.3){const need=t-p[1];
     // a wall never lifts the cat: it waits there until the player jumps, or goes round
     if(q.climb&&nz>0&&this.up===q){this.climbing=true;v[1]=5.6;v[0]*=.5;v[2]*=.5;this.st='air';this.on=null;this.glide=0;this.face=turnTo(this.face,Math.atan2(wnx,wnz),16*dt);if(need<.7)v[1]=6.5}
-    else if(this.leapt&&need<1||need<.3){if(v[1]<sqrt(2*G_DOWN*(need+.25)))v[1]=sqrt(2*G_DOWN*(need+.25))*.92;this.st='air';this.on=null} // the front paws have the edge already
+    else if(need<.3){p[1]=t+.01;v[1]=max(v[1],0)} // a kerb
+    else if(this.leapt&&need<1){if(v[1]<sqrt(2*G_DOWN*(need+.25)))v[1]=sqrt(2*G_DOWN*(need+.25))*.92;this.st='air';this.on=null} // the front paws have the edge already
     else if(was==='ground'){if(q.climb&&nz>0)this.ladder=q;if(q.climb&&nz>0||need<2||this.on?.kind==='tramp')this.blocked=q}}
   }
   // at the end of the way the cat stops in front of the house, however far it jumped
@@ -139,7 +139,7 @@ export class Sim{
   l.sv+=(lean*9.5-l.sw*13-l.sv*2.1)*dt;l.sw=clamp(l.sw+l.sv*dt,-.85,.85);
   l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt;const q=linePt(l,this.lt),o=this.lo,k=Math.exp(-dt*6);for(let i=0;i<3;i++)o[i]*=k;const S=sin(l.sw)*HANG;
   this.p=[q[0]-f[1]*S+o[0],q[1]+l.by+HANG*(1-cos(l.sw))+o[1],q[2]+f[0]*S+o[2]];this.face=turnTo(this.face,Math.atan2(-f[0],-f[1]),12*dt);
-  const hop=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?8:6.6;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,hop?JUMP:2.2,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
+  const hop=this.leapt=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?8:6.6;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,hop?JUMP:2.2,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
  zones(dt,inp){const p=this.p,v=this.v;
   for(const l of this.L.lines){l.at??=0;l.by??=0;l.bv??=0;if(this.st!=='line'||this.ln!==l){l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt}l.sw??=0;l.sv??=0;
    if((l.wait=(l.wait||0)-dt)<0)l.at=max(0,l.at-dt*(this.st==='carry'?60:12)/l.len);l.sv+=(-l.sw*13-l.sv*1.6)*dt;l.sw+=l.sv*dt;
