@@ -37,7 +37,7 @@ export function sacher(B, ground, {tower, second, lion, net, ball, omega, bell, 
     drum(0, high - 2.4, 0, r + .7, .05, 2.4, [ORANGE, BLUE][decks.length % 2], 'paint', 6);
   };
   cabins(tower, 16, [2.8, 5.6, 8.4, 11], 2.1);
-  cabins(second, 11.6, [3, 6, 9], 1.6);
+  cabins(second, 13.4, [3, 6, 9], 1.6);
   // three slides, by the height where they begin and the length of the way down
   for (const [turn, high, far, bend] of [[-.55, 11, 17, 5], [.5, 5.6, 15, -4], [1.7, 2.8, 6, 1.5]]) {
     const [x, z] = tower, dx = cos(turn), dz = sin(turn), base = ground(x, z), points = [];
