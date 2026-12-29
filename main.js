@@ -94,7 +94,7 @@ const lathe=(pts,seg=22)=>new T.LatheGeometry(pts.map(([a,b])=>new T.Vector2(a,b
 const clothes=[[0xf0e2c6,0x9a3b34],[0xd8c39c,0x4d6b7c],[0x9d2f36,0xe8d3a4],[0xc89a55,0x7a4a2c],[0x7e8a5c,0xe9dcb8],[0xf4ead6,0xc08a4a]];
 function rope(l,dip,at){const a=[];for(let k=0;k<=30;k++){const e=.9/l.len,t=-e+k/30*(1+2*e),q=linePt(l,t);q[1]+=HANG+dip*(1-max(0,1-abs(t-at)*l.len/6)**1.4)*clamp(5*min(t,1-t));a.push(q)}return a}
 function load(i){
- clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,stones:[],hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};const free=!!D.roam;sim=free?new Roam(L):new Sim(L);W.pilot=free?new Free(view):new Pilot(sim);W.free=free;W.k=D.small||1;cat.g.scale.setScalar(W.k);dove.body.g.scale.setScalar(W.k<1?.5:1);cam.near=W.k<1?.07:.25;cam.updateProjectionMatrix();post.oc.uniforms.reach.value=W.k;sides();
+ clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,stones:[],hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};const free=!!D.roam;sim=free?new Roam(L):new Sim(L);W.pilot=free?new Free(view):new Pilot(sim);W.free=free;W.k=D.small||1;cat.g.scale.setScalar(W.k);dove.body.g.scale.setScalar(W.k<1?.3:.62);cam.near=W.k<1?.07:.25;cam.updateProjectionMatrix();post.oc.uniforms.reach.value=W.k;shade();sides();
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  const night=!!D.night;W.night=night;nightfall(night,sceneA,back);palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
  const D0=CITY.lv[L.lv];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,L.lv,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.meshes)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,L.lv);W.sails=W.back.getObjectByName('sails');back.add(W.back);
@@ -264,7 +264,7 @@ function animate(dt){
  
  cape.step(dt,t,sim.gliding&&state==='play');
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
- let by=W.free?sim.floor(p[0],p[2],p[1]+.3):-1e9;if(!W.free)for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03*W.k,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar((.7+.5*bh)*W.k);blob.material.opacity=(p[1]-by>.15?.42:.24)*bh;
+ let by=W.free?sim.floor(p[0],p[2],p[1]+.3):-1e9;if(!W.free)for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03*W.k,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar((.7+.5*bh)*W.k);blob.material.opacity=(p[1]-by>.15*W.k?.42:W.free?.36:.24)*bh;
  const H=W.hist;if(!H.length||hypot(H[0][0]-p[0],H[0][1]-p[1],H[0][2]-p[2])>.12){H.unshift([...p,sim.face,sim.st]);if(H.length>90)H.pop()}
  const calmly=sim.st==='ground'&&sim.on&&hypot(sim.v[0],sim.v[2])<1||state==='end';W.rest=calmly?(W.rest||0)+dt:0;
  for(const o of W.kits)o.beam.material.opacity=.16+.08*sin(t*3);
@@ -291,7 +291,7 @@ function animate(dt){
  Object.assign(W.world,{lead:q,resting:W.rest>.12,home:state==='end',thrift:level>1,sight,eye:cam.position});W.npc.update(W.world,dt,t);dove.update(W.world,dt,t);
 
  U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;Evening.size(k);motes.material.uniforms.c.value.copy(cam.position);
- sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
+ {const f=W.free?shade.half*.45:11;sun.target.position.set(p[0]-sin(view.yaw)*f,p[1],p[2]-cos(view.yaw)*f)}const tx=shade.half*2/sun.shadow.mapSize.x;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
 
 // ---------- the evening ends: light spreads over the neighbourhood ----------
 // roaming has no end, so what was found is kept at once
@@ -432,7 +432,10 @@ function tick(ms){requestAnimationFrame(tick);const real=(ms-last)/1000||.016,dt
 const DETAIL=[{px:1.75,fur:1,reach:34,map:2048,grass:1,shade:1,wet:1},{px:1.4,fur:1,reach:30,map:2048,grass:1,shade:2,wet:1},{px:1.15,fur:2,reach:22,map:2048,grass:1,shade:2,wet:1},
  {px:1,fur:3,reach:16,map:1536,grass:.8,shade:2,wet:2},{px:1,fur:3,reach:12,map:1024,grass:.6,shade:2,wet:2},{px:1,fur:4,reach:8,map:1024,grass:.4,shade:2,wet:4}];
 let detail=DETAIL[0];
-function quality(){detail=DETAIL[level];post.on=level<2;ratio=min(devicePixelRatio||1,detail.px);cat?.detail(detail.fur);sun.shadow.autoUpdate=true;R.shadowMap.autoUpdate=level<1;const n=detail.map;sun.shadow.normalBias=.04*2048/n;sun.shadow.bias=-.0004*2048/n;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}size()}
+// how far around the cat the sun throws shadows, and how far a shadow stands off what throws it: next to a small cat a wide gap would show
+function shade(){const free=!!W?.free,h=shade.half=free?detail.map>1500?20:14:27,n=h/27*2048/detail.map*(free?.5:1),c=sun.shadow.camera;sun.shadow.normalBias=.04*n;sun.shadow.bias=-.0004*n;if(c.right!==h){Object.assign(c,{left:-h,right:h,top:h,bottom:-h});c.updateProjectionMatrix()}}
+shade.half=27;
+function quality(){detail=DETAIL[level];Cloth.most=level>2?.018:.05;post.on=level<2;post.smooth(level>3?2:4);ratio=min(devicePixelRatio||1,detail.px);cat?.detail(detail.fur);sun.shadow.autoUpdate=true;R.shadowMap.autoUpdate=level<1;const n=detail.map;shade();if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}size()}
 function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTime.value=time}
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim,sim.st==='ground'&&(!!sim.blocked||W.pilot.waiting)));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 const chip=(()=>{const g=R.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER))})();

@@ -98,9 +98,18 @@ const sheet = (W, a, b, over, o) => { const i = cl((a - A0) / DA, 0, NA - 1.001)
 function lay(f, dir, len, wide, curl, n) { // sets one feather: q0 its root, dir where it points, n its face
   let [dx, dy, dz] = dir, l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let X = n[1] * dz - n[2] * dy, Y = n[2] * dx - n[0] * dz, Z = n[0] * dy - n[1] * dx; l = Math.hypot(X, Y, Z) || 1; X /= l; Y /= l; Z /= l; const nx = dy * Z - dz * Y, ny = dz * X - dx * Z, nz = dx * Y - dy * X, a = f.set.instanceMatrix.array, i = f.i;
   a[i] = X * wide; a[i + 1] = Y * wide; a[i + 2] = Z * wide; a[i + 4] = nx * curl; a[i + 5] = ny * curl; a[i + 6] = nz * curl; a[i + 8] = dx * len; a[i + 9] = dy * len; a[i + 10] = dz * len; a[i + 12] = q0[0]; a[i + 13] = q0[1]; a[i + 14] = q0[2]; a[i + 15] = 1; }
-function pose(B, S, t) {
-  const down = Math.sin(S.ph), top = Math.cos(S.ph), late = Math.cos(S.ph - 0.9), up = Math.max(0, -down) * S.beat, open = 1 - S.fold, live = Math.sin(t * 1.7) * 0.018 + Math.sin(t * 0.73) * 0.014, rest = S.stand * S.fold, pitch = S.pitch + 0.27 * rest;
-  B.position.set(S.x, S.y - (top - 0.2) * 0.075 * S.beat * (1 - S.stand), S.z); B.rotation.set(pitch, -S.h, -S.bank);
+// The wings are the dearest part of the bird: hundreds of feathers. One beat is always like another, so every stage of it is worked out
+// once, when it is first seen, and then only copied. BEATS stages of a beat, for a few strengths of it
+const BEATS = 24, KEPT = 260;
+function wings(B, S) {
+  const stage = Math.round(S.ph / (2 * Math.PI) * BEATS) % BEATS, beat = Math.round(S.beat * 7) / 7, brake = Math.round(S.brake * 4) / 4, bank = Math.round(S.bank * 3) / 3, key = `${stage},${beat},${brake},${bank}`;
+  if (key === B.shown) return;
+  B.shown = key; const moving = [...Object.values(B.sets).map((m) => m.instanceMatrix), ...B.arms.flatMap((m) => [m.geometry.attributes.position, m.geometry.attributes.normal])], known = B.known ||= new Map();
+  const kept = known.get(key); if (kept) { moving.forEach((q, i) => { q.array.set(kept[i]); q.needsUpdate = true; }); return; }
+  spread(B, { ...S, ph: stage / BEATS * 2 * Math.PI, beat, brake, bank }, 0); if (known.size > KEPT) known.clear(); known.set(key, moving.map((q) => q.array.slice()));
+}
+function spread(B, S, t) {
+  const down = Math.sin(S.ph), top = Math.cos(S.ph), late = Math.cos(S.ph - 0.9), up = Math.max(0, -down) * S.beat, open = 1 - S.fold, live = Math.sin(t * 1.7) * 0.018 + Math.sin(t * 0.73) * 0.014, rest = S.stand * S.fold;
   const fast = cl((S.v - 17) * 0.03, 0, 0.5) * open, wings = [-1, 1].map((s, w) => {
     const lift = 0.13 + live + 0.85 * top * S.beat + 0.32 * S.brake * (1 - S.beat * 0.6) + 0.5 * S.raise - 0.05 * S.bank * s, flex = cl(S.fold + (0.34 * up + 0.42 * fast) * open, 0, 1), g = flex * flex * (3 - 2 * flex), sweep = (0.03 + 0.26 * S.brake + 0.2 * down * S.beat - fast * 0.12) * open;
     const wrist = 0.06 + live + 0.34 * late * S.beat - 0.25 * up - 0.1 * S.brake, W = { s, g, M: bend[w], x: 0.1, y: mx(0.075, 0.098, S.fold), twist: (0.1 + 0.3 * down * S.beat) * open + 0.12 * S.brake * open };
@@ -117,6 +126,11 @@ function pose(B, S, t) {
   for (const m of Object.values(B.sets)) m.instanceMatrix.needsUpdate = true;
   // the arm: from its front edge back to the bones
   for (const m of B.arms) { const W = wings[m.side < 0 ? 0 : 1], [O, E, R, Q] = W.at, p = m.geometry.attributes.position, n = m.geometry.attributes.normal; let i = 0; for (let r = 0; r < m.rings; r++) { const u = r / (m.rings - 1), hand = u > 0.72, t = hand ? (u - 0.72) / 0.28 : u / 0.72, F = hand ? R.map((v, q) => mx(v, Q[q], t)) : O.map((v, q) => mx(v, R[q], t)), k = t < 0.38 ? t / 0.38 : (t - 0.38) / 0.62, C = hand ? F : t < 0.38 ? O.map((v, q) => mx(v, E[q], k)) : E.map((v, q) => mx(v, R[q], k)), th = mx(0.032, 0.012, u) * (r === m.rings - 1 ? 0.2 : 1); for (let j = 0; j <= m.N; j++, i++) { const v = j / m.N * 2 * Math.PI, w = (1 + Math.cos(v)) / 2, e = Math.sin(v); sheet(W, mx(F[0], C[0], w), mx(F[1] - 0.018, C[1] + 0.03, w), 0.008 + e * th, q0); p.setXYZ(i, ...q0); n.setXYZ(i, qn[0] * e, qn[1] * e, Math.cos(v) * 0.8); } } p.needsUpdate = n.needsUpdate = true; }
+}
+function pose(B, S, t) {
+  const top = Math.cos(S.ph), rest = S.stand * S.fold, pitch = S.pitch + 0.27 * rest;
+  B.position.set(S.x, S.y - (top - 0.2) * 0.075 * S.beat * (1 - S.stand), S.z); B.rotation.set(pitch, -S.h, -S.bank);
+  if (S.fold) { B.shown = null; spread(B, S, t); } else wings(B, S);
   // the head stays level while the body tilts; standing, the neck rises and the bird looks about
   const look = S.stand * (Math.sin(t * 0.9) + Math.sin(t * 2.3) * 0.4) * 0.5, c = Math.cos(pitch), s = Math.sin(pitch), [F, U] = [0.25 + 0.012 * Math.sin(t * 1.3), 0.37 + 0.008 * Math.sin(t * 0.7)], N = B.neck, h = B.head; h.position.set(0.02 * look * rest, mx(0.052, U * c - F * s, rest), mx(-0.415, -(F * c + U * s), rest)); h.rotation.set(-pitch * mx(0.7, 1, rest) - 0.06, look, S.bank * 0.7 * (1 - S.stand)); h.updateMatrix();
   { const e = h.matrix.elements, P0 = [0, 0.032, -0.315], P3 = [e[12], e[13], e[14]], bx = [0, mx(-0.012, -0.075, rest), mx(0.05, 0.028, rest)], P2 = [0, 1, 2].map((q) => P3[q] + e[q] * bx[0] + e[4 + q] * bx[1] + e[8 + q] * bx[2]), P1 = [0, mx(0.034, 0.03, rest), -0.36], p = N.geometry.attributes.position, n = N.geometry.attributes.normal; let i = 0; for (let r = 0; r < N.rings; r++) { const u = r / (N.rings - 1), w = 1 - u, A = [w * w * w, 3 * w * w * u, 3 * w * u * u, u * u * u], D = [-w * w, w * w - 2 * w * u, 2 * w * u - u * u, u * u], o = [0, 1, 2].map((q) => P0[q] * A[0] + P1[q] * A[1] + P2[q] * A[2] + P3[q] * A[3]), d = unit([0, 1, 2].map((q) => P0[q] * D[0] + P1[q] * D[1] + P2[q] * D[2] + P3[q] * D[3])), X = cross([0, -d[2], d[1]], d), Y = cross(d, X), R = mx(mx(0.092, 0.075, sm(0, 0.3, u)), 0.05, sm(0.2, 0.9, u)); for (let k = 0; k <= N.N; k++, i++) { const a = k / N.N * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a), v = [0, 1, 2].map((q) => X[q] * x + Y[q] * y); p.setXYZ(i, o[0] + v[0] * R, o[1] + v[1] * R, o[2] + v[2] * R); n.setXYZ(i, ...v); } } p.needsUpdate = n.needsUpdate = true; }
