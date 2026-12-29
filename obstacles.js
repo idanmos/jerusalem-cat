@@ -102,6 +102,7 @@ const PLACES = {
   garden: {high: ['planters', 'chairs', 'heaters', 'planters', 'coolers'], low: ['bench', 'step']},
   campus: {high: ['planters', 'vents', 'chairs', 'planters', 'coolers'], low: ['bench', 'step']},
   souk: {high: ['shafts', 'cupolas', 'tanks', 'vents', 'shafts', 'crates'], low: ['vault', 'step', 'vault', 'duct']},
+  mishkenot: {high: ['planters', 'chairs', 'heaters', 'planters'], low: ['bench', 'step']},
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
   deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},
   hall: {high: ['coolers', 'vents', 'coolers', 'crates'], low: ['duct']},

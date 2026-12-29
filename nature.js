@@ -5,6 +5,7 @@ import {M, Water, live} from './gfx.js';
 import {inside, polyIn} from './city.js';
 import {rng} from './world.js';
 import {souk} from './oldcity.js';
+import {mishkenot} from './moshe.js';
 import {PARK_SKINS} from './park.js';
 
 const {sin, cos, PI, hypot, min, max, floor, round, abs, atan2} = Math;
@@ -12,7 +13,7 @@ const WOOD = 0x9a7450, PLANK = [0xb08a62, 0xa57f58, 0xba966e, 0x9c7750], FIELD =
 
 // ---------- what the cat runs on. Each draws one platform `p` with its top at y ----------
 export const SKINS = {
-  souk,
+  souk, mishkenot,
   ...PARK_SKINS,
   // an old farming terrace: a wall of field stones, filled with earth
   terrace(b, p, w, len, y) {

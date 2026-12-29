@@ -129,7 +129,9 @@ export const LEVELS=[
   .climb(9,3.8,{pots:1}).awn(1.4).roof(.25,10,{dy:3,bloom:1,lamp:-1}).roof(4,15,{sign:1}).tile(9,3.4).roof(.6,10,{bloom:-1,lamp:1}).roof(4,9,{tree:1,secret:-1})
   .until(330,[b=>b.roof(3.8,15,{bloom:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,sign:1,lamp:1}),b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:-1,pots:1})])
   .line(24,3.6).roof(0,10,{lamp:-1,kit:-1,bloom:1}).climb(9,3.4,{pots:1}).roof(4,15,{sign:1})
-  .until(150,[b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:1,lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:-1})])
+  .until(206,[b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:1,lamp:1})])
+  // the long roof of Mishkenot Sha'ananim
+  .roof(3.8,11,{skin:'mishkenot',quiet:1}).until(133,[b=>b.roof(0,16,{skin:'mishkenot'})])
   .cable(26,1.5).terrace(0,13,{...G,lamp:1}).terrace(3.8,16,G).until(62,[b=>b.terrace(3.6,9,G),b=>b.terrace(3.8,16,G)])
   .terrace(3.6,10,{...G,kit:1,lamp:-1}).terrace(3.6,9,{...G,secret:1}).awn(1.4).terrace(.25,15,G).home(3.8,G)}},
  // Ein Karem: from the viewpoint above the golden domes, down the terraces of the convents, over Mary's Spring, and by the roofs of the village to the tower of St John
