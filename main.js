@@ -150,7 +150,7 @@ function creatures(dt,t){const p=sim.p;
 // ---------- camera: always behind, turning by itself along the path ----------
 // now and then, as a glide begins, a short look at the flying cat from the side; the way ahead stays in the picture
 const PEEK={angle:.66,long:.8,rest:16};
-function peek(){if(calm||save.stick||lesson.left.length||time-(W.peeked??-1e9)<PEEK.rest)return;W.peeked=time;view.peek=0;view.from=W.pilot.lane>.5?-1:W.pilot.lane<-.5?1:-(view.from||1)}
+function peek(){if(calm||lesson.left.length||time-(W.peeked??-1e9)<PEEK.rest)return;W.peeked=time;view.peek=0;view.from=W.pilot.lane>.5?-1:W.pilot.lane<-.5?1:-(view.from||1)}
 function aside(dt,p){view.peek=(view.peek??9)+dt;const on=view.peek<PEEK.long&&sim.gliding?1:0,k=min(1,dt*6);view.pa=lerp(view.pa||0,on,k);view.pb=lerp(view.pb||0,view.pa,k);const b=view.pb;if(b<.002)return;
  const a=view.yaw+view.from*PEEK.angle*b,d=view.D*(1-.36*b);V.set(p[0]+sin(a)*d,view.pos.y-b*2.3,p[2]+cos(a)*d);view.pos.lerp(V,min(1,b*3));V.set(p[0]-sin(view.yaw)*2.6,p[1]+.7,p[2]-cos(view.yaw)*2.6);view.look.lerp(V,b)}
 function place(dt,snap){
@@ -159,11 +159,11 @@ function place(dt,snap){
  const D=lerp(9.8,12,tall)+(sim.boost>0?.9:0)+(sim.go||0)*.75+(sim.gliding?.8:0);view.D=lerp(view.D||D,D,min(1,dt*2));const s=sin(view.yaw),c=cos(view.yaw);
  view.up=snap?0:lerp(view.up||0,sim.st==='line'?1.7:0,min(1,dt*2.6));
  // the picture follows the way more than the cat: a stroke to the side is seen as a move to that side
- const lane=save.stick?null:W.pilot.side,quickly=snap?1:1-Math.exp(-dt*22),slowly=snap?1:1-Math.exp(-dt*5);view.off=lerp(view.off||0,lane?.off||0,quickly);view.mid=lerp(view.mid||0,view.off*.38,slowly);if(lane){view.rx=lane.x;view.rz=lane.z}const shift=clamp(view.off-view.mid,-2.6,2.6);view.sx=lerp(view.sx||0,shift*(view.rx||0),quickly);view.sz=lerp(view.sz||0,shift*(view.rz||0),quickly);const px=p[0]-view.sx,pz=p[2]-view.sz;
+ const lane=W.pilot.side,quickly=snap?1:1-Math.exp(-dt*22),slowly=snap?1:1-Math.exp(-dt*5);view.off=lerp(view.off||0,lane?.off||0,quickly);view.mid=lerp(view.mid||0,view.off*.38,slowly);if(lane){view.rx=lane.x;view.rz=lane.z}const shift=clamp(view.off-view.mid,-2.6,2.6);view.sx=lerp(view.sx||0,shift*(view.rx||0),quickly);view.sz=lerp(view.sz||0,shift*(view.rz||0),quickly);const px=p[0]-view.sx,pz=p[2]-view.sz;
  view.pos.set(px+s*view.D,view.y+lerp(4.3,5.9,tall)+view.up,pz+c*view.D);view.look.set(px-s*5,view.y+lerp(1.2,1.4,tall),pz-c*5);
  aside(snap?1:dt,p);
  const k=snap?1:min(1,dt*4),side=clamp((sim.v[0]*c-sim.v[2]*s)/9,-1,1),quick=sim.boost>0?1:(sim.go||0)*.45;view.side=lerp(view.side||0,side,k);view.quick=lerp(view.quick||0,quick,k);view.kick=(view.kick||0)*Math.exp(-dt*9);
- if(save.stick){view.look.x+=c*view.side*1.1;view.look.z-=s*view.side*1.1}cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(!calm)cam.rotateZ(-(view.side*(save.stick?.03:.014))-(view.yv||0)*.035);
+ cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(!calm)cam.rotateZ(-(view.side*.014)-(view.yv||0)*.035);
  const fov=fov0*(calm?1:1+.09*view.quick);if(abs(cam.fov-fov)>.02)for(const q of[cam,far]){q.fov=fov;q.updateProjectionMatrix()}}
 // a streak: every fruit, light and leap in a row counts, and a long one makes each fruit worth more
 const worth=()=>W.flow>=25?3:W.flow>=10?2:1,buzz=n=>{if(!calm)navigator.vibrate?.(n)};
@@ -171,7 +171,7 @@ function flow(n){const o=worth();W.flow=(W.flow||0)+n;W.fl=2.6;const w=worth();i
 function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&!sim.car?.train.solo)W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
 
 // ---------- one step of play ----------
-const lesson=new Lesson($('#lesson'),()=>{save.taught=2;store()});
+const lesson=new Lesson($('#lesson'),()=>{save.taught=2;if(save.stick)save.taughtStick=1;store()});
 const say=(t,ms=1600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('on'),ms)};
 function hud(){if(!W)return;$('#hh').innerHTML=[0,1,2].map(i=>`<svg class="${i<W.hearts?'on':''}" viewBox="0 0 32 30"><path d="M16 28C-6 13 5-3 16 7 27-3 38 13 16 28z"/></svg>`).join('');$('#hh').setAttribute('aria-label',`${W.hearts} לבבות`);$('#hk').innerHTML=W.kits.map(k=>`<i class="${k.got?'on':''}">${CATICON}</i>`).join('');pop('#hl',W.lit+'/'+W.lamps.length);pop('#hp',''+W.poms)}
 const CATICON=$('#wC').innerHTML;
@@ -183,14 +183,15 @@ const hand={press:false,hop:0,up:false,dive:false}; // strokes: a hop lasts long
 const press=()=>{hand.press=true;hand.hop=.4},pressed=()=>{const p=hand.press;hand.press=false;return p};
 function steer(dt){
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
-  return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0||W.pilot.hop>0,dive:air&&(hand.dive||input.z>.5),press:pressed()}}
- const s=sin(view.yaw),c=cos(view.yaw),k=1-Math.exp(-dt*(hypot(input.x,input.z)<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
- return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump,press:pressed()}}
+  return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0,dive:air&&(hand.dive||input.z>.5),press:pressed()}}
+ const k=1-Math.exp(-dt*11);stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
+ return{auto:true,hand:true,...W.pilot.steer(dt,false,{side:soft(stick.x),ahead:soft(-stick.z)}),jump:input.jump,press:pressed()}}
+const soft=v=>abs(v)<.12?0:Math.sign(v)*((abs(v)-.12)/.88)**1.25; // a small push is a small step
 function play(dt){
  const inp=steer(dt),fast=sim.st==='ground'?hypot(sim.v[0],sim.v[2]):0;
  let left=min(dt,.05);while(left>0){const h=min(left,1/60);sim.step(h,inp);left-=h}
  // running into something: a bump, and the streak is over
- if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.14);view.kick=.16;buzz(20);cat.squash(-1.6);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
+ if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.1);view.kick=.07;buzz(12);cat.squash(-.8);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
  const p=sim.p;for(const e of sim.events){
   if(e.t==='jump'){lesson.did('jump');S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);cat.squash(.5);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
   if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(1,e.v*.07));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
@@ -220,7 +221,7 @@ function play(dt){
  if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
 function animate(dt){
- const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:save.stick?0:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
+ const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
  if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
  
  cape.step(dt,t,sim.gliding&&state==='play');
@@ -322,7 +323,7 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');const how=document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe';lesson.words=lesson.of(how);if(save.taught!==2||how==='stick'&&!save.taughtStick)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
@@ -332,7 +333,7 @@ tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';sh
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{const n=tour.after(lev);if(n===undefined){toMap.keep=tour.beside(lev,1);return toMap()}begin(n)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'גרירה: ריצה. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
+const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'ג׳ויסטיק: ריצה לכל כיוון, וכשעוזבים עוצרים. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',()=>{save.stick=!save.stick;input.x=input.z=stick.x=stick.z=0;store();sides()}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
 const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');lesson.did('side')});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
@@ -367,7 +368,7 @@ function tick(ms){requestAnimationFrame(tick);const dt=min(.05,(ms-last)/1000||.
  if(state==='play'||state==='end')pace.frame(dt)}
 function quality(){post.on=level<2;ratio=min(devicePixelRatio||1,[1.75,1.4,1.15,1,1][level]);if(cat)cat.detail(level>2?3:level>1?2:1);reach=[34,30,22,16,12][level];sun.shadow.autoUpdate=true;R.shadowMap.autoUpdate=level<1;if(level===3||level===4){const n=level>3?1024:1536;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}}size()}
 function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTime.value=time}
- if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
+ if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim,sim.st==='ground'&&(!!sim.blocked||W.pilot.waiting)));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 const pace=new Pace(save.level??((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0?1:0),l=>{level=save.level=l;store();quality()});level=pace.level;if(level)quality();
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});cape=new Cape(cat,clothMat(0xa81e26,0xd8a850));sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
