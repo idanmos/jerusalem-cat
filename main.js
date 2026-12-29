@@ -261,7 +261,7 @@ function finish(){
  W.res={t,first,best:!d.t||t<d.t,newSecret:W.secret&&!d.s};save.done[lev]={...d,t:d.t?min(d.t,t):t,k:(d.k||0)|W.kmask,l:max(d.l||0,W.lit),s:!!d.s||W.secret,p:max(d.p||0,W.poms)};store();
  U.uWaveC.value.set(...sim.p);U.uWaveR.value=0;S.chord();setTimeout(()=>S.meow(1,.08),900);
  for(const f of W.L.fx)if(f.t==='ring')f.m.visible=false;const p=sim.p;W.floaters=[];for(let i=0;i<(calm?10:34);i++){const g=glow(i%3?0xffb648:0xffe0a0,1.1+Math.random()*1.2,.85);const a=Math.random()*6.28,r=6+Math.random()*34;g.position.set(p[0]+cos(a)*r,p[1]-5-Math.random()*8,p[2]+sin(a)*r);g.v=.8+Math.random()*1.3;W.g.add(g);W.floaters.push(g)}
- setTimeout(()=>{if(state==='end')results()},calm?1200:4200)}
+ const run=W;setTimeout(()=>{if(state==='end'&&W===run)results()},calm?1200:4200)}
 function ending(dt){W.endT+=dt;const e=W.endT,p=sim.p;U.uWaveR.value=e*e*7+e*9;for(const g of W.floaters)g.position.y+=g.v*dt;
  const D=LEVELS[lev],k=smooth(clamp(e/4)),y=W.tdir,s=sin(y+.32*k),c=cos(y+.32*k),r=lerp(view.D,lerp(5.2,5.8,tall),k);
  V.set(p[0]+s*r,p[1]+lerp(4.3,1.75,k),p[2]+c*r);cam.position.lerp(V,min(1,dt*3));{const wide=(1-tall)*k,a=y+.32*k-wide*.30,q=9*Math.tan(lerp(-.2,lerp(-.16,-.47,tall),k));V.set(p[0]+s*r-sin(a)*9,p[1]+lerp(4.3,1.75,k)+q,p[2]+c*r-cos(a)*9)}view.look.lerp(V,min(1,dt*3));cam.lookAt(view.look);sim.face=turnTo(sim.face,y+PI+.25,dt*(e>1?5:0));if(!W.hop&&e>1.5){W.hop=1;cat.squash(3);hearts.add(p[0],p[1]+1.2,p[2],9,0xff5a6a,{v:1.2,up:2.4,s:.4,L:1.5,g:-.6})}}

@@ -123,7 +123,7 @@ export const LEVELS=[
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
  // through Bloomfield Garden, over the red roofs of the first quarter outside the walls, past the windmill, along Mishkenot Sha'ananim, down to the Cinematheque
- {name:'ימין משה',lion:'sit',hard:1,toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
+ {name:'ימין משה',lion:'sit',hard:2,toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
   const G={clr:1.5};
   b.terrace(0,13,{...G,tree:1}).terrace(3.6,9,{...G,lamp:1}).terrace(3.8,16,G).awn(1.4).terrace(.25,10,{...G,dy:.5,kit:1})
   .climb(9,3.8,{pots:1}).awn(1.4).roof(.25,10,{dy:3,bloom:1,lamp:-1}).roof(4,15,{sign:1}).tile(9,3.4).roof(.6,10,{bloom:-1,lamp:1}).roof(4,9,{tree:1,secret:-1})
@@ -135,7 +135,7 @@ export const LEVELS=[
   .cable(26,1.5).terrace(0,13,{...G,lamp:1}).terrace(3.8,16,G).until(62,[b=>b.terrace(3.6,9,G),b=>b.terrace(3.8,16,G)])
   .terrace(3.6,10,{...G,kit:1,lamp:-1}).terrace(3.6,9,{...G,secret:1}).awn(1.4).terrace(.25,15,G).home(3.8,G)}},
  // Ein Karem: from the viewpoint above the golden domes, down the terraces of the convents, over Mary's Spring, and by the roofs of the village to the tower of St John
- {name:'עין כרם',hard:1,toy:'מכיפות הזהב אל מעיין מרים',item:['כד מים מהמעיין','ui/i_jug.webp'],people:28,pal:0,clear:6,modern:true,red:.5,low:true,things:'garden',at:[-4960,2200],size:330,build(b){
+ {name:'עין כרם',hard:2,toy:'מכיפות הזהב אל מעיין מרים',item:['כד מים מהמעיין','ui/i_jug.webp'],people:28,pal:0,clear:6,modern:true,red:.5,low:true,things:'garden',at:[-4960,2200],size:330,build(b){
   const G={clr:1.5};
   b.terrace(0,14,{...G,tree:1}).terrace(3.2,10,{...G,lamp:1}).terrace(3.4,16,G).terrace(3.2,10,{...G,kit:1})
   .until(600,[b=>b.terrace(3.4,16,G),b=>b.terrace(3.2,11,{...G,lamp:-1}),b=>b.awn(1.4).terrace(.25,12,{...G,dy:-.6})])
