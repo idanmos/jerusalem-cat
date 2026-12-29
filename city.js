@@ -3,6 +3,7 @@
 import {towers} from './oldcity.js';
 import {knesset} from './park.js';
 import {windmill} from './windmill.js';
+import {karem} from './karem.js';
 import {scopus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -15,13 +16,13 @@ const line=a=>{const o=[];let x=0,z=0;for(let i=0;i<a.length;i+=2){x+=a[i];z+=a[
 export const CITY={lv:{}};
 const get=async(n,k='json')=>{const r=await fetch('g/'+n);if(!r.ok)throw Error(n);return r[k]()},ints=t=>new Int16Array(Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer);
 export async function loadCity(){const[a,d,f]=await Promise.all([get('all.json'),get('dem.txt','text'),get('far.txt','text')]);const h=ints(d),n=a.near[3]**2;Object.assign(CITY,a,{hn:h.subarray(0,n),hf:h.subarray(n),fb:ints(f)})}
-export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
+export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};for(const n in d.own)d.own[n]=line(d.own[n]);d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
 const grid=(h,[cx,cz,half,n],x,z)=>{const u=cl((x-cx+half)/(2*half)*(n-1),0,n-1.001),v=cl((z-cz+half)/(2*half)*(n-1),0,n-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j;return(lerp(lerp(h[j*n+i],h[j*n+i+1],a),lerp(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)+7000)/10};
 // finer heights lie over the coarse ones, and fade into them at their edges
 const HILLS=[];
 export function dem(x,z){let y=grid(CITY.hf,CITY.far,x,z);const over=(h,g,soft)=>{const k=cl((g[2]-max(abs(x-g[0]),abs(z-g[1])))/soft);if(k>0)y=lerp(y,grid(h,g,x,z),k)};over(CITY.hn,CITY.near,300);for(const[h,g]of HILLS)over(h,g,120);return y}
 // the ground under a route. It is the true one, eased by a metre or two where the path needs it
-export class Ground{constructor(x,z,clear,waters=[],isles=[]){this.isles=isles;this.h0=dem(x,z)+clear;this.q=[];
+export class Ground{constructor(x,z,clear,waters=[],isles=[],level=[],steep=1){this.isles=isles;this.top=dem(x,z);this.clear=clear;this.steep=steep;this.level=[];this.level=level.map(([x,z,r])=>({x,z,r,y:this.raw(x,z)}));this.q=[];
   // a lake lies as high as the lower part of its shore
   this.waters=waters.map(p=>{const h=p.map(q=>this.raw(...q)).sort((a,b)=>a-b),xs=p.map(q=>q[0]),zs=p.map(q=>q[1]);return{p,y:h[floor(h.length*.3)],x0:min(...xs)-12,x1:max(...xs)+12,z0:min(...zs)-12,z1:max(...zs)+12}})}
  // the height of the water at a place, or null on dry land
@@ -29,7 +30,8 @@ export class Ground{constructor(x,z,clear,waters=[],isles=[]){this.isles=isles;t
  isle(x,z){return this.isles.find(p=>inside(p,x,z))}
  // what a path is built above: the water or the land
  base(x,z){return this.water(x,z)??this.raw(x,z)}
- raw(x,z){return dem(x,z)-this.h0}
+ // the hill as it is (lower where a true slope is too steep to run down: `steep` under 1), made level under the large buildings that stand on terraces
+ raw(x,z){let y=(dem(x,z)-this.top)*this.steep-this.clear;for(const q of this.level){const d=hypot(x-q.x,z-q.z);if(d<q.r+20){const k=cl((q.r+20-d)/20);y=lerp(y,q.y,k*k*(3-2*k))}}return y}
  pin(x,z,y){this.q.push([x,z,y-this.raw(x,z)])}
  at(x,z){let y=this.land(x,z);for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1){const d=polyIn(w.p,x,z);if(inside(w.p,x,z)){const i=this.isle(x,z);return i?w.y+.2+min(1.1,polyIn(i,x,z)*.3):w.y-.15-min(1.6,d*.3)}if(d<12)y=lerp(max(w.y+.1+d*.05,min(y,w.y+.3+d*.45)),y,cl(d/12))}return y}
  land(x,z){let s=0,w=1e-9,d=1e9;for(const q of this.q){const e=(q[0]-x)**2+(q[1]-z)**2;if(e>8100)continue;if(e<d)d=e;const k=exp(-e/200)+1e-7;w+=k;s+=k*q[2]}const f=cl((90-sqrt(d))/70);return this.raw(x,z)+s/w*f*f*(3-2*f)}}
@@ -107,7 +109,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
  for(const[S,nr]of[...Object.values(tight).map(s=>[s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
- g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);if(D.yards){const z=new Bins;zoo(z,D.yards,(x,z)=>G.at(x,z));g.add(z.mesh(M))}return g}
+ g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)karem(own,at,D.own);g.add(own.mesh(M))}return g}
 export const polyIn=(p,x,z)=>{let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
 function tile(m,P,c){let[a,b,d]=P,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n);if(l<1e-6)return;n=n.map(q=>q/l);if(n[1]<0)n=n.map(q=>-q);const h=hypot(n[0],n[2]),dx=h>.05?n[0]/h:0,dz=h>.05?n[2]/h:1;for(const q of P)m.v(...q,...n,(q[0]*dz-q[2]*dx)/2.3,-(q[0]*dx+q[2]*dz)/2.3*1.09,c)}
 function eaves(m,p,y,c){const o=inset(p,-.42),n=p.length;for(let i=0;i<n;i++){const j=(i+1)%n,A=[p[i][0],y,p[i][1]],B=[p[j][0],y,p[j][1]],C=[o[j][0],y-.2,o[j][1]],D=[o[i][0],y-.2,o[i][1]];tile(m,[A,C,B],c);tile(m,[A,D,C],c)}}
@@ -130,7 +132,7 @@ function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.m
    {vec2 m=(vWP.xz-gb.xy)/gb.z;vec3 k=texture2D(gm,m).rgb;float lush=gw<0.?smoothstep(.92,.98,k.g):gw; // below zero: only the garden is green, where the paint is full
     float e=smoothstep(0.,.03,min(min(m.x,m.y),min(1.-m.x,1.-m.y)));k=mix(vec3(.25,.3,.45),k,e);k+=vec3(.0,.12,.1);k.g+=(.5-k.r)*.2*vn(vWP.xz*.3);k/=dot(k,vec3(1.));vec2 q=vWP.xz;
     vec3 so=diffuseColor.rgb*mix(vec3(.82,.72,.58),vec3(.4,.46,.24),smoothstep(.3,.7,fbm(q*.35)));so=mix(so,diffuseColor.rgb*mix(vec3(.27,.50,.13),vec3(.50,.60,.24),smoothstep(.42,.75,fbm(q*.05+7.)*.6+fbm(q*.6)*.4)),lush);vec3 as=texture2D(ta,q*.31).rgb*.62*(.8+.35*fbm(q*.23));vec3 pa=texture2D(tp,q*.42).rgb*vec3(.80,.86,.95)*(.8+.3*fbm(q*.17+3.));diffuseColor.rgb=so*k.g+as*k.r+pa*k.b;}`)};live(GM,'plain');GM.customProgramCacheKey=()=>'ground'}
- GM.uf.gm.value=t;GM.uf.gw.value=D.park?1:D.garden?-1:0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
+ GM.uf.gm.value=t;GM.uf.gw.value=D.park?1:D.garden?-1:D.green||0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
 
 function trees(D,G,wd,parts,Bins,roofs){const L={},o=[];for(let i=0;i<D.trees.length;i+=2){const x=D.trees[i]/10,z=D.trees[i+1]/10,d=wd(x,z);if(d<5||roofs.some(q=>hypot(x-q.cx,z-q.cz)<q.r&&inside(q.p,x,z)))continue;const r=rng(i*7+3),k=(r()<.3?'cypress':r()<.55?'olive':'broad'),f=d<26?1:0,s=f?1+floor(r()*2):1,id=[k,f,s,floor(x/(f?120:260)),floor(z/(f?120:260))].join();(L[id]||(L[id]=[])).push([x,G.at(x,z)-.1,z,r()*6.3,k==='cypress'?.9+r()*.6:.75+r()*.55])}
  const M4=new T.Matrix4,q=new T.Quaternion,Y=new T.Vector3(0,1,0);for(const id in L){const[k,f,s]=id.split(','),key='g'+k+f+s;const gs=CITY[key]||(CITY[key]=new Bins().add(parts.tree(k,+s,k==='cypress'?8:k==='olive'?5:7,f==='1')).mesh().children.map(m=>(m.geometry.keep=true,[m.geometry,m.material])));for(const[ge,m]of gs){const I=new T.InstancedMesh(ge,m,L[id].length);L[id].forEach((t,i)=>I.setMatrixAt(i,M4.compose(new T.Vector3(t[0],t[1],t[2]),q.setFromAxisAngle(Y,t[3]),new T.Vector3(t[4],t[4],t[4]))));I.castShadow=I.receiveShadow=true;I.computeBoundingSphere();o.push(I)}}return o}
