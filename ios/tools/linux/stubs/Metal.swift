@@ -13,7 +13,7 @@ public protocol MTLTexture: AnyObject { var width: Int { get }; var height: Int 
 public protocol MTLCommandBuffer: AnyObject { func makeComputeCommandEncoder() -> (any MTLComputeCommandEncoder)?; func commit() }
 public protocol MTLComputePipelineState: AnyObject { var threadExecutionWidth: Int { get }; var maxTotalThreadsPerThreadgroup: Int { get } }
 public struct MTLSize { public init(width: Int, height: Int, depth: Int) {} }
-public protocol MTLComputeCommandEncoder: AnyObject { func setComputePipelineState(_ s: any MTLComputePipelineState); func setBuffer(_ b: (any MTLBuffer)?, offset: Int, index: Int); func setBytes(_ b: UnsafeRawPointer, length: Int, index: Int); func setTexture(_ t: (any MTLTexture)?, index: Int); func dispatchThreads(_ s: MTLSize, threadsPerThreadgroup: MTLSize); func endEncoding() }
+public protocol MTLComputeCommandEncoder: AnyObject { func setComputePipelineState(_ s: any MTLComputePipelineState); func setBuffer(_ b: (any MTLBuffer)?, offset: Int, index: Int); func setBytes(_ b: UnsafeRawPointer, length: Int, index: Int); func setTexture(_ t: (any MTLTexture)?, index: Int); func dispatchThreadgroups(_ s: MTLSize, threadsPerThreadgroup: MTLSize); func dispatchThreads(_ s: MTLSize, threadsPerThreadgroup: MTLSize); func endEncoding() }
 public enum MTLVertexFormat { case float2, float3, float4 }
 public enum MTLIndexType { case uint16, uint32 }
 public enum MTLPrimitiveType { case triangle }

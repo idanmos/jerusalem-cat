@@ -25,6 +25,7 @@ struct FurSetup { uint points; uint first; uint layers; float time; float4x4 bod
 
 kernel void growFur(device const BodyPoint *body [[buffer(0)]], constant float4x4 *bones [[buffer(1)]], constant FurSetup &set [[buffer(2)]],
                     device FurPoint *out [[buffer(3)]], uint id [[thread_position_in_grid]]) {
+    if (id >= set.points * (set.first ? set.layers : 1)) return;
     BodyPoint p = body[id % set.points];
     uint layer = id / set.points + set.first;
     float h = float(layer) / float(set.layers), fur = float(p.coat.a) / 255.0;

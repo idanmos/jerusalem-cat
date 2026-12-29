@@ -10,15 +10,16 @@ final class World {
     let root = Entity()
     private let sun = Entity()
     private let library: MTLLibrary
-    private var materials: [String: CustomMaterial] = [:]
+    private var materials: [String: any Material] = [:]
+    private(set) var problems: [String] = [] // what could not be loaded; the rest goes on without it
     private var models: [(entity: Entity, material: String)] = []
 
     init(library: MTLLibrary) { self.library = library }
 
     func load(look: Look) async throws {
         async let pieces = Task.detached(priority: .userInitiated) { try Piece.read(Files.data("Nahlaot", "mesh")) }.value
-        try await makeMaterials(look)
-        for piece in try await pieces { try add(piece) }
+        await makeMaterials(look)
+        for piece in try await pieces { do { try add(piece) } catch { problems.append("\(piece.name): \(error)") } }
         addSky()
         sun.look(at: .zero, from: Look.toSun, relativeTo: nil)
         root.addChild(sun)
@@ -28,18 +29,18 @@ final class World {
     func apply(_ look: Look) {
         sun.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: 24, depthBias: 1))
-        for name in materials.keys { materials[name]?.custom.value = look.forShaders }
-        for m in models { m.entity.components[ModelComponent.self]?.materials = [materials[m.material]!] }
+        for (name, material) in materials { if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m } }
+        for m in models { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
 
-    func material(_ name: String) -> CustomMaterial { materials[name]! }
+    func material(_ name: String) -> any Material { materials[name] ?? SimpleMaterial(color: .lightGray, isMetallic: false) }
 
     /// Lets something that moves share the light settings.
     func watch(_ entity: Entity, material: String) { models.append((entity, material)) }
 
     // MARK: - what things are made of
 
-    private func makeMaterials(_ look: Look) async throws {
+    private func makeMaterials(_ look: Look) async {
         struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
             ("wall", "wallSurface", Pictures(base: "block", normal: "block_n")),
@@ -62,23 +63,25 @@ final class World {
             ("shade", "shadeSurface", Pictures()),
         ]
         var loaded: [String: CustomMaterial.Texture] = [:]
-        func texture(_ name: String) async throws -> CustomMaterial.Texture? {
+        func texture(_ name: String) async -> CustomMaterial.Texture? {
             if name.isEmpty { return nil }
             if let t = loaded[name] { return t }
             let raw = name.hasSuffix("_n") || name.hasPrefix("ground_") || name == "sky0" // numbers, not colours
-            let t = CustomMaterial.Texture(try await TextureResource(contentsOf: Files.picture(name), withName: name, options: .init(semantic: raw ? .raw : .color, mipmapsMode: .allocateAndGenerateAll)))
-            loaded[name] = t
-            return t
+            do { loaded[name] = CustomMaterial.Texture(try await TextureResource(contentsOf: Files.picture(name), withName: name, options: .init(semantic: raw ? .raw : .color, mipmapsMode: .allocateAndGenerateAll))) }
+            catch { problems.append("\(name): \(error)") }
+            return loaded[name]
         }
         for (name, shader, pictures) in list {
             let wind = name == "leaf" ? CustomMaterial.GeometryModifier(named: "leafWind", in: library) : nil
-            var m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: wind, lightingModel: name == "sky" || name == "shade" ? .unlit : .lit)
-            if let t = try await texture(pictures.base) { m.baseColor = .init(tint: .white, texture: t) }
-            if let t = try await texture(pictures.normal) { m.normal = .init(texture: t) }
-            if let t = try await texture(pictures.roughness) { m.roughness = .init(scale: 1, texture: t) }
-            if let t = try await texture(pictures.metallic) { m.metallic = .init(scale: 1, texture: t) }
-            if let t = try await texture(pictures.emissive) { m.emissiveColor = .init(color: .white, texture: t) }
-            if let t = try await texture(pictures.custom) { m.custom.texture = t }
+            var m: CustomMaterial
+            do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: wind, lightingModel: name == "sky" || name == "shade" ? .unlit : .lit) }
+            catch { problems.append("\(shader): \(error)"); continue }
+            if let t = await texture(pictures.base) { m.baseColor = .init(tint: .white, texture: t) }
+            if let t = await texture(pictures.normal) { m.normal = .init(texture: t) }
+            if let t = await texture(pictures.roughness) { m.roughness = .init(scale: 1, texture: t) }
+            if let t = await texture(pictures.metallic) { m.metallic = .init(scale: 1, texture: t) }
+            if let t = await texture(pictures.emissive) { m.emissiveColor = .init(color: .white, texture: t) }
+            if let t = await texture(pictures.custom) { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "sky" { m.faceCulling = .none }

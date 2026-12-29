@@ -10,6 +10,7 @@ final class Game {
     enum Stage { case loading, playing, failed(String) }
 
     private(set) var stage = Stage.loading
+    private(set) var problems: [String] = []
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
@@ -32,17 +33,21 @@ final class Game {
             guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else { throw Files.Missing.file("Metal") }
             let place = try Place(Files.data("Nahlaot", "json")), world = World(library: library)
             try await world.load(look: look)
-            content.environment = .skybox(try await Sky.light())
-            let body = try CatBody(device: device, library: library, world: world)
+            var problems = world.problems
+            if let light = await Sky.light(&problems) { content.environment = .skybox(light) }
+            var body: CatBody?
+            do { body = try CatBody(device: device, library: library, world: world) } catch { problems.append("CatBody: \(error)") }
             let walker = Walker(place: place, at: [-4, 6], yaw: 0)
             eye.components.set(PerspectiveCameraComponent(near: 0.05, far: 12000, fieldOfViewInDegrees: 62))
             content.add(world.root)
-            content.add(body.root)
+            if let body { content.add(body.root) }
             content.add(eye)
             content.audioListener = eye
-            feel = await Feel(cat: body.root, world: world.root)
+            feel = await Feel(world: world.root, problems: &problems)
             (self.world, self.body, self.walker, camera) = (world, body, walker, FollowCamera(behind: walker))
             updates = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in self?.update(Float(event.deltaTime)) }
+            self.problems = problems
+            problems.forEach { print("JerusalemCat:", $0) }
             pace.loaded(in: Date().timeIntervalSince(from))
             stage = .playing
         } catch {
@@ -51,7 +56,7 @@ final class Game {
     }
 
     private func update(_ delta: Float) {
-        guard var cat = walker, var camera, let body else { return }
+        guard var cat = walker, var camera else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
@@ -62,7 +67,7 @@ final class Game {
         camera.drag(hands.takeDrag())
         camera.update(dt, cat)
         pose.update(dt, cat)
-        body.show(pose, cat, time: time)
+        body?.show(pose, cat, time: time)
         eye.look(at: camera.target, from: camera.position, relativeTo: nil)
         feel?.update(dt, cat, pose)
         (walker, self.camera) = (cat, camera)

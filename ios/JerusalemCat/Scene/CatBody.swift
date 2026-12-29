@@ -64,7 +64,8 @@ final class CatBody {
             encoder.setBuffer(part.source, offset: 0, index: 0)
             encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
             encoder.setBuffer(part.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
-            encoder.dispatchThreads(MTLSize(width: part.points * part.copies, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: grow.threadExecutionWidth, height: 1, depth: 1))
+            let group = grow.threadExecutionWidth // whole groups only, growFur skips what is over: not every simulator can do uneven ones
+            encoder.dispatchThreadgroups(MTLSize(width: (part.points * part.copies + group - 1) / group, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
         }
         encoder.endEncoding()
         commands.commit()

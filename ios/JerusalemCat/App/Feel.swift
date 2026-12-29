@@ -12,14 +12,14 @@ final class Feel {
     private var hum: AudioPlaybackController?
     private var purring = false
 
-    init(cat: Entity, world: Entity) async {
+    init(world: Entity, problems: inout [String]) async {
         for name in ["step1", "step2", "step3", "land", "claws", "meow", "purr", "birds"] {
             let loop = name == "purr" || name == "birds"
-            guard let url = try? Files.url(name, name == "birds" ? "mp3" : "wav") else { continue }
-            sounds[name] = try? await AudioFileResource(contentsOf: url, withName: name, configuration: .init(shouldLoop: loop))
+            do { sounds[name] = try await AudioFileResource(contentsOf: Files.url(name, name == "birds" ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: loop)) }
+            catch { problems.append("\(name): \(error)") }
         }
         source.components.set(SpatialAudioComponent(gain: -6))
-        cat.addChild(source)
+        world.addChild(source)
         for (i, tree) in ([[4, 5, -36], [16, 5, -58], [-34, 6, -44]] as [V3]).enumerated() {
             let bird = Entity()
             bird.position = tree
