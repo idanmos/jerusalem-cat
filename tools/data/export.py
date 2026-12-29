@@ -40,7 +40,9 @@ YARDS={10:[('flamingo',-3424,4318,22,14),('giraffe',-3481,4342,13,4),('zebra',-3
 WILD={3:'עמק הצבאים',9:'גן סאקר',10:'גן החיות התנכי'}; OLD={2,7}; ONLY=[int(a) for a in sys.argv[1:]] or [i for i,g in enumerate(GU) if g]
 B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 and p['class']!='roof']
 alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
-stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8,'כנסיית יוחנן בהרים':-1,'כנסיית הביקור':-1,'מסגד המעיין':-1,'כנסיית המנזר הרוסי':-1}
+stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8,'כנסיית יוחנן בהרים':-1,'כנסיית הביקור':-1,'מסגד המעיין':-1,'כנסיית המנזר הרוסי':-1,'בניין כלל':56,'מרכז כלל':11,'מוזיאון אסירי המחתרות':6.5,'בית מעצר ירושלים':9,'בית משפט השלום':9.5,'Nikolai Pilgrims Hostel':10.5,'בתי פיינגולד':10}
+JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
+WHITE={'בניין כלל','מרכז כלל','בצלאל אקדמיה לאמנות ועיצוב'} # smooth white stone; height of the tower: Wikipedia, 15 floors, 56 m
 def parcels(p,q,R):
   if q.intersects(box(-20,-98,38,100)) and q.area>900: q=q.difference(alley)
   out=[]
@@ -79,6 +81,7 @@ for lv,g in enumerate(GU):
   ln=LineString(g);random.seed(5+lv);out=[];A=[];area=ln.buffer(340 if lv in(2,3,6,7,8,9) else 330);old=lv in OLD
   for p,q in B:
     if not area.intersects(q):continue
+    if lv==4 and p['names'] in JAFFA.values():continue # drawn by hand in jaffa.js
     if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
     yemin=lv==6 and R0(q)<.3 or lv==5 and q.intersects(box(1080,1205,1236,1462))
     s=int(abs(q.centroid.x*13+q.centroid.y*7))%997;R=random.Random(s);hp=yemin or p['roof_shape'] in('hipped','gabled','pyramidal');n=p['num_floors']
@@ -100,10 +103,10 @@ for lv,g in enumerate(GU):
         elif hp:h=R.choice([4.4,5,7.2,7.8] if nahl else [7.4,8,10.6])+R.random()*.6
         else:h=R.choice([7.6,9.8,10.4,12.8] if a>120 else [4.4,6.8,7.4])+R.random()*.8
       dom=old and not hp and not n and 40<a<420 and R.random()<.4
-      out.append([3 if wing else 1 if hp else 2 if dom else 0,round(h*10),s if len(out)%1==0 else s,ring(k.exterior.coords)]+(hip(k,h) if hp and not wing else []));tot+=1
+      out.append([4 if p['names'] in WHITE else 3 if wing else 1 if hp else 2 if dom else 0,round(h*10),s if len(out)%1==0 else s,ring(k.exterior.coords)]+(hip(k,h) if hp and not wing else []));tot+=1
   tr=[(round(t.x*10),round(t.y*10)) for p,t in land if p['class']=='tree' and t.geom_type=='Point' and area.contains(t)]
   # green places without mapped trees get a few of their own
-  near=STRtree([q for p,q in B]);green=[q for p,q in use+land if q.geom_type in('Polygon','MultiPolygon') and (p['class'] in('park','garden','forest','scrub','wood','grass','cemetery','recreation_ground','playground','village_green') or p['subtype'] in('park','forest')) and q.intersects(area)]
+  near=STRtree([q for p,q in B]);green=[q for p,q in use+land if q.geom_type in('Polygon','MultiPolygon') and p['names']!='רחבת הדקלים' and (p['class'] in('park','garden','forest','scrub','wood','grass','cemetery','recreation_ground','playground','village_green') or p['subtype'] in('park','forest')) and q.intersects(area)]
   GR=unary_union([q.buffer(0) for q in green]) if green else Polygon();b=area.bounds;R=random.Random(3);roads=unary_union([s.buffer(3) for p,s in seg if s.intersects(area)]);N=0
   for _ in range(9000):
     t=Point(R.uniform(b[0],b[2]),R.uniform(b[1],b[3]))
@@ -182,6 +185,7 @@ for lv,g in enumerate(GU):
     J['streams']=[I(q.simplify(.5).coords) for p,q in wet if q.geom_type=='LineString' and q.intersects(park)]
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
     J['park']=ring(park.simplify(1).exterior.coords)
+  if lv==4:J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in JAFFA.items() for p,q in B if p['names']==n};J['palms']=[ring(q.exterior.coords) for p,q in use+land if p['names']=='רחבת הדקלים'][0]
   if lv==4:J['tracks']=[I(t) for t in TR]
   if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
   json.dump(J,open(OUT+f'c{lv}.json','w'),ensure_ascii=False,separators=(',',':'));print(lv,round(ln.length),len(out),'trees',len(tr),'cars',len(cars)//3,os.path.getsize(OUT+f'c{lv}.json'),os.path.getsize(OUT+f'gr{lv}.webp'))

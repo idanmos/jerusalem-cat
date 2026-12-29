@@ -1,5 +1,5 @@
 import sys,json,os,pyarrow.dataset as ds,pyarrow.compute as pc,pyarrow.fs as fs,shapely
-rel,theme,typ=sys.argv[1:4];s3=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ['HTTPS_PROXY'],tls_ca_file_path='/root/.ccr/ca-bundle.crt') if 'tls_ca_file_path' in fs.S3FileSystem.__init__.__doc__ or 1 else None
+rel,theme,typ=sys.argv[1:4];s3=fs.S3FileSystem(anonymous=True,region='us-west-2',**({'proxy_options':os.environ['HTTPS_PROXY']} if 'HTTPS_PROXY' in os.environ else {}))
 X0,Y0,X1,Y1=35.1985,31.7680,35.2395,31.7908
 d=ds.dataset(f'overturemaps-us-west-2/{rel}theme={theme}/type={typ}/',filesystem=s3)
 f=(pc.field('bbox','xmin')<X1)&(pc.field('bbox','xmax')>X0)&(pc.field('bbox','ymin')<Y1)&(pc.field('bbox','ymax')>Y0)
