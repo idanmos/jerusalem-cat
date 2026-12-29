@@ -42,6 +42,10 @@ B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 an
 alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
 stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8,'כנסיית יוחנן בהרים':-1,'כנסיית הביקור':-1,'מסגד המעיין':-1,'כנסיית המנזר הרוסי':-1,'בניין כלל':56,'מרכז כלל':11,'מוזיאון אסירי המחתרות':6.5,'בית מעצר ירושלים':9,'בית משפט השלום':9.5,'Nikolai Pilgrims Hostel':10.5,'בתי פיינגולד':10}
 HECHT=next(q for p,q in B if p['names']=='בית הכנסת הכט')
+ISLAND=affinity.rotate(affinity.scale(Point(-1656,2968).buffer(13,4),1.25,.9),25)
+def rounded(q): # a shore is rounder than its few points on the map
+  t=q.buffer(-6).buffer(14).buffer(-8).simplify(.35)
+  return t if q.area>1000 and t.geom_type=='Polygon' and t.area>q.area*.85 else q.simplify(1)
 ABBEY=[1561,1403]
 QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
@@ -99,7 +103,7 @@ for lv,g in enumerate(GU):
     if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
     yemin=lv==6 and R0(q)<.3 or lv==5 and q.intersects(box(1080,1205,1236,1462))
     s=int(abs(q.centroid.x*13+q.centroid.y*7))%997;R=random.Random(s);hp=yemin or p['roof_shape'] in('hipped','gabled','pyramidal');n=p['num_floors']
-    zoo=lv==10 and park.contains(q.centroid);q=q.simplify(.25);wing=q.area>150 and q.intersects(box(-745,770,-540,1030)) or zoo and (q.area>180 or R.random()<.5) # the low wings of the Knesset, the pavilions of the zoo
+    zoo=lv in(3,10) and park.contains(q.centroid);q=q.simplify(.25);wing=q.area>150 and q.intersects(box(-745,770,-540,1030)) or lv==3 and zoo or zoo and (q.area>180 or R.random()<.5) # the low wings of the Knesset, the pavilions of the zoo
     if zoo:hp=not wing
     for k in ([q] if wing else parcels(p,q,R)):
       k=Polygon(k.exterior).simplify(.15);
@@ -156,6 +160,9 @@ for lv,g in enumerate(GU):
     tr=[t for t in tr if not any(q.contains(Point(t[0]/10,t[1]/10)) for q in sight)]
     tr.sort(key=lambda t:ln.distance(Point(t[0]/10,t[1]/10)))
   if lv==6:tr.sort(key=lambda t:ln.distance(Point(t[0]/10,t[1]/10))*R.uniform(.5,1.5))
+  if lv in WILD: # no tree stands in the water
+    pools=unary_union([Polygon(q.exterior).buffer(1.5) for p,q in wet if q.geom_type=='Polygon' and park.contains(q)]);tr=[t for t in tr if not pools.contains(Point(t[0]/10,t[1]/10))]
+    if lv==3:tr=[(-16600,29650),(-16505,29712),(-16620,29730)]+tr
   tr=tr[:1500]
   # paint of the ground: red asphalt, green soil, blue paving
   x0,y0,x1,y1=[round(v) for v in ln.buffer(200).bounds];S=2048;k=S/max(x1-x0,y1-y0);im=Image.new('RGB',(S,S),(0,170,30) if lv in(5,6,8) else (0,40,120));d=ImageDraw.Draw(im);F=lambda c:((c[0]-x0)*k,(c[1]-y0)*k)
@@ -205,9 +212,11 @@ for lv,g in enumerate(GU):
   if yards:J['yards']=[dict(kind=k,x=x,z=z,r=rr,n=n) for k,x,z,rr,n in yards]
   if lv in WILD:
     J['isles']=[ring(i.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) for i in q.interiors]
-    J['water']=[ring(q.simplify(1).exterior.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) and q.area>(150 if lv==10 else 60)]
+    J['water']=[ring(rounded(q).exterior.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) and q.area>(150 if lv==10 else 60)]
     J['streams']=[I(q.simplify(.5).coords) for p,q in wet if q.geom_type=='LineString' and q.intersects(park)]
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
+    if lv==3: # an island made by hand, with a bridge: known from sources, its place is an estimate
+      J['isles']=[ring(ISLAND.exterior.coords)];J['put']=dict(fence=[[round(x,1),round(z,1)] for x,z in list(park.simplify(1).exterior.coords)[:-1]],gates=[[-1549,2550],[-1723,2357],[-1420,2939],[-1414,2888],[-1375,2841],[-1401,2883]],bridge=[[-1639.5,3027],[-1653,2976]])
     J['park']=ring(park.simplify(1).exterior.coords)
   if lv==0:J['own']={'sun':ring(shapely.geometry.polygon.orient(SUN,1).exterior.coords)}
   if lv==1:J['put']={'wells':[[43,187,.1],[109,196,.05]]}
