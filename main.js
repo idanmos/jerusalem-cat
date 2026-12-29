@@ -45,7 +45,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1],AZ=[258,266,250,262,254,0,0,250];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1],AZ=[258,266,250,262,254,256,0,250];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -82,7 +82,7 @@ function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);back.add(W.back);
+ const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -229,7 +229,7 @@ function animate(dt){
   if(f.t==='car')poseCar(f.m,f.car);
   if(f.t==='stone'){f.k=max(0,f.k-dt*.9);f.p.dip=-.13*sin(f.k*PI)*(f.k>0?1:0);f.m.position.y=f.p.y+f.off+f.p.dip;f.m.rotation.z=sin(f.k*9)*.03*f.k}
   if(f.t==='ring'){f.k=max(0,f.k-dt*1.6);f.m.scale.setScalar(1+f.k*.35+sin(t*2.2+f.x)*.025);f.m.children.forEach(()=>0);f.m.rotation.z=t*.4}
-  if(f.t==='wind'){const d=hypot(f.x-p[0],f.z-p[2]);if(d<wd){wd=d;wn=f}}if(f.t==='home')f.m.material.opacity=.16+.05*sin(t*2.2)}
+  if(f.t==='home'&&W.sails)W.sails.rotation.z=-t*.42;if(f.t==='wind'){const d=hypot(f.x-p[0],f.z-p[2]);if(d<wd){wd=d;wn=f}}if(f.t==='home')f.m.material.opacity=.16+.05*sin(t*2.2)}
  if(wn)gusts.material.uniforms.o.value.set(wn.x,wn.y-1,wn.z);else gusts.material.uniforms.o.value.y=-999;
  creatures(dt,t);
  // the dove and its light lead the way, or carry the cat back

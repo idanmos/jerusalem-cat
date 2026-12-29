@@ -80,6 +80,7 @@ Object.assign(PIECES, {           // on the plastered roofs of the Old City
   vault: {h: .5, d: .55, build(put, w) { put.vault(0, 0, 0, w, .56, .9, 0xefe6d3); }},
 });
 const PLACES = {
+  garden: {high: ['planters', 'chairs', 'heaters', 'planters', 'coolers'], low: ['bench', 'step']},
   souk: {high: ['shafts', 'cupolas', 'tanks', 'vents', 'shafts', 'crates'], low: ['vault', 'step', 'vault', 'duct']},
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
   deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},

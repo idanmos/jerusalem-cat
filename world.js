@@ -110,7 +110,16 @@ export const LEVELS=[
   b.roof(0,13,{sign:1,pots:1}).roof(3.6,9,{lamp:1}).roof(3.8,15,{}).awn(1.4).roof(.25,10,{dy:3,lamp:-1,secret:1}).roof(3.8,9,{sign:1,kit:1}).until(712,[b=>b.roof(3.8,9,{lamp:1})]).ride(5)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
- {name:'ימין משה',soon:true,at:[1121,1441],size:170},
+ // through Bloomfield Garden, over the red roofs of the first quarter outside the walls, past the windmill, along Mishkenot Sha'ananim, down to the Cinematheque
+ {name:'ימין משה',toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
+  const G={clr:1.5};
+  b.terrace(0,13,{...G,tree:1}).terrace(3.6,9,{...G,lamp:1}).terrace(3.8,16,G).awn(1.4).terrace(.25,10,{...G,dy:.5,kit:1})
+  .climb(9,3.8,{pots:1}).awn(1.4).roof(.25,10,{dy:3,bloom:1,lamp:-1}).roof(4,15,{sign:1}).tile(9,3.4).roof(.6,10,{bloom:-1,lamp:1}).roof(4,9,{tree:1,secret:-1})
+  .until(330,[b=>b.roof(3.8,15,{bloom:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,sign:1,lamp:1}),b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:-1,pots:1})])
+  .line(24,3.6).roof(0,10,{lamp:-1,kit:-1,bloom:1}).climb(9,3.4,{pots:1}).roof(4,15,{sign:1})
+  .until(150,[b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:1,lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:-1})])
+  .cable(26,1.5).terrace(0,13,{...G,lamp:1}).terrace(3.8,16,G).until(62,[b=>b.terrace(3.6,9,G),b=>b.terrace(3.8,16,G)])
+  .terrace(3.6,10,{...G,kit:1,lamp:-1}).terrace(3.6,9,{...G,secret:1}).awn(1.4).terrace(.25,15,G).home(3.8,G)}},
  {name:'עין כרם',soon:true,at:[-4745,1930],size:260},
  {name:'העיר העתיקה',toy:'על הגגות, מהרובע היהודי עד ויה דולורוזה',item:['פינג׳אן של קפה','ui/i_coffee.webp'],people:30,pal:1,clear:7,modern:true,domes:.6,low:true,at:[1812,810],size:240,build(b){
   // the Jewish Quarter, above Habad Street
@@ -167,7 +176,7 @@ class Builder{
   const p=this.plat({kind:'roof',hall:o.hall||0,x:this.x,z:this.z,y,hx:w/2,hz:len/2,b:-99,climb:o.climb||0,guard:o.guard||o.wall||0});this.last=p;
   // something to go around, to squeeze through, or to jump over
   const plain=!o.plain&&!o.home&&!o.climb&&!o.kit&&!o.dome&&!o.tree&&!o.quiet&&o.wall!==2;const spots=!plain?[]:len>=15?[len*.18,-len*.2]:len>=8.5&&gap>.2?[o.lamp?len*.1:-len*.1]:[];o.busy=0;
-  for(const lz of spots){const q=this.obstacles.place(p,o.hall?'hall':o.wall?'wall':o.skin||this.L.skin||'roof',w-.4,lz+(this.r()-.5),spots.length<2?o.lamp||0:0);o.busy=q.side;o.dodge=1;for(const e of[1.2,-1.2]){const[a,c]=this.at(q.x,lz+e);this.route.push(Object.assign([a,y,c],{around:1}))}for(const[fx,fy,fz]of q.fruit){const[u,v]=this.at(fx,fz);this.pom(u,y+fy,v)}}
+  for(const lz of spots){const q=this.obstacles.place(p,o.hall?'hall':o.wall?'wall':o.skin||this.L.skin||this.L.things||'roof',w-.4,lz+(this.r()-.5),spots.length<2?o.lamp||0:0);o.busy=q.side;o.dodge=1;for(const e of[1.2,-1.2]){const[a,c]=this.at(q.x,lz+e);this.route.push(Object.assign([a,y,c],{around:1}))}for(const[fx,fy,fz]of q.fruit){const[u,v]=this.at(fx,fz);this.pom(u,y+fy,v)}}
   this.building(p,w,len,y,o);
   const c={x:this.x,z:this.z,yaw:this.yaw},pt=(lx,lz)=>this.at(lx,lz,c),R=this.r,B=this.bin();
   const put=(f,lx,lz,yy=0,rot=0,s=1)=>{const[x,z]=pt(lx,lz);B.add(f,x,y+yy,z,this.yaw+rot,s)};
