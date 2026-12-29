@@ -31,9 +31,9 @@ export class Swipe {
   }
   end(e, lifted) {
     if (e.pointerId !== this.id) return;
-    this.id = null;
-    clearTimeout(this.rest);
     if (lifted) this.touch();
-    this.on.lift();
+    this.drop();
   }
+  // forget the finger: the phone may never tell that it was lifted
+  drop() { this.id = null; clearTimeout(this.rest); this.on.lift(); }
 }

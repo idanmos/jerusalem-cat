@@ -6,15 +6,19 @@ const {hypot, atan2, sin, cos, floor, min, max} = Math;
 const DEPTH = 1.35, FLOOR = 3.1;
 
 // the best wall of a house for a balcony: long enough, clear, and facing the way
-function wallToWay({p, lo, y: top}, way, houses) {
+function wallToWay({p, lo, y: top, cx, cz, r}, way, houses) {
   let best = null;
+  // most houses are too far from the way for a balcony at all
+  const close = [];
+  way.forEach((q, at) => { if ((q[0] - cx) ** 2 + (q[1] - cz) ** 2 < (r + 15) ** 2) close.push([q, at]); });
+  if (!close.length) return null;
   p.forEach((a, i) => {
     const b = p[(i + 1) % p.length], l = hypot(b[0] - a[0], b[1] - a[1]);
     if (l < 3.2) return;
     const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     let n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
     if (inside(p, m[0] + n[0] * .3, m[1] + n[1] * .3)) n = n.map((v) => -v);
-    way.forEach((q, at) => {
+    close.forEach(([q, at]) => {
       const d = hypot(q[0] - m[0], q[1] - m[1]), front = ((q[0] - m[0]) * n[0] + (q[1] - m[1]) * n[1]) / d;
       if (d < 4.5 || d > 15 || front < .45 || best && d - front * 3 > best.score) return;
       // the highest storey that is not much above the cat, with a whole door under the roof
