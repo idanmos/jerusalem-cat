@@ -1,0 +1,114 @@
+import Foundation
+import simd
+
+/// What the cat can stand on, climb and bump into: the ground, the houses and the crates.
+final class Place {
+    struct House: Decodable {
+        let p: [V2]          // outline: x to the east, z to the south
+        let top: Float
+        let rim: Float       // the low wall around a flat roof
+        let tris: [[V3]]     // a tiled roof
+        var centre: V2 { p.reduce(.zero, +) / Float(p.count) }
+        var full: Float { top + rim }
+    }
+    struct Wall { let normal: V2, top: Float }
+    private struct Ground: Decodable { let x, z: Float; let n: Int; let h: [Float] }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2] }
+
+    static let reach: Float = 46   // the cat stays this close to the middle
+    let streets: [V2]
+    private let ground: Ground
+    private let houses: [House]
+    private let solids: [[Float]]
+    private var net: [SIMD2<Int32>: [Int]] = [:]
+    private let cell: Float = 12
+
+    init(_ data: Data) throws {
+        let file = try JSONDecoder().decode(File.self, from: data)
+        (ground, houses, solids, streets) = (file.ground, file.houses, file.solids, file.streets)
+        for (i, h) in houses.enumerated() {
+            let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
+            let a = key(low), b = key(high)
+            for x in a.x...b.x { for z in a.y...b.y { net[[x, z], default: []].append(i) } }
+        }
+    }
+
+    private func key(_ p: V2) -> SIMD2<Int32> { [Int32((p.x / cell).rounded(.down)), Int32((p.y / cell).rounded(.down))] }
+    private func around(_ p: V2) -> [Int] { net[key(p)] ?? [] }
+
+    func ground(_ p: V2) -> Float {
+        let last = Float(ground.n) - 1.001
+        let u = clamp(p.x - ground.x, 0, last), v = clamp(p.y - ground.z, 0, last), i = Int(u), j = Int(v), a = u - Float(i), b = v - Float(j), n = ground.n
+        return lerp(lerp(ground.h[j * n + i], ground.h[j * n + i + 1], a), lerp(ground.h[(j + 1) * n + i], ground.h[(j + 1) * n + i + 1], a), b)
+    }
+
+    /// The highest thing to stand on that is not above `y`.
+    func floor(_ p: V2, below y: Float) -> Float {
+        var best = ground(p)
+        for i in around(p) where houses[i].top - 3 < y && houses[i].full + 4 > best && Place.inside(houses[i].p, p) {
+            let roof = roof(houses[i], p)
+            if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
+        }
+        return best
+    }
+
+    /// Is this point inside a house?
+    func solid(_ p: V3) -> Bool {
+        let q = V2(p.x, p.z)
+        return around(q).contains { houses[$0].full > p.y && Place.inside(houses[$0].p, q) }
+    }
+
+    /// Pushes a round body out of the walls, and out of what stands on the roofs. Gives back the highest wall it touched.
+    func push(_ p: inout V3, radius: Float, step: Float) -> Wall? {
+        var hit: Wall?
+        for _ in 0..<3 {
+            var moved = false
+            for i in around([p.x, p.z]) where houses[i].full >= p.y + step {
+                let h = houses[i], q = V2(p.x, p.z), (near, distance) = Place.nearest(h.p, q), within = Place.inside(h.p, q)
+                let onRoof = within && p.y > h.top - 0.3 // inside its low wall, not inside the house
+                let out = onRoof ? 0.24 + radius - distance : within ? distance + radius : radius - distance
+                guard out > 0 else { continue }
+                var n = distance > 1e-4 ? (q - near) / distance : [1, 0]
+                if within && !onRoof { n = -n }
+                p.x += n.x * out; p.z += n.y * out
+                moved = true
+                if !onRoof, hit == nil || h.full > hit!.top { hit = Wall(normal: n, top: h.full) }
+            }
+            if !moved { break }
+        }
+        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + 1.3 {
+            let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
+            if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out }
+        }
+        return hit
+    }
+
+    private func roof(_ h: House, _ p: V2) -> Float {
+        for t in h.tris {
+            let (a, b, c) = (t[0], t[1], t[2]), d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+            if abs(d) < 1e-9 { continue }
+            let u = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.y - c.z)) / d, v = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.y - c.z)) / d
+            if u >= -0.01, v >= -0.01, u + v <= 1.01 { return u * a.y + v * b.y + (1 - u - v) * c.y }
+        }
+        return h.rim > 0 && Place.nearest(h.p, p).distance < 0.24 ? h.full : h.top
+    }
+
+    static func inside(_ shape: [V2], _ p: V2) -> Bool {
+        var answer = false, j = shape.count - 1
+        for i in shape.indices {
+            let a = shape[i], b = shape[j]
+            if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { answer.toggle() }
+            j = i
+        }
+        return answer
+    }
+
+    static func nearest(_ shape: [V2], _ p: V2) -> (point: V2, distance: Float) {
+        var best = (point: p, distance: Float.greatestFiniteMagnitude)
+        for i in shape.indices {
+            let a = shape[i], d = shape[(i + 1) % shape.count] - a, q = a + d * clamp(simd_dot(p - a, d) / max(simd_dot(d, d), 1e-9)), l = simd_length(p - q)
+            if l < best.distance { best = (q, l) }
+        }
+        return best
+    }
+}

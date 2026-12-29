@@ -1,0 +1,29 @@
+// Enough of Metal for Surfaces.metal and Fur.metal to compile as C++ (with GLM), so that the app's own shaders can be tried without a Mac.
+#pragma once
+#define GLM_FORCE_SWIZZLE
+#include <glm/glm.hpp>
+#include <cstdint>
+#include <vector>
+#define constant const
+#define thread
+#define device
+#define kernel
+#define threadgroup
+namespace metal {
+using namespace glm;
+using float2 = vec2; using float3 = vec3; using float4 = vec4; using half = float; using half2 = vec2; using half3 = vec3; using half4 = vec4; using float4x4 = mat4; using uint = uint32_t;
+using short3 = glm::i16vec3; using char3 = glm::i8vec3; using uchar4 = glm::u8vec4;
+struct packed_short3 { short x, y, z; operator short3() const { return {x, y, z}; } };
+struct packed_char3 { signed char x, y, z; operator char3() const { return {x, y, z}; } };
+struct packed_float3 { float x, y, z; packed_float3 &operator=(float3 v) { x = v.x; y = v.y; z = v.z; return *this; } };
+template <class T> T saturate(T v) { return clamp(v, T(0.f), T(1.f)); }
+inline float atan2(float y, float x) { return std::atan2(y, x); }
+enum class address { repeat, clamp_to_edge }; enum class filter { linear }; enum class mip_filter { linear };
+struct max_anisotropy { constexpr max_anisotropy(int) {} };
+struct level { float l; level(float l) : l(l) {} };
+struct sampler { bool wrap = false; constexpr void set(address a) { wrap = a == address::repeat; } constexpr void set(filter) {} constexpr void set(mip_filter) {} constexpr void set(max_anisotropy) {} template <class... A> constexpr sampler(A... a) { (set(a), ...); } };
+struct Picture { int w = 1, h = 1; bool srgb = false; std::vector<vec4> px{vec4(1)}; // read as the phone would: colour pictures straightened first
+  vec4 at(int x, int y) const { return px[y * w + x]; }
+  vec4 look(vec2 uv, bool wrap) const { float x = uv.x * w - .5f, y = uv.y * h - .5f; int i = (int)std::floor(x), j = (int)std::floor(y); float a = x - i, b = y - j; auto k = [&](int v, int n) { return wrap ? ((v % n) + n) % n : std::min(n - 1, std::max(0, v)); }; int i0 = k(i, w), i1 = k(i + 1, w), j0 = k(j, h), j1 = k(j + 1, h); return mix(mix(at(i0, j0), at(i1, j0), a), mix(at(i0, j1), at(i1, j1), a), b); } };
+template <class T> struct texture2d { const Picture *p; half4 sample(sampler s, float2 uv, level = level(0)) const { return p->look(uv, s.wrap); } };
+}

@@ -1,0 +1,209 @@
+import Foundation
+import simd
+
+/// The cat's bones. The shapes of the gaits, the tail and the ears come from the web game (cat.js); new here are the paws:
+/// they are set down on the real ground and stay there until the step is over.
+struct CatPose {
+    static let decimetre: Float = 0.1   // life size: the model is measured in decimetres
+    static let names = ["hips", "spine", "chest", "neck", "head", "fl1L", "fl2L", "fl3L", "fl1R", "fl2R", "fl3R", "hl1L", "hl2L", "hl3L", "hl4L", "hl1R", "hl2R", "hl3R", "hl4R",
+                        "t0", "t1", "t2", "t3", "t4", "t5", "earL", "earR", "cape"]
+    private static let parents = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 13, 0, 15, 16, 17, 0, 19, 20, 21, 22, 23, 4, 4, 2]
+    private static let rest: [V3] = body + front(1) + front(-1) + hind(1) + hind(-1) + tail + ends
+    private static let body: [V3] = [V3(0, 2.2, 1), V3(0, 2.2, 0.2), V3(0, 2.2, -0.6), V3(0, 2.3, -1.25), V3(0, 2.85, -1.8)]
+    private static let ends: [V3] = [V3(0.25, 3.22, -1.95), V3(-0.25, 3.22, -1.95), V3(0, 2.62, -1.2)]
+    private static let tail: [V3] = (0..<6).map { V3(0, 2.3, 1.55 + Float($0) * 0.44) }
+    private static func front(_ k: Float) -> [V3] { [V3(k * 0.32, 2, -0.85), V3(k * 0.33, 1.34, -0.6), V3(k * 0.31, 0.5, -0.78)] }
+    private static func hind(_ k: Float) -> [V3] { [V3(k * 0.3, 1.95, 1), V3(k * 0.36, 1.3, 0.64), V3(k * 0.33, 0.75, 1.36), V3(k * 0.33, 0.2, 1.18)] }
+
+    // the tail, joint by joint
+    private static let standing: [Float] = [-0.62, 0.12, 0.26, 0.3, 0.28, 0.24], running: [Float] = [0.12, 0.02, 0.04, 0.05, 0.06, 0.06]
+    private static let flying: [Float] = [-0.2, 0.1, 0.12, 0.1, 0.08, 0.06], seated: [Float] = [-0.75, 0.18, 0.1, 0.05, 0, 0]
+
+    private struct Leg {
+        let bones: [Int]          // from the body down
+        let paw: V3               // the sole, from the last bone
+        let front: Bool, left: Bool
+        let walk, gallop: Float   // when in the round it steps, 0 to 1
+        var planted: V3?          // where it stands now
+        var down = false
+        var give: Float = 0       // how firmly it holds that place
+    }
+    private var legs = [
+        Leg(bones: [5, 6, 7], paw: [0, -0.5, -0.24], front: true, left: true, walk: 0.25, gallop: 0),
+        Leg(bones: [8, 9, 10], paw: [0, -0.5, -0.24], front: true, left: false, walk: 0.75, gallop: 0.1),
+        Leg(bones: [11, 12, 13, 14], paw: [0, -0.2, -0.2], front: false, left: true, walk: 0, gallop: 0.48),
+        Leg(bones: [15, 16, 17, 18], paw: [0, -0.2, -0.2], front: false, left: false, walk: 0.5, gallop: 0.57),
+    ]
+
+    private(set) var skin = [float4x4](repeating: matrix_identity_float4x4, count: 28)  // for each bone, from the resting body to the moving one
+    private(set) var body = matrix_identity_float4x4                                     // from there to the world
+    private(set) var steps: [V3] = []                                                    // paws that came down in this picture
+    var head: float4x4 { body * skin[4] }
+
+    private var time: Float = 0, round: Float = 0, still: Float = 0
+    private var walk: Float = 0, run: Float = 0, gallop: Float = 0, air: Float = 0, climb: Float = 0, sit: Float = 0
+    private var side: Float = 0, bank: Float = 0, pitch: Float = 0, slope: Float = 0, nod: Float = 0, call: Float = 0, ground: Float?
+    private var squash: Float = 0, squashing: Float = 0, heat: Float = 0, breath: Float = 0
+    private var look = V2.zero, glance = V2.zero, glanceIn: Float = 1, lastYaw: Float?
+    private var tail = [V2](repeating: .zero, count: 6), sway = [V2](repeating: .zero, count: 6)
+    private var ears = V2.zero, listen = V2.zero, listenIn: Float = 1
+
+    var sitting: Bool { sit > 0.9 }
+    mutating func meow() { call = 1.4 }
+
+    mutating func update(_ dt: Float, _ cat: Walker) {
+        time += dt
+        steps.removeAll(keepingCapacity: true)
+        let speed = cat.state == .climb ? 0 : cat.speed, flying = cat.state == .air, up = cat.state == .climb
+        still = speed < 0.1 && cat.state == .ground ? still + dt : 0
+        for e in cat.events { if case .land(let v) = e { squashing -= min(2.4, v * 0.32); for i in 1..<6 { sway[i].x -= 2 + Float(i) * 0.7 } } }
+
+        func toward(_ x: inout Float, _ to: Float, _ rate: Float) { x += (to - x) * ease(rate, dt) }
+        toward(&walk, clamp(speed / 0.6), 12); toward(&run, clamp(speed / Walker.run), 10); toward(&gallop, clamp((speed - 1.7) / 1.8), 7)
+        toward(&air, flying ? 1 : 0, flying ? 16 : 20); toward(&climb, up ? 1 : 0, 14); toward(&sit, still > 3.5 ? 1 : 0, still > 3.5 ? 3 : 7)
+        toward(&heat, run, run > heat ? 0.25 : 0.12); breath += dt * (1.7 + run * 4 + heat * 7)
+        squashing += (-squash * 210 - squashing * 17) * dt; squash = clamp(squash + squashing * dt, -0.3, 0.3)
+        let turned = lastYaw.map { turn(from: $0, to: cat.yaw) / max(dt, 0.004) } ?? 0
+        lastYaw = cat.yaw
+
+        // One round of the four legs. A paw is on the ground for `down` of it, and in that time the body passes over it by `reach`: so nothing slides.
+        let down = lerp(lerp(0.62, 0.46, clamp((speed - 0.8) / 1.6)), 0.3, gallop), reach = lerp(0.27, 0.42, clamp(speed / 3.5))
+        round += dt * (speed > 0.05 ? max(0.6, down * speed / reach) : 0)
+        let m = (1 - air) * (1 - climb) * (1 - sit), swing = (walk * (1 - gallop) * 0.62 + gallop * 0.95) * m, fold = gallop * m
+        func phase(_ start: Float) -> Float { // pi/2 to 3pi/2 is the time on the ground
+            let t = (round + start).truncatingRemainder(dividingBy: 1)
+            return t < down ? .pi / 2 + .pi * t / down : .pi * 1.5 + .pi * (t - down) / (1 - down)
+        }
+        let beat = phase(0)
+
+        var local = [float4x4](repeating: matrix_identity_float4x4, count: 28)
+        func bend(_ bone: Int, _ x: Float, _ y: Float = 0, _ z: Float = 0) { local[bone] = float4x4(turnX: x, y: y, z: z) }
+
+        // back: a gallop folds and stretches it, a turn bends it to the side
+        let arch = sin(beat) * 0.24 * fold, rise = flying ? clamp(cat.velocity.y / 6, -1, 1) : 0, crown = 1 - abs(rise), half = rise * 0.5 + 0.5
+        toward(&pitch, up ? 1.32 : flying ? rise * 0.26 : slope, 9)
+        toward(&side, clamp(turned * 0.075, -0.42, 0.42) * (1 - sit), 7)
+        let sitUp = sit * 0.7
+        bend(0, pitch + sitUp - arch * 0.55 - 0.05 * sit, -side * 0.45, sin(beat) * 0.035 * walk * (1 - gallop))
+        bend(1, arch + sit * 0.1 + air * 0.08, side * 0.55)
+        bend(2, arch * 0.75 - sit * 0.17 - air * 0.06, side * 0.6, -sin(beat) * 0.03 * walk * (1 - gallop))
+        let chest = 1 + (0.012 + 0.018 * heat * (1 - run)) * sin(breath)
+        local[2] = local[2] * float4x4(scale: [chest, chest, 1])
+
+        // legs
+        for leg in legs {
+            let q = phase(lerp(leg.walk, leg.gallop, gallop)), c = sin(q), lift = max(0, cos(q)), out: Float = leg.left ? 1 : -1, pull = sin(time * 13 + (leg.left == leg.front ? 0 : .pi)), b = leg.bones
+            if leg.front {
+                let fl = lift * (walk * 0.75 * (1 - gallop) + gallop * 1.45) * m
+                var u: Float = c * swing * 1.02 + 0.06 * m - fl * 0.12
+                var f: Float = -fl * 0.95 + max(0, -c) * 0.1 * swing
+                var p: Float = fl * -0.7 + c * 0.18 * swing
+                u += air * (lerp(0.45, 0.62, half) + 0.35 * crown); f += air * (lerp(-0.15, -0.8, half) - 0.75 * crown); p += air * lerp(0.25, -0.55, half)
+                u = lerp(u, 1.5 + 0.62 * pull, climb) - sit * 0.6; f = lerp(f, -0.35 - 0.5 * max(0, -pull), climb) + sit * 0.06; p = lerp(p, 0.35, climb) - sit * 0.06
+                bend(b[0], u, 0, out * (0.02 + air * 0.05)); bend(b[1], f); bend(b[2], p - (up ? 0 : pitch * 0.25))
+            } else {
+                let fl = lift * (walk * 0.55 * (1 - gallop) + gallop * 1.15) * m
+                var u: Float = c * swing * 0.98 - 0.02 * m + fl * 0.5
+                var f: Float = -fl * 0.85 + c * 0.1 * swing
+                var p: Float = fl * 0.75 - c * 0.15 * swing
+                u += air * (lerp(0.3, -0.55, half) - 0.45 * crown); f += air * lerp(-0.35, 0.35, half); p += air * lerp(0.1, -0.5, half)
+                u = lerp(u, 0.35 + 0.5 * pull, climb) + sit * 0.42; f = lerp(f, -0.5 - 0.25 * pull, climb) - sit * 1.62; p = lerp(p, 0.35, climb) + sit * 1.72
+                bend(b[0], u, -out * sit * 0.22, out * (sit * 0.13 + air * 0.05)); bend(b[1], f); bend(b[2], p); bend(b[3], -sit * 1.12 - 0.35 * max(0, -c) * swing + 0.2 * lift * swing)
+            }
+        }
+
+        // head: steady while the body works, looks where it goes, and around when there is time
+        toward(&bank, clamp(turned * 0.05, -0.35, 0.35) * run, 8)
+        glanceIn -= dt
+        if glanceIn < 0 { glanceIn = .random(in: 0.8...3); glance = [.random(in: -0.9...0.9), .random(in: -0.15...0.35)] }
+        let idle = 1 - clamp(speed * 2)
+        call = max(0, call - dt)
+        toward(&nod, flying ? (rise < 0 ? rise * 0.42 : rise * 0.16) : 0, 7)
+        toward(&look.x, clamp(glance.x * idle + clamp(turned * 0.06, -0.5, 0.5), -1.1, 1.1), 5); toward(&look.y, glance.y * idle + nod, 6)
+        let lean = pitch * (1 - climb * 0.45) + sitUp, open = smooth(0, 0.25, call) * 0.35
+        bend(3, -lean * 0.42 - arch * 0.9 + look.y * 0.4 - run * 0.12 * m + sit * 0.12 + open, look.x * 0.45)
+        bend(4, -lean * 0.4 - arch * 0.55 + look.y * 0.6 + run * 0.14 * m - sit * 0.02 + open * 0.85, look.x * 0.6, -bank * 0.4)
+        listenIn -= dt
+        if listenIn < 0 { listenIn = .random(in: 0.5...2.3); if Bool.random() { listen.x = .random(in: -0.55...0.55) } else { listen.y = .random(in: -0.55...0.55) } }
+        ears += (listen * (1 - run * 0.7) * (1 - air) - ears) * ease(13, dt)
+        let flat = 0.28 * run + 0.35 * air
+        bend(25, -flat, -0.1 * flat + ears.x, -0.12 * flat); bend(26, -flat, 0.1 * flat + ears.y, 0.12 * flat)
+
+        // tail: each joint follows the one before it, with weight and wind
+        var before = clamp(-turned * 0.075, -0.5, 0.5)
+        let wind = sin(time * 2.3) * 0.06 + sin(time * 5.1) * 0.03
+        for i in 0..<6 {
+            let k = Float(i), stand = CatPose.standing[i], fast = CatPose.running[i], fly = CatPose.flying[i], sat = CatPose.seated[i]
+            let slow = sin(time * 1.5 + k * 0.75) * 0.13 * (1 - run * 0.55), quick = sin(beat * 0.5 - k * 0.6) * 0.1 * run
+            let y = slow + quick + before + wind * 0.4, wave = sin(beat - k * 0.55) * 0.11 * fold
+            var x = lerp(stand * (0.65 + 0.12 * sin(time * 0.8)), fast + wave, run)
+            x = lerp(lerp(lerp(x, fly - rise * 0.16, air), sat, sit * 0.9), 0.15, climb)
+            let stiff = V2(14 - k * 0.9, 13 - k * 1.1), damp = V2(0.5, 0.42)
+            let pull = (V2(x, y) - tail[i]) * stiff * stiff, drag = damp * stiff * sway[i] * 2
+            sway[i] += (pull - drag) * dt
+            tail[i] = simd_clamp(tail[i] + sway[i] * dt, V2(-1.4, -0.9), V2(1.1, 0.9))
+            before = tail[i].y * 0.55
+            bend(19 + i, tail[i].x, tail[i].y + sit * 0.45)
+        }
+
+        // from the joints to the world
+        var world = [float4x4](repeating: matrix_identity_float4x4, count: 28)
+        for i in 0..<28 {
+            let p = CatPose.parents[i], hang = CatPose.rest[i] - (p < 0 ? .zero : CatPose.rest[p])
+            let own = float4x4(move: hang) * local[i]
+            world[i] = p < 0 ? own : world[p] * own
+        }
+        let s = CatPose.decimetre
+        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s, s * (1 + squash * 0.8), s])
+        let soles = legs.map { frame.point(world[$0.bones.last!].point($0.paw)) }
+
+        // the lowest paw touches the ground
+        let lowest = soles.map(\.y).min()! - cat.position.y, want = flying || up ? 0 : -lowest + fold * max(0, sin(beat + 1.1)) * 0.02
+        let height = lerp(ground ?? want, want, ease(flying || up ? 12 : 26, dt))
+        ground = height
+        body = float4x4(move: up ? [sin(cat.yaw) * 0.02, height, cos(cat.yaw) * 0.02] : [0, height, 0]) * frame
+
+        // paws: set down on what is there, a step or a slope, and held
+        let footing = cat.state == .ground && sit < 0.4, back = body.inverse
+        var ahead: Float = 0, behind: Float = 0
+        for i in legs.indices {
+            var leg = legs[i]
+            let sole = soles[i] + V3(0, height, 0), flat = V2(sole.x, sole.z), q = phase(lerp(leg.walk, leg.gallop, gallop)), standing = speed < 0.12 || cos(q) < -0.05
+            let floor = cat.place.floor(flat, below: cat.position.y + Walker.step), level = abs(floor - cat.position.y) < 0.3 ? floor : cat.position.y
+            if leg.front { ahead += level / 2 } else { behind += level / 2 }
+            let hold = footing && standing
+            if hold && !leg.down { if speed > 0.2 { steps.append([sole.x, level, sole.z]) }; leg.planted = [sole.x, level, sole.z] }
+            leg.down = hold
+            leg.give += ((hold ? 1 : 0) - leg.give) * ease(hold ? 30 : 16, dt)
+            if let p = leg.planted, simd_length(V2(p.x, p.z) - flat) > 0.13 { leg.planted = hold ? [lerp(p.x, sole.x, 0.35), level, lerp(p.z, sole.z, 0.35)] : nil } // too far to hold: it gives way
+            var goal = sole
+            if let p = leg.planted { goal = simd_mix(sole, p, V3(repeating: leg.give)) }
+            if footing { goal.y = max(goal.y, level) } // and a lifted paw does not pass through a step
+            let shift = back.point(goal) - back.point(sole)
+            if simd_length(shift) > 1e-4 { CatPose.reach(&world, leg.bones, by: shift) }
+            legs[i] = leg
+        }
+        let tilt = footing ? clamp(atan2(ahead - behind, 0.19), -0.5, 0.5) : 0
+        slope += (tilt - slope) * ease(8, dt)
+
+        for i in 0..<28 { skin[i] = world[i] * float4x4(move: -CatPose.rest[i]) }
+    }
+
+    /// Moves the lower end of a leg by `shift`: the first two bones turn like an arm that reaches, the rest goes along.
+    private static func reach(_ world: inout [float4x4], _ bones: [Int], by shift: V3) {
+        let a = world[bones[0]].place, b = world[bones[1]].place, c = world[bones[2]].place
+        let upper = simd_length(b - a), lower = simd_length(c - b), way = c + shift - a, far = clamp(simd_length(way), abs(upper - lower) * 1.05 + 0.02, (upper + lower) * 0.998)
+        let line = simd_normalize(way), along = (upper * upper - lower * lower + far * far) / (2 * far), out = sqrt(max(0, upper * upper - along * along))
+        var elbow = b - a - line * simd_dot(b - a, line)
+        elbow = simd_length(elbow) > 1e-4 ? simd_normalize(elbow) : simd_normalize(simd_cross([1, 0, 0], line))
+        let knee = a + line * along + elbow * out, end = a + line * far
+        func swing(_ m: float4x4, _ from: V3, _ to: V3, at p: V3) -> float4x4 {
+            var r = float4x4(simd_quatf(from: simd_normalize(from), to: simd_normalize(to))) * float4x4(columns: (m.columns.0, m.columns.1, m.columns.2, [0, 0, 0, 1]))
+            r.columns.3 = [p.x, p.y, p.z, 1]
+            return r
+        }
+        world[bones[0]] = swing(world[bones[0]], b - a, knee - a, at: a)
+        world[bones[1]] = swing(world[bones[1]], c - b, end - knee, at: knee)
+        for i in bones.dropFirst(2) { let p = world[i].place + end - c; world[i].columns.3 = [p.x, p.y, p.z, 1] }
+    }
+}
