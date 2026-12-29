@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:393,height:720}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;window.__nodraw=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,mute:true}))});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready');
+console.log(await p.evaluate(async()=>{const G=__game;await G.begin(3);for(let k=0;k<9;k++)G.frame(1/60);window.__nodraw=0;G.frame(1/60);const s=document.querySelector('#speed');s.click();await new Promise(r=>setTimeout(r,200));return s.textContent}));await b.close()})()

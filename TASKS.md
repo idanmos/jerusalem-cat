@@ -190,6 +190,7 @@ mkdir -p shots                                                         # לשם 
 - `main.js` מסכים, אור, מצלמה ומפת המקומות. `tour.js` סדר הסיור.
 - `world.js` רשימת המקומות (`LEVELS`) ובניית המסלול. `obstacles.js` המכשולים.
 - `city.js` העיר מהמפה. מבנים מיוחדים: `jaffa.js`, `market.js`, `nahlaot.js`, `sacher.js`, `walls.js`, `moshe.js`, `valley.js`, `karem.js`, `oldcity.js`, `scopus.js`, `zoo.js`, `windmill.js`, עם הכלים שב-`landmark.js`.
+- `tools/more/` כלי עזר מסבבי הביצועים והבאגים, עם רשימה ב-README שלהם. `docs/pictures/` תמונות לפני ואחרי מ-29.12.2026.
 - `wander.js` ו-`roam.js` השיטוט החופשי: המקום, והתנועה עם המצלמה.
 - `sim.js` פיזיקה, `pilot.js` הריצה האוטומטית, `swipe.js` האצבע.
 - `cat.js`, `cape.js` החתול. `life.js` מי נמצא איפה, `npc.js` ההתנהגות.

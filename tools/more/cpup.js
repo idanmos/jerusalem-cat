@@ -1,0 +1,8 @@
+// cpup.js level s [draw] : self time by function
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:393,height:720}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;window.__nodraw=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,mute:true}))});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready');
+console.log(await p.evaluate(async([l,at,draw])=>{const G=__game;await G.begin(+l);const s=G.sim,L=s.L;let i=L.S.findIndex(v=>v>+at);const q=L.route[i];s.p=[q[0],q[1]+.3,q[2]];s.v=[0,0,0];s.st='air';s.seg=i;s.track();for(let k=0;k<60;k++)G.frame(1/60);
+ const {Session}=process.getBuiltinModule('inspector'),S=new Session;S.connect();const post=(m,a)=>new Promise((r,j)=>S.post(m,a,(e,v)=>e?j(e):r(v)));await post('Profiler.enable');await post('Profiler.setSamplingInterval',{interval:200});await post('Profiler.start');
+ window.__nodraw=!draw;if(draw){const v=G.post.rt.viewport;v.z=v.w=1}const N=draw?40:600,t0=performance.now();for(let k=0;k<N;k++){G.state='play';G.W.hearts=3;G.frame(1/60)}const all=performance.now()-t0;const {profile}=await post('Profiler.stop');
+ const ms={},by=new Map(profile.nodes.map(n=>[n.id,n])),dt=profile.timeDeltas;profile.samples.forEach((id,i)=>{const f=by.get(id).callFrame,k=(f.functionName||'anon')+' '+f.url.split('/').pop()+':'+(f.lineNumber+1)+(f.url.includes('three')?'':':'+f.columnNumber);ms[k]=(ms[k]||0)+dt[i]/1000});
+ return 'frame '+(all/N).toFixed(2)+'\n'+Object.entries(ms).sort((a,b)=>b[1]-a[1]).slice(0,28).map(([k,v])=>(v/N).toFixed(3)+' '+k).join('\n')},process.argv.slice(2)));await b.close()})()

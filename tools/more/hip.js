@@ -1,0 +1,1 @@
+const d=JSON.parse(require('fs').readFileSync('./g/c1.json'));let k=0;for(const b of d.b){if(b[0]!==1)continue;const x=b[3][0]/10,z=b[3][1]/10;if(Math.hypot(x-85,z-270)>25)continue;console.log(JSON.stringify(b).slice(0,700));if(++k>2)break}
