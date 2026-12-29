@@ -3,7 +3,8 @@
 import {clamp, lerp} from './world.js';
 
 const {hypot, min, max, abs, sign, round} = Math;
-const LANE = 2.1, LOOK = 2.2, EDGE = .42, WAIT = .9; // metres ahead; space kept from an edge; a breath before the run begins
+const LANE = 2.1, LOOK = 2.4, EDGE = .42, WAIT = .6; // metres ahead; space kept from an edge; a breath before the run begins
+const TURN = .85, OFF = 1.15;                          // the most the cat turns aside from the way, and when it is far off it
 
 export class Pilot {
   constructor(sim) {
@@ -12,6 +13,7 @@ export class Pilot {
     this.room = 3;     // how far to the side there is something to stand on
     this.rest = WAIT;
     this.leg = 0;
+    this.hop = 0;      // seconds of a jump of the cat's own
     this.out = 0;      // seconds left of a wish to leave the way, towards a hidden roof
     this.waiting = false; // the cat stands and waits for the player's jump
   }
@@ -21,20 +23,23 @@ export class Pilot {
     if (abs(to) > 1) this.out = 1.2; else this.lane = to * LANE;
   }
   // after a fall: a short rest, in the middle
-  restart() { this.rest = .45; this.lane = 0; this.train = null; }
+  restart() { this.rest = .12; this.lane = 0; this.train = null; }
 
   // where to run now, as {x, z} in the world, no longer than 1. `brake` stops the cat
   steer(dt, brake) {
     const {sim} = this;
     this.waiting = false;
+    this.side = null;
     this.rest -= dt;
     this.out -= dt;
+    this.hop -= dt;
     if (sim.st === 'line') return this.lean();
     if (this.rest > 0 || brake && sim.st === 'ground') return {x: 0, z: 0};
     if (sim.car) this.train = sim.car;
     else if (sim.st === 'ground') this.train = null;
     if (this.train) return this.onTrain(dt);
-    if (sim.on?.side) return this.offSide();
+    if (sim.on?.side) return this.offSide(dt);
+    if (sim.st === 'ground') this.stay = null;
     const secret = this.sideRoof();
     return secret ? this.towards(secret.x, secret.z) : this.onWay(dt);
   }
@@ -51,10 +56,14 @@ export class Pilot {
       if (d < best) { best = d; at = i; this.t = t; }
     }
     this.leg = at;
-    const q = this.ahead(LOOK), n = this.ahead(LOOK + 1.5), dx = n[0] - q[0], dz = n[1] - q[1], l = hypot(dx, dz) || 1;
+    // always forward along the way, turned a little towards the lane: never at a point, which the cat could circle
+    const a = this.ahead(.2), q = this.ahead(LOOK), dx = q[0] - a[0], dz = q[1] - a[1], l = hypot(dx, dz) || 1, fx = dx / l, fz = dz / l;
     this.room = lerp(this.room, this.width(q), min(1, dt * 9));
-    const side = clamp(this.lane, -this.room, this.room);
-    return this.towards(q[0] - dz / l * side, q[1] + dx / l * side);
+    const n = line[at], m = line[at + 1], here = (p[0] - lerp(n[0], m[0], this.t)) * -fz + (p[2] - lerp(n[2], m[2], this.t)) * fx;
+    const miss = clamp(this.lane, -this.room, this.room) - here, most = abs(miss) > 3.2 ? OFF : TURN, turn = clamp(Math.atan(miss / 1.05), -most, most), c = Math.cos(turn), k = Math.sin(turn);
+    this.side = {off: here, x: -fz, z: fx}; // how far to the right of the middle, and which way that is
+    // `pace` keeps the speed ahead the same while the cat crosses over
+    return {x: fx * c - fz * k, z: fz * c + fx * k, pace: min(1.5, 1 / c)};
   }
   ahead(d) {
     const {line} = this.sim.L;
@@ -90,7 +99,15 @@ export class Pilot {
       return sign(across) === sign(this.lane) && along > -2 && along < 8;
     });
   }
-  offSide() { this.waiting = true; this.aim = null; this.lane = 0; return {x: 0, z: 0}; }
+  // on the hidden roof: a moment to see it, and the cat leaps back to the way by itself
+  offSide(dt) {
+    this.aim = null;
+    this.lane = 0;
+    this.stay = (this.stay ?? .7) - dt;
+    if (this.stay > 0) return {x: 0, z: 0};
+    this.hop = .4;
+    return this.onWay(dt);
+  }
 
   // ---------- trains: run to the front, wait there, and jump when the next one can be reached ----------
   onTrain(dt) {
@@ -101,14 +118,18 @@ export class Pilot {
     const front = car === cars.at(-1), near = pos > travel - 14, next = near && this.nextCar(car), there = pos > travel - .6;
     if (air && front && (next || there && !this.follows(car))) {
       if (!next) return this.onWay(dt);
-      const [, z] = sim.local(next), k = clamp(z - 3, -next.hz + 1, next.hz - 1);
-      return this.towards(next.x + k * next.s, next.z + k * next.c);
+      // over to the next train: to its middle, and on in its direction, never round and back
+      const [x, z] = sim.local(next);
+      return this.inCar(next, -x / 1.2, z > next.hz ? -1 : z > 1 - next.hz ? -.8 : -.1);
     }
     // in the frame of the car: to the side the player chose, and ahead until the front
-    const stop = -car.hz + 1.3, x = (clamp(this.lane, -this.room, this.room) - lx) / 1.1, z = front ? clamp((stop - lz) / 1.6, -1, 1) : -1, l = max(1, hypot(x, z));
-    this.waiting = front && !air && lz < stop + 1.5 && Boolean(next || there);
-    return {x: (x * car.c + z * car.s) / l, z: (-x * car.s + z * car.c) / l};
+    const left = lz + car.hz - 1.3, end = front && left < 1.6;
+    this.waiting = front && !air && left < 1.5 && Boolean(next || there);
+    this.side = {off: lx, x: car.c, z: -car.s};
+    return this.inCar(car, end ? 0 : (clamp(this.lane, -this.room, this.room) - lx) / 1.1, end ? -clamp(left / 1.6) : -1);
   }
+  // a way to run, given in the frame of a car
+  inCar(car, x, z) { const l = max(1, hypot(x, z)); return {x: (x * car.c + z * car.s) / l, z: (-x * car.s + z * car.c) / l}; }
   // the next train of this ride, if there is one
   follows({train}) { const {trains} = this.sim.L, t = trains[trains.indexOf(train) + 1], [a, b] = [train.cars.at(-1), t?.cars[0]]; return b && !t.solo && hypot(a.x - b.x, a.z - b.z) < 60 ? t : null; }
   nextCar(car) {

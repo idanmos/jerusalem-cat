@@ -149,10 +149,13 @@ function creatures(dt,t){const p=sim.p;
 function place(dt,snap){
  const p=sim.p,a=sim.along(sim.s-1.5),b=sim.along(sim.s+11),want=Math.atan2(a[0]-b[0],a[2]-b[2]);view.yv=snap?0:lerp(view.yv||0,clamp(((want-view.yaw+PI*5)%(2*PI)-PI)*1.9,-1.3,1.3),min(1,dt*3.5));view.yaw=snap?want:view.yaw+view.yv*dt;
  const air=sim.st==='air'&&!sim.climbing&&!sim.gliding,ty=air&&p[1]>sim.groundY-1&&p[1]<sim.groundY+3.4?sim.groundY+(p[1]-sim.groundY)*.35:p[1];view.y=snap?ty:lerp(view.y,ty,min(1,dt*(p[1]<sim.groundY-1?6:3.6)));
- const D=lerp(7.6,9.2,tall)+(sim.boost>0?.9:0)+(sim.go||0)*.75+(sim.gliding?.8:0);view.D=lerp(view.D||D,D,min(1,dt*2));const s=sin(view.yaw),c=cos(view.yaw);
- view.up=snap?0:lerp(view.up||0,sim.st==='line'?1.7:0,min(1,dt*2.6));view.pos.set(p[0]+s*view.D,view.y+lerp(3.3,4.4,tall)+view.up,p[2]+c*view.D);view.look.set(p[0]-s*4.5,view.y+lerp(1.2,1.5,tall),p[2]-c*4.5);
+ const D=lerp(9.8,12,tall)+(sim.boost>0?.9:0)+(sim.go||0)*.75+(sim.gliding?.8:0);view.D=lerp(view.D||D,D,min(1,dt*2));const s=sin(view.yaw),c=cos(view.yaw);
+ view.up=snap?0:lerp(view.up||0,sim.st==='line'?1.7:0,min(1,dt*2.6));
+ // the picture follows the way more than the cat: a stroke to the side is seen as a move to that side
+ const lane=save.stick?null:W.pilot.side,quickly=snap?1:1-Math.exp(-dt*22),slowly=snap?1:1-Math.exp(-dt*5);view.off=lerp(view.off||0,lane?.off||0,quickly);view.mid=lerp(view.mid||0,view.off*.38,slowly);if(lane){view.rx=lane.x;view.rz=lane.z}const shift=clamp(view.off-view.mid,-2.6,2.6);view.sx=lerp(view.sx||0,shift*(view.rx||0),quickly);view.sz=lerp(view.sz||0,shift*(view.rz||0),quickly);const px=p[0]-view.sx,pz=p[2]-view.sz;
+ view.pos.set(px+s*view.D,view.y+lerp(4.3,5.9,tall)+view.up,pz+c*view.D);view.look.set(px-s*5,view.y+lerp(1.2,1.4,tall),pz-c*5);
  const k=snap?1:min(1,dt*4),side=clamp((sim.v[0]*c-sim.v[2]*s)/9,-1,1),quick=sim.boost>0?1:(sim.go||0)*.45;view.side=lerp(view.side||0,side,k);view.quick=lerp(view.quick||0,quick,k);view.kick=(view.kick||0)*Math.exp(-dt*9);
- view.look.x+=c*view.side*1.1;view.look.z-=s*view.side*1.1;cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(!calm)cam.rotateZ(-view.side*.03-(view.yv||0)*.035);
+ if(save.stick){view.look.x+=c*view.side*1.1;view.look.z-=s*view.side*1.1}cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(!calm)cam.rotateZ(-view.side*.03-(view.yv||0)*.035);
  const fov=fov0*(calm?1:1+.09*view.quick);if(abs(cam.fov-fov)>.02)for(const q of[cam,far]){q.fov=fov;q.updateProjectionMatrix()}}
 // a streak: every fruit, light and leap in a row counts, and a long one makes each fruit worth more
 const worth=()=>W.flow>=25?3:W.flow>=10?2:1,buzz=n=>{if(!calm)navigator.vibrate?.(n)};
@@ -170,7 +173,7 @@ const stick={x:0,z:0}; // the thumb's movement, smoothed
 const hand={hop:0,up:false,dive:false}; // strokes: a hop lasts long enough for a full jump, and longer while the finger stays
 function steer(dt){
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
-  return{...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0,dive:air&&(hand.dive||input.z>.5)}}
+  return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0||W.pilot.hop>0,dive:air&&(hand.dive||input.z>.5)}}
  const s=sin(view.yaw),c=cos(view.yaw),k=1-Math.exp(-dt*(hypot(input.x,input.z)<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
  return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump}}
 function play(dt){
@@ -207,7 +210,7 @@ function play(dt){
  if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
 function animate(dt){
- const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:0,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
+ const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:save.stick?0:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
  if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
  if(W.flip){W.flip+=dt/.62;if(W.flip>=1||sim.st!=='air')W.flip=0;const a=-2*PI*smooth(W.flip);cat.root.rotation.x=a;cat.root.position.y+=.5-.5*cos(a);cat.root.position.z-=.5*sin(a)}else cat.root.rotation.x=0;
  kerchief(dt,t);
@@ -327,7 +330,7 @@ const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!sav
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
-const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.03)}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
+const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.055);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],5,0xfff0d4,{v:1.6,up:.4,s:.24,L:.35,g:0})}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});

@@ -1,8 +1,8 @@
 // A finger anywhere on the screen, as in the running games: a touch jumps, and short strokes go left, right, up and down.
 // A stroke counts as soon as it is long enough, before the finger is lifted, and the same touch can go on to the next one.
 const {abs, sign} = Math;
-const FIRST = 24, AGAIN = 60; // pixels; a second stroke in the same direction has to be a clear one
-const REST = 110; // ms; a finger that stays in place this long is no stroke, so the jump need not wait for it to lift
+const FIRST = 16, AGAIN = 60; // pixels; a second stroke in the same direction has to be a clear one
+const REST = 75; // ms; a finger that stays in place this long is no stroke, so the jump need not wait for it to lift
 
 export class Swipe {
   // `on` answers side(-1 | 1), up(), down() and lift()

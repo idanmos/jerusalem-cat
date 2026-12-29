@@ -2,7 +2,7 @@
 import {clamp} from './world.js';
 
 const {hypot, tan, exp} = Math;
-const NEAR = .32, FAR = 1.8, TAP = 9;   // how close and how far; a finger that moves less than this many pixels only taps
+const NEAR = .32, FAR = 2.6, TAP = 9;   // how close and how far; a finger that moves less than this many pixels only taps
 
 export class MapView {
   // `on()` tells whether the map is open, `place()` gives the chosen stage as [x, z], `half` is how far one may go
