@@ -45,6 +45,10 @@ ABBEY=[1561,1403]
 QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
 WHITE={'בניין כלל','מרכז כלל','בצלאל אקדמיה לאמנות ועיצוב'} # smooth white stone; height of the tower: Wikipedia, 15 floors, 56 m
+def quarter(c): # how common domes and red roofs are: red tiles in the Christian quarter, round domes in the Muslim one, the Jewish one rebuilt after 1967
+  if c.x>2000:return .1,0
+  if c.y<893:return (.18,.34) if c.x<1722 else (.52,.03)
+  return (.3,.06) if c.x<1712 else (.08,.05)
 def parcels(p,q,R):
   if q.intersects(box(-20,-98,38,100)) and q.area>900: q=q.difference(alley)
   out=[]
@@ -94,6 +98,7 @@ for lv,g in enumerate(GU):
     for k in ([q] if wing else parcels(p,q,R)):
       k=Polygon(k.exterior).simplify(.15);
       if not k.is_valid or k.area<8:continue
+      if old:hp=p['roof_shape'] in('hipped','gabled','pyramidal')
       k=shapely.geometry.polygon.orient(k,1);a=k.area;nahl=k.centroid.y>95 and lv<2 or lv in(5,6)
       h=stock.get(p['names']) or (n*3.1+1 if n else 0) or (p['height'] or 0)
       if zoo:h=min(h or 9,3.3+R.random()*1.1)
@@ -107,7 +112,9 @@ for lv,g in enumerate(GU):
         elif lv==4 and a>260:h=R.choice([10.4,13.5,16.6,19.7])+R.random()
         elif hp:h=R.choice([4.4,5,7.2,7.8] if nahl else [7.4,8,10.6])+R.random()*.6
         else:h=R.choice([7.6,9.8,10.4,12.8] if a>120 else [4.4,6.8,7.4])+R.random()*.8
-      dom=old and not hp and not n and 40<a<420 and R.random()<.4
+      dome,red=quarter(k.centroid) if old else (0,0)
+      dom=old and not hp and not n and 40<a<420 and R.random()<dome
+      if old and not dom and not n and 60<a<420 and R0(k)<red:hp=True
       out.append([4 if p['names'] in WHITE else 3 if wing else 1 if hp else 2 if dom else 0,round(h*10),s if len(out)%1==0 else s,ring(k.exterior.coords)]+(hip(k,h) if hp and not wing else []));tot+=1
   tr=[(round(t.x*10),round(t.y*10)) for p,t in land if p['class']=='tree' and t.geom_type=='Point' and area.contains(t)]
   # green places without mapped trees get a few of their own
