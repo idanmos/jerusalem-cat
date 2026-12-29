@@ -11,6 +11,7 @@ import {makeCat,loadCat,WIND,FUR} from './cat.js';
 import {Dove} from './animals.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
+import {Pilot} from './pilot.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
 import * as S from './sound.js';
@@ -74,7 +75,7 @@ const lathe=(pts,seg=22)=>new T.LatheGeometry(pts.map(([a,b])=>new T.Vector2(a,b
 const clothes=[[0xf0e2c6,0x9a3b34],[0xd8c39c,0x4d6b7c],[0x9d2f36,0xe8d3a4],[0xc89a55,0x7a4a2c],[0x7e8a5c,0xe9dcb8],[0xf4ead6,0xc08a4a]];
 function rope(l,dip,at){const a=[];for(let k=0;k<=30;k++){const e=.9/l.len,t=-e+k/30*(1+2*e),q=linePt(l,t);q[1]+=HANG+dip*(1-max(0,1-abs(t-at)*l.len/6)**1.4)*clamp(5*min(t,1-t));a.push(q)}return a}
 function load(i){
- clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);
+ clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
  for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));
@@ -159,11 +160,17 @@ const say=(t,ms=2600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');
 function hud(){if(!W)return;$('#hh').innerHTML=[0,1,2].map(i=>`<svg class="${i<W.hearts?'on':''}" viewBox="0 0 32 30"><path d="M16 28C-6 13 5-3 16 7 27-3 38 13 16 28z"/></svg>`).join('');$('#hh').setAttribute('aria-label',`${W.hearts} לבבות`);$('#hk').innerHTML=W.kits.map(k=>`<i class="${k.got?'on':''}">${CATICON}</i>`).join('');pop('#hl',W.lit+'/'+W.lamps.length);pop('#hp',''+W.poms)}
 const CATICON='<svg viewBox="0 0 32 32"><path class="f" d="M5 4c-1-1 1-2 2-1l5 5a14 14 0 018 0l5-5c1-1 3 0 2 1l1 13c0 7-5 11-12 11S4 24 4 17z"/><circle cx="11" cy="17" r="2.1"/><circle cx="21" cy="17" r="2.1"/><path d="M14.4 21h3.2L16 22.8z"/></svg>';
 const pop=(id,v)=>{const e=$(id);if(e.dataset.v===v)return;const old=e.dataset.v;e.dataset.v=v;e.textContent=v;if(old!==undefined&&!calm)e.closest('.pill')?.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-4deg)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.8,.5,1)'})};
-const stick={x:0,z:0,jump:false}; // the thumb's movement, smoothed
+// ---------- steering: the cat runs by itself, unless the player chose the joystick ----------
+const stick={x:0,z:0}; // the thumb's movement, smoothed
+function steer(dt){
+ if(!save.stick){W.pilot.shift(input.x*dt*8);return{...W.pilot.steer(dt,input.z>.5),jump:input.jump}}
+ const s=sin(view.yaw),c=cos(view.yaw),k=1-Math.exp(-dt*(hypot(input.x,input.z)<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
+ return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump}}
 function play(dt){
- const w=stick,s=sin(view.yaw),c=cos(view.yaw);{const l=hypot(input.x,input.z),k=1-Math.exp(-dt*(l<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;stick.jump=input.jump}
- const inp={x:w.x*c+w.z*s,z:-w.x*s+w.z*c,jump:w.jump};
+ const inp=steer(dt),fast=sim.st==='ground'?hypot(sim.v[0],sim.v[2]):0;
  let left=min(dt,.05);while(left>0){const h=min(left,1/60);sim.step(h,inp);left-=h}
+ // running into something: a bump, and the streak is over
+ if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.14);view.kick=.16;buzz(20);cat.squash(-1.6);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
  const p=sim.p;for(const e of sim.events){
   if(e.t==='jump'){S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);if(e.n===3&&!calm)W.flip=.001;cat.squash(1.2);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
   if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(2.2,e.v*.15));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
@@ -176,7 +183,7 @@ function play(dt){
   if(e.t==='ring'){S.bell(6,.1);S.bell(8,.07,.08);S.coo(.03);dust.add(p[0],p[1]+.6,p[2],16,0xffd36a,{v:4,up:1.5,s:.24})}
   if(e.t==='wind')S.whoosh(.1);
   if(e.t==='fall'||e.t==='splash'){W.flow=0;W.leap=null;buzz(45);e.t==='splash'?S.splash():0;S.coo();W.hearts--;hud();if(e.t==='splash')dust.add(p[0],e.y+.2,p[2],22,0xd8f4ee,{v:3,up:5,s:.24,g:-12}),W.water?.ripple(p[0],p[2],2.2)}
-  if(e.t==='set'){cat.squash(1.5);if(W.hearts<=0){state='out';S.meow(.8,.07);show('out')}}}
+  if(e.t==='set'){W.pilot.restart();cat.squash(1.5);if(W.hearts<=0){state='out';S.meow(.8,.07);show('out')}}}
  sim.events.length=0;
  // collecting
  for(const o of W.L.items){if(o.got)continue;if(o.t==='pom'&&!o.l){const a=p[0]-o.x,b=p[1]+.5-o.y,c=p[2]-o.z,d=hypot(a,b,c);if(d<2.1&&d>.01){const k=min(1,dt*(14-d*4)/d);o.x+=a*k;o.y+=b*k;o.z+=c*k}}const dx=o.x-p[0],dz=o.z-p[2],dy=o.y-p[1]-(o.t==='kit'?0:.3);if(dx*dx+dz*dz>o.r*o.r||abs(dy)>(o.t==='lamp'?2.6:1.9))continue;o.got=true;
@@ -303,10 +310,13 @@ tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';sh
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{if(!LEVELS[lev+1]||LEVELS[lev+1].soon){toMap.keep=min(6,lev+1);return toMap()}begin(lev+1)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const hand=()=>{document.body.classList.toggle('swap',!!save.swap);$('#hand').textContent=save.swap?'ג׳ויסטיק לצד ימין':'ג׳ויסטיק לצד שמאל'};hand();tap('#hand',()=>{save.swap=!save.swap;store();hand()});
-let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on')});
-pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
+const hand=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};hand();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();hand()});tap('#hand',()=>{save.swap=!save.swap;store();hand()});
+let joyId=null,jx=0,jy=0,jd=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;jd=0;joyAt();joy.classList.add('on')});
+pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
+ // running by itself: every step of the finger is a step of the cat, and a pull down stops it
+ if(!save.stick){W?.pilot.shift((x-jd)*.032);jd=x;input.z=y>70?1:0;knob.style.transform=`translateX(${clamp(x,-46,46)}px)`;return}
+ const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='map'){map.ox=clamp(map.ox-dx*.014,-13,13);map.oz=clamp(map.oz-dy*.016,-13,13)}if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
@@ -338,4 +348,4 @@ if((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0){level=1;qu
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadCat(),loadCity(),loadSky(0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);$('#wN').textContent='הטעינה נכשלה, כדאי לרענן'});
 requestAnimationFrame(tick);
-window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
+window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};

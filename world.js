@@ -153,7 +153,7 @@ class Builder{
   const p=this.plat({kind:'roof',hall:o.hall||0,x:this.x,z:this.z,y,hx:w/2,hz:len/2,b:-99,climb:o.climb||0,guard:o.guard||o.wall||0});this.last=p;
   // something to go around, to squeeze through, or to jump over
   const plain=!o.plain&&!o.home&&!o.climb&&!o.kit&&!o.dome&&!o.tree&&!o.quiet&&o.wall!==2;const spots=!plain?[]:len>=15?[len*.18,-len*.2]:len>=8.5&&gap>.2?[o.lamp?len*.1:-len*.1]:[];o.busy=0;
-  for(const lz of spots){const q=this.obstacles.place(p,o.hall?'hall':o.wall?'wall':o.skin||this.L.skin||'roof',w-.4,lz+(this.r()-.5),spots.length<2?o.lamp||0:0);o.busy=q.side;o.dodge=1;for(const e of[1.2,-1.2]){const[a,c]=this.at(q.x,lz+e);this.route.push([a,y,c])}for(const[fx,fy,fz]of q.fruit){const[u,v]=this.at(fx,fz);this.pom(u,y+fy,v)}}
+  for(const lz of spots){const q=this.obstacles.place(p,o.hall?'hall':o.wall?'wall':o.skin||this.L.skin||'roof',w-.4,lz+(this.r()-.5),spots.length<2?o.lamp||0:0);o.busy=q.side;o.dodge=1;for(const e of[1.2,-1.2]){const[a,c]=this.at(q.x,lz+e);this.route.push(Object.assign([a,y,c],{around:1}))}for(const[fx,fy,fz]of q.fruit){const[u,v]=this.at(fx,fz);this.pom(u,y+fy,v)}}
   this.building(p,w,len,y,o);
   const c={x:this.x,z:this.z,yaw:this.yaw},pt=(lx,lz)=>this.at(lx,lz,c),R=this.r,B=this.bin();
   const put=(f,lx,lz,yy=0,rot=0,s=1)=>{const[x,z]=pt(lx,lz);B.add(f,x,y+yy,z,this.yaw+rot,s)};
@@ -230,4 +230,4 @@ class Builder{
 }
 Object.assign(Builder.prototype,paths,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
-export function plan(i){const L=LEVELS[i];L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);return b}
+export function plan(i){const L=LEVELS[i];L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);return b}
