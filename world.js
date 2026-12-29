@@ -186,6 +186,8 @@ export const LEVELS=[
   .until(120,[b=>b.lawn(3.2,9,{lamp:1}),b=>b.deck(3,14,{}),b=>b.lawn(3.4,16)]).lawn(3,10,{kit:1}).lawn(3.4,9,{secret:-1})
   .until(34,[b=>b.trunk(2.6,8),b=>b.lawn(3,15,{lamp:-1})]).home(3.4,{open:true})}},
 ];
+// the market once more, on an evening after rain
+LEVELS.push({...LEVELS[0],name:'ערב במחנה יהודה',toy:'השוק אחרי הגשם, בין הפנסים',item:['פנס מהשוק','ui/i_lamp.webp'],of:0,night:true,at:[-360,30],size:60});
 
 // sky top, sky middle, horizon, sun colour, light on the ground side, strength of the sun
 export const PALS=[
@@ -314,4 +316,6 @@ class Builder{
 }
 Object.assign(Builder.prototype,paths,parkWays,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
-export function plan(i){const L=LEVELS[i];L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);b.course=course(b);return b}
+// a place may be another one at another hour (`of`): the same way and the same houses
+export const placeOf=i=>LEVELS[i].of??i;
+export function plan(n){const L=LEVELS[n],i=placeOf(n);L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);b.course=course(b);return b}

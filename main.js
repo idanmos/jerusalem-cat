@@ -2,8 +2,8 @@
 import * as T from './three.js';
 import {lantern,picture} from './shuk.js';
 import {carMesh,poseCar} from './trains.js';
-import {LEVELS,PALS,U,M,materials,Bins,parts,box,plan,linePt,loadProps,loadModels,MODEL,SCAN,clamp,lerp,smooth,rng} from './world.js';
-import {live,twins,Cloth,clothMat,flameMat,Water,Post,NOISE,MIRROR,mirrored} from './gfx.js';
+import {LEVELS,PALS,U,M,materials,Bins,parts,box,plan,placeOf,linePt,loadProps,loadModels,MODEL,SCAN,clamp,lerp,smooth,rng} from './world.js';
+import {live,twins,nightfall,Cloth,clothMat,flameMat,Water,Post,NOISE,MIRROR,mirrored} from './gfx.js';
 import {CITY,dem,loadCity,loadPlace,buildCity,buildFar,rails} from './city.js';
 import * as Shuk from './shuk.js';
 import {Sim,turnTo,HANG} from './sim.js';
@@ -24,6 +24,7 @@ import {Swipe} from './swipe.js';
 import {Tilt} from './tilt.js';
 import {Gaze} from './gaze.js';
 import {Antics} from './antics.js';
+import {Evening} from './evening.js';
 import {Sight,Flock,lighter,upload} from './scatter.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
@@ -57,15 +58,18 @@ addEventListener('resize',size);visualViewport?.addEventListener('resize',size);
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
 const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0,0],AZ=[258,266,250,262,254,256,262,250,258,262,256];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
-const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
+const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0},tn:{value:new T.Vector3(1,1,1)}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 d;uniform sampler2D m;uniform float su,sa,k,env;uniform vec3 hz,g;void main(){vec3 v=normalize(d);float az=atan(v.x,-v.z),el=asin(clamp(v.y,-1.,1.))*57.29578;vec2 q=vec2(su+(az-sa)/6.2831853,1.-(90.-max(el,-2.))/93.516);vec3 p=pow(texture2D(m,q).rgb,vec3(2.2));vec3 c=min(p/max(vec3(1.)-p,vec3(.03)),vec3(14.))*k;c=mix(c,hz,smoothstep(5.,.4,el)*.75);if(env>.5)c=mix(c,g,smoothstep(0.,-4.,el));gl_FragColor=vec4(c,1.);}`}));dome.scale.setScalar(4.6);dome.renderOrder=-9;dome.frustumCulled=false;back.add(dome);
+ fragmentShader:`varying vec3 d;uniform sampler2D m;uniform float su,sa,k,env;uniform vec3 hz,g,tn;void main(){vec3 v=normalize(d);float az=atan(v.x,-v.z),el=asin(clamp(v.y,-1.,1.))*57.29578;vec2 q=vec2(su+(az-sa)/6.2831853,1.-(90.-max(el,-2.))/93.516);vec3 p=pow(texture2D(m,q).rgb,vec3(2.2));vec3 c=min(p/max(vec3(1.)-p,vec3(.03)),vec3(14.))*k*tn;c=mix(c,hz,smoothstep(5.,.4,el)*.75);if(env>.5)c=mix(c,g,smoothstep(0.,-4.,el));gl_FragColor=vec4(c,1.);}`}));dome.scale.setScalar(4.6);dome.renderOrder=-9;dome.frustumCulled=false;back.add(dome);
 const pmrem=new T.PMREMGenerator(R),envS=new T.Scene,envD=new T.Mesh(new T.SphereGeometry(40,48,32),dome.material);envS.add(envD);let envRT=null;
 function relight(){skyU.env.value=1;envRT?.dispose();envRT=pmrem.fromScene(envS,.02,.1,100);skyU.env.value=0;for(const q of[sceneA,back,mapS])q.environment=envRT.texture;sceneA.environmentIntensity=1;back.environmentIntensity=1;mapS.environmentIntensity=.6}
 const farU={uSat:{value:1},uWaveC:{value:new T.Vector3},uWaveR:{value:-99}},farM=materials(farU);
 const C=h=>new T.Color(h);
-function palette(i){const q=SKY[SK[i]||0],a=AZ[i]*PI/180,e=q.el*PI/180;skyU.m.value=q.t;skyU.su.value=q.u;skyU.sa.value=a>PI?a-2*PI:a;skyU.k.value=q.k;skyU.hz.value.setRGB(...q.hz).multiplyScalar(q.k).lerp(C(0xd9b592),.3);U.uSunW.value.set(sin(a)*cos(e),sin(e),-cos(a)*cos(e));U.uGlow.value.set(0xffb878).multiplyScalar(.8);
- const h=25*PI/180;palette.sun=new T.Vector3(sin(a)*cos(h),sin(h),-cos(a)*cos(h));for(const c of[sceneA,back])c.fog.color.copy(skyU.hz.value).multiplyScalar(.9);sun.color.set(0xffcf9c);sun.intensity=5.2;bsun.color.copy(sun.color);bsun.intensity=4.2;hemi.color.set(0xbfd0ee);hemi.groundColor.set(0xb89470);hemi.intensity=.35;bhemi.intensity=.35;relight()}
+function palette(n){const i=placeOf(n),night=LEVELS[n].night,q=SKY[SK[i]||0],a=AZ[i]*PI/180,e=q.el*PI/180;skyU.m.value=q.t;skyU.su.value=q.u;skyU.sa.value=a>PI?a-2*PI:a;skyU.k.value=q.k;skyU.tn.value.set(1,1,1);skyU.hz.value.setRGB(...q.hz).multiplyScalar(q.k).lerp(C(0xd9b592),.3);U.uSunW.value.set(sin(a)*cos(e),sin(e),-cos(a)*cos(e));U.uGlow.value.set(0xffb878).multiplyScalar(.8);
+ const h=25*PI/180;palette.sun=new T.Vector3(sin(a)*cos(h),sin(h),-cos(a)*cos(h));for(const c of[sceneA,back])c.fog.color.copy(skyU.hz.value).multiplyScalar(.9);sun.color.set(0xffcf9c);sun.intensity=5.2;bsun.color.copy(sun.color);bsun.intensity=4.2;hemi.color.set(0xbfd0ee);hemi.groundColor.set(0xb89470);hemi.intensity=.35;bhemi.intensity=.35;
+ // the last blue of the day, and a pale moon where the sun was
+ if(night){skyU.tn.value.set(.055,.085,.17);skyU.hz.value.setRGB(.10,.125,.22);skyU.g.value.set(0x0b0d14);U.uGlow.value.set(0x3a2418);for(const c of[sceneA,back])c.fog.color.setRGB(.055,.07,.125);sun.color.set(0x9fb6ff);sun.intensity=.9;bsun.color.copy(sun.color);bsun.intensity=.7;hemi.color.set(0x7f9ae0);hemi.groundColor.set(0x3a3040);hemi.intensity=bhemi.intensity=.5}else skyU.g.value.set(0x6d6048);
+ U.uLit.value=night?2.4:.9;relight()}
 
 // ---------- pictures used in many places ----------
 const dot=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'rgba(255,255,255,.75)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
@@ -90,8 +94,8 @@ function rope(l,dip,at){const a=[];for(let k=0;k<=30;k++){const e=.9/l.len,t=-e+
 function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,stones:[],hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
- palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.meshes)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
+ const night=!!D.night;W.night=night;nightfall(night,sceneA,back);palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
+ const D0=CITY.lv[L.lv];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,L.lv,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.meshes)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,L.lv);W.sails=W.back.getObjectByName('sails');back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -129,7 +133,7 @@ function load(i){
   if(o.t==='secret'){const b=new Bins,q=pomGeo.clone();b.geo(q,new T.Matrix4(),0xffcf6a,'gold');o.m=b.mesh();o.m.scale.setScalar(6);o.m.position.set(o.x,o.y,o.z);o.gl=glow(0xffb63a,3,.45);o.gl.position.copy(o.m.position);g.add(o.m,o.gl)}
  }
  {const q=W.fg=new T.BufferGeometry;q.setAttribute('at',new T.Float32BufferAttribute(FA,4));q.setAttribute('uv',new T.Float32BufferAttribute(FU,2));q.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(FA.length/4*3),3));const f=new T.Mesh(q,flameMat);f.frustumCulled=false;g.add(f);W.fm=f}
- g.add(stat.mesh());W.antics=new Antics(L,g,lev*17+3);sceneA.add(g);life(yaw);
+ g.add(stat.mesh());W.antics=new Antics(L,g,lev*17+3);if(night)W.evening=new Evening(L,g,7);sceneA.add(g);life(yaw);
  const q=L.plats[0];cat.g.visible=dove.body.g.visible=true;view.yaw=q.yaw;view.y=0;U.uWaveR.value=-99;U.uSat.value=W.sat;place(0,true);dove.pos.set(q.x,q.y+4,q.z);
  S.air({birds:D.water?.1:.2,wind:D.skin?.14:.09,water:D.water?.3:0});hud();
 }
@@ -260,7 +264,7 @@ function animate(dt){
  const calmly=sim.st==='ground'&&sim.on&&hypot(sim.v[0],sim.v[2])<1||state==='end';W.rest=calmly?(W.rest||0)+dt:0;
  for(const o of W.kits)o.beam.material.opacity=.16+.08*sin(t*3);
  const at=W.fg.attributes.at;W.lamps.forEach((o,i)=>{const on=o.got||state==='end'&&W.endT*14>hypot(o.x-p[0],o.z-p[2]);o.a=lerp(o.a||0,on?1:0,min(1,dt*4));const fl=.85+.1*sin(t*11+i*3)+.07*sin(t*23+i);o.h.material.opacity=o.a*.5*fl;if(on&&!o.on){o.on=1;if(!W.modern)for(let k=0;k<6;k++)at.setW(o.fi*6+k,((i*.37)%1)*.9+.05);at.needsUpdate=true}});
- {const a=W.lamps.filter(o=>o.a>.02).sort((a,b)=>hypot(a.x-p[0],a.z-p[2])-hypot(b.x-p[0],b.z-p[2]));lampL.forEach((l,i)=>{const o=a[i];if(o){l.position.set(o.fx,o.fy+.75,o.fz);l.intensity=lerp(l.intensity,o.a*4.6*(.88+.09*sin(t*12+i)+.06*sin(t*19)),min(1,dt*10))}else l.intensity=0})}
+ {const a=W.lamps.filter(o=>o.a>.02).sort((a,b)=>hypot(a.x-p[0],a.z-p[2])-hypot(b.x-p[0],b.z-p[2]));if(W.evening)a.push(...W.evening.near(p,cam.position));lampL.forEach((l,i)=>{const o=a[i];if(o){l.position.set(o.fx,o.fy+.75,o.fz);l.intensity=lerp(l.intensity,o.a*4.6*(.88+.09*sin(t*12+i)+.06*sin(t*19)),min(1,dt*10))}else l.intensity=0})}
  // only the fruit around the cat is drawn: small in the distance, and gone right in front of the camera
  {const near=W.pm,far=W.pf;near.count=far.count=0;W.pl.forEach((o,i)=>{const d=hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z),k=clamp((d-2.4)/1.8)*clamp((80-d)/12);if(o.got||k<=0||state==='end'||d>9&&!sight.has(o.x,o.y,o.z,.6))return;const m=d>13?far:near;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(4.7*k));m.setMatrixAt(m.count++,Mx)});for(const m of[near,far])upload(m.instanceMatrix,m.count)}
  for(const o of W.L.items)if(o.t==='secret'&&!o.got){o.m.rotation.y=t*1.5;o.m.position.y=o.y+sin(t*2)*.12-.3}
@@ -281,7 +285,7 @@ function animate(dt){
  const wait=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<15),q=wait?[wait.x,wait.y,wait.z]:sim.along(sim.s+9.5);
  Object.assign(W.world,{lead:q,resting:W.rest>.12,home:state==='end',thrift:level>1,sight,eye:cam.position});W.npc.update(W.world,dt,t);dove.update(W.world,dt,t);
 
- U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;motes.material.uniforms.c.value.copy(cam.position);
+ U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;Evening.size(k);motes.material.uniforms.c.value.copy(cam.position);
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
 
 // ---------- the evening ends: light spreads over the neighbourhood ----------
@@ -354,14 +358,14 @@ const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
 // Everything a place will show is made ready behind the loading screen, or the first sight of a gazelle would stop the picture for a moment.
 // The shaders are built for the buffer the game is drawn into: for the bare screen they are other shaders
-const shaders=()=>{twins(sceneA);twins(back);const was=R.getRenderTarget();R.setRenderTarget(post.rt);const done=[R.compileAsync(sceneA,cam),R.compileAsync(back,far)];R.setRenderTarget(was);return Promise.race([Promise.all(done),new Promise(r=>setTimeout(r,8000))])};
+const shaders=()=>{twins(sceneA);twins(back);nightfall(W.night,sceneA,back);const was=R.getRenderTarget();R.setRenderTarget(post.rt);const done=[R.compileAsync(sceneA,cam),R.compileAsync(back,far)];R.setRenderTarget(was);return Promise.race([Promise.all(done),new Promise(r=>setTimeout(r,8000))])};
 // one picture of a single pixel with all there is in it, near and far, hidden and shown: it also sends every shape and texture to the graphics chip
 function warm(){const all=[];for(const s of[sceneA,back])s.traverse(o=>{if(o===s||o.isLight)return;all.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false});
  const v=post.rt.viewport,[w,h]=[v.z,v.w];v.z=v.w=1;try{draw()}finally{v.z=w;v.w=h;for(const[o,a,b]of all){o.visible=a;o.frustumCulled=b}}W.L.scatter.age=0}
 // what this player has not learned yet of the way they chose to play
 const way=()=>save.tilt?'tilt':document.body.classList.contains('keys')?save.stick?'stickKeys':'keys':save.stick?'stick':'swipe';
 function teach(){const how=W.how=way();lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick||save.tilt&&!save.taughtTilt)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[lev].name,1500),400)}}
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();await shaders();Loading.step(.85);await settled();warm();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=hand.rest=false;tilt.center();pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');teach()}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(placeOf(i)),loadSky(SK[placeOf(i)]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();await shaders();Loading.step(.85);await settled();warm();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=hand.rest=false;tilt.center();pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');teach()}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
@@ -431,4 +435,4 @@ R.info.autoReset=false;$('#speed').onclick=e=>{const b=e.currentTarget,i=R.info.
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});cat.detail(detail.fur);cape=new Cape(cat,clothMat(0xa81e26,0xd8a850));sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);
-window.__game={post,enter,control,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
+window.__game={get lev(){return lev},post,enter,control,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};

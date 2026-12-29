@@ -28,7 +28,7 @@ const THINGS = {
     b.geo(new T.CylinderGeometry(.05, .08, .5, 8), new T.Matrix4().makeRotationZ(-.9).setPosition(.3, 1.35, 0), 0x7d6248, 'bark');
   }},
   pot: {far: .62, long: 1.9, build(b) { box(b, .52, .34, .46, 0, .17, 0, 0xe2cfa6, 'ashlar'); }},
-  nap: {far: 0, long: 9, build(b, r) {
+  nap: {far: .36, long: 9, build(b, r) {
     const color = [0xc8553d, 0x3f6f8f, 0xd9a441][Math.floor(r() * 3)];
     b.geo(new T.SphereGeometry(1, 22, 12), new T.Matrix4().makeScale(.86, .1, .8).setPosition(0, .1, 0), color, 'linen');
     b.geo(new T.TorusGeometry(.84, .024, 8, 44), new T.Matrix4().makeRotationX(PI / 2).scale(new T.Vector3(1, .93, 1)).setPosition(0, .1, 0), 0xf2e3c2, 'linen');

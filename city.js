@@ -51,7 +51,7 @@ const polyD=(p,x,z)=>{if(inside(p,x,z))return 0;let d=1e9;for(let i=0;i<p.length
 // ---------- a wall of Jerusalem stone with real windows: drawn by the light, not by more triangles ----------
 const facade=(()=>{let m;return()=>{if(m)return m;m=new T.MeshStandardMaterial({map:tex('block'),normalMap:tex('block_n',false),normalScale:new T.Vector2(.9,.9),roughness:.92,vertexColors:true,side:T.DoubleSide,envMapIntensity:1});
  m.onBeforeCompile=s=>{s.vertexShader='attribute vec4 wa;flat varying vec4 vWa;varying vec2 vUm;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWa=wa;vUm=uv*3.;');
-  s.fragmentShader='flat varying vec4 vWa;varying vec2 vUm;float gG=0.,gF=0.,gE=0.;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='uniform float uLit;flat varying vec4 vWa;varying vec2 vUm;float gG=0.,gF=0.,gE=0.;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float L=vWa.x,H=vWa.y,sd=vWa.z;if(L>2.2&&H>2.4&&vWa.w>-.5){float n=max(1.,floor(L/(2.7+fract(sd*.37)*.9)+.3)),cw=L/n,fl=max(1.,floor(H/3.15+.25)),fh=H/fl;vec2 q=vec2(vUm.x/cw,vUm.y/fh),id=floor(q),f=(fract(q)-.5)*vec2(cw,fh);
    float r1=n21(id+sd*1.7),r2=n21(id*1.3+sd+5.),r3=n21(id*2.1+sd*.7+9.),r4=n21(id+sd*3.1+17.),sr=n21(vec2(sd,3.));bool shop=vWa.w>.5&&id.y<.5;
    float has=step(shop?.12:.16,r1)*step(0.,q.y)*step(q.y,fl);vec2 ws=shop?vec2(min(1.25,cw*.4),1.18):vec2(min(.44+.14*sr+.2*step(.85,r2),cw*.36),.62+.1*sr);f.y+=shop?.25:-.08;
@@ -84,7 +84,7 @@ const facade=(()=>{let m;return()=>{if(m)return m;m=new T.MeshStandardMaterial({
    diffuseColor.rgb*=mix(.62,1.,smoothstep(-.4,2.4,vUm.y));}`)
   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.07,gG);roughnessFactor=mix(roughnessFactor,.7,gF);')
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,max(gG,gF)));')
-  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.58,.24)*gE*.9;')};
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.58,.24)*gE*uLit;')};
  live(m,'stone');m.customProgramCacheKey=()=>'facade';return m}})();
 const roofM=(n,k,o={})=>{const m=new T.MeshStandardMaterial({map:tex(n),normalMap:tex(n+'_n',false),normalScale:new T.Vector2(k,k),vertexColors:true,side:T.DoubleSide,roughness:.9,...o});return live(m,'stone')};
 let RT,RF;const tileM=()=>RT||(RT=roofM('rtile',1.1,{roughness:.8})),flatM=()=>RF||(RF=roofM('roof',.7));

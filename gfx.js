@@ -22,8 +22,18 @@ export const HAZE=`#ifdef USE_FOG
  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uGlow*sc*.16,hz*.97);
 #endif`;
 // kind: stone, plain, leaf, cloth, win, hero
-function patch(m,kind,u=U){const prev=m.onBeforeCompile;
- m.onBeforeCompile=(s,r)=>{prev?.call(m,s,r);Object.assign(s.uniforms,u,{uNoise:U.uNoise,uSunW:U.uSunW,uGlow:U.uGlow,uTime:U.uTime,uW:WIND.uW});
+// after dark the same materials get other shaders: lamps from a picture (see evening.js), and wet ground that mirrors them. By day none of it is there
+U.uLit={value:.9};U.uLamps={value:null};U.uLampsAt={value:new T.Vector3};
+let dark=false;
+const lampLight=`{vec2 lq=(vWP.xz-uLampsAt.xy)*uLampsAt.z;vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);
+ #define LAMP(q,y) lampAt(texture2D(uLamps,q),y)
+ vec2 L=LAMP(lq,vWP.y);vec3 warm=L.x*vec3(1.,.56,.21)+L.y*vec3(1.,.66,.34);outgoingLight+=diffuseColor.rgb*warm*(.62+.38*wn.y);
+ if(wet>.02){vec2 d=vWP.xz-cameraPosition.xz;float H=max(cameraPosition.y-vWP.y,.6),j=(vn(vWP.xz*3.1)-.5)*.5;vec3 V=normalize(cameraPosition-vWP);float f=.06+.94*pow(1.-max(V.y,0.),4.);vec3 r=vec3(0.);
+  for(int i=0;i<3;i++){float h=i==0?2.3:i==1?2.7:4.5;vec2 a=LAMP((vWP.xz+d*(h+j)/H-uLampsAt.xy)*uLampsAt.z,vWP.y);r+=i<2?vec3(1.,.55,.2)*a.x*a.x*1.6:vec3(1.,.66,.34)*a.y*a.y*1.1;}
+  outgoingLight+=r*f*wet*5.;}}`;
+export function nightfall(on,...roots){dark=on;for(const root of roots)root.traverse(o=>{for(const q of[].concat(o.material||[])){const m=q.twin?Object.getPrototypeOf(q):q;if(!m.patched||!!m.dayKey===on)continue;if(on){const key=m.dayKey=m.customProgramCacheKey;m.customProgramCacheKey=()=>key()+'dark'}else{m.customProgramCacheKey=m.dayKey;m.dayKey=null}m.needsUpdate=true}})}
+function patch(m,kind,u=U){const prev=m.onBeforeCompile;m.patched=true;
+ m.onBeforeCompile=(s,r)=>{prev?.call(m,s,r);Object.assign(s.uniforms,u,{uNoise:U.uNoise,uSunW:U.uSunW,uGlow:U.uGlow,uTime:U.uTime,uW:WIND.uW,uLamps:U.uLamps,uLampsAt:U.uLampsAt});
   s.vertexShader='varying vec3 vWP;uniform float uTime;uniform vec3 uW;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    {vec3 wp=(modelMatrix*vec4(transformed,1.)).xyz;${kind==='leaf'?`float a=uTime*1.35+wp.x*.22+wp.z*.27,g=.55+.45*sin(uTime*.37+wp.x*.03);vec3 sw=vec3(sin(a)+.4*sin(a*2.7+wp.y*2.),.25*sin(a*1.9+wp.x),cos(a*.9)+.4*sin(a*3.1+wp.x*2.));float fl=sin(uTime*7.+dot(wp,vec3(5.,3.,4.)));transformed+=(sw*.055*g+vec3(fl,fl*.6,-fl)*.012*g);`:''}
    
@@ -41,7 +51,11 @@ function patch(m,kind,u=U){const prev=m.onBeforeCompile;
     ${kind==='hero'?'':`diffuseColor.rgb=mix(mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.5)*vec3(.88,.88,.98),diffuseColor.rgb,lit);`}`)
    .replace('#include <emissivemap_fragment>',kind==='win'?`#include <emissivemap_fragment>\n{float fk=.86+.14*sin(uTime*3.+vWP.x*1.7+vWP.z);totalEmissiveRadiance+=vec3(1.,.47,.13)*2.6*fk*smoothstep(.42,.95,lit);}`:'#include <emissivemap_fragment>')
    .replace('#include <opaque_fragment>',(kind==='leaf'||kind==='cloth'?`{vec3 V=normalize(vWP-cameraPosition);float back=pow(max(dot(V,normalize(uSunW)),0.),3.);outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(${kind==='leaf'?'.05+back*.26':'.05+back*.22'});}\n`:'')+'#include <opaque_fragment>')
-   .replace('#include <fog_fragment>',HAZE)};
+   .replace('#include <fog_fragment>',HAZE);
+  if(dark)s.fragmentShader=s.fragmentShader.replace('void main() {',`uniform sampler2D uLamps;uniform vec3 uLampsAt;float wet=0.;
+    vec2 lampAt(vec4 t,float y){vec2 h=t.yw*80.-40.;return t.xz*t.xz*4.*smoothstep(h+1.6,h+.2,vec2(y))*smoothstep(h-11.,h-3.,vec2(y));}
+void main() {`).replace('#include <lights_physical_fragment>',`${kind==='stone'||kind==='plain'?`{float up=smoothstep(.72,.96,(vec4(nonPerturbedNormal,0.)*viewMatrix).y);wet=up*(.34+.66*smoothstep(.45,.6,fbm(vWP.xz*.42)));normal=normalize(mix(normal,nonPerturbedNormal,wet*.92));roughnessFactor=mix(roughnessFactor,.1,wet);diffuseColor.rgb*=1.-.5*wet;}`:''}
+#include <lights_physical_fragment>`).replace('#include <opaque_fragment>',lampLight+(kind==='hero'?'outgoingLight+=diffuseColor.rgb*.34;':'')+'\n#include <opaque_fragment>')}; // what the player looks for shines a little by itself
  m.customProgramCacheKey=()=>kind+(m.normalMap?1:0);return m}
 export const live=patch;
 // a material that dresses both single things and things drawn many at once makes three.js look its shader up again at every change between them, many times a picture.
