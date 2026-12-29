@@ -23,6 +23,7 @@ function boot(U){
  Object.defineProperty(d,'fonts',{value:{ready:Promise.resolve(),load:async()=>[],add(){}}});Object.defineProperty(d,'hidden',{value:false,configurable:true});Object.defineProperty(d,'visibilityState',{value:'visible',configurable:true});
  for(const[k,v]of[['clientWidth',()=>opt.W],['clientHeight',()=>opt.H]])Object.defineProperty(w.HTMLElement.prototype,k,{get:v,configurable:true});
  w.HTMLElement.prototype.setPointerCapture=w.HTMLElement.prototype.releasePointerCapture=w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLElement.prototype.animate=()=>({cancel(){},finished:Promise.resolve(),addEventListener(){}});
+ Object.defineProperty(w.HTMLElement.prototype,'innerText',{configurable:true,get(){return this.textContent}});
  // canvases
  const P=w.HTMLCanvasElement.prototype,real=s=>s&&(s.__k||s.__img)||s;
  for(const k of['width','height'])Object.defineProperty(P,k,{configurable:true,get(){return this['_'+k]??(k==='width'?300:150)},set(v){this['_'+k]=v=Math.max(0,Math.floor(+v||0));if(this.__k)this.__k[k]=v;if(this.__gl)this.__gl.getExtension('STACKGL_resize_drawingbuffer').resize(this.width,this.height)}});
@@ -34,6 +35,8 @@ function boot(U){
  Object.defineProperty(w.HTMLImageElement.prototype,'complete',{configurable:true,get(){return!!this.__ok}});w.HTMLImageElement.prototype.decode=function(){return new Promise((y,n)=>{if(this.__ok)return y();this.addEventListener('load',()=>y());this.addEventListener('error',()=>n(Error('image')))})};
  g.Image=function(){return d.createElement('img')};
  g.fetch=async u=>{const f=find(u);send({ev:'response',status:f?200:404,url:new URL(u,U).href});return f?new Response(fs.readFileSync(f)):new Response(null,{status:404})};
+ // silence: anything asked of the sound answers with more of the same
+ const hush=new Proxy(function(){},{get:(t,k)=>k==='then'?undefined:k===Symbol.toPrimitive?()=>0:k==='currentTime'||k==='length'||k==='value'||k==='duration'?0:k==='sampleRate'?44100:k==='state'?'running':k==='getChannelData'?()=>new Float32Array(44100):hush,set:()=>true,apply:()=>hush,construct:()=>hush});g.AudioContext=g.Audio=function(){return hush};
  for(const f of inits)vm.runInThisContext(f);
  for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)){if(/src=/.test(m[1])){const s=/src="([^"]+)"/.exec(m[1])[1];import(url.pathToFileURL(path.join(root,s)).href).catch(err)}else vm.runInThisContext(m[2])}
 }
