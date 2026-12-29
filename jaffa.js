@@ -4,6 +4,7 @@
 // domes; six floors in rows of red and white stone behind blue-grey gratings. Heights and the finer shapes are estimates.
 import * as T from './three.js';
 import {kit, STONE, PALE, WHITE, DARK, GOLD} from './landmark.js';
+import {lion} from './lions.js';
 
 const {PI, sin, cos, hypot, atan2} = Math, DOME = 0x8b969a, RED = 0xd3a892, GRATE = 0x6f8796;
 
@@ -26,25 +27,14 @@ export function jaffa(B, ground, outline) {
     layer(line, base + 5, top, STONE); layer(line, top - .1, top + .5, PALE, 'plaster', .5);
     for (let f = 0; f < 5; f++) { const y = base + 5.3 + f * 3.25; layer(line, y - .15, y + .15, PALE, 'plaster', .15); panes(line, y + 1.75, 1.15, 1.8, 3.4, DARK, PALE); }
     // the prow looks up the street, to Zion Square
-    lion(845, 469, base + 21.8, atan2(845 - 862, 469 - 489));
+    winged(845, 469, base + 21.8, atan2(845 - 862, 469 - 489));
   }
-  function lion(x, z, y, yaw) {
+  function winged(x, z, y, yaw) { // the lion of Saint Mark, as on the houses of the Generali company, with its open book
     const M = new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z), C = 0xe9dcbd;
-    const put = (g, px, py, pz, rx = 0, ry = 0, rz = 0) => B.geo(g, new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(px, py, pz).premultiply(M), C, 'plaster');
-    const ball = (px, py, pz, a, b, c) => put(new T.SphereGeometry(1, 16, 12).scale(a, b, c), px, py, pz), limb = (px, py, pz, r, h, rx = 0) => put(new T.CylinderGeometry(r, r * .8, h, 10), px, py, pz, rx);
+    const put = (g, px, py, pz, rx = 0, ry = 0) => B.geo(g, new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, 0)).setPosition(px, py, pz).premultiply(M), C, 'plaster');
     put(new T.BoxGeometry(2.6, 1.3, 5.6), 0, .65, 0);
-    ball(0, 2.9, -.3, .78, .85, 1.9); ball(0, 3.2, 1.2, .85, 1, .95); // body and chest
-    ball(0, 4.3, 1.7, .95, 1.05, .8); ball(0, 4.4, 2.2, .55, .6, .6); ball(0, 4.2, 2.7, .3, .27, .32); // mane, head, muzzle
-    for (const s of [-1, 1]) {
-      ball(s * .45, 5, 2, .17, .2, .12);
-      limb(s * .5, 1.95, -1.6, .3, 1.4); ball(s * .5, 2.5, -1.4, .4, .75, .7); ball(s * .5, 1.42, -1.35, .28, .17, .42);
-    }
-    limb(.5, 2.1, 1.5, .27, 1.7); ball(.5, 1.42, 1.75, .27, .17, .4);
-    limb(-.5, 2.6, 2, .26, 1.3, -.9); // the paw that holds the open book
-    for (const s of [-1, 1]) put(new T.BoxGeometry(.95, 1.35, .18), -.45 + s * .45, 2, 2.75, -.25, s * .22, 0);
-    limb(0, 3.35, -2.3, .13, 1.7, -.5); ball(0, 4.15, -2.75, .22, .34, .22);
-    const wing = new T.Shape([[0, 0], [.5, 1.3], [-.2, 2.5], [-1.7, 3.3], [-1.55, 2.7], [-2.3, 2.6], [-2, 2.05], [-2.6, 1.8], [-2.15, 1.35], [-2.5, 1], [-1.6, .35]].map((q) => new T.Vector2(...q)));
-    for (const s of [-1, 1]) put(new T.ExtrudeGeometry(wing, {depth: .2, bevelEnabled: false}).rotateY(-PI / 2), s * .75 + .1, 3.3, .7, 0, 0, -s * .3);
+    lion(B, 'wing', x, y + 1.3, z, yaw, 1.9, C, 'plaster');
+    for (const s of [-1, 1]) put(new T.BoxGeometry(.8, 1.05, .14), s * .38, 1.75, 2.5, -.35, s * .22);
   }
 
   { // the Russian cathedral

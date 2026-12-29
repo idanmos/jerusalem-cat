@@ -9,6 +9,7 @@ const {PI, sin, cos} = Math;
 // `outline` holds the true outlines of the three old buildings
 export function karem(B, ground, outline) {
   const {site, mass, windows, each} = kit(B, ground);
+  fields(B, ground, outline);
 
   { // St John: a tall square tower with bands of stone, open arches for the bells and a dark, bulging spire
     const {box, lathe, arch, cross, drum} = site(-4707, 1868, -.35), W = 6.4;
@@ -45,7 +46,7 @@ export function karem(B, ground, outline) {
     const x = -5188, z = 2257, turn = -.58, top = ground(x, z) + 5;
     mass(outline.visit, top, STONE);
     windows(outline.visit, top - 2.6, 1, 1.7, 5.5);
-    const {box, arch, cross, drum} = site(x, z, turn, 5), LONG = 25, WIDE = 13, HIGH = 9;
+    const {put, box, arch, cross, drum, lathe} = site(x, z, turn, 5), LONG = 25, WIDE = 13, HIGH = 9;
     box(0, 0, 0, WIDE, HIGH, LONG, PALE);
     for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) arch(0, 3.6, i * 4.6, s * PI / 2, WIDE / 2 + .04, 1.2, 2.8);
     const roof = new T.CylinderGeometry(.01, WIDE / Math.SQRT2 + .5, 4, 4, 1).rotateY(PI / 4).scale(1, 1, (LONG + 1) / (WIDE + 1));
@@ -53,9 +54,28 @@ export function karem(B, ground, outline) {
     const front = -LONG / 2; // the front looks north, to the stairs that come up from the spring
     box(0, 0, front - .3, WIDE + .4, HIGH + .6, .8, WHITE);
     box(0, 3.6, front - .75, 7.4, 4.6, .12, GOLD, 'plaster');
-    box(0, 3.9, front - .82, 6.8, 4, .12, 0x3f7fae, 'plaster');
-    for (const [px, h, color] of [[-2, 1.7, 0xd9cfae], [-.6, 2.5, 0x24508c], [.5, 1.9, 0x8d6a45], [2, 2.7, 0xf0e2bd]]) box(px, 3.9, front - .9, .9, h, .1, color, 'plaster');
+    box(0, 3.9, front - .82, 6.8, 4, .12, 0x74b4e0, 'plaster');
+{ // the mosaic: Mary rides to Ein Karem on a donkey, with Nazareth behind her
+      let n = 0;
+      const flat = (geo, px, up, color, sx = 1, sy = 1) => put(geo.scale(sx, sy, 1), -px, up, front - .85 - .012 * ++n, color, 'plaster', PI);
+      const disc = (px, up, rx, ry, color) => flat(new T.CircleGeometry(1, 20), px, up, color, rx, ry), slab = (px, up, w, h, color) => flat(new T.PlaneGeometry(w, h), px, up, color);
+      slab(0, 4.35, 6.8, .9, 0x9a8f4e); disc(-1.6, 4.7, 1.7, .5, 0x86924c); disc(1.9, 4.7, 1.5, .4, 0x86924c);
+      for (const [px, h] of [[-2.9, .9], [-2.45, 1.25], [-2, .8]]) slab(px, 4.95 + h / 2, .4, h, 0xf0e2bd);
+      for (const px of [-.55, -.25, .75, 1.05]) slab(px, 4.35, .13, .8, 0x6d5138);
+      disc(.25, 4.95, 1, .42, 0x8d6a45); disc(1.3, 5.45, .34, .22, 0x8d6a45); slab(1.05, 5.25, .28, .6, 0x8d6a45); slab(1.15, 5.8, .1, .35, 0x6d5138);
+      disc(.1, 6.75, .42, .42, GOLD); disc(.1, 5.7, .42, .85, 0x24508c); disc(.1, 6.65, .27, .32, 0xf5f1e6); disc(.14, 6.62, .16, .2, 0xd9a67c);
+      for (const [px, up] of [[2.5, 7.1], [-1.7, 7.2]]) { disc(px, up, .55, .2, 0xf5f1e6); disc(px + .4, up + .2, .17, .17, GOLD); }
+    }
     for (const px of [-3.6, 0, 3.6]) arch(px, 0, front, PI, .74, 2, 1.9);
+    // the courtyard: opposite the doors, a wall with the prayer of Mary on ceramic tablets, one for each language; the two women; the gate and its steep steps
+    const wall = -23.6;
+    box(3, 0, wall - .4, 17, 3.7, .7, STONE); box(3, 3.7, wall - .4, 17.5, .3, 1, PALE);
+    for (let i = 0; i < 42; i++) { const px = -4.4 + (i % 14) * 1.14, up = .75 + Math.floor(i / 14) * .95; box(px, up, wall, .92, .82, .08, 0x2f6db0, 'paint'); box(px, up + .07, wall + .03, .78, .68, .07, 0xf6f3e8, 'paint'); for (const row of [.2, .33, .46, .59]) box(px, up + row, wall + .05, .6, .03, .06, 0x54647c, 'paint'); }
+    for (const [px, s] of [[1.2, 1], [2.3, 1.04]]) { lathe(px, .5, -18, [[.42, 0], [.36, .5], [.27, 1], [.3, 1.32], [.13, 1.5]].map(([r, y]) => [r * s, y * s]), 0x6f5a3c, 'bronze'); put(new T.SphereGeometry(.17, 14, 10), px, .5 + 1.62 * s, -18, 0x6f5a3c, 'bronze'); }
+    box(1.75, 0, -18, 2.4, .5, 1.5, PALE);
+    for (const px of [-10.6, -6.6]) { box(px, 0, wall - .4, 1, 4.2, 1, STONE); drum(px, 4.2, wall - .4, .6, .05, .7, PALE, 'ashlar', 4); }
+    for (let i = 0; i < 26; i++) box(-8.6, -.34 * (i + 1) - 6, wall - 2 - i * .46, 3.4, 6, .5, PALE);
+    for (const px of [-10.5, -6.7]) for (let i = 0; i < 9; i++) box(px, -1.02 * (i + 1) - 5, wall - 2.4 - i * 1.38, .35, 6.2, 1.4, STONE);
     const [tx, tz, W] = [9.4, -7, 4.2];
     box(tx, -3, tz, W, 24, W, PALE);
     each((a) => arch(tx, 14.6, tz, a, W / 2 + .04, 1.6, 3.2));
@@ -84,4 +104,23 @@ export function karem(B, ground, outline) {
     dome(0, 0, 4.6, 7.4);
     for (const px of [-10, 10]) for (const pz of [-6.6, 6.6]) dome(px, pz, 2.3, 4.6);
   }
+}
+
+// the slopes around the village: old farming terraces held by walls of field stone, and rows of vines on some of them
+function fields(B, ground, {walls = [], vines = []}) {
+  walls.forEach((w, n) => {
+    for (let i = 2; i < w.length; i += 2) {
+      const [x0, z0, x1, z1] = [w[i - 2], w[i - 1], w[i], w[i + 1]].map((v) => v / 10), long = Math.hypot(x1 - x0, z1 - z0), parts = Math.max(1, Math.round(long / 5));
+      for (let k = 0; k < parts; k++) {
+        const at = (t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return new T.Vector3(x, ground(x, z), z); }, a = at(k / parts), b = at((k + 1) / parts), mid = a.clone().add(b).multiplyScalar(.5);
+        const m = new T.Matrix4().lookAt(a, b, new T.Vector3(0, 1, 0)).setPosition(mid.x, mid.y + .1, mid.z);
+        B.geo(new T.BoxGeometry(.7, 1.5 + (n * 7 + k * 3) % 4 * .08, a.distanceTo(b) + .12), m, [0xc9b98f, 0xbfae86, 0xd3c49c][(n + k) % 3], 'ashlar');
+      }
+    }
+  });
+  vines.forEach(([x, z], i) => {
+    const y = ground(x, z);
+    B.geo(new T.CylinderGeometry(.05, .07, 1.3, 5), new T.Matrix4().makeTranslation(x, y + .6, z), 0x6d5138, 'plaster');
+    B.geo(new T.IcosahedronGeometry(.8, 1), new T.Matrix4().makeRotationY(i).scale(new T.Vector3(1.15, .62, .9)).setPosition(x, y + 1.35, z), [0x6d8a3a, 0x5d7a33, 0x7c9444][i % 3], 'plaster');
+  });
 }
