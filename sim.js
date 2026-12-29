@@ -41,7 +41,7 @@ export class Sim{
   if(slide){const q=this.on;tx=-q.s*12.5+wx*3;tz=-q.c*12.5+wz*3}
   const dx=tx-v[0],dz=tz-v[2],dl=hypot(dx,dz)||1,a=min(1,acc/dl);v[0]+=dx*a;v[2]+=dz*a;
   const sp=hypot(v[0],v[2]),led=inp.auto&&m>0&&v[0]*wx+v[2]*wz<sp*.6; // a cat that runs by itself looks where it is going, also when a wall throws it back
-  if(led)this.face=turnTo(this.face,Math.atan2(-wx,-wz),9*dt);else if(sp>.6)this.face=turnTo(this.face,Math.atan2(-v[0],-v[2]),(ground?10:6)*dt);
+  if(led)this.face=turnTo(this.face,Math.atan2(-wx,-wz),9*dt);else if(sp>.6){const[ax,az]=inp.ahead||[0,0];this.face=turnTo(this.face,Math.atan2(-v[0]-ax*7,-v[2]-az*7),(ground?10:6)*dt)} // crossing over, the cat still looks mostly ahead
   // jump
   this.coyote=ground?.13:max(0,this.coyote-dt);
   // three jumps in a row, each right after landing: the third is higher and ends in a somersault
