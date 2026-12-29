@@ -14,7 +14,7 @@ export const MOVES = ['jump', 'side', 'glide'];
 
 export class Lesson {
   constructor(el, learned) { this.el = el; this.learned = learned; this.left = []; this.pace = 1; }
-  start(how, moves = MOVES) { this.stop(); this.words = WORDS[how]; this.run = how.startsWith('stick'); this.left = [...moves]; this.shown = 0; this.wait = 0; }
+  start(how, moves = MOVES) { this.stop(); this.words = WORDS[how]; this.run = how.startsWith('stick'); this.lean = how === 'tilt'; this.left = [...moves]; this.shown = 0; this.wait = 0; }
   stop() { this.left = []; this.hide(); this.pace = 1; }
   of(how) { return WORDS[how]; }
   did(what) {
@@ -34,7 +34,7 @@ export class Lesson {
     if (this.now) { if ((this.t += dt) > HOLD) { const {now} = this; this.hide(); this.wait = AGAIN; if (now === 'glide' && ++this.shown === 2) this.did(now); } }
     else if (this.left[0] === 'glide') { if (this.wait <= 0 && sim.st === 'air' && !sim.climbing && Math.abs(sim.v[1]) < 2) this.show('glide'); }
     else if (this.left.length && this.wait <= 0 && sim.st === 'ground') {
-      if (this.run && this.left.includes('side')) this.show('side');
+      if ((this.run || this.lean) && this.left.includes('side')) this.show('side');
       else if (this.left.includes('jump')) { if (held || gap(sim)) this.show('jump'); }
       else this.show('side');
     }
@@ -43,7 +43,7 @@ export class Lesson {
   show(what) {
     this.now = what;
     this.t = 0;
-    this.el.className = `on ${what}${this.run ? ' run' : ''}`; // `run`: the paw pushes ahead, not aside
+    this.el.className = `on ${what}${this.run ? ' run' : this.lean ? ' lean' : ''}`; // `run`: the paw pushes ahead, not aside; `lean`: a phone that leans
     this.el.lastElementChild.textContent = this.words[what];
   }
   hide() { this.now = null; this.el.className = ''; }

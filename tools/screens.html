@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Screens</title>
+<!-- The screens of the game without the game, in frames as large as real devices: tools/screens.html?s=choose&body=tilt&on=side%20lean
+     s: the id of the screen (none: the buttons of the run), body: classes of the page, on: classes of the lesson. All of it runs without 3D -->
+<style>body{margin:0;background:#888;font:14px sans-serif;display:flex;flex-wrap:wrap;gap:14px;padding:10px;zoom:.5}figure{margin:0}iframe{border:0;display:block;background:#9ab}figcaption{font-size:24px}</style>
+<script type="module">
+const q = new URLSearchParams(location.search), page = await (await fetch('../index.html')).text();
+const SIZES = {'iPhone': [402, 740], 'small phone': [320, 520], 'Xiaomi': [360, 700], 'on its side': [740, 340], 'tablet': [768, 960]};
+for (const [name, [w, h]] of Object.entries(SIZES)) {
+  const doc = new DOMParser().parseFromString(page, 'text/html');
+  doc.querySelectorAll('script').forEach((s) => s.remove());
+  doc.head.prepend(Object.assign(doc.createElement('base'), {href: new URL('..', location.href)}));
+  doc.querySelectorAll('.scr').forEach((s) => { s.hidden = s.id !== q.get('s'); });
+  doc.querySelector('#hud').hidden = !!q.get('s');
+  doc.querySelector('#iris')?.remove();
+  doc.body.className = q.get('body') || '';
+  if (q.get('on')) { doc.querySelector('#lesson').className = 'on ' + q.get('on'); doc.querySelector('#lesson b').textContent = 'מטים את הטלפון לצדדים'; }
+  doc.querySelector('#how').textContent = 'הטיה: מטים את הטלפון לצדדים, והחתול רץ קדימה. אצבע על המסך: עצירה. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.';
+  doc.querySelectorAll('.ctl').forEach((b) => { b.textContent = 'שליטה: הטיית הטלפון'; });
+  doc.querySelectorAll('.mute').forEach((b) => { b.textContent = 'להשתיק'; });
+  const f = document.createElement('figure');
+  f.innerHTML = `<figcaption>${name} ${w}x${h}</figcaption>`;
+  f.append(Object.assign(document.createElement('iframe'), {width: w, height: h, srcdoc: '<!doctype html>' + doc.documentElement.outerHTML}));
+  document.body.append(f);
+}
+</script>

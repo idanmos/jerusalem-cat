@@ -339,7 +339,7 @@ async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
-const first=tour.waiting(),enter=()=>tour.ready.some(i=>save.done[i])?toMap():begin(first); // a new player starts to run at once; whoever was here before chooses on the map
+const first=tour.waiting(),go=()=>tour.ready.some(i=>save.done[i])?toMap():begin(first),enter=()=>go(); // a new player starts to run at once; whoever was here before chooses on the map
 tap('#go',()=>tour.open(mapSel)&&begin(mapSel));tap('#bAlbum',album);tap('#aX',()=>{state==='map'?show('map'):toMap()});
 tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{tilt.center();state='play';show(null)});tap('#again',()=>begin(lev));tap('#quit',()=>{toMap.keep=lev;toMap()});
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
@@ -349,6 +349,11 @@ const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.bod
 // joystick, swipes, tilt, and round again. The phone may refuse the tilt: then the button says so, and it is the joystick again
 const control=(thumb,tilted)=>{save.stick=thumb;save.tilt=tilted;if(!tilted)tilt.stop();input.x=input.z=stick.x=stick.z=0;store();sides()};
 const lean=async()=>{if(await tilt.start())return control(true,true);control(true,false);document.querySelectorAll('.ctl').forEach(b=>b.textContent='אין גישה לחיישן ההטיה');setTimeout(sides,2200)};
+// the first launch on a phone: the player picks how to play, tries it for a moment in the lesson, and is not asked again
+const choose=()=>{show('choose');$('#choose .tilt').hidden=!window.DeviceOrientationEvent};
+document.querySelectorAll('.pick').forEach(b=>b.addEventListener('click',async e=>{e.stopPropagation();S.click();const how=b.dataset.how;
+ if(how==='tilt'){if(!await tilt.start()){b.disabled=true;b.lastElementChild.textContent='אין גישה לחיישן. בוחרים דרך אחרת';return}control(true,true)}else control(how==='stick',false);
+ save.chose=1;store();go()}));
 addEventListener('click',()=>{if(save.tilt&&!tilt.on)lean()}); // each visit the phone wants a tap before it tells how it is held
 document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(save.tilt)control(true,false);else if(save.stick)control(false,false);else lean()}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
@@ -392,4 +397,4 @@ const pace=new Pace(save.level??firstLevel(chip,navigator.hardwareConcurrency||8
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});cape=new Cape(cat,clothMat(0xa81e26,0xd8a850));sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);
-window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
+window.__game={post,enter,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
