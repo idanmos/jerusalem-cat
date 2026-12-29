@@ -420,7 +420,7 @@ canvas.addEventListener('webglcontextrestored',()=>{sun.shadow.map?.dispose();su
 document.addEventListener('visibilitychange',()=>{S.pause(document.hidden);if(document.hidden)halt()});
 
 // ---------- the loop ----------
-let last=0,level=0,tock=0,wet=0;
+let last=0,shown='',level=0,tock=0,wet=0;
 const SP=new T.Vector3;
 function sky(c,pm){dome.position.copy(c.position);far.position.copy(c.position);far.quaternion.copy(c.quaternion);far.updateMatrixWorld();if(pm){far.projectionMatrix.copy(pm);far.projectionMatrixInverse.copy(pm).invert()}else far.updateProjectionMatrix();R.render(back,far)}
 function draw(dt=0){R.info.reset();cam.updateMatrixWorld();FUR.uF.value=state==='photo'?40:30;
@@ -428,8 +428,11 @@ function draw(dt=0){R.info.reset();cam.updateMatrixWorld();FUR.uF.value=state===
   wet+=dt;tock++;if(state!=='map'&&W?.water&&tock%detail.wet===detail.wet>>1){W.water.render(sim.p,R,sceneA,sky,cam,wet);wet=0}
  if(level>0)R.shadowMap.needsUpdate=tock%detail.shade===0;post.begin();sky(cam);R.clearDepth();R.render(state==='map'?mapS:sceneA,cam);
  SP.copy(U.uSunW.value).multiplyScalar(1000).add(cam.position).project(far);const f=V.copy(U.uSunW.value).dot(cam.getWorldDirection(V1)),o=max(0,max(abs(SP.x),abs(SP.y))-1);post.end(SP.set(SP.x*.5+.5,SP.y*.5+.5,f>0&&state!=='map'?clamp(f*1.4)*clamp(1-o*.8)*.85:0),state==='map'?null:cam)}
-function tick(ms){requestAnimationFrame(tick);const real=(ms-last)/1000||.016,dt=min(.05,real);last=ms;if(state==='title'||window.__hold)return;frame(dt);
- if(state==='play'||state==='end')pace.frame(real)}
+function tick(ms){requestAnimationFrame(tick);const real=(ms-last)/1000||.016;
+ // the picture of a pause stands still, so it is drawn only now and then. A few milliseconds early is still on the beat of the screen
+ const same=shown===state;if(state==='pause')gamepad();if(same&&real<(state==='pause'?.25:pace.least-.004))return;shown=state;const dt=min(.05,real);last=ms;if(state==='title'||window.__hold)return;frame(dt);
+ if(same&&(state==='play'||state==='end'))pace.frame(real)}
+addEventListener('resize',()=>shown='');
 // what every level gives up. px: pixels for each point of the screen, fur: every which layer of it, reach: how far cloth moves, map: the sharpness of the
 // shadows, grass: how much of it, shade and wet: the shadows and the mirror of the water are drawn anew once in so many pictures
 const DETAIL=[{px:1.75,fur:1,reach:34,map:2048,grass:1,shade:1,wet:1},{px:1.4,fur:1,reach:30,map:2048,grass:1,shade:2,wet:1},{px:1.15,fur:2,reach:22,map:2048,grass:1,shade:2,wet:1},

@@ -1,0 +1,7 @@
+// node beat.js : how many pictures a second are drawn on screens of 60, 90 and 120, in a run and in a pause, at full and at light detail
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();
+for(const level of[0,5]){const p=await b.newPage({viewport:{width:360,height:640}});p.on('pageerror',e=>console.log('ERR',e.stack||e));
+await p.addInitScript(l=>{window.__stay=1;window.__nodraw=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,mute:true,pace:2,level:l}))},level);await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready');await p.evaluate(()=>{__game.begin(1)});await p.waitForFunction(()=>__game.state==='play');
+console.log('detail',level,await p.evaluate(()=>{const G=__game,out=[],raf=window.requestAnimationFrame;let tick;window.requestAnimationFrame=f=>{tick=f;return 1};return new Promise(done=>{raf(function go(){if(!tick)return raf(go);let ms=1e7,n=0;const A=G.R.info.reset;window.__nodraw=0;const draw=G.post.begin;G.post.begin=()=>{n++;throw 0};
+ const step=dt=>{ms+=dt;try{tick(ms)}catch(e){if(e!==0)throw e}};for(const hz of[60,90,120])for(const s of['play','pause']){G.state=s;G.W.hearts=3;for(let i=0;i<10;i++)step(1000/hz);n=0;for(let i=0;i<hz;i++){if(G.state!==s)G.state=s;step(1000/hz)}out.push(`${hz} ${s} ${n}`)}
+ G.post.begin=draw;window.__nodraw=1;done(out.join(' | '))})})}));await p.close?.()}await b.close()})()
