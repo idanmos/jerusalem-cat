@@ -28,6 +28,7 @@ final class Pilot {
     private var drift = Drift(), push: Push?, train: Plat?, aim: Plat?
     private var rest = 0.6, leg = 0, t = 0.0, out = 0.0                        // a breath before the run begins; the place on the middle line; a wish to leave the way
     private(set) var lane = 0.0, room = 3.0                                    // metres from the middle, and how far there is something to stand on
+    private(set) var side: (off: Double, x: Double, z: Double)?                // how far to the right of the middle, and which way that is
     private(set) var waiting = false                                           // the cat stands and waits for the player's jump
 
     init(_ cat: Runner) { self.cat = cat }
@@ -44,7 +45,7 @@ final class Pilot {
     /// Where to run now.
     func steer(_ dt: Double, brake: Bool = false, push: Push? = nil) -> Runner.Wish {
         self.push = push
-        waiting = false
+        waiting = false; side = nil
         rest -= dt; out -= dt
         if cat.state == .line { return lean() }
         if push != nil { slide(dt) } else if rest > 0 || brake && cat.state == .ground { return wish(0, 0) }
@@ -85,6 +86,7 @@ final class Pilot {
         let n = line[at].p, m = line[at + 1].p, here = (p.x - lerp(n.x, m.x, t)) * -fz + (p.z - lerp(n.z, m.z, t)) * fx
         let miss = clamp(lane, -room, room) - here, most = abs(miss) > 3.2 ? Self.offMost : Self.turnMost, speed = max(6, cat.v.x * fx + cat.v.z * fz)
         let turn = clamp(atan(drift.to(here + miss, here, dt, cat.gliding ? .glide : cat.state == .air ? .air : .ground) / speed), -most, most), c = cos(turn), k = sin(turn)
+        side = (here, -fz, fx)
         if let push { return drive(push, fx, fz, speed * tan(turn)) }
         var w = wish(fx * c - fz * k, fz * c + fx * k)
         w.pace = min(1.5, 1 / c); w.ahead = [fx, fz] // the speed ahead stays the same while the cat crosses over
@@ -153,6 +155,7 @@ final class Pilot {
         // in the frame of the car: to the side the player chose, and ahead until the front
         let left = l.z + car.halfZ - 1.3, end = front && left < 1.6
         waiting = front && !air && left < 1.5 && (next != nil || there)
+        side = (l.x, car.c, -car.s)
         return inCar(car, end ? 0 : drift.to(clamp(lane, -room, room), l.x, dt, air ? .air : .ground) / 8.5, (end ? -clamp(left / 1.6) : -1) * (push?.ahead ?? 1))
     }
     /// a way to run, given in the frame of a car

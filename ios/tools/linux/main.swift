@@ -11,7 +11,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     for file in CommandLine.arguments[3...] {
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat), score = Score(cat.course)
-        var sums: [[Int]] = []
+        var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: 0.46), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()
         for t in 0..<r.steps {
@@ -25,6 +25,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             score.step(1 / 60, cat, w, fast: fast)
             let sum = [score.poms, score.flow, score.hearts, score.lanterns, score.kittens, score.golden ? 1 : 0, score.home == nil ? 0 : 1]
             if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
+            for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
+            camera.update(1 / 60, cat, pilot)
+            if let at = camera.seen([cat.p.x, cat.p.y + 0.4, cat.p.z], aspect: 0.46) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
+            if cat.state != .carry, !cat.events.contains(where: { $0.name == "set" }) { jump = max(jump, hypot3(camera.position.x - eye.x, camera.position.y - eye.y, camera.position.z - eye.z)); swing = max(swing, hypot3(camera.target.x - look.x, camera.target.y - look.y, camera.target.z - look.z)) }; eye = camera.position; look = camera.target
             for e in cat.events { events.append(Mark(t, e.name)); if case .set = e { pilot.restart() } }
             cat.events.removeAll()
             if t % r.every == 0 {
@@ -36,8 +40,16 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         let same = events == r.events, even = sums == r.score, ok = worst < 0.01 && same && even
         if !ok { failed = true; for (a, b) in zip(events, r.events) where a != b { print("  first other event: here", a, "there", b); break } }
         if !even { for (a, b) in zip(sums, r.score) where a != b { print("  first other score: here", a, "there", b); break } }
-        print(ok ? "same " : "OTHER", r.course, r.how, "\(r.steps / 60) s, furthest \(worst) m at step \(where_), over 1 cm from \(first.map(String.init) ?? "never"), events \(events.count) of \(r.events.count) \(same ? "in the same order" : ""), score \(sums.last!.dropFirst().map(String.init).joined(separator: " ")) after \(sums.count) changes \(even ? "the same" : "OTHER"), \(Date().timeIntervalSince(from) / Double(r.steps) * 1e6) us a step")
+        print(ok ? "same " : "OTHER", r.course, r.how, "\(r.steps / 60) s, furthest \(worst) m at step \(where_), over 1 cm from \(first.map(String.init) ?? "never"), events \(events.count) of \(r.events.count) \(same ? "in the same order" : ""), score \(sums.last!.dropFirst().map(String.init).joined(separator: " ")) after \(sums.count) changes \(even ? "the same" : "OTHER"), camera: cat out of the picture \(away), nearest the edge \(edge), most in a step, but when carried back, \(jump) \(swing) m, \(Date().timeIntervalSince(from) / Double(r.steps) * 1e6) us a step")
     }
+    // what is saved comes back the same, and a broken file is kept aside
+    let file = URL(fileURLWithPath: NSTemporaryDirectory() + "save-test.json")
+    var save = Save(); save.places[1] = .init(time: 61.5, kittens: 5, lanterns: 12, poms: 317, golden: true); save.steering = .tilt; save.taught = [.stick]
+    try save.store(file)
+    let back = Save.load(file) == save && save.next == 4 && save.places[1]!.found == 2
+    try Data("{".utf8).write(to: file)
+    let calm = Save.load(file) == Save() && FileManager.default.fileExists(atPath: file.path + ".broken")
+    print(back && calm ? "the save comes back the same" : "THE SAVE IS OTHER"); if !(back && calm) { failed = true }
     exit(failed ? 1 : 0)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))

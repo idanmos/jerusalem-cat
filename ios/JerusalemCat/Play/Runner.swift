@@ -25,18 +25,19 @@ final class Runner {
     private(set) var p = D3.zero, v = D3.zero, face = 0.0, state = State.air
     private(set) var on: Plat?, rope: Rope?
     private(set) var s = 0.0, off = 0.0, time = 0.0, falls = 0, boost = 0.0, gliding = false, climbing = false
+    private(set) var gather = 0.0, ground = 0.0      // how far a long run has gathered speed, from 0 to 1; how high the last floor was
     private(set) var ladder: Plat?, blocked: Plat?   // the cat stands before something, and waits for the player's jump
     var events: [Event] = []
     private var safe = D3.zero, home: (car: Plat, x: Double, z: Double)?, from = D3.zero, carried = 0.0
     private var coyote = 0.0, buffer = 0.0, soar = false, glide = 0.0, cool = 0.0, wind: SIMD2<Double>?, segment = 0, far = -1.0, held = 0.0, low = 0.0, lost = 0.0
     private var up: Plat?, spring: Plat?, over: Plat?, lastStone: Plat?, small = false, leapt = false, pressed = false, wasGliding = false
-    private var gather = 0.0, rest = 0.0, combo = 0, ropeAt = 0.0, ropeSpeed = 0.0, slack = D3.zero
+    private var rest = 0.0, combo = 0, ropeAt = 0.0, ropeSpeed = 0.0, slack = D3.zero
 
     init(_ course: Course) {
         self.course = course
         let q = course.plats[0]
         p = [q.x + q.s * 4, q.y, q.z + q.c * 4]
-        (face, safe) = (q.yaw, p)
+        (face, safe, ground) = (q.yaw, p, q.y)
     }
 
     /// the car under the cat: it may stand on it, or on something the car carries
@@ -252,7 +253,7 @@ final class Runner {
 
     private func stand(_ q: Plat, _ y: Double, _ was: State, _ wish: Wish) {
         if was == .air, v.y < -3 { events.append(.land(-v.y, q)) }
-        p.y = y; v.y = 0; state = .ground; on = q; glide = course.glide
+        p.y = y; ground = y; v.y = 0; state = .ground; on = q; glide = course.glide
         if q.kind == .stone, lastStone !== q { lastStone = q; events.append(.stone(q)) }
         if q.kind != .stone { lastStone = nil }
         // where to come back to after a fall

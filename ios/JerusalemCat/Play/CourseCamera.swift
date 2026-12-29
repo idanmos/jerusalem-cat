@@ -1,0 +1,69 @@
+import Foundation
+
+/// The view on a course: always behind the cat, turning by itself along the way. It follows the way more than the cat,
+/// so that a move to the side is seen as one. The same picture as in the web game, at any number of pictures a second.
+struct CourseCamera {
+    private(set) var position = D3.zero, target = D3.zero
+    private(set) var tilt = 0.0                  // the horizon leans a little into a turn
+    private(set) var field: Double               // the height of the picture, in degrees
+    private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0
+    private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero
+    private var peek = 9.0, peekSide = 1.0, peeking = 0.0, peeked = 0.0, rest = 0.0
+    private let tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side
+
+    /// `aspect`: the width of the picture through its height
+    init(_ cat: Runner, _ pilot: Pilot, aspect: Double) {
+        tall = clamp((0.85 - aspect) / 0.35)
+        wide = clamp(2 * atan(0.364 / aspect) * 180 / .pi, 46, 66)
+        (field, distance) = (wide, lerp(9.8, 12, tall))
+        (yaw, height) = (heading(cat), cat.p.y)
+        update(0, cat, pilot)
+    }
+
+    /// a landing is felt in the picture
+    mutating func land(_ v: Double) { kick = min(0.3, v * 0.016) }
+    /// Now and then, as a glide begins, a short look at the flying cat from the side.
+    mutating func glide(lane: Double) { if rest <= 0 { rest = 16; peek = 0; peekSide = lane > 0.5 ? -1 : lane < -0.5 ? 1 : -peekSide } }
+
+    private func heading(_ cat: Runner) -> Double { let a = cat.along(cat.s - 1.5), b = cat.along(cat.s + 11); return atan2(a.x - b.x, a.z - b.z) }
+
+    mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot) {
+        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
+        let p = cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
+        turning = lerp(turning, clamp(d * 1.9, -1.3, 1.3), ease(3.5))
+        yaw += turning * dt
+        // a jump lifts the picture only a little
+        let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
+        height = lerp(height, jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, ease(p.y < cat.ground - 1 ? 6 : 3.6))
+        distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.9 : 0) + cat.gather * 0.75 + (cat.gliding ? 0.8 : 0), ease(2))
+        lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6))
+        let s = sin(yaw), c = cos(yaw)
+        off = lerp(off, pilot.side?.off ?? 0, ease(22)); middle = lerp(middle, off * 0.38, ease(5))
+        if let q = pilot.side { across = [q.x, q.z] }
+        shift += (across * clamp(off - middle, -2.6, 2.6) - shift) * ease(22)
+        let x = p.x - shift.x, z = p.z - shift.y
+        position = [x + s * distance, height + lerp(4.3, 5.9, tall) + lift, z + c * distance]
+        target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
+
+        rest -= dt; peek += dt
+        peeking = lerp(peeking, peek < 0.8 && cat.gliding ? 1 : 0, ease(6)); peeked = lerp(peeked, peeking, ease(6))
+        if peeked > 0.002 {
+            let a = yaw + peekSide * 0.66 * peeked, far = distance * (1 - 0.36 * peeked)
+            position += ([p.x + sin(a) * far, position.y - peeked * 2.3, p.z + cos(a) * far] - position) * peeked
+            target += (D3(p.x - s * 2.6, p.y + 0.7, p.z - c * 2.6) - target) * peeked
+        }
+        lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4))
+        rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4))
+        kick *= exp(-dt * 9)
+        position.y -= kick
+        tilt = -lean * 0.014 - turning * 0.035
+        field = wide * (1 + 0.09 * rush)
+    }
+
+    /// where a point is in the picture: 0 is the middle, 1 the edge. Nil behind the camera
+    func seen(_ q: D3, aspect: Double) -> SIMD2<Double>? {
+        let f = target - position, l = hypot3(f.x, f.y, f.z), flat = hypot(f.x, f.z), d = q - position
+        let depth = (d.x * f.x + d.y * f.y + d.z * f.z) / l, right = (-d.x * f.z + d.z * f.x) / flat, up = (d.y * flat * flat - f.y * (d.x * f.x + d.z * f.z)) / (l * flat), k = tan(field * .pi / 360)
+        return depth > 0 ? [right / depth / k / aspect, up / depth / k] : nil
+    }
+}
