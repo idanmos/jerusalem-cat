@@ -115,5 +115,5 @@ export function makeCat({coat=0,scarf=true,kit=false,layers=16,low=false,shadow=
    root.scale.y=(kit?S*.5:S)*(1+sq*.8);root.scale.x=root.scale.x;root.rotation.z=.3*nap+bank-fly*(cl(o.side||0,-1,1)*.55+.05*sin(t*1.3));
    // put the lowest paw on the ground
    root.position.y=0;B.hips.position.copy(B.hips.home);
-   if(!inAir&&!o.climbing){g.updateWorldMatrix(true,true);let lo=1e9;for(let i=0;i<6;i++){V.set(...off[i]).applyMatrix4(B[paws[i]].matrixWorld);lo=min(lo,V.y)}const w=g.getWorldPosition(V).y;const d=lo-w,want=-d+(gal*m)*max(0,sin(ph*1+1.1))*.05;this.gy=lerp(this.gy??want,want,k(26));root.position.y=this.gy-nap*.3}else{this.gy=lerp(this.gy??0,o.climbing?.12:0,k(12));root.position.y=this.gy;root.position.z=o.climbing?.12:0}
+   if(!inAir&&!o.climbing){g.updateWorldMatrix(true,true);let lo=1e9;for(let i=0;i<6;i++){V.set(...off[i]).applyMatrix4(B[paws[i]].matrixWorld);lo=min(lo,V.y)}const w=g.getWorldPosition(V).y;const d=(lo-w)/g.scale.y,want=-d+(gal*m)*max(0,sin(ph*1+1.1))*.05;this.gy=lerp(this.gy??want,want,k(26));root.position.y=this.gy-nap*.3}else{this.gy=lerp(this.gy??0,o.climbing?.12:0,k(12));root.position.y=this.gy;root.position.z=o.climbing?.12:0}
    if(!o.climbing)root.position.z=0}}}

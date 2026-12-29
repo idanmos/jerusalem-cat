@@ -267,8 +267,9 @@ class Builder{
  open(len,drop){this.aim(len,.65);this.y-=drop;this.pin(len,6.4);this.y+=drop;Shuk.street(this,len,drop);return this.line(len,drop)}
  pic(p,kind,w,h,y,lx=0,off=.16){const[x,z]=this.at(lx,p.hz+off,p);this.fx.push({t:'pic',kind,x,y,z,yaw:p.yaw,w,h})}
  jar(x,z,y,i=0){this.fx.push({t:'jar',x,y,z,i,r:.42})}
- basket(x,z,y,a=0){const B=this.bin(),R=this.r;B.scan('basket',x,y,z,a,2.6);const f=R()<.6?'pom':'apple';for(let i=0;i<9;i++){const q=i<6?i*1.05:i*2.1+1,r=i<6?.24:.1;B.scan(f,x+cos(a+q)*r*1.15,y+.12+(i<6?0:.13),z+sin(a+q)*r*.9,R()*6,1.75,0xffffff,R()*2)}this.fx.push({t:'solid',x,y,z,r:.5})}
- planter(x,z,y){const B=this.bin(),R=this.r,f=[];B.scan('pot',x,y,z,R()*6,2.7);for(let i=0;i<16;i++){const a=R()*6.28,r=R()*.34;spray(R,f,[cos(a)*r,.72+R()*.5,sin(a)*r],[0,.55,0],.55+R()*.2,R()<.75?1:0,.75+R()*.3)}B.add(f,x,y,z)}
+ // `k` makes them smaller, where the cat is as small as life
+ basket(x,z,y,a=0,k=1){const B=this.bin(),R=this.r;B.scan('basket',x,y,z,a,2.6*k);const f=R()<.6?'pom':'apple';for(let i=0;i<9;i++){const q=i<6?i*1.05:i*2.1+1,r=(i<6?.24:.1)*k;B.scan(f,x+cos(a+q)*r*1.15,y+(.12+(i<6?0:.13))*k,z+sin(a+q)*r*.9,R()*6,1.75*k,0xffffff,R()*2)}this.fx.push({t:'solid',x,y,z,r:.5*k})}
+ planter(x,z,y,k=1){const B=this.bin(),R=this.r,f=[];B.scan('pot',x,y,z,R()*6,2.7*k);for(let i=0;i<16;i++){const a=R()*6.28,r=R()*.34;spray(R,f,[cos(a)*r,.72+R()*.5,sin(a)*r],[0,.55,0],.55+R()*.2,R()<.75?1:0,.75+R()*.3)}B.add(f,x,y,z,0,k)}
  // the way up to a higher roof: broad steps, as wide as the roof they start on, so that the way runs on without a wall or a hole
  climb(len,h,o={}){return this.stairs(h,o.skin).roof(0,max(6.5,len-2),{...o,rise:h,quiet:1,straight:1})}
  stairs(h,skin){const w=this.last.hx*2,run=h*1.7,len=run+.6,n=Math.round(h/.2),y=this.y,wood=skin==='hide'||skin==='frame',tint=CREAM[floor(this.r()*5)];
@@ -318,7 +319,8 @@ class Builder{
 Object.assign(Builder.prototype,paths,parkWays,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
 // a place may be another one at another hour (`of`): the same way and the same houses
-// the alleys of Nahlaot again, to roam in: no course and no clock
-LEVELS.push({...LEVELS[1],name:'שיטוט בנחלאות',toy:'הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס',hard:0,of:1,roam:true,people:16,at:[-40,790],size:70,build:b=>wander(b,{at:[140,245],far:88,start:[86,262]})});
+// the alleys of Nahlaot again, to roam in: no course and no clock. In the runs the cats are three and a half times as large as life, to be seen
+// well on a phone; here (`small`) they are as large as real cats beside the doors and the people, and the camera comes as close
+LEVELS.push({...LEVELS[1],name:'שיטוט בנחלאות',toy:'הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס',hard:0,of:1,roam:true,small:.3,people:16,at:[-40,790],size:70,build:b=>wander(b,{at:[140,245],far:88,start:[86,262]})});
 export const placeOf=i=>LEVELS[i].of??i;
 export function plan(n){const L=LEVELS[n],i=placeOf(n);L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);b.course=course(b);return b}

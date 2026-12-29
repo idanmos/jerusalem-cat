@@ -67,13 +67,14 @@ export class Antics {
       }
     }
   }
-  put(kind, {x, y, z, yaw}, group, r) {
+  put(kind, {x, y, z, yaw, size = 1}, group, r) {
     const {build, far} = THINGS[kind], b = new Bins;
     build(b, r);
-    const m = b.mesh(), o = {kind, x, y, z, yaw, m, at: [x + sin(yaw) * far, z + cos(yaw) * far], face: yaw};
+    const m = b.mesh(), o = {kind, x, y, z, yaw, m, size, at: [x + sin(yaw) * far * size, z + cos(yaw) * far * size], face: yaw};
     if (kind === 'pot') { o.pot = potBins().mesh(); o.pot.position.y = .34; m.add(o.pot); }
     m.position.set(x, y, z);
     m.rotation.y = yaw;
+    m.scale.setScalar(size);
     group.add(m);
     this.spots.push(o);
     return o;
@@ -82,7 +83,7 @@ export class Antics {
   near(sim) {
     const p = sim.p;
     if (sim.st !== 'ground' || sim.car) return null;
-    return this.spots.find((o) => !(o.kind === 'pot' && o.done) && abs(o.y - p[1]) < .4 && hypot(o.at[0] - p[0], o.at[1] - p[2]) < REACH && this.open(o, p)) || null;
+    return this.spots.find((o) => !(o.kind === 'pot' && o.done) && abs(o.y - p[1]) < .4 && hypot(o.at[0] - p[0], o.at[1] - p[2]) < REACH * Math.sqrt(o.size) && this.open(o, p)) || null;
   }
   // is the straight way to it free?
   open(o, p) {
@@ -114,7 +115,7 @@ export class Antics {
     if (sim.st !== 'ground' || abs(o.y - p[1]) > .5) { this.stop(); return null; }
     if (!n.there) {
       if ((n.walk += dt) > STEP || sim.blocked && n.walk > .6) { this.stop(); return null; }
-      if (d > .16) { const k = clamp(d / 1.3, .22, .75); return {inp: {x: dx / d * k, z: dz / d * k, auto: true}, pose: null}; }
+      if (d > .16 * o.size) { const k = clamp(d / 1.3 / o.size, .22, .75); return {inp: {x: dx / d * k, z: dz / d * k, auto: true}, pose: null}; }
       n.there = true;
     }
     sim.face = turnTo(sim.face, o.face, 7 * dt);
@@ -134,7 +135,7 @@ export class Antics {
       if (o.slide && !o.drop) o.pot.position.z += (-o.slide - o.pot.position.z) * min(1, dt * 16);
       if (!o.drop || o.broken) continue;
       const t = o.drop.t += dt, q = o.pot.position;
-      q.z = -.26 - t * .5; q.y = .34 - 4.9 * t * t; o.pot.rotation.x = -t * 5.5;
+      q.z = -.26 - t * .5; q.y = .34 - 4.9 / o.size * t * t; o.pot.rotation.x = -t * 5.5;
       if (q.y < -.05) { o.broken = true; o.pot.visible = false; tell('crash', o); }
     }
   }

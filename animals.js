@@ -235,7 +235,7 @@ export class Kitten extends Npc {
   // a place in the circle around the hero, on the same roof
   beside({hero, view, home, goal}) {
     const a = home ? hero.face + PI - CIRCLE[this.rank % 3] : view.yaw + CIRCLE[this.rank % 3], q = hero.on || goal;
-    const X = hero.p[0] + sin(a) * 1.15 - q.x, Z = hero.p[2] + cos(a) * 1.15 - q.z;
+    const X = hero.p[0] + sin(a) * 1.15 * this.body.g.scale.x - q.x, Z = hero.p[2] + cos(a) * 1.15 * this.body.g.scale.x - q.z;
     const lx = clamp(X * q.c - Z * q.s, -q.hx + .3, q.hx - .3), lz = clamp(X * q.s + Z * q.c, -q.hz + .3, q.hz - .3);
     return [q.x + lx * q.c + lz * q.s, hero.p[1], q.z - lx * q.s + lz * q.c, hero.face, 'ground'];
   }

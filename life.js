@@ -186,6 +186,7 @@ export class Population {
   constructor(level, scene, seed) {
     const r = rng(seed), wild = level.L.skin;
     this.scene = scene;
+    this.small = level.L.small || 1;
     this.all = [];
     this.stages = [new Crowd()];
     const [people] = this.stages;
@@ -203,7 +204,8 @@ export class Population {
     scene.add(...this.stages.flatMap((s) => s.meshes));
     this.flocks = new Set(this.all.map((n) => n.flock || n.herd).filter(Boolean));
   }
-  add(...npcs) { for (const n of npcs) { this.all.push(n); if (!n.body.colors) this.scene.add(n.body.g); } return npcs[0]; }
+  // where the hero is as small as life, the other cats are too
+  add(...npcs) { for (const n of npcs) { if (n.kin) n.body.g.scale.setScalar(this.small); this.all.push(n); if (!n.body.colors) this.scene.add(n.body.g); } return npcs[0]; }
   kitten(place, coat) { return this.add(new Kitten(place, coat)); }
   update(world, dt, t) {
     for (const f of this.flocks) f.alarm -= dt;
