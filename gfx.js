@@ -77,8 +77,10 @@ export const flameMat=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent
  fragmentShader:NOISE+`uniform float uTime;varying vec2 q;varying float s;void main(){float t=uTime*1.9+s*17.;vec2 p=q;p.x+=(vn(vec2(p.y*3.-t*1.6,s*9.))-.5)*.34*p.y+(vn(vec2(p.y*7.-t*3.1,s*5.))-.5)*.12*p.y;float y=p.y;float w=.2*smoothstep(0.,.18,y)*pow(max(1.-y,0.),.72)*(.9+.2*vn(vec2(t,s)));float d=abs(p.x-.5)/max(w,.001);float f=smoothstep(1.,.25,d)*smoothstep(1.,.8,y)*smoothstep(0.,.05,y);vec3 c=mix(vec3(1.,.28,.04),vec3(1.,.86,.5),smoothstep(.95,.1,d)*smoothstep(1.,.15,y));c=mix(c,vec3(.25,.4,1.),smoothstep(.16,.02,y)*.5);gl_FragColor=vec4(c*f*3.4,f);}`});
 
 // ---------- water: reflects the real roofs, trees and sky ----------
+// what the water mirrors: the large things, on a layer of their own
+export const MIRROR=1,mirrored=o=>{o.traverse(q=>q.layers.enable(MIRROR));return o};
 export class Water{
- constructor(y,size){this.y=y;const s=512;this.rt=new T.WebGLRenderTarget(s,s,{type:T.HalfFloatType});this.cam=new T.PerspectiveCamera;this.tm=new T.Matrix4;
+ constructor(y,size){this.y=y;const s=512;this.rt=new T.WebGLRenderTarget(s,s,{type:T.HalfFloatType});this.cam=new T.PerspectiveCamera;this.cam.layers.set(MIRROR);this.tm=new T.Matrix4;
   const n=256,d=new Uint8Array(n*n*4),h=new Float32Array(n*n);const wv=[];for(let i=0;i<46;i++){const a=i*2.4,k=2+Math.floor(i*.6);wv.push([Math.round(cos(a)*k),Math.round(sin(a)*k),Math.random()*6.28,1/(k+2)])}for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=0;for(const[a,b,p,m]of wv)v+=(1-Math.abs(sin((a*x+b*y)/n*PI+p)))*m*.6+sin((a*x+b*y)/n*2*PI+p)*m;h[y*n+x]=v}
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,dx=h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n],dy=h[((y+1)%n)*n+x]-h[((y+n-1)%n)*n+x],l=hypot(dx*1.7,dy*1.7,1);d[i]=128-dx*1.7/l*127;d[i+1]=128-dy*1.7/l*127;d[i+2]=255/l;d[i+3]=255}
   const nt=new T.DataTexture(d,n,n);nt.wrapS=nt.wrapT=T.RepeatWrapping;nt.minFilter=T.LinearMipmapLinearFilter;nt.magFilter=T.LinearFilter;nt.generateMipmaps=true;nt.anisotropy=8;nt.needsUpdate=true;
@@ -92,10 +94,10 @@ export class Water{
     vec3 H=normalize(V+normalize(uSunW+vec3(0.,.05,0.)));float sp=pow(max(dot(normalize(vec3(n.x*.9,1.,n.y*.9)),H),0.),420.)*7.+pow(max(dot(N,H),0.),60.)*.35;vec3 c=mix(deep,ref,clamp(fr*1.25+.06,0.,1.))+sc*sp;
     float hz=clamp((f-60.)/220.,0.,1.);c=mix(c,fc,1.-exp(-hz*2.6));gl_FragColor=vec4(c,1.);}`})}
  ripple(x,z,a=1){const q=this.rip.reduce((m,r)=>r.z<0||m.z>=0&&r.z>m.z?r:m);q.set(x,z,0,a)}
- render(R,scene,back,cam,hide,dt){for(const q of this.rip)if(q.z>=0&&(q.z+=dt)>4)q.z=-1;const c=this.cam,d=new T.Vector3;c.fov=cam.fov;c.aspect=cam.aspect;c.near=cam.near;c.far=cam.far;c.position.copy(cam.position);c.position.y=2*this.y-c.position.y;cam.getWorldDirection(d);d.y*=-1;c.up.set(0,-1,0);c.lookAt(d.add(c.position));c.updateMatrixWorld();c.projectionMatrix.copy(cam.projectionMatrix);
+ render(R,scene,back,cam,dt){for(const q of this.rip)if(q.z>=0&&(q.z+=dt)>4)q.z=-1;const c=this.cam,d=new T.Vector3;c.fov=cam.fov;c.aspect=cam.aspect;c.near=cam.near;c.far=cam.far;c.position.copy(cam.position);c.position.y=2*this.y-c.position.y;cam.getWorldDirection(d);d.y*=-1;c.up.set(0,-1,0);c.lookAt(d.add(c.position));c.updateMatrixWorld();c.projectionMatrix.copy(cam.projectionMatrix);
   this.tm.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
   const pl=new T.Plane(new T.Vector3(0,1,0),-this.y-.02).applyMatrix4(c.matrixWorldInverse),cp=new T.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),P=c.projectionMatrix,e=P.elements,q=new T.Vector4((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]),pb=P.clone();cp.multiplyScalar(2/cp.dot(q));e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1;e[14]=cp.w;c.projectionMatrixInverse.copy(P).invert();
-  const vis=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);const sh=R.shadowMap.autoUpdate,nu=R.shadowMap.needsUpdate;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;const old=R.getRenderTarget();R.setRenderTarget(this.rt);R.clear();back(c,pb);R.clearDepth();R.render(scene,c);R.setRenderTarget(old);R.shadowMap.autoUpdate=sh;R.shadowMap.needsUpdate=nu;hide.forEach((o,i)=>o.visible=vis[i])}
+  const sh=R.shadowMap.autoUpdate,nu=R.shadowMap.needsUpdate;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;const old=R.getRenderTarget();R.setRenderTarget(this.rt);R.clear();back(c,pb);R.clearDepth();R.render(scene,c);R.setRenderTarget(old);R.shadowMap.autoUpdate=sh;R.shadowMap.needsUpdate=nu}
 }
 
 // ---------- the last touch: glow, sun rays, tone and grade ----------

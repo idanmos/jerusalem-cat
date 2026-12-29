@@ -51,7 +51,7 @@ export function makeCat({coat=0,scarf=true,kit=false,layers=16,low=false,shadow=
  const g=new T.Group,root=new T.Group,B={};g.add(root);root.scale.setScalar(S);
  for(const n of NAMES){const[x,y,z,p]=J[n],b=B[n]=new T.Bone;b.name=n;const q=p?J[p]:[0,0,0];b.position.set(x-q[0],y-q[1],z-q[2]);b.home=b.position.clone();(p?B[p]:root).add(b)}
  root.updateMatrixWorld(true);const inv=NAMES.map(n=>new T.Matrix4().makeTranslation(-J[n][0],-J[n][1],-J[n][2])),sk=new T.Skeleton(NAMES.map(n=>B[n]),inv),geo=(low?G.b:G.a).sets[coat],freq=kit||low?15:19;
- const skin=(ge,m)=>{const q=new T.SkinnedMesh(ge,m);q.bind(sk,new T.Matrix4);q.frustumCulled=false;root.add(q);return q};
+ const skin=(ge,m)=>{const q=new T.SkinnedMesh(ge,m);q.bind(sk,new T.Matrix4);q.boundingSphere=geo.boundingSphere;root.add(q);return q};
  const base=skin(geo,fur(0,freq));base.castShadow=shadow;base.receiveShadow=true;const shells=[];for(let i=1;i<=layers;i++){const q=skin(geo,fur(i/layers,freq));q.receiveShadow=true;q.renderOrder=i;shells.push(q)}
  for(const s of[-1,1]){const e=new T.Mesh(new T.SphereGeometry(.1365,28,20),eyeMat()[[0,1,2,3,1][coat]]);e.position.set(s*.18-J.head[0],2.965-J.head[1],-2.33-J.head[2]);e.rotation.y=-s*.24;B.head.add(e);(g.eyes||(g.eyes=[])).push(e)}
  if(!low){const w=new T.Mesh(whiskers(),new T.MeshStandardMaterial({color:0xfffaf0,roughness:.4,side:T.DoubleSide}));w.position.set(0,-J.head[1],-J.head[2]);B.head.add(w)}

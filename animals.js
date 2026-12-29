@@ -154,7 +154,7 @@ export class StreetCat extends Walker {
   show(world, dt, t) {
     this.shy = max(0, this.shy - dt);
     const a = this.aside(world.hero.p), look = this.near < 15 && abs(a) < 2 ? [a * .7, .1] : null;
-    this.body.detail(this.near > 14 || world.thrift ? 3 : 1);
+    this.body.detail(this.near > 14 ? 5 : this.near > 7 || world.thrift ? 2 : 1);
     this.body.pose(dt, {speed: this.speed, yaw: this.yaw, st: 'ground', sit: this.speed < .2 && this.state !== 'dodge', look, t});
   }
   sees({hero}) { return this.near < 11 && abs(hero.p[1] - this.pos.y) < 4 && !this.shy; }
@@ -209,7 +209,7 @@ export class Kitten extends Npc {
   wait(world, dt, t) {
     this.yaw = this.spot.yaw;
     this.body.pose(dt, {speed: 0, st: 'ground', sit: true, look: this.near < 14 ? [this.aside(world.hero.p) * .8, .15] : null, t});
-    this.body.detail(this.near > 18 || world.thrift ? 3 : 1);
+    this.body.detail(this.near > 14 ? 5 : this.near > 7 || world.thrift ? 2 : 1);
     this.next -= dt;
     if (this.near < 26 && this.next < 0) { this.next = 3.5 + this.phase / 3; world.emit('call', this); }
   }

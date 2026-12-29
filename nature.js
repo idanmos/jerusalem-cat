@@ -98,11 +98,14 @@ export class Lakes {
       this.g.add(m);
     }
     group.add(this.g);
-    this.hidden = [this.g]; // not seen in the mirror
+  }
+  inSight(cam) {
+    const sight = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    return this.g.children.some((m) => sight.intersectsObject(m));
   }
   // the mirror belongs to the closest water
   near(p) { let d = 1e9; for (const w of this.list) { const e = inside(w.p, p[0], p[2]) ? 0 : polyIn(w.p, p[0], p[2]); if (e < d) { d = e; this.water.y = w.y; } } return d; }
-  render(p, ...rest) { if (this.near(p) < 90) this.water.render(...rest); }
+  render(p, R, scene, back, cam, dt) { if (this.near(p) < 90 && this.inSight(cam)) this.water.render(R, scene, back, cam, dt); }
   ripple(x, z, a) { this.water.ripple(x, z, a); }
 }
 let brook;
@@ -161,7 +164,18 @@ function anemone(r) {
   }
   return plant(pos, nor, col);
 }
+const PATCH = 26;
 let kinds;
+// patches of plants. Far away fewer of them are drawn, so the field looks as full
+class Meadow {
+  constructor(patches) { this.patches = patches; }
+  see(x, z) {
+    for (const I of this.patches) {
+      const {center, radius} = I.boundingSphere, d = max(0, hypot(center.x - x, center.z - z) - radius);
+      I.count = Math.ceil(I.full * min(1, max(.3, 1.25 - d / 48)));
+    }
+  }
+}
 export function meadow(b, D, way) {
   const r = rng(91), {ground, waters} = b;
   if (!kinds) {
@@ -172,7 +186,7 @@ export function meadow(b, D, way) {
       anemone: [anemone(r), material],
     };
   }
-  const cells = {}, put = (kind, x, y, z, s) => { const k = [kind, floor(x / 45), floor(z / 45)].join(); (cells[k] ||= []).push([x, y, z, s]); };
+  const cells = {}, put = (kind, x, y, z, s) => { const k = [kind, floor(x / PATCH), floor(z / PATCH)].join(); (cells[k] ||= []).push([x, y, z, s]); };
   const walked = (x, z) => b.plats.some((q) => abs(x - q.x) < 9 && abs(z - q.z) < 9 && abs((x - q.x) * q.c - (z - q.z) * q.s) < q.hx + .1 && abs((x - q.x) * q.s + (z - q.z) * q.c) < q.hz + .1);
   const trodden = (x, z) => D.lines.some((l) => l.some((q, i) => i && near(x, z, l[i - 1], q) < 1.3));
   for (const [x, y, z, s] of b.tufts) put('grass', x, y, z, s);
@@ -192,12 +206,14 @@ export function meadow(b, D, way) {
   const m = new T.Matrix4(), out = [];
   for (const k in cells) {
     const [kind] = k.split(','), I = new T.InstancedMesh(...kinds[kind], cells[k].length);
-    cells[k].forEach(([x, y, z, s], i) => I.setMatrixAt(i, m.makeRotationY(x * 9 + z * 5).scale(new T.Vector3(s, s, s)).setPosition(x, y, z)));
+    // in no order, so that a part of the patch is spread over all of it
+    cells[k].map((q) => [r(), q]).sort((a, b) => a[0] - b[0]).forEach(([, [x, y, z, s]], i) => I.setMatrixAt(i, m.makeRotationY(x * 9 + z * 5).scale(new T.Vector3(s, s, s)).setPosition(x, y, z)));
     I.receiveShadow = true;
     I.castShadow = kind === 'reeds';
     I.computeBoundingSphere();
+    I.full = I.count;
     out.push(I);
   }
-  return out;
+  return new Meadow(out);
 }
 export const near = (x, z, a, b) => { const X = b[0] - a[0], Z = b[1] - a[1], t = min(1, max(0, ((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1))); return hypot(x - a[0] - X * t, z - a[1] - Z * t); };

@@ -3,7 +3,7 @@ import * as T from './three.js';
 import {lantern,picture} from './shuk.js';
 import {carMesh,poseCar} from './trains.js';
 import {LEVELS,PALS,U,M,materials,Bins,parts,box,plan,linePt,loadProps,loadModels,MODEL,SCAN,clamp,lerp,smooth,rng} from './world.js';
-import {live,Cloth,clothMat,flameMat,Water,Post,NOISE} from './gfx.js';
+import {live,Cloth,clothMat,flameMat,Water,Post,NOISE,MIRROR,mirrored} from './gfx.js';
 import {CITY,dem,loadCity,loadPlace,buildCity,buildFar,rails} from './city.js';
 import * as Shuk from './shuk.js';
 import {Sim,turnTo,HANG} from './sim.js';
@@ -34,6 +34,7 @@ const post=new Post(R);let ratio=min(devicePixelRatio||1,1.75);const calm=matchM
 const cam=new T.PerspectiveCamera(56,1,.25,900),far=new T.PerspectiveCamera(56,1,8,16000);
 const sceneA=new T.Scene,back=new T.Scene,mapS=new T.Scene;sceneA.fog=new T.Fog(0xffc791,12,2600);
 const sun=new T.DirectionalLight(0xffe0b0,2.6),hemi=new T.HemisphereLight(0xc4cfe8,0xd0905c,.62);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-27,right:27,top:27,bottom:-27,near:1,far:150});sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;sun.shadow.radius=2.2;const lampL=[0,1].map(()=>{const l=new T.PointLight(0xff9a3c,0,11,1.7);sceneA.add(l);return l});sceneA.add(sun,sun.target,hemi);
+for(const l of[sun,hemi])l.layers.enable(MIRROR);
 const bsun=new T.DirectionalLight(0xffe0b0,2.6),bhemi=new T.HemisphereLight(0xcfd4ec,0xd8a070,.7);back.fog=new T.Fog(0xffc791,12,2600);back.add(bsun,bsun.target,bhemi);
 let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/h;tall=clamp((.85-a)/.35);R.setPixelRatio(min(ratio,Math.sqrt(2.6e6/(w*h))));R.setSize(w,h,false);post.size(R.domElement.width,R.domElement.height);fov0=clamp(2*Math.atan(.364/a)*180/PI,46,66);for(const c of[cam,far]){c.aspect=w/h;c.fov=fov0;c.updateProjectionMatrix()}}
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
@@ -67,7 +68,7 @@ const blob=new T.Mesh(new T.PlaneGeometry(1.5,1.5).rotateX(-PI/2),new T.MeshBasi
 
 // ---------- a neighbourhood ----------
 let W=null,sim=null,state='title',lev=0,view={yaw:0,pos:new T.Vector3,look:new T.Vector3,y:0},input={x:0,z:0,jump:false},time=0,noShadow=[];
-function clear(){if(!W)return;sceneA.remove(W.g);W.g.traverse(o=>{if(o.geometry&&!o.geometry.keep&&!o.isSkinnedMesh)o.geometry.dispose()});back.remove(W.back);W.back?.traverse(o=>{if(o.geometry&&!o.geometry.keep)o.geometry.dispose()});W=null}
+function clear(){if(!W)return;sceneA.remove(W.g);W.g.traverse(o=>o.isInstancedMesh&&o.dispose());W.g.traverse(o=>{if(o.geometry&&!o.geometry.keep&&!o.isSkinnedMesh)o.geometry.dispose()});back.remove(W.back);W.back?.traverse(o=>{if(o.geometry&&!o.geometry.keep)o.geometry.dispose()});W=null}
 function posts(b,x,z,y,gy,w,l,yaw,H=3){const c=cos(yaw),s=sin(yaw);for(const i of[-1,1])for(const j of[-1,1]){const X=i*w/2,Z=j*l/2;b.add(box(0,0,0,.13,H+.16,.13,0xa87c52,5),x+X*c+Z*s,y-H,z-X*s+Z*c,yaw)}for(const j of[-1,1])b.add(box(0,-.05,j*l/2,w+.3,.1,.1,0xb08658,5),x,y,z,yaw)}
 const lathe=(pts,seg=22)=>new T.LatheGeometry(pts.map(([a,b])=>new T.Vector2(a,b)),seg),mat4=(x,y,z,s=1,ry=0,rx=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,0,'YXZ')),new T.Vector3(s,s,s));
 const clothes=[[0xf0e2c6,0x9a3b34],[0xd8c39c,0x4d6b7c],[0x9d2f36,0xe8d3a4],[0xc89a55,0x7a4a2c],[0x7e8a5c,0xe9dcb8],[0xf4ead6,0xc08a4a]];
@@ -76,8 +77,8 @@ function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- for(const b of L.chunks)if(b)g.add(b.mesh(M,true));
- const D0=CITY.lv[i];g.add(buildCity(L,D0,parts,Bins,Shuk,i,MODEL));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){const green=meadow(L,{lines:D0.paths},L.way);W.water.hidden.push(...green);g.add(streams(D0.streams,L.ground),...green)}W.back=buildFar(L,D0,Bins,i);back.add(W.back);
+ for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));
+ const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -94,7 +95,7 @@ function load(i){
    for(let k=0;k<4;k++){const a=PI/4+k*PI/2,A=new T.Vector3(cos(a)*R*.82,-HANG+.45,sin(a)*R*1.06),B2=new T.Vector3(cos(a)*.05,-.42,sin(a)*.05);b.geo(new T.TubeGeometry(new T.LineCurve3(A,B2),1,.026,6),new T.Matrix4(),0xc8a470,'linen');b.geo(new T.SphereGeometry(.075,10,8),new T.Matrix4().setPosition(A),0xc8a470,'linen')}
    b.geo(new T.BoxGeometry(.1,.5,.17),new T.Matrix4().setPosition(-.09,-.2,0),0x8f6640,'wood');b.geo(new T.BoxGeometry(.1,.5,.17),new T.Matrix4().setPosition(.09,-.2,0),0x8f6640,'wood');
    f.b=new T.Group;f.b.rotation.order='YXZ';f.b.rotation.y=ang;f.b.add(b.mesh());const wb=new Bins;wb.geo(new T.CylinderGeometry(.17,.17,.07,18),new T.Matrix4().makeRotationZ(PI/2),0xc09a66,'wood');wb.geo(new T.BoxGeometry(.09,.3,.05),new T.Matrix4(),0x6e4a2c,'wood');f.wh=wb.mesh();f.b.add(f.wh);g.add(f.b);f.pv=0;f.pt=0}
-  else if(f.t==='stone'){const b=new Bins,sc=[['r0',.72,.42],['r2',.74,.3],['r0',.7,.4]][f.p.i%3];b.scan(sc[0],0,0,0,f.p.i*1.9,sc[1],0xf2e0c0,0,sc[2]);const gm=b.g.rock.p;let top=-9;for(let k=1;k<gm.length;k+=3)if(hypot(gm[k-1],gm[k+1])<1)top=max(top,gm[k]);f.off=-top+.06;const m=f.m=b.mesh();m.position.set(f.p.x,f.p.y+f.off,f.p.z);g.add(m);f.k=0}
+  else if(f.t==='stone'){const b=new Bins,sc=[['r0',.72,.42],['r2',.74,.3],['r0',.7,.4]][f.p.i%3];b.scan(sc[0],0,0,0,f.p.i*1.9,sc[1],0xf2e0c0,0,sc[2]);const gm=b.g.rock.p;let top=-9;for(let k=1;k<gm.length;k+=3)if(hypot(gm[k-1],gm[k+1])<1)top=max(top,gm[k]);f.off=-top+.06;const m=f.m=mirrored(b.mesh());m.position.set(f.p.x,f.p.y+f.off,f.p.z);g.add(m);f.k=0}
   else if(f.t==='ring'){const m=f.m=new T.Group;const b=new Bins;b.geo(new T.TorusGeometry(2,.07,12,64),new T.Matrix4(),0xffc861,'gold');const fe=[];for(let k=0;k<26;k++){const a=k*PI/13,c=[cos(a)*2,sin(a)*2,0];fe.push([k,a])}m.add(b.mesh());for(const[k,a]of fe){const q=new T.Mesh(W.lf||(W.lf=(()=>{const q=new T.PlaneGeometry(.32,.7);q.translate(0,.3,0);return q})()),W.lm||(W.lm=(()=>{const t=new T.TextureLoader().load('ui/feathers.webp');t.colorSpace=T.SRGBColorSpace;t.repeat.set(.24,.49);t.offset.set(.005,.505);return new T.MeshStandardMaterial({map:t,alphaTest:.4,side:T.DoubleSide,color:0xfff4dc,emissive:0xffb24a,emissiveIntensity:.35,roughness:.8})})()));q.position.set(cos(a)*2,sin(a)*2,0);q.rotation.set(0,0,a-PI/2+(k%2?.5:-.5));q.rotateX(k%2?.35:-.35);m.add(q)}m.add(glow(0xffa838,6.4,.3));m.position.set(f.x,f.y,f.z);m.rotation.y=f.yaw;g.add(m);f.k=0}
   else if(f.t==='wind'){f.k=0}
   else if(f.t==='car'){f.m=carMesh(f.car.hz*2,f.nose,f.car.bins);g.add(f.m)}
@@ -204,7 +205,8 @@ function animate(dt){
  if(W.crowd){const d=hypot(W.L.goal.x-p[0],W.L.goal.z-p[2]);W.crowd.forEach((c,i)=>{c.g.visible=d<70;if(d<70&&(state==='end'||(i+W.fr)%2===0))c.pose(dt*(state==='end'?1:2),{speed:0,st:'ground',sit:true,t:t+i*1.7})})}W.fr=(W.fr||0)+1;
  const at=W.fg.attributes.at;W.lamps.forEach((o,i)=>{const on=o.got||state==='end'&&W.endT*14>hypot(o.x-p[0],o.z-p[2]);o.a=lerp(o.a||0,on?1:0,min(1,dt*4));const fl=.85+.1*sin(t*11+i*3)+.07*sin(t*23+i);o.h.material.opacity=o.a*.5*fl;if(on&&!o.on){o.on=1;if(!W.modern)for(let k=0;k<6;k++)at.setW(o.fi*6+k,((i*.37)%1)*.9+.05);at.needsUpdate=true}});
  {const a=W.lamps.filter(o=>o.a>.02).sort((a,b)=>hypot(a.x-p[0],a.z-p[2])-hypot(b.x-p[0],b.z-p[2]));lampL.forEach((l,i)=>{const o=a[i];if(o){l.position.set(o.fx,o.fy+.75,o.fz);l.intensity=lerp(l.intensity,o.a*4.6*(.88+.09*sin(t*12+i)+.06*sin(t*19)),min(1,dt*10))}else l.intensity=0})}
- W.pl.forEach((o,i)=>{const near=abs(o.x-p[0])+abs(o.z-p[2])<150;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(o.got||!near||state==='end'?0:4.7*clamp((hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z)-2.4)/1.8,0,1)));W.pm.setMatrixAt(i,Mx)});W.pm.instanceMatrix.needsUpdate=true;
+ // only the fruit around the cat is drawn: small in the distance, and gone right in front of the camera
+ {let n=0;W.pl.forEach((o,i)=>{const d=hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z),k=clamp((d-2.4)/1.8)*clamp((80-d)/12);if(o.got||k<=0||state==='end')return;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(4.7*k));W.pm.setMatrixAt(n++,Mx)});W.pm.count=n}W.pm.instanceMatrix.needsUpdate=true;
  for(const o of W.L.items)if(o.t==='secret'&&!o.got){o.m.rotation.y=t*1.5;o.m.position.y=o.y+sin(t*2)*.12-.3}
  // cloth near the cat is alive; far cloth sleeps
  const ball=[p[0],p[1]+.3,p[2],.42];for(const[c,x,z]of W.cloths){const d=hypot(x-p[0],z-p[2]);if(d<reach)c.step(dt,t,d<8&&sim.st!=='line'?ball:null)}
@@ -322,7 +324,8 @@ let rose=0,lock=0,last=0,slow=0,frames=0,level=0,tock=0,reach=34;
 const SP=new T.Vector3;
 function sky(c,pm){dome.position.copy(c.position);far.position.copy(c.position);far.quaternion.copy(c.quaternion);far.updateMatrixWorld();if(pm){far.projectionMatrix.copy(pm);far.projectionMatrixInverse.copy(pm).invert()}else far.updateProjectionMatrix();R.render(back,far)}
 function draw(dt=0){R.info.reset();cam.updateMatrixWorld();FUR.uF.value=state==='photo'?40:30;
- if(state!=='map'&&W?.water&&(level<3||tock%2))W.water.render(sim.p,R,sceneA,sky,cam,[...cat.shells,...W.water.hidden,dust.m,hearts.m,motes,wisps,gusts,...W.kits.flatMap(o=>o.npc.body.shells)],dt);
+ if(state!=='map'&&W?.water&&(level<3||tock%2))W.water.render(sim.p,R,sceneA,sky,cam,dt);
+ if(state!=='map'&&W){W.L.scatter.see(cam);W.meadow?.see(cam.position.x,cam.position.z)}
  if(level>0)R.shadowMap.needsUpdate=(++tock%2)===0;post.begin();sky(cam);R.clearDepth();R.render(state==='map'?mapS:sceneA,cam);
  SP.copy(U.uSunW.value).multiplyScalar(1000).add(cam.position).project(far);const f=V.copy(U.uSunW.value).dot(cam.getWorldDirection(V1)),o=max(0,max(abs(SP.x),abs(SP.y))-1);post.end(SP.set(SP.x*.5+.5,SP.y*.5+.5,f>0&&state!=='map'?clamp(f*1.4)*clamp(1-o*.8)*.85:0),state==='map'?null:cam)}
 function tick(ms){requestAnimationFrame(tick);const dt=min(.05,(ms-last)/1000||.016);last=ms;if(state==='title'||window.__hold)return;frame(dt);
@@ -333,6 +336,6 @@ function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTi
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt);if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 if((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0){level=1;quality()}
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadCat(),loadCity(),loadSky(0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
- cat=makeCat({coat:0,layers:16});sceneA.add(cat.g);dove=new Dove;sceneA.add(dove.body.g);window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);$('#wN').textContent='הטעינה נכשלה, כדאי לרענן'});
+ cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);$('#wN').textContent='הטעינה נכשלה, כדאי לרענן'});
 requestAnimationFrame(tick);
 window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};

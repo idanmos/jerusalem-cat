@@ -8,6 +8,7 @@ import {Obstacles} from './obstacles.js';
 import {SKINS,paths} from './nature.js';
 import {rides} from './trains.js';
 import {CITY,Ground,streetAt} from './city.js';
+import {Scatter} from './scatter.js';
 export {U,M,materials};
 
 const {sin,cos,PI,abs,min,max,hypot,floor,sqrt}=Math;
@@ -20,8 +21,9 @@ const metres={block:3,ashlar:2.9,flag:1.5,paving:3,wood:1.7,linen:1.1,plaster:2.
 // ---------- a bin of triangles per material ----------
 const col3=(h,k=1)=>{const f=c=>{c=min(1,c/255*k);return c<.04045?c/12.92:((c+.055)/1.055)**2.4};return[f(h>>16),f(h>>8&255),f(h&255)]};
 export class Bins{
- constructor(){this.g={}}
- bin(n){return this.g[n]||(this.g[n]={p:[],n:[],c:[],u:[]})}
+ // with a `scatter`, whole models are not copied into the bins but drawn from there
+ constructor(scatter){this.g={};this.scatter=scatter}
+ bin(n){return this.g[n]||(this.g[n]={p:[],n:[],c:[],u:[],i:[]})}
  add(faces,x=0,y=0,z=0,yaw=0,s=1,tint=null){
   const C=cos(yaw)*s,S=sin(yaw)*s,cs=cos(yaw),sn=sin(yaw),off=(x*.37+z*.61)%1;
   for(const [a,b,c,d,col,t,ao,nor] of faces){
@@ -31,13 +33,13 @@ export class Bins{
    const o=this.bin(n),m=1/metres[n]*s,k=col3(tint??col);
    const put=p=>{const [X,Y,Z]=p,q=(p[3]??1)*ao;o.p.push(x+X*C+Z*S,y+Y*s,z-X*S+Z*C);o.n.push(nx*cs+nz*sn,ny,-nx*sn+nz*cs);const e=n==='leaf'?q:.4+.6*min(1,q);o.c.push(k[0]*e,k[1]*e,k[2]*e);
     if(p[4]!=null&&(n==='leaf'||t>100))o.u.push(p[4],p[5]);else o.u.push((!up&&side?Z:X)*m+off,(up?Z:Y)*m)};
-   put(a);put(b);put(c);if(d){put(a);put(c);put(d)}}
+   const f=o.p.length/3;put(a);put(b);put(c);o.i.push(f,f+1,f+2);if(d){put(d);o.i.push(f,f+2,f+3)}}
   return this}
  geo(three,m4,col,n='plain'){ // a three.js shape into the same bins
-  let g=three.index?three.toNonIndexed():three;g=g.clone().applyMatrix4(m4);const o=this.bin(n),p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
-  for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}for(let i=0;i<p.length/3;i++){o.c.push(...k);o.u.push((p[3*i]+p[3*i+1]*.6)*.38,(p[3*i+2]+p[3*i+1]*.6)*.38)}return this}
+  const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
+  if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}for(let i=0;i<p.length/3;i++){o.c.push(...k);o.u.push((p[3*i]+p[3*i+1]*.6)*.38,(p[3*i+2]+p[3*i+1]*.6)*.38)}return this}
  mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
-   b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));
+   b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));b.setIndex(o.i);
    const m=new T.Mesh(b,mats[n]);m.castShadow=shadow&&n!=='glass';if(n==='glass')m.renderOrder=2;m.receiveShadow=true;g.add(m)}return g}
 }
 const cache=new Map();
@@ -46,15 +48,17 @@ const kit=(key,fn,seed=1)=>{const k=key+seed;if(!cache.has(k))cache.set(k,K.coll
 export const SCAN={};
 export async function loadProps(){const b=await bin('props'),h=new DataView(b).getUint32(0,true),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,h))),o=4+h,A=(C,[f,n])=>new C(b.slice(o+f,o+f+n*C.BYTES_PER_ELEMENT));
  for(const k in m){const q=m[k],s=q.s||1,g=new T.BufferGeometry;g.setAttribute('position',new T.BufferAttribute(Float32Array.from(A(Int16Array,q.p),v=>v/8000*s),3));g.setAttribute('normal',new T.BufferAttribute(Float32Array.from(A(Int8Array,q.n),v=>v/127),3));g.setAttribute('uv',new T.BufferAttribute(Float32Array.from(A(Uint16Array,q.uv),v=>v/65535),2));g.setIndex(new T.BufferAttribute(A(Uint16Array,q.i),1));SCAN[k]=g}}
-Bins.prototype.scan=function(key,x,y,z,yaw=0,s=1,tint=0xffffff,rx=0,sy=1){const g=SCAN[key],n=key[0]==='r'&&key!=='rock7'?'rock':key==='pom'||key==='apple'?'fruit':'prop',o=this.bin(n),P=g.attributes.position,N=g.attributes.normal,W=g.attributes.uv,I=g.index,m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,yaw,0,'YXZ')),new T.Vector3(s,s*sy,s)),nm=new T.Matrix3().getNormalMatrix(m),v=new T.Vector3,c=col3(tint);
- for(let i=0;i<I.count;i++){const j=I.getX(i);v.fromBufferAttribute(P,j).applyMatrix4(m);o.p.push(v.x,v.y,v.z);v.fromBufferAttribute(N,j).applyMatrix3(nm).normalize();o.n.push(v.x,v.y,v.z);o.c.push(...c);o.u.push(W.getX(j),W.getY(j))}return this};
+Bins.prototype.scan=function(key,x,y,z,yaw=0,s=1,tint=0xffffff,rx=0,sy=1){const g=SCAN[key],n=key[0]==='r'&&key!=='rock7'?'rock':key==='pom'||key==='apple'?'fruit':'prop',o=this.bin(n),P=g.attributes.position,N=g.attributes.normal,W=g.attributes.uv,I=g.index,m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,yaw,0,'YXZ')),new T.Vector3(s,s*sy,s)),nm=new T.Matrix3().getNormalMatrix(m),v=new T.Vector3,c=col3(tint);if(this.scatter){this.scatter.put(key,[[g,n]],m,tint);return this}
+ const f=o.p.length/3;for(const i of I.array)o.i.push(f+i);for(let j=0;j<P.count;j++){v.fromBufferAttribute(P,j).applyMatrix4(m);o.p.push(v.x,v.y,v.z);v.fromBufferAttribute(N,j).applyMatrix3(nm).normalize();o.n.push(v.x,v.y,v.z);o.c.push(...c);o.u.push(W.getX(j),W.getY(j))}return this};
 // things modelled in Blender: rounded edges, and soft shade baked into their points
 export const MODEL={};
 // a file of models from Blender: {name: {material: geometry}}
 export function readModels(b){const out={},h=new DataView(b).getUint32(0),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,h))),o=4+h,A=(C,[f,n])=>new C(b.slice(o+f,o+f+n*C.BYTES_PER_ELEMENT));
  for(const k in m)for(const t in m[k]){const q=m[k][t],g=new T.BufferGeometry,F=(n,a,d)=>g.setAttribute(n,new T.BufferAttribute(a,d)),p=Float32Array.from(A(Int16Array,q.p),v=>v/8000);F('position',p,3);F('normal',Float32Array.from(A(Int8Array,q.n),v=>v/127),3);F('color',Float32Array.from(A(Uint8Array,q.c),v=>(v/255)**2),3);F('uv',new Float32Array(p.length/3*2),2);g.setIndex(new T.BufferAttribute(A(Uint16Array,q.i),1));g.keep=true;(out[k]||(out[k]={}))[t]=g}return out}
 export async function loadModels(){Object.assign(MODEL,readModels(await bin('models')))}
-Bins.prototype.model=function(key,x,y,z,yaw=0,s=1){const C=cos(yaw),S=sin(yaw);for(const t in MODEL[key]){const g=MODEL[key][t],o=this.bin(t),P=g.attributes.position.array,N=g.attributes.normal.array,K=g.attributes.color.array,I=g.index.array;for(const i of I){const a=i*3,X=P[a]*s,Y=P[a+1]*s,Z=P[a+2]*s;o.p.push(x+X*C+Z*S,y+Y,z-X*S+Z*C);o.n.push(N[a]*C+N[a+2]*S,N[a+1],-N[a]*S+N[a+2]*C);o.c.push(K[a],K[a+1],K[a+2]);o.u.push((X+Y*.6)*.8,(Z+Y*.6)*.8)}}return this};
+const whole={}; // a model as [[geometry, material name]], with the same texture places the bins give it
+const partsOf=key=>whole[key]||=Object.entries(MODEL[key]).map(([t,q])=>{const g=q.clone(),P=q.attributes.position,uv=new Float32Array(P.count*2);for(let i=0;i<P.count;i++){uv[i*2]=(P.getX(i)+P.getY(i)*.6)*.8;uv[i*2+1]=(P.getZ(i)+P.getY(i)*.6)*.8}g.setAttribute('uv',new T.BufferAttribute(uv,2));g.keep=true;return[g,t]});
+Bins.prototype.model=function(key,x,y,z,yaw=0,s=1){if(this.scatter){this.scatter.put(key,partsOf(key),new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(s,s,s)).setPosition(x,y,z),0xffffff);return this}const C=cos(yaw),S=sin(yaw);for(const t in MODEL[key]){const g=MODEL[key][t],o=this.bin(t),P=g.attributes.position.array,N=g.attributes.normal.array,K=g.attributes.color.array,f=o.p.length/3;for(const i of g.index.array)o.i.push(f+i);for(let a=0;a<P.length;a+=3){const X=P[a]*s,Y=P[a+1]*s,Z=P[a+2]*s;o.p.push(x+X*C+Z*S,y+Y,z-X*S+Z*C);o.n.push(N[a]*C+N[a+2]*S,N[a+1],-N[a]*S+N[a+2]*C);o.c.push(K[a],K[a+1],K[a+2]);o.u.push((X+Y*.6)*.8,(Z+Y*.6)*.8)}}return this};
 // a tree: the wood of the first game's trees under sprays of real leaves
 const spray=(R,out,c,mid,size,row,ao)=>{const d=[c[0]-mid[0],(c[1]-mid[1])*1.2+.25,c[2]-mid[2]],l=hypot(...d)||1,n=d.map(v=>v/l),a=R()*6.28,t=[n[0]+(R()-.5)*1.3,n[1]*.5+(R()-.5)*1.1,n[2]+(R()-.5)*1.3],L=hypot(...t)||1,f=t.map(v=>v/L);let u=[f[2],0,-f[0]];const ul=hypot(...u)||1;u=u.map(v=>v/ul);const v=[f[1]*u[2]-f[2]*u[1],f[2]*u[0]-f[0]*u[2],f[0]*u[1]-f[1]*u[0]],C=cos(a),S=sin(a),k=floor(R()*(row?3:4)),q=(i,j)=>[0,1,2].map(e=>c[e]+((i*C-j*S)*u[e]+(i*S+j*C)*v[e])*size/2).concat([ao,(k+.5+i*.37)/4,1-(row+.5+j*.37)/2]);
  out.push([q(-1,-1),q(1,-1),q(1,1),q(-1,1),row?0xc9d2ac:0xcfd2b4,24,1,n])};
@@ -118,7 +122,7 @@ export const PALS=[
 const CREAM=[0xf6e6c8,0xf0dcb8,0xfaecd2,0xecd2a8,0xf4dcc4],DYE=[0xb33a3a,0xd98a4a,0x7f8f56,0xc65f52,0xe2b35c];
 
 class Builder{
- constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;this.obstacles=new Obstacles(this);
+ constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;this.obstacles=new Obstacles(this);this.scatter=new Scatter;
   const D=this.D=CITY.lv[L.lv],G=D.guide;this.g=[];for(let i=0;i<G.length-1;i++){const[a,b]=[G[i],G[i+1]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<l;k++)this.g.push([lerp(a[0],b[0],k/l),lerp(a[1],b[1],k/l)])}
   [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear,D.water);this.waters=this.ground.waters;this.tufts=[]}
  get gy(){return this.y-(this.clr||this.L.clear)-2.5}
@@ -132,7 +136,7 @@ class Builder{
  fwd(d){this.x-=sin(this.yaw)*d;this.z-=cos(this.yaw)*d}
  at(lx,lz,c=this){return[c.x+lx*cos(c.yaw)+lz*sin(c.yaw),c.z-lx*sin(c.yaw)+lz*cos(c.yaw)]}
  load(){return new Bins}
- bin(){const i=floor(this.n/4);return this.chunks[i]||(this.chunks[i]=new Bins)}
+ bin(){const i=floor(this.n/4);return this.chunks[i]||(this.chunks[i]=new Bins(this.scatter))}
  turn(d=0){this.yaw+=d*PI/180}
  mark(y=this.y){this.route.push([this.x,y,this.z])}
  pom(x,y,z){this.items.push({t:'pom',x,y,z,r:1.25})}
