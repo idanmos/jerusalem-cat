@@ -26,7 +26,8 @@ export class Sim{
  rail(dt,on){const back=this.home;if(back)this.safe=this.spot(back);
   for(const t of this.L.trains){const p=this.p,rider=on?.train===t?{car:on,x:p[0],y:p[1],z:p[2]}:null;t.step(dt,rider);if(rider){p[0]=rider.x;p[1]=rider.y;p[2]=rider.z}}}
  // is there a roof right below, so close that a press means the next jump?
- landing(){const p=this.p,v=this.v,t=EARLY;if(v[1]>-1)return false;const low=p[1]+v[1]*t-(this.gliding?0:G_DOWN*t*t/2);return this.L.plats.some(q=>{const x=p[0]+v[0]*t-q.x,z=p[2]+v[2]*t-q.z,lx=x*q.c-z*q.s,lz=x*q.s+z*q.c;if(abs(lx)>q.hx||abs(lz)>q.hz)return false;const y=this.top(q,lx,lz);return y<p[1]+.3&&low<y})}
+ // will the cat touch a roof within that time? The fall is followed step by step: near the end of a roof it lands before it would have run off
+ landing(){const p=this.p,v=this.v;if(v[1]>-1)return false;for(let t=EARLY/6;t<EARLY+.001;t+=EARLY/6){const low=p[1]+v[1]*t-(this.gliding?0:G_DOWN*t*t/2);if(this.L.plats.some(q=>{const x=p[0]+v[0]*t-q.x,z=p[2]+v[2]*t-q.z,lx=x*q.c-z*q.s,lz=x*q.s+z*q.c;if(abs(lx)>q.hx||abs(lz)>q.hz)return false;const y=this.top(q,lx,lz);return y<p[1]+.3&&low<y}))return true}return false}
  // the place to come back to, on a car that may be moving
  spot({car:q,lx,lz}){return[q.x+lx*q.c+lz*q.s,this.top(q,lx,lz),q.z-lx*q.s+lz*q.c]}
  move(dt,inp){ // inp: x,z = wished direction in the world (length 0..1), jump = held, press = asked for just now

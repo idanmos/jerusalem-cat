@@ -1,0 +1,10 @@
+// node tools/early.js levels : a second press shortly before the cat lands must be a jump, wherever on the roof it comes down, also by the edge
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:320,height:200}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;window.__nodraw=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,mute:true}))});await p.goto(`http://localhost:${process.env.PORT||8123}/index.html`);await p.waitForFunction('window.__ready',null,{timeout:90000});
+for(const l of(process.argv[2]||'1').split(',').filter(Boolean))console.log(l,await p.evaluate(async l=>{const G=__game;await G.begin(+l);const s=G.sim,ev=[],E=s.ev.bind(s),dt=1/60;s.ev=(t,d)=>{ev.push(t);return E(t,d)};
+ const roofs=s.L.plats.filter(q=>q.kind==='roof'&&!q.slope&&!q.train).slice(0,24),R={};
+ for(const e of[.05,.1,.15,.2]){let ok=0,all=0;const bad={};for(const q of roofs)for(const at of[.5,0,-.4,-.7,-.85,-.95]){
+  // one fall is only watched, to learn when it ends; the next, the same, gets the press
+  const fall=when=>{G.state='play';G.W.hearts=3;G.input.jump=false;s.buf=0;s.soar=false;s.p=[q.x+q.s*q.hz*at,q.y+1.5,q.z+q.c*q.hz*at];s.v=[-q.s*6,0,-q.c*6];s.st='air';s.on=null;ev.length=0;for(let i=0;i<60;i++){if(i===when)G.input.jump=true;if(i===when+3)G.input.jump=false;G.frame(dt);if(when===undefined&&s.st==='ground')return s.on===q?i:-1;if(when!==undefined&&(ev.includes('jump')||ev.includes('soar')))return ev.includes('jump')}return when===undefined?-1:null};
+  const t=fall();if(t<14)continue;all++;const r=fall(t-Math.round(e/dt));if(r)ok++;else bad[r===null?'nothing':'glide']=(bad[r===null?'nothing':'glide']||0)+1}
+  R[e+'s']=`${ok}/${all} ${JSON.stringify(bad)}`}return JSON.stringify(R)},l));await b.close()})()
