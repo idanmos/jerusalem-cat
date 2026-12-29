@@ -41,6 +41,7 @@ WILD={3:'עמק הצבאים',9:'גן סאקר',10:'גן החיות התנכי'}
 B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 and p['class']!='roof']
 alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
 stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8,'כנסיית יוחנן בהרים':-1,'כנסיית הביקור':-1,'מסגד המעיין':-1,'כנסיית המנזר הרוסי':-1,'בניין כלל':56,'מרכז כלל':11,'מוזיאון אסירי המחתרות':6.5,'בית מעצר ירושלים':9,'בית משפט השלום':9.5,'Nikolai Pilgrims Hostel':10.5,'בתי פיינגולד':10}
+HECHT=next(q for p,q in B if p['names']=='בית הכנסת הכט')
 ABBEY=[1561,1403]
 QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
@@ -89,6 +90,10 @@ for lv,g in enumerate(GU):
     if not area.intersects(q):continue
     if lv==0 and q.contains(Point(38,-114)):SUN=Polygon([(33.7,-109),(43.3,-106),(50.3,-128),(41,-131)]).intersection(q);q=q.difference(SUN.buffer(.02)) # the sundial house, one narrow front of the row
     if lv==2 and (p['names']=='מגדל דוד' and q.area>3000 or q.contains(Point(1612,1320)) or q.centroid.within(box(1433,935,1477,1006)) and q.area<900):continue # the citadel and Zion Gate are in walls.js
+    if lv==8:
+      if p['names']=='בית הכנסת הכט':continue # in scopus.js
+      if q.area>15000: # the outline of the humanities covers the synagogue: open the side its window looks to
+        away=unary_union([HECHT.buffer(4),affinity.translate(HECHT.buffer(9),-54,72)]).convex_hull;q=max(getattr(q.difference(away),'geoms',[q.difference(away)]),key=lambda t:t.area)
     if lv==5 and q.contains(Point(1160.5,1530)):continue # Mishkenot Sha'ananim, in moshe.js
     if lv==4 and p['names'] in JAFFA.values():continue # drawn by hand in jaffa.js
     if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
@@ -109,6 +114,7 @@ for lv,g in enumerate(GU):
         elif old:h=R.choice([4.2,6.6,7.2,8.4,9.8])+R.random()
         elif q.intersects(box(-20,-98,38,100)):h=5.6+R.random()*1.6
         elif q.intersects(QUARTERS):h=R.choice([4.4,4.8,5,7.2,7.6,7.8] if R.random()<.85 else [10.4])+R.random()*.6 # one and two floors, now and then a later addition
+        elif lv==8 and p['names']=='המכון לארכאולוגיה':h=8.2 # two floors by its own site, the wing of 1972 is higher
         elif lv==8 and a>600:h=R.choice([10.4,13.5,16.6])+R.random()
         elif lv==4 and a>260:h=R.choice([10.4,13.5,16.6,19.7])+R.random()
         elif hp:h=R.choice([4.4,5,7.2,7.8] if nahl else [7.4,8,10.6])+R.random()*.6
@@ -161,6 +167,8 @@ for lv,g in enumerate(GU):
     for p,q in use:
       if p['class']=='park' and (p['names']=='גן בלומפילד' or q.contains(Point(1118,1663))):d.polygon([F(c) for c in q.exterior.coords],fill=(0,255,0))
   if lv==8: # the National Botanical Garden: its own mark in the paint, its paths, and many more trees
+    for p,q in use: # the lawns of the campus
+      if p['class'] in('park','garden') and q.geom_type=='Polygon' and q.area<20000 and q.intersects(area):d.polygon([F(c) for c in q.exterior.coords],fill=(0,255,0))
     d.polygon([F(c) for c in garden.exterior.coords],fill=(0,255,0))
     J_garden={'garden':ring(garden.simplify(1).exterior.coords),'paths':[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(garden)]}
   W={'motorway':15,'motorway_link':7,'primary':13,'secondary':11,'trunk':15,'tertiary':8,'residential':6.4,'service':4.2,'unclassified':6,'living_street':5}
@@ -214,6 +222,8 @@ for lv,g in enumerate(GU):
     pts=lambda c:[[round(x,1),round(z,1)] for x,z in list(ccw(c))[:-1]]
     J['put']=dict(gate=dict(line=pts(zion.exterior.coords),face=[1612.5,1326.6,-.32]),abbey=ABBEY,tops=dict(citadel=-1.3,gate=-3.3), # tops are measured from the path of the cat
       corner=[[pts([(1429,920),(1420,932),(1436,944),(1444,944),(1440,926)]),5],[pts([(1446,1008),(1462,1011),(1472,999),(1476,990),(1470,988),(1460,1006)]),4.5]]+[[pts(q.exterior.coords),4] for p,q in B if q.centroid.within(box(1433,935,1477,1006)) and q.area<900 and q.area>60]+[[pts([(1597.5,1317.6),(1604.5,1317.6),(1604.5,1323.4),(1597.5,1323)]),-4.5]],away=[[1421,965,1441,1030],[1600,1305,1626,1323.5]])
+  if lv==8:
+    J['own']=dict(synagogue=ring(shapely.geometry.polygon.orient(HECHT.simplify(.4),1).exterior.coords));J['put']={}
   if lv==5:
     row=next(q for p,q in B if q.contains(Point(1160.5,1530)));J['own']={};J['lawn']=1
     J['put']=dict(row=[[round(x,1),round(z,1)] for x,z in list(shapely.geometry.polygon.orient(row.simplify(.5),1).exterior.coords)[:-1]],top=-12,away=[[1150,1484,1160,1508],[1156,1575,1165,1590]],lions=[1118,1663],pads=[[1118,1663,8]])
