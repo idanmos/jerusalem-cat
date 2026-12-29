@@ -12,6 +12,7 @@ import {Dove} from './animals.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
 import {Pilot} from './pilot.js';
+import {Swipe} from './swipe.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
 import * as S from './sound.js';
@@ -162,8 +163,10 @@ const CATICON='<svg viewBox="0 0 32 32"><path class="f" d="M5 4c-1-1 1-2 2-1l5 5
 const pop=(id,v)=>{const e=$(id);if(e.dataset.v===v)return;const old=e.dataset.v;e.dataset.v=v;e.textContent=v;if(old!==undefined&&!calm)e.closest('.pill')?.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-4deg)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.8,.5,1)'})};
 // ---------- steering: the cat runs by itself, unless the player chose the joystick ----------
 const stick={x:0,z:0}; // the thumb's movement, smoothed
+const hand={hop:0,up:false,dive:false}; // strokes: a hop lasts long enough for a full jump, and longer while the finger stays
 function steer(dt){
- if(!save.stick){W.pilot.shift(input.x*dt*8);return{...W.pilot.steer(dt,input.z>.5),jump:input.jump}}
+ if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
+  return{...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0,dive:air&&(hand.dive||input.z>.5)}}
  const s=sin(view.yaw),c=cos(view.yaw),k=1-Math.exp(-dt*(hypot(input.x,input.z)<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
  return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump}}
 function play(dt){
@@ -183,7 +186,7 @@ function play(dt){
   if(e.t==='ring'){S.bell(6,.1);S.bell(8,.07,.08);S.coo(.03);dust.add(p[0],p[1]+.6,p[2],16,0xffd36a,{v:4,up:1.5,s:.24})}
   if(e.t==='wind')S.whoosh(.1);
   if(e.t==='fall'||e.t==='splash'){W.flow=0;W.leap=null;buzz(45);e.t==='splash'?S.splash():0;S.coo();W.hearts--;hud();if(e.t==='splash')dust.add(p[0],e.y+.2,p[2],22,0xd8f4ee,{v:3,up:5,s:.24,g:-12}),W.water?.ripple(p[0],p[2],2.2)}
-  if(e.t==='set'){W.pilot.restart();cat.squash(1.5);if(W.hearts<=0){state='out';S.meow(.8,.07);show('out')}}}
+  if(e.t==='set'){W.pilot.restart();hand.hop=0;cat.squash(1.5);if(W.hearts<=0){state='out';S.meow(.8,.07);show('out')}}}
  sim.events.length=0;
  // collecting
  for(const o of W.L.items){if(o.got)continue;if(o.t==='pom'&&!o.l){const a=p[0]-o.x,b=p[1]+.5-o.y,c=p[2]-o.z,d=hypot(a,b,c);if(d<2.1&&d>.01){const k=min(1,dt*(14-d*4)/d);o.x+=a*k;o.y+=b*k;o.z+=c*k}}const dx=o.x-p[0],dz=o.z-p[2],dy=o.y-p[1]-(o.t==='kit'?0:.3);if(dx*dx+dz*dz>o.r*o.r||abs(dy)>(o.t==='lamp'?2.6:1.9))continue;o.got=true;
@@ -310,13 +313,13 @@ tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';sh
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{if(!LEVELS[lev+1]||LEVELS[lev+1].soon){toMap.keep=min(6,lev+1);return toMap()}begin(lev+1)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const hand=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};hand();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();hand()});tap('#hand',()=>{save.swap=!save.swap;store();hand()});
-let joyId=null,jx=0,jy=0,jd=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;jd=0;joyAt();joy.classList.add('on')});
+const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
+let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on')});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
- // running by itself: every step of the finger is a step of the cat, and a pull down stops it
- if(!save.stick){W?.pilot.shift((x-jd)*.032);jd=x;input.z=y>70?1:0;knob.style.transform=`translateX(${clamp(x,-46,46)}px)`;return}
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
+const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
+const strokes={side:running(d=>{W.pilot.step(d);S.whoosh(.03)}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='map'){map.ox=clamp(map.ox-dx*.014,-13,13);map.oz=clamp(map.oz-dy*.016,-13,13)}if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
@@ -325,7 +328,7 @@ $('#zoom').addEventListener('input',e=>photo.d=+e.target.value);
 const touch=v=>{document.body.classList.toggle('keys',!v)};touch(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},true);
 let padJ=false,padB=0;function gamepad(){const g=[...navigator.getGamepads?.()||[]].find(Boolean);if(!g)return;const b=i=>g.buttons[i]?.pressed;let x=g.axes[0]||0,z=g.axes[1]||0;if(b(14))x=-1;if(b(15))x=1;if(b(12))z=-1;if(b(13))z=1;const any=hypot(x,z)>.18;if(state==='play'){if(any){input.x=x;input.z=z;W.gp=1;touch(false)}else if(W.gp){input.x=input.z=0;W.gp=0}const j=b(0)||b(1);if(j!==padJ){input.jump=j;padJ=j}}const m=b(0)?1:b(9)?2:0;if(m&&!padB){if(state!=='play'&&m===1)[...document.querySelectorAll('.scr:not([hidden]) .btn')].find(e=>!e.disabled&&!e.hidden)?.click();else if(m===2)(state==='play'?$('#bPause'):$('#res')).click()}padB=m}
 const kd={};const kb=()=>{const l=kd.ArrowLeft||kd.KeyA,r=kd.ArrowRight||kd.KeyD,u=kd.ArrowUp||kd.KeyW,d=kd.ArrowDown||kd.KeyS;if(joyId===null){input.x=(r?1:0)-(l?1:0);input.z=(d?1:0)-(u?1:0)}input.jump=!!kd.Space};
-addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=clamp(mapSel+(e.code==='ArrowRight'?1:-1),0,6);card()}if(state!=='play')return;kd[e.code]=true;kb();if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('keyup',e=>{kd[e.code]=false;if(state==='play')kb()});
+addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=clamp(mapSel+(e.code==='ArrowRight'?1:-1),0,6);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
 for(const t of['touchmove','gesturestart','contextmenu','dblclick'])document.addEventListener(t,e=>{if(!e.target.closest?.('.scroll,input,#pcI'))e.preventDefault()},{passive:false});
 document.addEventListener('visibilitychange',()=>{S.pause(document.hidden);if(document.hidden&&state==='play'){state='pause';show('pause')}});
 

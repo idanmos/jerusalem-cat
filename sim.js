@@ -49,6 +49,7 @@ export class Sim{
    this.gliding=false;
    if(inp.jump&&v[1]<-1.2&&this.glide>0){if(!this.wasGl)this.ev('glide');this.gliding=true;this.glide-=dt;v[1]=lerp(v[1],-1.6,min(1,dt*7))}
    else v[1]-=(v[1]>0?(inp.jump?G_UP:G_CUT):G_DOWN)*dt;
+   if(inp.dive)v[1]=min(v[1],-15);
    this.wasGl=this.gliding;v[1]=max(v[1],-24);
    if(!inp.free)this.assist(dt,m)
   }else this.gliding=false;
@@ -72,7 +73,7 @@ export class Sim{
    }
    if(q.thin||q.kind==='dome'||q.kind==='deck')continue;
    // walls
-   const t=q.y;if(p[1]>t-.12||p[1]+.6<q.b)continue;const hx=q.hx+R,hz=q.hz+R;if(abs(lx)>=hx||abs(lz)>=hz)continue;
+   const t=q.y+(q.slope||0)*clamp(lz,-q.hz,q.hz);if(p[1]>t-.12||p[1]+.6<q.b)continue;const hx=q.hx+R,hz=q.hz+R;if(abs(lx)>=hx||abs(lz)>=hz)continue;
    const px=hx-abs(lx),pz=hz-abs(lz);let nx=0,nz=0;if(px<pz){nx=sign(lx);lx=nx*hx}else{nz=sign(lz);lz=nz*hz}
    p[0]=q.x+lx*q.c+lz*q.s;p[2]=q.z-lx*q.s+lz*q.c;
    const wnx=nx*q.c+nz*q.s,wnz=-nx*q.s+nz*q.c,into=-(wx*wnx+wz*wnz)*m,vn=v[0]*wnx+v[2]*wnz;if(vn<0){v[0]-=vn*wnx;v[2]-=vn*wnz}

@@ -96,7 +96,7 @@ export const LEVELS=[
  {name:'טיילת החומות',toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:1,clear:8,modern:true,domes:.55,low:true,at:[1640,960],size:430,build(b){
   b.roof(0,8,{wall:2,lamp:1}).roof(0,17,{wall:1}).roof(3.8,15,{wall:1}).rampart({gap:3.6}).awn(1.4).roof(.25,9,{dy:3.4,wall:2,lamp:-1}).slide(9,3.4).roof(.6,18,{wall:1}).roof(3.8,16,{wall:1}).rampart({gap:4,kit:1})
   .line(26,3.6).roof(0,17,{wall:1}).roof(3.8,9,{wall:2,lamp:1}).roof(0,18,{wall:1}).roof(3.8,16,{wall:1,secret:0}).rampart({gap:3.8}).line(26,3.2).roof(0,17,{wall:1}).climb(8,3.4,{pots:1}).slide(9,3.4).roof(.6,17,{wall:1}).fillWall(330).rampart({gap:4,kit:-1})
-  .roof(4,10,{sign:1,lamp:1}).roof(4,9,{dome:1,secret:-1}).line(24,3.6).roof(0,10,{lamp:-1,tree:1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,9,{dy:3,dome:-1}).slide(10,3.6).roof(.5,9,{kit:1,sign:1})
+  .roof(4,10,{sign:1,lamp:1}).roof(4,9,{dome:1,secret:-1}).line(24,3.6).roof(0,10,{lamp:-1,tree:1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,9,{dy:3,dome:-1}).slide(10,3.6).roof(.5,14,{kit:1,sign:1})
   .roof(4.2,9,{dome:1,lamp:1}).climb(9,3.6,{}).line(24,4).roof(0,9,{lamp:-1,sign:1}).roof(4,9,{dome:-1,pots:1}).roof(4,9,{lamp:1}).fill(38).home(4.2,{})}},
  // Gazelle Valley Park: the path from the north, along Rehavia stream, over the bird pond and the big lake to the visitors' centre
  {name:'עמק הצבאים',toy:'קופצים בין אבני האגם, ליד הצבאים',item:['צבי ארץ ישראלי','ui/i_gazelle.webp'],pal:0,clear:1.5,modern:true,skin:'terrace',herds:4,ducks:9,at:[-1585,2740],size:330,build(b){

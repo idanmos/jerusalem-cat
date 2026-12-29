@@ -1,9 +1,9 @@
-// The cat runs by itself. The pilot looks ahead along the way and says where to run; the player only chooses how far
-// to the side (`lane`, in metres from the middle of the way) and when to jump.
+// The cat runs by itself. The pilot looks ahead along the way and says where to run; the player only chooses the side
+// (`lane`, in metres from the middle of the way: left, middle or right) and when to jump.
 import {clamp, lerp} from './world.js';
 
-const {hypot, min, max, abs, sign} = Math;
-const LOOK = 2.8, EDGE = .42, WAIT = .9; // metres ahead; space kept from an edge; a breath before the run begins
+const {hypot, min, max, abs, sign, round} = Math;
+const LANE = 2.1, LOOK = 2.2, EDGE = .42, WAIT = .9; // metres ahead; space kept from an edge; a breath before the run begins
 
 export class Pilot {
   constructor(sim) {
@@ -12,11 +12,14 @@ export class Pilot {
     this.room = 3;     // how far to the side there is something to stand on
     this.rest = WAIT;
     this.leg = 0;
+    this.out = 0;      // seconds left of a wish to leave the way, towards a hidden roof
     this.waiting = false; // the cat stands and waits for the player's jump
   }
-  // the player's hand: a step to the side, or a place
-  shift(d) { this.lane = clamp(clamp(this.lane, -this.room, this.room) + d, -this.room, this.room); }
-  hold(share) { this.lane = share * this.room; }
+  // the player's hand: one lane to the side. From the last lane it means off the way
+  step(d) {
+    const to = round(this.lane / LANE) + d;
+    if (abs(to) > 1) this.out = 1.2; else this.lane = to * LANE;
+  }
   // after a fall: a short rest, in the middle
   restart() { this.rest = .45; this.lane = 0; this.train = null; }
 
@@ -25,6 +28,7 @@ export class Pilot {
     const {sim} = this;
     this.waiting = false;
     this.rest -= dt;
+    this.out -= dt;
     if (sim.st === 'line') return this.lean();
     if (this.rest > 0 || brake && sim.st === 'ground') return {x: 0, z: 0};
     if (sim.car) this.train = sim.car;
@@ -78,7 +82,8 @@ export class Pilot {
   // ---------- a small roof beside the way, reached by a jump from the edge ----------
   sideRoof() {
     const {sim} = this, {p} = sim;
-    if (sim.st !== 'air' || abs(this.lane) < this.room - .35) return this.aim = null;
+    if (sim.st !== 'air') return this.aim = null;
+    if (this.out <= 0) return this.aim;
     return this.aim ||= sim.L.plats.find((q) => {
       if (!q.side || hypot(q.x - p[0], q.z - p[2]) > 11) return false;
       const a = q.x - p[0], b = q.z - p[2], across = a * q.c - b * q.s, along = -(a * q.s + b * q.c);
