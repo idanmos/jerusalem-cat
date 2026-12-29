@@ -12,6 +12,7 @@ import {Dove} from './animals.js';
 import {Pace} from './pace.js';
 import {Tour} from './tour.js';
 import {Lesson,MOVES} from './lesson.js';
+import {Cape} from './cape.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
 import {MapView} from './mapview.js';
@@ -48,7 +49,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0,0],AZ=[258,266,250,262,254,256,0,250,258,262,256];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0,0],AZ=[258,266,250,262,254,256,262,250,258,262,256];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -70,7 +71,7 @@ class Sparks{constructor(map,n){this.n=n;this.a=[];this.g=new T.BufferGeometry;t
  step(dt){const P=this.g.attributes.position,K=this.g.attributes.color,Z=this.g.attributes.sz;this.a=this.a.filter(q=>(q.l+=dt)<q.L);this.a.forEach((q,i)=>{for(let j=0;j<3;j++)q.p[j]+=q.v[j]*dt;q.v[1]+=q.g*dt;q.v[0]*=.98;q.v[2]*=.98;const f=1-q.l/q.L;P.setXYZ(i,...q.p);K.setXYZW(i,q.c.r,q.c.g,q.c.b,f);Z.setX(i,q.s*(.5+.5*f))});this.g.setDrawRange(0,this.a.length);P.needsUpdate=K.needsUpdate=Z.needsUpdate=true;this.m.material.uniforms.k.value=R.domElement.height*.9}}
 const dust=new Sparks(dot,260),hearts=new Sparks(heartT,40);sceneA.add(dust.m,hearts.m);
 
-let pomGeo,cat,dove;
+let pomGeo,cat,cape,dove;
 const blob=new T.Mesh(new T.PlaneGeometry(1.5,1.5).rotateX(-PI/2),new T.MeshBasicMaterial({map:dot,color:0x1a100c,transparent:true,opacity:.28,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));sceneA.add(blob);
 
 // ---------- a neighbourhood ----------
@@ -146,6 +147,11 @@ function creatures(dt,t){const p=sim.p;
  for(const j of W.jars){if(!j.wx&&!j.wz&&!j.ax&&!j.az)continue;const e=v=>-Math.sign(v)*6-v*30;j.wx+=e(j.ax)*dt*(j.ax?1:0);j.wz+=e(j.az)*dt*(j.az?1:0);j.wx*=1-dt*2.4;j.wz*=1-dt*2.4;const a=j.ax,b=j.az;j.ax=clamp(j.ax+j.wx*dt,-.42,.42);j.az=clamp(j.az+j.wz*dt,-.42,.42);if(a*j.ax<0){j.wx*=.62;S.clay(min(.05,abs(j.wx)*.03))}if(b*j.az<0)j.wz*=.62;if(abs(j.ax)+abs(j.az)<.012&&abs(j.wx)+abs(j.wz)<.12)j.ax=j.az=j.wx=j.wz=0;const l=hypot(j.ax,j.az);j.m.rotation.set(j.az,0,-j.ax);j.m.position.y=j.y+sin(l)*.2}}
 
 // ---------- camera: always behind, turning by itself along the path ----------
+// now and then, as a glide begins, a short look at the flying cat from the side; the way ahead stays in the picture
+const PEEK={angle:.66,long:.8,rest:16};
+function peek(){if(calm||save.stick||lesson.left.length||time-(W.peeked??-1e9)<PEEK.rest)return;W.peeked=time;view.peek=0;view.from=W.pilot.lane>.5?-1:W.pilot.lane<-.5?1:-(view.from||1)}
+function aside(dt,p){view.peek=(view.peek??9)+dt;const on=view.peek<PEEK.long&&sim.gliding?1:0,k=min(1,dt*6);view.pa=lerp(view.pa||0,on,k);view.pb=lerp(view.pb||0,view.pa,k);const b=view.pb;if(b<.002)return;
+ const a=view.yaw+view.from*PEEK.angle*b,d=view.D*(1-.36*b);V.set(p[0]+sin(a)*d,view.pos.y-b*2.3,p[2]+cos(a)*d);view.pos.lerp(V,min(1,b*3));V.set(p[0]-sin(view.yaw)*2.6,p[1]+.7,p[2]-cos(view.yaw)*2.6);view.look.lerp(V,b)}
 function place(dt,snap){
  const p=sim.p,a=sim.along(sim.s-1.5),b=sim.along(sim.s+11),want=Math.atan2(a[0]-b[0],a[2]-b[2]);view.yv=snap?0:lerp(view.yv||0,clamp(((want-view.yaw+PI*5)%(2*PI)-PI)*1.9,-1.3,1.3),min(1,dt*3.5));view.yaw=snap?want:view.yaw+view.yv*dt;
  const air=sim.st==='air'&&!sim.climbing&&!sim.gliding,ty=air&&p[1]>sim.groundY-1&&p[1]<sim.groundY+3.4?sim.groundY+(p[1]-sim.groundY)*.35:p[1];view.y=snap?ty:lerp(view.y,ty,min(1,dt*(p[1]<sim.groundY-1?6:3.6)));
@@ -154,6 +160,7 @@ function place(dt,snap){
  // the picture follows the way more than the cat: a stroke to the side is seen as a move to that side
  const lane=save.stick?null:W.pilot.side,quickly=snap?1:1-Math.exp(-dt*22),slowly=snap?1:1-Math.exp(-dt*5);view.off=lerp(view.off||0,lane?.off||0,quickly);view.mid=lerp(view.mid||0,view.off*.38,slowly);if(lane){view.rx=lane.x;view.rz=lane.z}const shift=clamp(view.off-view.mid,-2.6,2.6);view.sx=lerp(view.sx||0,shift*(view.rx||0),quickly);view.sz=lerp(view.sz||0,shift*(view.rz||0),quickly);const px=p[0]-view.sx,pz=p[2]-view.sz;
  view.pos.set(px+s*view.D,view.y+lerp(4.3,5.9,tall)+view.up,pz+c*view.D);view.look.set(px-s*5,view.y+lerp(1.2,1.4,tall),pz-c*5);
+ aside(snap?1:dt,p);
  const k=snap?1:min(1,dt*4),side=clamp((sim.v[0]*c-sim.v[2]*s)/9,-1,1),quick=sim.boost>0?1:(sim.go||0)*.45;view.side=lerp(view.side||0,side,k);view.quick=lerp(view.quick||0,quick,k);view.kick=(view.kick||0)*Math.exp(-dt*9);
  if(save.stick){view.look.x+=c*view.side*1.1;view.look.z-=s*view.side*1.1}cam.position.copy(view.pos);cam.position.y-=view.kick;cam.lookAt(view.look);if(!calm)cam.rotateZ(-(view.side*(save.stick?.03:.014))-(view.yv||0)*.035);
  const fov=fov0*(calm?1:1+.09*view.quick);if(abs(cam.fov-fov)>.02)for(const q of[cam,far]){q.fov=fov;q.updateProjectionMatrix()}}
@@ -191,7 +198,7 @@ function play(dt){
   if(e.t==='clink')S.clay(min(.16,.04+e.v*.015));
   if(e.t==='bounce'){S.bounce();flow(2);buzz(14);{const c=e.q.fx.c;c.poke(p[0],p[1],p[2],2.6,0,-.34,0)}cat.squash(3);dust.add(p[0],p[1]+.2,p[2],8,0xffe2a0,{v:2.4,up:2,s:.2})}
   if(e.t==='stone'){W.water?.ripple(e.q.x,e.q.z,1);W.sn=((time-(W.st||-9)<2.2?W.sn:-1)+1)%11;W.st=time;S.bell(W.sn,.11)}
-  if(e.t==='soar'||e.t==='glide')lesson.did('glide');if(e.t==='glide'||e.t==='boost'||e.t==='line')S.whoosh(e.t==='glide'?.05:.08);
+  if(e.t==='soar'||e.t==='glide')lesson.did('glide');if(e.t==='glide')peek();if(e.t==='glide'||e.t==='boost'||e.t==='line')S.whoosh(e.t==='glide'?.05:.08);
   if(e.t==='ring'){S.bell(6,.1);S.bell(8,.07,.08);S.coo(.03);dust.add(p[0],p[1]+.6,p[2],16,0xffd36a,{v:4,up:1.5,s:.24})}
   if(e.t==='wind')S.whoosh(.1);
   if(e.t==='fall'||e.t==='splash'){W.flow=0;W.leap=null;buzz(45);e.t==='splash'?S.splash():0;S.coo();W.hearts--;hud();if(e.t==='splash')dust.add(p[0],e.y+.2,p[2],22,0xd8f4ee,{v:3,up:5,s:.24,g:-12}),W.water?.ripple(p[0],p[2],2.2)}
@@ -215,7 +222,7 @@ function animate(dt){
  const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:save.stick?0:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
  if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
  
- kerchief(dt,t);
+ cape.step(dt,t,sim.gliding&&state==='play');
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
  let by=-1e9;for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar(.7+.5*bh);blob.material.opacity=(p[1]-by>.15?.42:.24)*bh;
  const H=W.hist;if(!H.length||hypot(H[0][0]-p[0],H[0][1]-p[1],H[0][2]-p[2])>.12){H.unshift([...p,sim.face,sim.st]);if(H.length>90)H.pop()}
@@ -245,14 +252,6 @@ function animate(dt){
 
  U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;motes.material.uniforms.c.value.copy(cam.position);
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
-// in a glide the kerchief opens into a hero's cape, tied at the neck and streaming behind
-let cape;const CU=14,CV=12;
-function kerchief(dt,t){if(!cape){cape=new T.Mesh(new T.PlaneGeometry(1,1,CU,CV),clothMat(0xa81e26,0xd8a850));cape.castShadow=true;cape.frustumCulled=false;sceneA.add(cape)}
- const o=cape.o=lerp(cape.o||0,sim.gliding&&state==='play'?1:0,min(1,dt*(sim.gliding?6:11)));cape.visible=o>.04;cat.scarf.visible=o<.3;if(!cape.visible)return;
- const p=cape.geometry.attributes.position,s=sin(sim.face),c=cos(sim.face),roll=cat.root.rotation.z,cr=cos(roll),sr=sin(roll);
- for(let j=0;j<=CV;j++)for(let i=0;i<=CU;i++){const u=i/CU*2-1,v=j/CV,wave=sin(t*6-v*5+u*.8)*.075*v+sin(t*11-v*8-u*2)*.02*v;
-  const X=u*lerp(.13,.6,v**.75)*lerp(.5,1,o),Y=.43+.12*sin(v*2.2)-.12*v*v-u*u*lerp(.13,.05,v)+wave,Z=-.36+1.2*v*o,x=X*cr-Y*sr,y=X*sr+Y*cr;p.setXYZ(j*(CU+1)+i,sim.p[0]+x*c+Z*s,sim.p[1]+.42+y,sim.p[2]-x*s+Z*c)}
- p.needsUpdate=true;cape.geometry.computeVertexNormals()}
 
 // ---------- the evening ends: light spreads over the neighbourhood ----------
 function finish(){
@@ -370,6 +369,6 @@ function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTi
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 const pace=new Pace(save.level??((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0?1:0),l=>{level=save.level=l;store();quality()});level=pace.level;if(level)quality();
 Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
- cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
+ cat=makeCat({coat:0,layers:16});cape=new Cape(cat,clothMat(0xa81e26,0xd8a850));sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);
 window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
