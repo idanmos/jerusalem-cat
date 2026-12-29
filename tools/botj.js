@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const [,,port,lv='01234',at='']=process.argv,stops=at?at.split(',').map(Number):[]; // stops: metres of the way to photograph
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 await Promise.all([...lv].map(async l=>{const p=await b.newPage({viewport:stops.length?{width:844,height:390}:{width:320,height:200},deviceScaleFactor:+(process.env.DSF||1)});p.on('pageerror',e=>console.log(l,'ERR',e.message));
-await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
 await p.goto(`http://localhost:${port}/index.html`);await p.waitForFunction('window.__ready',null,{timeout:90000});
 await p.evaluate(async l=>{const G=__game;window.__nodraw=1;const t0=performance.now();await G.begin(+l);const load=Math.round(performance.now()-t0);const s=G.sim,L=s.L,dt=1/30;const falls=[];let hold=0,n=0,stuck=0,best=0,bt=0,real=0;const gi=L.gi;
  const nxt=()=>{const S=L.S;let i=0;while(i<S.length&&S[i]<s.s+.6)i++;return i};

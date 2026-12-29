@@ -1,6 +1,6 @@
 // node press.js port : real key events. Is every space press answered? On the ground, just before landing, twice in the air, and held
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const p=await b.newPage({viewport:{width:320,height:200}});p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0}},taught:2,mute:true}))});
+const p=await b.newPage({viewport:{width:320,height:200}});p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,mute:true}))});
 await p.goto(`http://localhost:${process.argv[2]||8123}/index.html`);await p.waitForFunction('window.__ready',null,{timeout:90000});
 console.log(process.argv[2],await p.evaluate(async()=>{window.__nodraw=1;const G=__game,o={};await G.begin(1);const s=G.sim,ev=[],E=s.ev.bind(s);s.ev=(t,d)=>{ev.push(t);return E(t,d)};
 const down=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Space',cancelable:true})),up=()=>dispatchEvent(new KeyboardEvent('keyup',{code:'Space'})),tap=()=>{down();up()};

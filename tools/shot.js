@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const [,,out,size,port,...specs]=process.argv;const [w,h]=size.split('x').map(Number);
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 await Promise.all(specs.map(async sp=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:+(process.env.DSF||1)});p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))console.log(sp,m.text().slice(0,900))});p.on('pageerror',e=>console.log(sp,'ERR',e.message,e.stack?.slice(0,400)));
-await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
 await p.goto('http://localhost:'+port+'/index.html');await p.waitForFunction('window.__ready',null,{timeout:90000});
 const [l,f,mode]=sp.split(':');const info=await p.evaluate(async([l,f,mode])=>{const G=__game;if(l==='map'){G.toMap();document.querySelector('#wait').hidden=true;for(let i=0;i<4;i++)G.frame(.05);return''}
  await G.begin(+l);const s=G.sim,L=s.L;const plats=L.plats.filter(q=>q.kind==='roof'&&!q.side);let q=plats[Math.min(plats.length-1,Math.floor(+f*plats.length))];s.p=[q.x+q.s*q.hz*.5,q.y,q.z+q.c*q.hz*.5];s.v=[0,0,0];s.face=q.yaw;s.st='ground';s.on=q;s.seg=0;

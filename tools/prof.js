@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const [,,l,at]=process.argv;
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:393,height:720}});p.on('pageerror',e=>console.log('ERR',e.message));
-await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0},1:{t:9,k:0},2:{t:9,k:0},3:{t:9,k:0}},taught:1,mute:true}))});
 await p.goto(`http://localhost:8123/index.html`);await p.waitForFunction('window.__ready',null,{timeout:90000});
 await p.evaluate(async l=>{await __game.begin(+l);__game.R.info.autoReset=false},l);
 for(const s of at.split(',').map(Number))console.log(l,s,await p.evaluate(async s=>{const G=__game,{sim,R,W}=G,M=(await import('./gfx.js')).M,names=new Map(Object.entries(M).map(([k,v])=>[v,k]));

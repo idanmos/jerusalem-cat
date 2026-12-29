@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const D={se:[375,667],android:[360,640],pixel:[412,840],max:[440,830],pixelL:[840,360],maxL:[956,384],smallL:[640,320],fold:[673,780],tab:[800,1200],tabL:[1280,720],ipad:[1024,1290],ipadL:[1366,940]};
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 for(const n of (process.argv[2]?process.argv[2].split(','):Object.keys(D))){const [w,h]=D[n],c=await b.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>console.log(n,'ERR',e.message));
-await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:1},3:{t:65,k:3}},taught:0,mute:true}))});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:1},3:{t:65,k:3}},taught:0,mute:true}))});
 await p.goto('http://localhost:8123/index.html');await p.waitForTimeout(250);await p.screenshot({path:`shots/d-${n}-load.png`});
 await p.waitForFunction('window.__ready',null,{timeout:90000});
 const check=s=>p.evaluate(([s])=>{const seen=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>3&&r.height>3&&c.visibility!=='hidden'&&!e.closest('[hidden]')&&(()=>{for(let q=e;q&&q!==document.body;q=q.parentElement)if(+getComputedStyle(q).opacity<.1)return false;return true})()};

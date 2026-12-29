@@ -1,7 +1,7 @@
 // node handsoff.js levels : nobody touches anything. The cat may run and fall, but must never rise or change its line by itself.
 // Then the joystick: ahead, let go, aside; how fast it starts and how far it slides.
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-for(const l of process.argv[2].split(',')){const p=await b.newPage({viewport:{width:320,height:200}});p.on('pageerror',e=>console.log(l,'ERR',e.message));await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0}},taught:2,taughtStick:1,mute:true}))});
+for(const l of process.argv[2].split(',')){const p=await b.newPage({viewport:{width:320,height:200}});p.on('pageerror',e=>console.log(l,'ERR',e.message));await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{0:{t:9,k:0}},taught:2,taughtStick:1,mute:true}))});
 await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready',null,{timeout:90000});
 console.log(l,await p.evaluate(async l=>{window.__nodraw=1;const G=__game;await G.begin(+l);const s=G.sim,L=s.L,P=G.pilot,rise=[],side=[];let best=0,bt=0,ly=0,off=null;
 for(let n=0;n<30*400&&s.s<L.S.at(-1)-12;n++){if(G.state==='out')G.state='play';G.W.hearts=3;const st=s.st,on=s.on;G.frame(1/30);

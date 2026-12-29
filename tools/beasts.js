@@ -1,6 +1,6 @@
 // node beasts.js : where the zoo's animals are, and a close picture of each kind
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:900,height:560}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>/error|warn/i.test(m.type())&&!/GL Driver/.test(m.text())&&console.log(m.text().slice(0,900)));
-await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{},taught:2,mute:true}))});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,ctl:2,done:{},taught:2,mute:true}))});
 await p.goto('http://localhost:8123/index.html');await p.waitForFunction('window.__ready',null,{timeout:90000});
 
 await p.evaluate(()=>{window.__nodraw=1;return __game.begin(10)});
