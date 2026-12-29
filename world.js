@@ -319,6 +319,6 @@ Object.assign(Builder.prototype,paths,parkWays,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
 // a place may be another one at another hour (`of`): the same way and the same houses
 // the alleys of Nahlaot again, to roam in: no course and no clock
-LEVELS.push({...LEVELS[1],name:'שיטוט בנחלאות',toy:'הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס',hard:0,of:1,roam:true,people:16,at:[-40,690],size:70,build:b=>wander(b,{at:[140,245],far:88,start:[86,262]})});
+LEVELS.push({...LEVELS[1],name:'שיטוט בנחלאות',toy:'הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס',hard:0,of:1,roam:true,people:16,at:[-40,790],size:70,build:b=>wander(b,{at:[140,245],far:88,start:[86,262]})});
 export const placeOf=i=>LEVELS[i].of??i;
 export function plan(n){const L=LEVELS[n],i=placeOf(n);L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);b.course=course(b);return b}

@@ -35,6 +35,16 @@ function paint(lamps) {
 const halo = new T.ShaderMaterial({uniforms: {k: {value: 800}, uTime: U.uTime}, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
   vertexShader: 'attribute vec4 color;attribute float size;uniform float k,uTime;varying vec4 c;void main(){c=color;c.a*=.93+.07*sin(uTime*2.3+position.x*3.);vec4 v=viewMatrix*modelMatrix*vec4(position,1.);gl_PointSize=min(k*size/-v.z,190.);c.a*=smoothstep(.8,3.,-v.z);gl_Position=projectionMatrix*v;}',
   fragmentShader: 'varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=pow(max(1.-r,0.),2.6)*.55+smoothstep(.16,.08,r)*.9;gl_FragColor=vec4(c.rgb*a*c.a,1.);}'});
+// every lamp in the wet floor under it: a streak of light that lies where a mirror would show the lamp, bright in the puddles and
+// faint between them. `at` is the lamp, `flat` the height of its floor, `edge` and `turn` the roof it may not leave
+const mirror = new T.ShaderMaterial({side: T.DoubleSide, uniforms: {uNoise: U.uNoise, uTime: U.uTime}, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  vertexShader: `attribute vec4 at,edge;attribute vec3 tint;attribute vec2 turn;attribute float flat_;varying vec2 q,w,o,e;varying vec3 c;varying float f;
+void main(){float h=at.y-flat_,H=cameraPosition.y-flat_;vec2 d=cameraPosition.xz-at.xz;float l=max(length(d),.01);d/=l;vec2 p=at.xz+d*l*h/(h+max(H,.1));float far=distance(cameraPosition,vec3(p.x,flat_,p.y));
+ q=position.xy;p+=d*q.y*at.w*(1.1+far*.1)+vec2(-d.y,d.x)*q.x*at.w*(.34+far*.012);w=p;vec2 k=p-edge.xy;o=vec2(k.x*turn.x-k.y*turn.y,k.x*turn.y+k.y*turn.x);e=edge.zw;c=tint;
+ float up=max(H,0.)/far;f=(.22+.78*pow(1.-up,3.))*smoothstep(70.,30.,far)*step(.4,H);gl_Position=projectionMatrix*viewMatrix*vec4(p.x,flat_+.02,p.y,1.);}`,
+  fragmentShader: `uniform sampler2D uNoise;uniform float uTime;varying vec2 q,w,o,e;varying vec3 c;varying float f;
+void main(){if(abs(o.x)>e.x||abs(o.y)>e.y)discard;float pool=smoothstep(.5,.56,texture2D(uNoise,w*.36*.015625).g),n=texture2D(uNoise,(w*7.+vec2(0.,uTime*.25))*.015625).r;
+ float x=q.x+(n-.5)*.9*abs(q.y),a=exp(-x*x*9.)*pow(max(1.-abs(q.y),0.),1.4)*(.55+.9*n);gl_FragColor=vec4(c*a*f*mix(.9,5.,pool),1.);}`});
 const bulb = new T.MeshBasicMaterial({vertexColors: true, fog: false});
 
 export class Evening {
@@ -42,7 +52,7 @@ export class Evening {
     const r = rng(seed), wood = new Bins, lamps = [], shine = [], tints = [0xffb45a, 0xffc070, 0xff9f48], D = CITY.lv[L.lv];
     const light = (x, y, z, o = {}) => {
       if (o.power !== 0) lamps.push({x, y, z, power: .17, reach: 2.7, ...o});
-      shine.push({x, y, z, size: o.size || .34, color: new T.Color(o.tint ?? tints[floor(r() * 3)])});
+      shine.push({x, y, z, size: o.size || .34, flat: o.flat, roof: o.roof, color: new T.Color(o.tint ?? tints[floor(r() * 3)])});
     };
     // bulbs on a wire along one side of a roof, from pole to pole
     for (const q of L.plats) {
@@ -55,13 +65,13 @@ export class Evening {
         for (let i = 0; i <= n; i++) {
           const t = i / n, [x, z] = at(ends[0] + (ends[1] - ends[0]) * t), y = q.y + 2.62 - 2.2 * t * (1 - t);
           wire.push(new T.Vector3(x, y, z));
-          if (i && i < n) light(x, y - .1, z, {power: i % 2 ? .2 : 0});
+          if (i && i < n) light(x, y - .1, z, {power: i % 2 ? .2 : 0, flat: q.y, roof: q});
         }
         wood.geo(new T.TubeGeometry(new T.CatmullRomCurve3(wire), n * 2, .009, 4), new T.Matrix4(), 0x1c1a19, 'wood');
       }
     }
     // the covered street: a row of white lamps under its ridge
-    for (const f of L.fx) if (f.t === 'hall') for (let k = -1; k <= 1; k++) { const d = k * f.len * .3; light(f.x + d * sin(f.yaw), f.y + 1.2, f.z + d * cos(f.yaw), {power: .62, reach: 4.2, size: .6, tint: 0xffe2b0}); }
+    for (const f of L.fx) if (f.t === 'hall') for (let k = -1; k <= 1; k++) { const d = k * f.len * .3; light(f.x + d * sin(f.yaw), f.y + 1.2, f.z + d * cos(f.yaw), {power: .62, reach: 4.2, size: .6, tint: 0xffe2b0, flat: f.floor}); }
     // lamps of the street, on both sides of the way
     const free = (x, z) => !D.b.some(({p}) => hypot(p[0][0] - x, p[0][1] - z) < 40 && inside(p, x, z));
     let last = -99;
@@ -75,7 +85,7 @@ export class Evening {
         if (!free(x, z) || L.plats.some((o) => hypot(o.x - x, o.z - z) < max(o.hx, 2) + 1)) continue;
         wood.geo(new T.CylinderGeometry(.05, .08, 4.6, 8), new T.Matrix4().makeTranslation(x, y + 2.3, z), 0x2f3230, 'plain');
         wood.geo(new T.CylinderGeometry(.26, .12, .34, 6), new T.Matrix4().makeTranslation(x, y + 4.7, z), 0x2f3230, 'plain');
-        light(x, y + 4.5, z, {power: .8, reach: 5.6, size: 1.3, street: true, tint: 0xffc68a});
+        light(x, y + 4.5, z, {power: .8, reach: 5.6, size: 1.3, street: true, tint: 0xffc68a, flat: y});
         break;
       }
     });
@@ -91,7 +101,14 @@ export class Evening {
     g.setAttribute('size', new T.Float32BufferAttribute(shine.map((o) => o.size * 3.6), 1));
     const glow = new T.Points(g, halo);
     glow.frustumCulled = false; glow.renderOrder = 5;
-    group.add(wood.mesh(), bulbs, glow);
+    const quad = new T.InstancedBufferGeometry, put = (name, size, f) => quad.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(shine.flatMap(f)), size));
+    quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
+    put('at', 4, (o) => [o.x, o.y, o.z, .5 + o.size]); put('flat_', 1, (o) => o.flat); put('tint', 3, (o) => o.color.clone().multiplyScalar(o.size > .5 ? 1.5 : 1).toArray());
+    put('edge', 4, ({roof: q, x, z}) => q ? [q.x, q.z, q.hx, q.hz] : [x, z, 30, 30]); put('turn', 2, ({roof: q}) => q ? [q.c, q.s] : [1, 0]);
+    quad.instanceCount = n;
+    const glints = new T.Mesh(quad, mirror);
+    glints.frustumCulled = false; glints.renderOrder = 4;
+    group.add(wood.mesh(), bulbs, glints, glow);
     this.lamps = lamps;
     this.age = 0; this.close = [];
   }
