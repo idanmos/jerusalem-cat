@@ -1,0 +1,5 @@
+const {chromium,devices}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+for(const [n,w,h] of [['tall',402,874],['wide',874,402],['pad',820,1180]]){const c=await b.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>console.log(n,'ERR',e.message));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0}},taught:2,stick:true,mute:true}))});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready',null,{timeout:90000});
+await p.evaluate(()=>{const G=__game;G.toMap?.()});await p.waitForTimeout(500);await p.screenshot({path:`shots/ctl-${n}-a.png`});
+await p.evaluate(async()=>{const G=__game;await G.begin(4);for(let i=0;i<60;i++)G.frame(1/30);G.frame(.001)});await p.waitForTimeout(500);await p.evaluate(()=>{const G=__game;for(let i=0;i<4;i++)G.frame(1/30)});await p.screenshot({path:`shots/ctl-${n}-b.png`});await c.close()}await b.close()})()
