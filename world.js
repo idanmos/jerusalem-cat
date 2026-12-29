@@ -67,7 +67,13 @@ Bins.prototype.model=function(key,x,y,z,yaw=0,s=1){if(this.scatter){this.scatter
 // a tree: the wood of the first game's trees under sprays of real leaves
 const spray=(R,out,c,mid,size,row,ao)=>{const d=[c[0]-mid[0],(c[1]-mid[1])*1.2+.25,c[2]-mid[2]],l=hypot(...d)||1,n=d.map(v=>v/l),a=R()*6.28,t=[n[0]+(R()-.5)*1.3,n[1]*.5+(R()-.5)*1.1,n[2]+(R()-.5)*1.3],L=hypot(...t)||1,f=t.map(v=>v/L);let u=[f[2],0,-f[0]];const ul=hypot(...u)||1;u=u.map(v=>v/ul);const v=[f[1]*u[2]-f[2]*u[1],f[2]*u[0]-f[0]*u[2],f[0]*u[1]-f[1]*u[0]],C=cos(a),S=sin(a),k=floor(R()*(row?3:4)),q=(i,j)=>[0,1,2].map(e=>c[e]+((i*C-j*S)*u[e]+(i*S+j*C)*v[e])*size/2).concat([ao,(k+.5+i*.37)/4,1-(row+.5+j*.37)/2]);
  out.push([q(-1,-1),q(1,-1),q(1,1),q(-1,1),row?0xc9d2ac:0xcfd2b4,24,1,n])};
-function tree(kind,seed,h,full){const R=rng(seed*77+3),out=[],W=K.collect(()=>kind==='olive'?K.heritageOlive(0,0,h):K.cityTree(0,0,h,kind==='cypress'?1:2),seed),mean=q=>[0,1,2].map(i=>(q[0][i]+q[2][i])/2);
+// a date palm: a rough straight trunk under a crown of bent, folded leaves
+function palm(seed,h,full){const R=rng(seed*31+5),out=[],N=full?8:5,r=y=>.27-.07*y/h,at=(a,y)=>[cos(a)*r(y),y,sin(a)*r(y)],top=h*.72;
+ for(let i=0;i<N;i++){const a=i/N*2*PI,b=(i+1)/N*2*PI;out.push([at(b,0),at(a,0),at(a,top),at(b,top),0x8c8474,28,1])}
+ const L=full?46:18,S=full?5:3;for(let i=0;i<L;i++){const a=i*2.4+R()*.4,rise=1.25-1.7*i/L,long=h*(.36+.06*R()),f=[cos(a),sin(a)],w=t=>(.05+.3*Math.sin(PI*min(1,.12+t*.9)))*h/9,p=(t,s)=>{const y=top+(rise*t-1.25*t*t)*long*.8,d=long*t*(1-.12*t);return[f[0]*d-f[1]*s*w(t),y-abs(s)*w(t)*.55,f[1]*d+f[0]*s*w(t)]},col=[0x5f7348,0x6d7f4e,0x7f8a58][i%3];
+  for(let j=0;j<S;j++)for(const s of[-1,1]){const q=[p(j/S,0),p((j+1)/S,0),p((j+1)/S,s),p(j/S,s)];out.push([...q,col,0,1],[...q.slice().reverse(),col,0,.8])}}
+ return out}
+function tree(kind,seed,h,full){if(kind==='palm')return palm(seed,h,full);const R=rng(seed*77+3),out=[],W=K.collect(()=>kind==='olive'?K.heritageOlive(0,0,h):K.cityTree(0,0,h,kind==='cypress'?1:2),seed),mean=q=>[0,1,2].map(i=>(q[0][i]+q[2][i])/2);
  for(const q of W)if(q[5]===28)out.push([...q.slice(0,4),kind==='olive'?0xb9a184:0xa58768,28,q[6],q[7]]);
  if(kind==='cypress'){for(let i=0;i<(full?210:70);i++){const t=(i+R())/(full?210:70),y=h*(.07+.93*t),r=h*.105*Math.pow(max(0,1-t),.62)*(.55+.45*R())*(t<.08?.7:1),a=R()*6.28;spray(R,out,[cos(a)*r,y,sin(a)*r],[0,y-.5,0],h*(full?.12:.2)*(1-.45*t),1,.5+.4*(r/(h*.105)))}return out}
  const cs=W.filter(q=>q[5]===8||q[5]===24||q[5]===18).map(mean),mid=[0,h*.62,0];const n=full?(kind==='olive'?170:210):52,sz=h*(kind==='olive'?.27:.3)*(full?1:1.7);
