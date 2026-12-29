@@ -82,7 +82,7 @@ final class CatBody {
         shade.position = V3(cat.position.x, floor + 0.008, cat.position.z) * cat.size
         shade.orientation = simd_quatf(angle: cat.yaw, axis: [0, 1, 0])
         shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size * cat.size)
-        shade.isEnabled = high < 0.6 && cat.swing == 0
+        shade.isEnabled = high < 0.6 && abs(cat.swing) < 0.05
     }
 
     private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {

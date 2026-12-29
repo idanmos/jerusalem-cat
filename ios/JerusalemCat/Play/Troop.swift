@@ -16,10 +16,11 @@ struct CourseCat: Mover {
 
     /// The hero, `slack` metres from where the rules say: a sudden step of the rules is seen as a glide.
     mutating func follow(_ cat: Runner, slack: D3, sitting: Bool) {
+        let leant = swing
         show(cat.p + slack, velocity: sitting || cat.state == .line || cat.state == .carry ? .zero : cat.v, yaw: cat.face, state: cat.climbing ? .climb : cat.state == .air || cat.state == .carry ? .air : .ground, ground: cat.ground)
         gliding = cat.gliding || cat.state == .carry
         sits = sitting || cat.state == .line
-        swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : abs(swing) < 0.01 ? 0 : swing * 0.85 // out of the basket it straightens in the air
+        swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : abs(leant) < 0.01 ? 0 : leant * 0.85 // out of the basket it straightens in the air
         events = cat.events.compactMap { e in
             switch e {
             case .jump, .bounce: .jump

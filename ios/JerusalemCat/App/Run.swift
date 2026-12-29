@@ -34,6 +34,7 @@ final class Run: Stage {
         bodies = try kittens.map { try CatBody(.other(coat: [2, 4, 3][$0.number % 3]), fur: tools.fur, world: tools.world) }
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(things.root)
+        tools.feel.birds(at: [])
         tell()
     }
     func begin(_ steering: Save.Steering) { self.steering = steering; waiting = false; word = (Run.steering[steering]!, 4.5) }

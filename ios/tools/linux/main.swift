@@ -93,7 +93,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
         // the body as it is seen: its middle, in the world
         let seen = pose.body.point(pose.skin[1].point([0, 2.2, 0.2])), set = cat.events.contains { $0.name == "set" }
-        if t > 5, cat.state != .carry, !set, simd_length(V2(seen.x - last.x, seen.z - last.z)) > 0.3 { print("  a long step at \(Double(t) / 60) s: \(cat.state), slack \(slack), \(cat.events.map(\.name))") }
+        if t > 5, cat.state != .carry, !set, simd_length(V2(seen.x - last.x, seen.z - last.z)) > 0.3 { print("  a long step, the rules went \(hypot3(cat.p.x - at.x, cat.p.y - at.y, cat.p.z - at.z)) m, swing \(shown.swing), at \(Double(t) / 60) s: \(cat.state), slack \(slack), \(cat.events.map(\.name))") }
         if t > 5, cat.state != .carry, !set { leap = max(leap, simd_length(V2(seen.x - last.x, seen.z - last.z))); lift = max(lift, abs(seen.y - last.y)) }
         if cat.state == .ground, Double(seen.y) < cat.p.y + 0.15 { sunk += 1 }
         last = seen

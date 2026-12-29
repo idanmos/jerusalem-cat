@@ -90,7 +90,11 @@ final class Game {
     func again() { play(site) }
     func pause() { if screen == .playing { screen = .paused; rest() } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
-    func toTitle() { rest(); word = nil; screen = .title }
+    /// The title lies over a course that stands ready, so another place is let go first.
+    func toTitle() {
+        rest(); tilt.stop(); word = nil; screen = .loading
+        Task { do { try await open(.course(1)); screen = .title } catch { screen = .failed("\(error)") } }
+    }
     func steer(_ how: Save.Steering) {
         save.steering = how; keep()
         if let run = stage as? Run, !run.waiting { run.steering = how; how == .tilt ? tilt.start() : tilt.stop() }
