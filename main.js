@@ -9,6 +9,7 @@ import * as Shuk from './shuk.js';
 import {Sim,turnTo,HANG} from './sim.js';
 import {makeCat,loadCat,WIND,FUR} from './cat.js';
 import {Dove} from './animals.js';
+import {Hints} from './hints.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
 import {Pilot} from './pilot.js';
@@ -157,9 +158,10 @@ function flow(n){const o=worth();W.flow=(W.flow||0)+n;W.fl=2.6;const w=worth();i
 function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&!sim.car?.train.solo)W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
 
 // ---------- one step of play ----------
+const hints=new Hints($('#hint'));
 const say=(t,ms=2600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('on'),ms)};
 function hud(){if(!W)return;$('#hh').innerHTML=[0,1,2].map(i=>`<svg class="${i<W.hearts?'on':''}" viewBox="0 0 32 30"><path d="M16 28C-6 13 5-3 16 7 27-3 38 13 16 28z"/></svg>`).join('');$('#hh').setAttribute('aria-label',`${W.hearts} לבבות`);$('#hk').innerHTML=W.kits.map(k=>`<i class="${k.got?'on':''}">${CATICON}</i>`).join('');pop('#hl',W.lit+'/'+W.lamps.length);pop('#hp',''+W.poms)}
-const CATICON='<svg viewBox="0 0 32 32"><path class="f" d="M5 4c-1-1 1-2 2-1l5 5a14 14 0 018 0l5-5c1-1 3 0 2 1l1 13c0 7-5 11-12 11S4 24 4 17z"/><circle cx="11" cy="17" r="2.1"/><circle cx="21" cy="17" r="2.1"/><path d="M14.4 21h3.2L16 22.8z"/></svg>';
+const CATICON=$('#wC').innerHTML;
 const pop=(id,v)=>{const e=$(id);if(e.dataset.v===v)return;const old=e.dataset.v;e.dataset.v=v;e.textContent=v;if(old!==undefined&&!calm)e.closest('.pill')?.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-4deg)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.8,.5,1)'})};
 // ---------- steering: the cat runs by itself, unless the player chose the joystick ----------
 const stick={x:0,z:0}; // the thumb's movement, smoothed
@@ -175,7 +177,7 @@ function play(dt){
  // running into something: a bump, and the streak is over
  if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.14);view.kick=.16;buzz(20);cat.squash(-1.6);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
  const p=sim.p;for(const e of sim.events){
-  if(e.t==='jump'){S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);if(e.n===3&&!calm)W.flip=.001;cat.squash(1.2);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
+  if(e.t==='jump'){hints.did('jump');S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);if(e.n===3&&!calm)W.flip=.001;cat.squash(1.2);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
   if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(2.2,e.v*.15));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
   if(e.t==='fling'){if(!calm)W.flip=.001;S.whoosh(.09);S.bell(4,.08);S.bell(7,.08,.09);cat.squash(2.5);const a=W.L.items.filter(o=>o.l===e.l);if(a.length&&!e.l.full&&a.every(o=>o.got)){e.l.full=1;S.chord();say('סל מלא!',1800);W.poms+=10;hud();for(let k=0;k<3;k++)hearts.add(p[0],p[1]+.8+k*.3,p[2],5,[0xffc62e,0xff5a6a,0x8fd66a][k],{v:2.4,up:3.2,s:.36,L:1.1,g:-3})}}
   if(e.t==='train'){S.bell(5,.12);S.bell(3,.12,.22);S.whoosh(.05);if(!W.rode)say(LEVELS[lev].bell,2200);W.rode=1}
@@ -303,23 +305,24 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 // the curtain stays until every picture has arrived, or for eight seconds at most
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
-async function begin(i){$('#wN').textContent=LEVELS[i].name;$('#wC').innerHTML=CATICON;show('wait');$('#iris').className='shut';await new Promise(r=>setTimeout(r,calm?60:420));await Promise.all([loadPlace(i),loadSky(SK[i]||0)]);load(i);R.compile(sceneA,cam);await settled();state='play';show(null);requestAnimationFrame(()=>$('#iris').className='');setTimeout(()=>state==='play'&&say(LEVELS[i].name,2000),500);if(i===0&&!save.done[0]){$('#teach').hidden=false;setTimeout(()=>$('#teach').hidden=true,6500)}else $('#teach').hidden=true}
+const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';show(null);requestAnimationFrame(()=>$('#iris').className='');if(i===0&&!save.done[0])hints.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe');else{hints.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
-const enter=()=>begin(max(0,LEVELS.findIndex((l,i)=>!l.soon&&!save.done[i]))); // straight to the neighbourhood that is waiting
+const first=max(0,LEVELS.findIndex((l,i)=>!l.soon&&!save.done[i])),enter=()=>begin(first); // straight to the neighbourhood that is waiting
 tap('#go',()=>open(mapSel)&&begin(mapSel));tap('#bAlbum',album);tap('#aX',()=>{state==='map'?show('map'):toMap()});
 tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';show(null)});tap('#again',()=>begin(lev));tap('#quit',()=>{toMap.keep=lev;toMap()});
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{if(!LEVELS[lev+1]||LEVELS[lev+1].soon){toMap.keep=min(6,lev+1);return toMap()}begin(lev+1)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
+const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'גרירה: ריצה. כפתור: קפיצה, והחזקה לדאייה.':'החלקה לצדדים: מעבר נתיב. למעלה: קפיצה, והחזקה לדאייה. למטה: נחיתה מהירה או עצירה.';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on')});
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');hints.did('side')});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
-const strokes={side:running(d=>{W.pilot.step(d);S.whoosh(.03)}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
+const strokes={side:running(d=>{W.pilot.step(d);hints.did('side');S.whoosh(.03)}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='map'){map.ox=clamp(map.ox-dx*.014,-13,13);map.oz=clamp(map.oz-dy*.016,-13,13)}if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
@@ -348,7 +351,7 @@ function quality(){post.on=level<2;ratio=min(devicePixelRatio||1,[1.75,1.4,1.15,
 function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTime.value=time}
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt);if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 if((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0){level=1;quality()}
-Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadCat(),loadCity(),loadSky(0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
- cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);$('#wN').textContent='הטעינה נכשלה, כדאי לרענן'});
+Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
+ cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);
 window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};
