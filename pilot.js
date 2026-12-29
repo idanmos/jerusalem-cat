@@ -63,7 +63,9 @@ export class Pilot {
   }
   // the joystick moves the line itself, so the cat stays where the thumb left it
   slide(dt) {
-    const {side} = this.push;
+    const {side, place} = this.push;
+    // tilting the phone: straight to a place across the way
+    if (place) { if (abs(side) > .97) this.out = .3; this.lane = lerp(this.lane, side * this.room, min(1, dt * 8)); return; }
     if (abs(side) > .5 && abs(this.lane) > this.room - .1 && side * this.lane > 0) this.out = .3;
     // let go, it comes to rest soon after
     const to = side ? this.lane + side * SIDE * dt : lerp(this.lane, this.drift.x + this.drift.v * .1, min(1, dt * 14));

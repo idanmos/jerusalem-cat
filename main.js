@@ -21,6 +21,7 @@ import {loadBeasts} from './beasts.js';
 import {loadLion} from './lions.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
+import {Tilt} from './tilt.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
 import * as S from './sound.js';
@@ -172,7 +173,7 @@ function flow(n){const o=worth();W.flow=(W.flow||0)+n;W.fl=2.6;const w=worth();i
 function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&!sim.car?.train.solo)W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
 
 // ---------- one step of play ----------
-const lesson=new Lesson($('#lesson'),()=>{save.taught=2;if(save.stick)save.taughtStick=1;store()});
+const lesson=new Lesson($('#lesson'),()=>{save.taught=2;if(save.stick)save.taughtStick=1;if(save.tilt)save.taughtTilt=1;store()});
 const say=(t,ms=1600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('on'),ms)};
 function hud(){if(!W)return;$('#hh').innerHTML=[0,1,2].map(i=>`<svg class="${i<W.hearts?'on':''}" viewBox="0 0 32 30"><path d="M16 28C-6 13 5-3 16 7 27-3 38 13 16 28z"/></svg>`).join('');$('#hh').setAttribute('aria-label',`${W.hearts} לבבות`);$('#hk').innerHTML=W.kits.map(k=>`<i class="${k.got?'on':''}">${CATICON}</i>`).join('');pop('#hl',W.lit+'/'+W.lamps.length);pop('#hp',''+W.poms)}
 const CATICON=$('#wC').innerHTML;
@@ -181,9 +182,11 @@ const pop=(id,v)=>{const e=$(id);if(e.dataset.v===v)return;const old=e.dataset.v
 const stick={x:0,z:0}; // the thumb's movement, smoothed
 const hand={press:false,hop:0,up:false,dive:false}; // strokes: a hop lasts long enough for a full jump, and longer while the finger stays
 // every jump, by finger, key or button, is asked for once, so even the shortest press between two pictures counts
+const tilt=new Tilt;
 const press=()=>{hand.press=true;hand.hop=.4},pressed=()=>{const p=hand.press;hand.press=false;return p};
 function steer(dt){
  if(save.stick&&input.z<-.2)lesson.did('side'); // the first push ahead: understood
+ if(save.tilt&&tilt.on){const side=clamp(tilt.step(dt)+input.x,-1,1);if(abs(side)>.3)lesson.did('side');return{auto:true,hand:true,...W.pilot.steer(dt,false,{side,place:true,ahead:hand.rest||input.z>.5?0:1}),jump:input.jump,press:pressed()}}
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
   return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0,dive:air&&(hand.dive||input.z>.5),press:pressed()}}
  const k=1-Math.exp(-dt*11);stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
@@ -331,24 +334,29 @@ const shaders=()=>{const was=R.getRenderTarget();R.setRenderTarget(post.rt);cons
 // one picture of a single pixel with all there is in it, near and far, hidden and shown: it also sends every shape and texture to the graphics chip
 function warm(){const all=[];for(const s of[sceneA,back])s.traverse(o=>{if(o===s||o.isLight)return;all.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false});
  const v=post.rt.viewport,[w,h]=[v.z,v.w];v.z=v.w=1;try{draw()}finally{v.z=w;v.w=h;for(const[o,a,b]of all){o.visible=a;o.frustumCulled=b}}W.L.scatter.age=0}
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();await shaders();Loading.step(.85);await settled();warm();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');const how=document.body.classList.contains('keys')?save.stick?'stickKeys':'keys':save.stick?'stick':'swipe';lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();await shaders();Loading.step(.85);await settled();warm();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=hand.rest=false;tilt.center();pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');const how=save.tilt?'tilt':document.body.classList.contains('keys')?save.stick?'stickKeys':'keys':save.stick?'stick':'swipe';lesson.words=lesson.of(how);if(save.taught!==2||save.stick&&!save.taughtStick||save.tilt&&!save.taughtTilt)lesson.start(how,save.taught===1?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
 const first=tour.waiting(),enter=()=>tour.ready.some(i=>save.done[i])?toMap():begin(first); // a new player starts to run at once; whoever was here before chooses on the map
 tap('#go',()=>tour.open(mapSel)&&begin(mapSel));tap('#bAlbum',album);tap('#aX',()=>{state==='map'?show('map'):toMap()});
-tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';show(null)});tap('#again',()=>begin(lev));tap('#quit',()=>{toMap.keep=lev;toMap()});
+tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{tilt.center();state='play';show(null)});tap('#again',()=>begin(lev));tap('#quit',()=>{toMap.keep=lev;toMap()});
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{const n=tour.after(lev);if(n===undefined){toMap.keep=tour.beside(lev,1);return toMap()}begin(n)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'ג׳ויסטיק: ריצה לכל כיוון, וכשעוזבים עוצרים. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',()=>{save.stick=!save.stick;input.x=input.z=stick.x=stick.z=0;store();sides()}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
+const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);document.body.classList.toggle('tilt',!!save.tilt);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.tilt?'הטיה: מטים את הטלפון לצדדים, והחתול רץ קדימה. אצבע על המסך: עצירה. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':save.stick?'ג׳ויסטיק: ריצה לכל כיוון, וכשעוזבים עוצרים. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';document.querySelectorAll('.ctl').forEach(b=>b.textContent=save.tilt?'שליטה: הטיית הטלפון':save.stick?'שליטה: ג׳ויסטיק':'שליטה: החלקות')};sides();
+// joystick, swipes, tilt, and round again. The phone may refuse the tilt: then the button says so, and it is the joystick again
+const control=(thumb,tilted)=>{save.stick=thumb;save.tilt=tilted;if(!tilted)tilt.stop();input.x=input.z=stick.x=stick.z=0;store();sides()};
+const lean=async()=>{if(await tilt.start())return control(true,true);control(true,false);document.querySelectorAll('.ctl').forEach(b=>b.textContent='אין גישה לחיישן ההטיה');setTimeout(sides,2200)};
+addEventListener('click',()=>{if(save.tilt&&!tilt.on)lean()}); // each visit the phone wants a tap before it tells how it is held
+document.querySelectorAll('.ctl').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(save.tilt)control(true,false);else if(save.stick)control(false,false);else lean()}));tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
-const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');});
+const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(save.tilt){hand.rest=true;return}if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
 const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.035);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],3,0xfff0d4,{v:1.1,up:.3,s:.22,L:.35,g:0})}),up:running(()=>{press();hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
-const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
+const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{hand.rest=false;if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;press();jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
 addEventListener('wheel',e=>{if(state==='photo')photo.d=clamp(photo.d+e.deltaY*.01,2.4,16)},{passive:true});
