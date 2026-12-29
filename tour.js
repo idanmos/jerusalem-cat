@@ -9,11 +9,8 @@ export class Tour {
     this.ready = this.order.filter((i) => !levels[i].soon);
     this.done = done;
   }
-  // a place opens after the one before it; what was already visited stays open
-  open(i) {
-    const k = this.ready.indexOf(i), done = this.done();
-    return k === 0 || k > 0 && !!(done[i] || done[this.ready[k - 1]]);
-  }
+  // every place that is built may be chosen at any time; the order is only the recommended way
+  open(i) { return this.ready.includes(i); }
   waiting() { return this.ready.find((i) => !this.done()[i]) ?? this.ready[0]; }
   after(i) { return this.ready[this.ready.indexOf(i) + 1]; }
   number(i) { return this.order.indexOf(i) + 1; }

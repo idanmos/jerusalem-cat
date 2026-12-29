@@ -79,40 +79,41 @@ export const parts={
 export const box=(...a)=>K.collect(()=>K.box(...a));
 
 // ---------- Jerusalem of today, neighbourhood by neighbourhood ----------
+// `hard` is 1 to 3, by how often a player who jumps late and wanders between the lanes falls there
 export const LEVELS=[
  // Agrippas Street, the covered Etz Hayim Street and its alleys, the open Mahane Yehuda Street, then the light rail
- {name:'מחנה יהודה',bell:'הרכבת יוצאת אל גשר המיתרים',toy:'קופצים על גג הרכבת הקלה',item:['ארגז תפוזים','ui/i_crate.webp'],pal:0,clear:7,modern:true,at:[-60,-130],size:260,build(b){
+ {name:'מחנה יהודה',hard:3,bell:'הרכבת יוצאת אל גשר המיתרים',toy:'קופצים על גג הרכבת הקלה',item:['ארגז תפוזים','ui/i_crate.webp'],pal:0,clear:7,modern:true,at:[-60,-130],size:260,build(b){
   b.roof(0,13,{pots:1,sign:1}).roof(3.4,9,{lamp:1,dy:-.6}).hall(3.6,17,{sign:1,lamp:-1}).hall(3.4,15,{sign:1}).hall(3.4,15,{sign:1,lamp:1}).hall(3.4,15,{sign:1}).awn(1.4).roof(.25,10,{dy:3.4,pic:'cat',lamp:-1,secret:1}).slide(9,3.4).hall(.8,15,{sign:1}).hall(3.4,15,{sign:1,lamp:1})
   .roof(3.8,8,{kit:1}).roof(3.8,8,{lamp:-1,sign:1}).roof(3.8,8,{dome:0,pots:1}).awn(1.4).roof(.25,10,{dy:3.2,pic:'pom'}).open(24,4.2).roof(0,10,{lamp:1,kit:-1,sign:1}).roof(3.8,9,{lamp:-1})
   .climb(9,3.4,{pots:1,quiet:1}).open(26,4.6).roof(0,10,{lamp:1,tree:1}).roof(3.8,9,{sign:1,lamp:-1}).slide(9,2.6)
   .fill(208).slide(8,2).tram(118).awn(1.4).roof(.25,11,{dy:3.5,lamp:1,kit:1,pic:'cat'}).roof(4,9,{}).fill(24).home(4.2,{})}},
  // small stone houses with red tiles, courtyards and washing lines
- {name:'נחלאות',toy:'מחליקים על רעפים אדומים',item:['מפתח לבית בנחלאות','ui/i_key.webp'],pal:0,clear:7,modern:true,red:.8,low:true,at:[190,340],size:260,build(b){
+ {name:'נחלאות',hard:2,toy:'מחליקים על רעפים אדומים',item:['מפתח לבית בנחלאות','ui/i_key.webp'],pal:0,clear:7,modern:true,red:.8,low:true,at:[190,340],size:260,build(b){
   b.roof(0,13,{tree:1,bloom:-1}).roof(3.6,10,{lamp:1,dy:.6,sign:1}).tile(9,3.4).roof(.6,9,{kit:-1,bloom:1}).roof(4,9,{dy:.8,pots:1}).awn(1.4).roof(.25,10,{dy:3.4,lamp:-1}).line(24,4)
   .roof(0,10,{lamp:-1,bloom:1}).climb(9,3.8,{pots:1}).roof(4,8,{dy:.6,tree:-1}).tile(10,3.8).roof(.6,10,{lamp:1,secret:-1,sign:1}).roof(4,9,{kit:1})
   .awn(1.4).roof(.25,10,{dy:3.6,bloom:-1}).line(26,4.6).roof(0,9,{bloom:1,sign:1}).roof(4,9,{lamp:-1,pots:1}).climb(8,3.8,{lamp:-1})
   .tile(10,4,.8).roof(.6,9,{lamp:-1}).roof(4,9,{dy:.9,lamp:1,tree:-1,sign:1}).climb(9,4,{bloom:-1}).line(24,4).roof(0,9,{pic:'pom',tree:1})
   .roof(4,9,{bloom:1,sign:1}).awn(1.4).roof(.25,9,{dy:3.4,lamp:1,kit:-1}).tile(9,3.6,.8).roof(.6,10,{pots:1}).roof(4,9,{bloom:-1,lamp:1}).fill(16).home(4.2,{})}},
  // the ramparts walk from the Tower of David to Zion Gate, and the domed roofs of the Jewish Quarter up to the Hurva
- {name:'טיילת החומות',toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:1,clear:8,modern:true,domes:.55,low:true,at:[1470,1240],size:430,build(b){
+ {name:'טיילת החומות',hard:3,toy:'רצים על חומות העיר העתיקה',item:['בייגלה ירושלמי','ui/i_bagel.webp'],pal:1,clear:8,modern:true,domes:.55,low:true,at:[1470,1240],size:430,build(b){
   b.roof(0,8,{wall:2,lamp:1}).roof(0,17,{wall:1}).roof(3.8,15,{wall:1}).rampart({gap:3.6}).awn(1.4).roof(.25,9,{dy:3.4,wall:2,lamp:-1}).slide(9,3.4).roof(.6,18,{wall:1}).roof(3.8,16,{wall:1}).rampart({gap:4,kit:1})
   .line(26,3.6).roof(0,17,{wall:1}).roof(3.8,9,{wall:2,lamp:1}).roof(0,18,{wall:1}).roof(3.8,16,{wall:1,secret:0}).rampart({gap:3.8}).line(26,3.2).roof(0,17,{wall:1}).climb(8,3.4,{pots:1}).slide(9,3.4).roof(.6,17,{wall:1}).fillWall(330).rampart({gap:4,kit:-1})
   .roof(4,10,{sign:1,lamp:1}).roof(4,9,{dome:1,secret:-1}).line(24,3.6).roof(0,10,{lamp:-1,tree:1}).awn(1.4).awn(1.8,{dy:1.4}).roof(.25,9,{dy:3,dome:-1}).slide(10,3.6).roof(.5,14,{kit:1,sign:1})
   .roof(4.2,9,{dome:1,lamp:1}).climb(9,3.6,{}).line(24,4).roof(0,9,{lamp:-1,sign:1}).roof(4,9,{dome:-1,pots:1}).roof(4,9,{lamp:1}).fill(38).home(4.2,{})}},
  // Gazelle Valley Park: the path from the north, along Rehavia stream, over the bird pond and the big lake to the visitors' centre
- {name:'עמק הצבאים',toy:'קופצים בין אבני האגם, ליד הצבאים',item:['צבי ארץ ישראלי','ui/i_gazelle.webp'],pal:0,clear:1.5,modern:true,skin:'terrace',herds:4,ducks:9,at:[-1585,2740],size:330,build(b){
+ {name:'עמק הצבאים',hard:1,toy:'קופצים בין אבני האגם, ליד הצבאים',item:['צבי ארץ ישראלי','ui/i_gazelle.webp'],pal:0,clear:1.5,modern:true,skin:'terrace',herds:4,ducks:9,at:[-1585,2740],size:330,build(b){
   b.terrace(0,13).terrace(3.6,9,{lamp:1}).terrace(3.8,16).trunk(2.6,8).terrace(3,10,{kit:1}).hide(8,3.2).awn(1.4).terrace(.25,10,{dy:-1.2,lamp:-1}).terrace(3.8,16).until(500,[b=>b.trunk(2.6,8),b=>b.terrace(3,9,{lamp:1}),b=>b.terrace(3.8,16)])
   .hide(8,3.2,{lamp:1}).cable(24,1.5).terrace(0,10,{tree:1,secret:1}).until(418,[b=>b.deck(3.4,10,{lamp:1}),b=>b.terrace(3.6,16),b=>b.trunk(2.8,9)])
   .terrace(3,9,{kit:-1}).steps(20,372).deck(2.6,9,{lamp:-1}).steps(8,344).terrace(3,9,{lamp:1}).cable(26)
   .deck(0,11,{lamp:1}).steps(9,276).deck(2.6,16,{}).steps(8,238).deck(2.6,10,{kit:1}).steps(10,216).terrace(3,10,{lamp:-1})
   .awn(1.4).terrace(.25,15).until(60,[b=>b.trunk(2.6,8),b=>b.terrace(3,16),b=>b.deck(3.4,10,{lamp:1}),b=>b.terrace(3.6,9,{lamp:-1})]).hide(8,3.2).awn(1.4).until(20,[b=>b.terrace(.25,9,{dy:-1})]).home(4,{})}},
  // Jaffa Street: over the shops, on the trains of the red line to Zion Square, over its houses, and on to City Hall
- {name:'רחוב יפו',toy:'קופצים מרכבת לרכבת',bell:'הקו האדום יוצא לדרך',item:['הרכבת הקלה','ui/i_tram.webp'],people:44,pal:0,clear:7,modern:true,street:true,at:[600,262],size:300,build(b){
+ {name:'רחוב יפו',hard:2,toy:'קופצים מרכבת לרכבת',bell:'הקו האדום יוצא לדרך',item:['הרכבת הקלה','ui/i_tram.webp'],people:44,pal:0,clear:7,modern:true,street:true,at:[600,262],size:300,build(b){
   b.roof(0,13,{sign:1,pots:1}).roof(3.6,9,{lamp:1}).roof(3.8,15,{}).awn(1.4).roof(.25,10,{dy:3,lamp:-1,secret:1}).roof(3.8,9,{sign:1,kit:1}).until(712,[b=>b.roof(3.8,9,{lamp:1})]).ride(5)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
  // through Bloomfield Garden, over the red roofs of the first quarter outside the walls, past the windmill, along Mishkenot Sha'ananim, down to the Cinematheque
- {name:'ימין משה',toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
+ {name:'ימין משה',hard:1,toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
   const G={clr:1.5};
   b.terrace(0,13,{...G,tree:1}).terrace(3.6,9,{...G,lamp:1}).terrace(3.8,16,G).awn(1.4).terrace(.25,10,{...G,dy:.5,kit:1})
   .climb(9,3.8,{pots:1}).awn(1.4).roof(.25,10,{dy:3,bloom:1,lamp:-1}).roof(4,15,{sign:1}).tile(9,3.4).roof(.6,10,{bloom:-1,lamp:1}).roof(4,9,{tree:1,secret:-1})
@@ -122,7 +123,7 @@ export const LEVELS=[
   .cable(26,1.5).terrace(0,13,{...G,lamp:1}).terrace(3.8,16,G).until(62,[b=>b.terrace(3.6,9,G),b=>b.terrace(3.8,16,G)])
   .terrace(3.6,10,{...G,kit:1,lamp:-1}).terrace(3.6,9,{...G,secret:1}).awn(1.4).terrace(.25,15,G).home(3.8,G)}},
  {name:'עין כרם',soon:true,at:[-4745,1930],size:260},
- {name:'העיר העתיקה',toy:'על הגגות, מהרובע היהודי עד ויה דולורוזה',item:['פינג׳אן של קפה','ui/i_coffee.webp'],people:30,pal:1,clear:7,modern:true,domes:.6,low:true,at:[1812,810],size:240,build(b){
+ {name:'העיר העתיקה',hard:3,toy:'על הגגות, מהרובע היהודי עד ויה דולורוזה',item:['פינג׳אן של קפה','ui/i_coffee.webp'],people:30,pal:1,clear:7,modern:true,domes:.6,low:true,at:[1812,810],size:240,build(b){
   // the Jewish Quarter, above Habad Street
   b.roof(0,10,{lamp:1,tree:1}).roof(3.8,16,{}).roof(4,9,{dome:-1,pots:1}).awn(1.4).roof(.25,10,{dy:3.2,sign:1,lamp:-1}).line(24,3.6).roof(0,16,{}).roof(4,9,{dome:1,kit:-1}).roof(3.8,10,{bloom:1,sign:1,lamp:1})
   .climb(9,3.4,{pots:1}).slide(10,3.4).roof(.6,15,{}).roof(4,9,{dome:-1,secret:1})
@@ -135,7 +136,7 @@ export const LEVELS=[
   .fill(50,[b=>b.roof(3.8,9,{lamp:1,sign:1}),b=>b.roof(4,16,{}),b=>b.awn(1.4).roof(.25,10,{dy:3,dome:-1})],30).climb(9,3.2,{}).home(4,{})}},
  {name:'הר הצופים',soon:true,at:[2900,-876],size:380},
  // Sacher Park: the whole valley from Bezalel Street south, over lawns, picnic tables and the playground, under the hill of the Knesset
- {name:'גן סאקר',toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
+ {name:'גן סאקר',hard:1,toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
   b.lawn(0,13,{tree:1}).lawn(3.6,9,{lamp:1}).lawn(3.8,16).table(2.6,7).lawn(3,10,{kit:1}).frame(8,3.4).chute(10,3.4).lawn(.6,16)
   .until(610,[b=>b.lawn(3.6,9,{lamp:1}),b=>b.lawn(3.8,16),b=>b.table(2.6,7)]).awn(1.4).lawn(.25,15,{dy:-.6})
   .frame(8,3.2,{lamp:1}).cable(26,1.5).lawn(0,10,{tree:-1,secret:1}).lawn(3.6,16).frame(8,3.2).frame(8,3,{}).chute(14,5.6).lawn(.6,15)
