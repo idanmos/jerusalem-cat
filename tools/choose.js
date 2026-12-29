@@ -1,0 +1,11 @@
+// node tools/choose.js : the first launch: the choice of the steering, a refused sensor, the lesson, and that it does not come back
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:720},hasTouch:true});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;window.__nodraw=1;Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready');
+console.log(await p.evaluate(async()=>{const G=__game,o=[],zz=n=>new Promise(r=>setTimeout(r,n)),vis=()=>[...document.querySelectorAll('.scr')].filter(e=>!e.hidden).map(e=>e.id).join()||'none',L=()=>{const l=document.querySelector('#lesson');return l.className+' '+(l.className?l.querySelector('b').textContent:'')};
+let ask='denied';window.DeviceOrientationEvent=class{static async requestPermission(){return ask}};let beta=45,gamma=0;setInterval(()=>{const e=new Event('deviceorientation');e.beta=beta;e.gamma=gamma;window.dispatchEvent(e)},16);
+G.enter();o.push('first launch: '+vis());const t=document.querySelector('.pick.tilt');t.click();await zz(80);o.push('refused: '+vis()+' | '+t.textContent.replace(/\s+/g,' ')+' '+t.disabled);
+ask='granted';t.disabled=false;t.click();for(let i=0;i<300&&G.state!=='play';i++)await zz(100);o.push('chosen: '+G.state+' '+vis()+' '+JSON.stringify([G.save.stick,G.save.tilt,G.save.chose]));
+const run=n=>{for(let i=0;i<n;i++){G.W.hearts=3;G.frame(1/60)}};run(20);o.push('1 '+L());gamma=14;await zz(60);run(60);o.push('2 after a lean '+L()+' lane '+G.pilot.lane.toFixed(1));
+for(let i=0;i<60*20&&!/jump/.test(L());i++)run(1);o.push('3 '+L());G.input.jump=true;run(6);G.input.jump=false;run(3);o.push('4 after a jump '+L());
+for(let i=0;i<60*30&&!/glide/.test(L());i++){if(i%80===0)G.input.jump=true;if(i%80===12)G.input.jump=false;G.state='play';run(1)}o.push('5 '+L());G.input.jump=false;run(2);G.input.jump=true;run(8);G.input.jump=false;run(60);o.push('6 '+L()+' taught '+[G.save.taught,G.save.taughtTilt]);
+G.enter();await zz(50);o.push('second launch: '+vis()+' '+G.state);return o.join('\n')}));await b.close()})()

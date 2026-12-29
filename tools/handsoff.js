@@ -9,6 +9,6 @@ for(let n=0;n<30*400&&s.s<L.S.at(-1)-12;n++){if(G.state==='out')G.state='play';G
  if(P.lane&&s.st==='ground')side.push(Math.round(s.s));
  if(s.s>best+.5){best=s.s;bt=n}else if(n-bt>45){bt=n;best+=2;const k=s.along(best);s.p=[k[0],k[1]+1,k[2]];s.v=[0,0,0];s.st='air';s.on=null}}
 return JSON.stringify({rises:[...new Set(rise)].slice(0,14),lanes:side.length})},l));
-console.log(l,'stick',await p.evaluate(async l=>{document.querySelector('.ctl').click();const G=__game;await G.begin(+l);const s=G.sim,o=[],I=G.input,run=(sec,x,z)=>{for(let n=0;n<sec*60;n++){I.x=x;I.z=z;G.frame(1/60)}},v=()=>Math.hypot(s.v[0],s.v[2]),off=()=>G.pilot.side?.off??0;
+console.log(l,'stick',await p.evaluate(async l=>{const G=__game;G.control(true,false);await G.begin(+l);const s=G.sim,o=[],I=G.input,run=(sec,x,z)=>{for(let n=0;n<sec*60;n++){I.x=x;I.z=z;G.frame(1/60)}},v=()=>Math.hypot(s.v[0],s.v[2]),off=()=>G.pilot.side?.off??0;
 run(1.5,0,0);const s0=s.s;run(.25,0,-1);o.push('v .25s '+v().toFixed(1));run(.25,0,-1);o.push('v .5s '+v().toFixed(1));const a=s.s;let t=0;while(v()>.1&&t<2){run(1/60,0,0);t+=1/60}o.push('stop '+t.toFixed(2)+'s '+(s.s-a).toFixed(1)+'m');
 const b0=off();run(.3,1,0);o.push('aside .3s '+(off()-b0).toFixed(2)+'m');const c=off();run(1,0,0);o.push('then '+(off()-c).toFixed(2));run(.6,0,-.5);o.push('half push '+v().toFixed(1));run(.4,0,1);o.push('back '+v().toFixed(1)+' s '+(s.s-s0).toFixed(1));return o.join(', ')},l));await p.close()}await b.close()})()

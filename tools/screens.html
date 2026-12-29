@@ -14,8 +14,8 @@ for (const [name, [w, h]] of Object.entries(SIZES)) {
   doc.querySelector('#iris')?.remove();
   doc.body.className = q.get('body') || '';
   if (q.get('on')) { doc.querySelector('#lesson').className = 'on ' + q.get('on'); doc.querySelector('#lesson b').textContent = 'מטים את הטלפון לצדדים'; }
-  doc.querySelector('#how').textContent = 'הטיה: מטים את הטלפון לצדדים, והחתול רץ קדימה. אצבע על המסך: עצירה. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.';
   doc.querySelectorAll('.ctl').forEach((b) => { b.textContent = 'שליטה: הטיית הטלפון'; });
+  doc.querySelector('#hand').textContent = 'כפתור הקפיצה משמאל';
   doc.querySelectorAll('.mute').forEach((b) => { b.textContent = 'להשתיק'; });
   const f = document.createElement('figure');
   f.innerHTML = `<figcaption>${name} ${w}x${h}</figcaption>`;
