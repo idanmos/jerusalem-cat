@@ -5,6 +5,7 @@ import {M, Water, live} from './gfx.js';
 import {inside, polyIn} from './city.js';
 import {rng} from './world.js';
 import {souk} from './oldcity.js';
+import {PARK_SKINS} from './park.js';
 
 const {sin, cos, PI, hypot, min, max, floor, round, abs, atan2} = Math;
 const WOOD = 0x9a7450, PLANK = [0xb08a62, 0xa57f58, 0xba966e, 0x9c7750], FIELD = [0xe2d3b0, 0xd4c39c, 0xeadcbc];
@@ -12,6 +13,7 @@ const WOOD = 0x9a7450, PLANK = [0xb08a62, 0xa57f58, 0xba966e, 0x9c7750], FIELD =
 // ---------- what the cat runs on. Each draws one platform `p` with its top at y ----------
 export const SKINS = {
   souk,
+  ...PARK_SKINS,
   // an old farming terrace: a wall of field stones, filled with earth
   terrace(b, p, w, len, y) {
     const B = b.bin(), {r} = b, deep = 3.4;
@@ -195,7 +197,7 @@ export function meadow(b, D, way) {
   for (let i = 0; i < 15000; i++) {
     const q = way[floor(r() * way.length)], a = r() * 6.28, d = 2.4 + r() * r() * 24, x = q[0] + cos(a) * d, z = q[1] + sin(a) * d;
     if (ground.water(x, z) !== null || walked(x, z) || trodden(x, z)) continue;
-    put(r() < .045 ? 'anemone' : 'grass', x, ground.at(x, z) - .04, z, .8 + r() * .9);
+    put(r() < (D.mown ? .008 : .045) ? 'anemone' : 'grass', x, ground.at(x, z) - .04, z, D.mown ? .4 + r() * .4 : .8 + r() * .9);
   }
   for (const {p, y} of waters) p.forEach((a, i) => {
     const c = p[(i + 1) % p.length], l = hypot(c[0] - a[0], c[1] - a[1]);

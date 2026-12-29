@@ -30,6 +30,7 @@ export const coo=go((v=.05)=>{tone('sine',470,560,.35,0,v);tone('sine',560,430,.
 export const clay=go(v=>{tone('sine',310,240,.16,0,v);tone('triangle',820,700,.07,0,v*.5);tone('sine',1460,1380,.12,0,v*.25)});
 export const tok=go(v=>tone('sine',190,120,.07,0,v));
 export const flutter=go(()=>{for(let i=0;i<9;i++)setTimeout(()=>noise(.05,900+i*60,500,.09*(1-i/11)),i*46)});
+export const bark=go((v=.05)=>{for(const at of[0,.2]){tone('sawtooth',420,190,.11,at,v*.5);tone('square',300,150,.09,at,v*.3)}noise(.1,1500,700,v)});
 export const click=go(()=>tone('sine',660,660,.09,0,.05));
 export const shutter=go(()=>{noise(.06,3000,2500,.14);setTimeout(()=>noise(.07,2200,1800,.1),90)});
 function noise(len,f0,f1,v){const n=A.sampleRate*len|0,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);const s=A.createBufferSource(),q=A.createBiquadFilter(),g=A.createGain();s.buffer=b;q.type='bandpass';q.Q.value=1.2;q.frequency.setValueAtTime(f0,A.currentTime);q.frequency.linearRampToValueAtTime(f1,A.currentTime+len);g.gain.value=v;s.connect(q).connect(g).connect(out);s.start()}

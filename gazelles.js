@@ -1,35 +1,15 @@
 // The gazelles of the valley: how they look, how they move, and how a herd lives.
 import {puppets} from './puppets.js';
+import {quadruped} from './quadruped.js';
 import {lerp} from './world.js';
 import {Walker} from './npc.js';
 
 const {sin, cos, PI, abs, hypot, min, max, floor} = Math;
 const PAINT = ['coat', 'face', 'ear', 'leg', 'dark', 'horn'];
 
-// limbs: 0 body, 1 neck, 2 head, upper and lower legs: 3/4 5/6 in front, 7/8 9/10 behind, 11 tail
-// aGait: x step phase, y walk 0..1, z gallop 0..1, w leap -1..1 (gathered .. stretched)
-// aLook: x head down 0..1, y turn of the head, z male, w shade of the coat
-const LIMBS = `
-attribute vec4 aGait, aLook;
-bool worn(){ return aTag.z<.5 || aLook.z>.5; }
-vec3 about(vec3 v, vec3 o, float place, float a){ return spinX(v-o*place,a)+o*place; }
-vec3 limb(vec3 v, float place){
-  float l=aTag.x, ph=aGait.x, walk=aGait.y, run=aGait.z, leap=aGait.w, down=aLook.x;
-  if(l>.5 && l<2.5){
-    vec3 neck=vec3(0.,.6,-.3), nape=vec3(0.,.94,-.46);
-    if(l>1.5){ v=about(v,nape,place,down*.95+.05*sin(uTime*2.1+ph)*down); v=spinY(v-nape*place,aLook.y*.6)+nape*place; }
-    v=about(v,neck,place,-down*2.12-run*.35+.05*sin(ph*2.)*walk);
-    v=spinY(v-neck*place,aLook.y*.5*(1.-down))+neck*place;
-  } else if(l>2.5 && l<10.5){
-    bool front=l<6.5; float side=mod(floor((l-3.)/2.),2.), lower=mod(l,2.)<.5?1.:0.;
-    vec3 hip=front?vec3(0.,.55,-.268):vec3(0.,.56,.3), knee=front?vec3(0.,.325,-.263):vec3(0.,.318,.355);
-    float a=ph+side*3.1416+(front?0.:1.7), g=ph+side*.45+(front?0.:2.6);
-    float swing=mix(sin(a)*.42*walk,sin(g)*.95,run)+leap*(front?-.95:.85), bend=mix(max(0.,cos(a))*.75*walk,max(0.,cos(g))*1.5,run)+(front?max(0.,-leap)*1.5:-min(leap,0.)*.8);
-    if(lower>.5) v=about(v,knee,place,front?bend:-bend);
-    v=about(v,hip,place,-swing);
-  } else if(l>10.5) v=about(v,vec3(0.,.63,.42),place,(.25+run*1.4)+.35*sin(uTime*9.+ph)*step(.6,sin(uTime*.9+ph)));
-  return v;
-}
+const JOINTS = {neck: [.6, -.3], nape: [.94, -.46], hips: [[.55, -.268], [.56, .3]], knees: [[.325, -.263], [.318, .355]], tail: [.63, .42]};
+const LIMBS = quadruped(JOINTS, 'about(v,vec3(0.,.63,.42),place,(.25+run*1.4)+.35*sin(uTime*9.+ph)*step(.6,sin(uTime*.9+ph)))') + `
+bool worn(){ return aTag.z<.5 || aLook.z>.5; }    // only a male wears horns
 // a tawny back, a dark band along the flank, a white belly and rump, white lines on the face
 vec3 paint(vec3 p){
   vec3 tan=mix(vec3(.40,.215,.105),vec3(.30,.15,.075),aLook.w), white=vec3(.86,.80,.70), dark=vec3(.055,.035,.026);

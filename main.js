@@ -14,6 +14,8 @@ import {Tour} from './tour.js';
 import {Lesson} from './lesson.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
+import {MapView} from './mapview.js';
+import {loadDogs} from './dogs.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Lakes,streams,meadow} from './nature.js';
@@ -45,7 +47,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1],AZ=[258,266,250,262,254,256,0,250];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0],AZ=[258,266,250,262,254,256,0,250,0,262];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -82,7 +84,7 @@ function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
+ const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -133,7 +135,7 @@ const gusts=(()=>{const n=240,a=[];for(let i=0;i<n;i++)a.push(i/n,Math.random(),
 function life(yaw){const L=W.L;W.npc=new Population(L,W.g,lev*31+5);W.kits.forEach(o=>o.npc=W.npc.kitten(o,[1,2,3,4,0][(lev*3+o.i)%5]));W.world={hero:sim,view,trail:W.hist,goal:L.goal,lead:L.route[1],emit:npcEvent};
  const o=wisps.material.uniforms.o.value;o.forEach((v,k)=>{const q=L.route[floor((k+.5)/6*L.route.length)],s=k%2?1:-1;v.set(q[0]+cos(yaw)*s*(24+k*3),q[1]-4,q[2]-sin(yaw)*s*(24+k*3),1)});wisps.material.uniforms.col.value.copy(sceneA.fog.color).lerp(C(0xffffff),.35)}
 // what the living things do to the ears and the eyes of the player
-function npcEvent(e,n){const q=n.pos;if(e==='flutter'||e==='stampede')S.flutter();if(e==='call')S.meow(1.75,.02+.07*(1-n.near/26));if(e==='spotted'&&n.friendly){hearts.add(q.x,q.y+2,q.z,2,0xffc62e,{v:.5,up:1.2,s:.24,L:.9,g:-.4})}if(e==='greet'){S.meow(n.voice,.06);hearts.add(q.x,q.y+.9,q.z,4,0xff6a72,{v:.8,up:1.6,s:.32,L:1,g:-.6});if(!n.met){n.met=1;flow(2)}}}
+function npcEvent(e,n){const q=n.pos;if(e==='flutter'||e==='stampede')S.flutter();if(e==='bark')S.bark(.06);if(e==='call')S.meow(1.75,.02+.07*(1-n.near/26));if(e==='spotted'&&n.friendly){hearts.add(q.x,q.y+2,q.z,2,0xffc62e,{v:.5,up:1.2,s:.24,L:.9,g:-.4})}if(e==='greet'){S.meow(n.voice,.06);hearts.add(q.x,q.y+.9,q.z,4,0xff6a72,{v:.8,up:1.6,s:.32,L:1,g:-.6});if(!n.met){n.met=1;flow(2)}}}
 function creatures(dt,t){const p=sim.p;
 
  // fruit: rolls, bounces, falls over the edge
@@ -280,15 +282,16 @@ function buildMap(){
  // a trail of stepping stones winds from stage to stage over the city
  const dg=new T.CylinderGeometry(.075,.09,.05,14),up=new T.Matrix4;map.trail=[];for(let i=0;i<tour.order.length-1;i++){const a=map.spots[tour.order[i]].p,b=map.spots[tour.order[i+1]].p,d=hypot(b.x-a.x,b.z-a.z),n=max(3,round(d/max(.27,d/40))),w=(i%2?1:-1)*min(.9,d*.2),pts=[];for(let j=1;j<n;j++){const t=j/n,o=sin(t*PI*(d>4?2:1))*w,x=lerp(a.x,b.x,t)-(b.z-a.z)/d*o,z=lerp(a.z,b.z,t)+(b.x-a.x)/d*o;if(min(hypot(x-a.x,z-a.z),hypot(x-b.x,z-b.z))>.22)pts.push([x,z])}
   const q=new T.InstancedMesh(dg,new T.MeshStandardMaterial({roughness:.5}),pts.length);pts.forEach(([x,z],j)=>q.setMatrixAt(j,up.makeTranslation(x,Y(x/k,z/k)+.11,z)));q.castShadow=true;g.add(q);map.trail.push(q)}
- map.half=[wx/2-2,wz/2-1.6];g.position.set(-cx,0,-cz)}
+ map.view=new MapView(cam,()=>state==='map',()=>{const q=map.spots[mapSel].p;return[q.x+g.position.x,q.z+g.position.z]},[wx/2-2,wz/2-1.6]);g.position.set(-cx,0,-cz)}
 const LOCK='<svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0110 0v3h1.500v10h-13V10zm2.600 0h4.800V7a2.400 2.400 0 00-4.800 0z"/></svg>';
 function toMap(){clear();state='map';size();cat.g.visible=false;for(const o of[dove.body.g,orb,blob])o.visible=false;palette(0);if(!map)buildMap();mapSel=toMap.keep??tour.waiting();toMap.keep=null;S.air({birds:.12,wind:.05});
  map.spots.forEach((s,i)=>{const d=save.done[i];s.u.uSat.value=d?1:tour.open(i)?.5:.12;s.ball.material.color.set(d?0xffc64a:tour.open(i)?0xd2343f:0xb9aca0);s.pin.gl.material.opacity=d?.6:0;s.ball.visible=s.pin.children[1].visible=false});map.trail.forEach((q,i)=>q.material.color.set(save.done[tour.order[i]]?0xffc62e:0xfff4dc));map.ox=map.oz=0;map.lx=map.lz=undefined; // the camera opens on the chosen place
- const box=$('#pins'),next=tour.waiting();box.innerHTML='';tour.order.forEach(i=>{const L=LEVELS[i],d=save.done[i],o=tour.open(i),b=el('button','pin'+(d?' done':o?'':' lock'),(i===next&&!save.done[i]?'<em>מתחילים!</em>':'')+`<span>${o?tour.number(i):LOCK}</span>`+(o?`<u>${[0,1,2].map(j=>`<i class="${(d?.k||0)>>j&1?'on':''}">${CATICON}</i>`).join('')}</u>`:''));b.setAttribute('aria-label',L.name);b.onclick=()=>{S.click();mapSel=i;map.ox=map.oz=0;card()};box.append(b);map.spots[i].b=b});card();show('map')}
+ const box=$('#pins'),next=tour.waiting();box.innerHTML='';tour.order.forEach(i=>{const L=LEVELS[i],d=save.done[i],o=tour.open(i),b=el('button','pin'+(d?' done':o?'':' lock'),(i===next&&!save.done[i]?'<em>מתחילים!</em>':'')+`<span>${o?tour.number(i):LOCK}</span>`+(o?`<u>${[0,1,2].map(j=>`<i class="${(d?.k||0)>>j&1?'on':''}">${CATICON}</i>`).join('')}</u>`:''));b.setAttribute('aria-label',L.name);b.onclick=()=>{S.click();mapSel=i;map.view.center();card()};box.append(b);map.spots[i].b=b});card();show('map')}
 function card(){const L=LEVELS[mapSel],d=save.done[mapSel],o=tour.open(mapSel);$('#mN').textContent=L.name;$('#mD').textContent=o?L.toy:L.soon?'המקום הזה עוד נבנה':'נפתח אחרי שמסיימים את המקום הקודם';
  $('#mS').innerHTML=d?`<span>${bits(d.k)}/3 חתולים</span>${d.t?`<span dir="ltr">${mmss(d.t)}</span>`:""}<span>${d.s?'רימון הזהב נמצא':'יש סוד שעוד לא נמצא'}</span>`:'';$('#mS').hidden=!d;$('#go').disabled=!o;$('#go').textContent=L.soon?'בקרוב':d?'לצאת שוב':'יוצאים לדרך';map.spots.forEach((s,i)=>s.b?.classList.toggle('sel',i===mapSel))}
-function mapFrame(dt){const s=map.spots[mapSel],k=map.lx===undefined?1:min(1,dt*3.2),B=map.half;map.lx=lerp(map.lx??0,clamp(s.p.x+map.g.position.x+map.ox,-B[0],B[0]),k);map.lz=lerp(map.lz??0,clamp(s.p.z+map.g.position.z+map.oz,-B[1],B[1]),k);map.sun.target.position.set(map.lx,0,map.lz);map.sun.position.set(map.lx-9,8,map.lz+2);const a=sin(time*.18)*.05,r=lerp(6.4,7.6,tall);cam.position.set(map.lx+sin(a)*r-1.5*(1-tall),lerp(5.4,8.4,tall),map.lz+cos(a)*r+lerp(0,.8,tall));cam.lookAt(map.lx-1.5*(1-tall),s.p.y-.6,map.lz+lerp(.2,1.5,tall));
- map.spots.forEach(q=>{V.copy(q.p).add(map.g.position);V.y-=.72;const f=clamp(lerp(8.4,11,tall)/V.distanceTo(cam.position),.5,1.1);V.project(cam);q.b.style.transform=`translate(${(V.x*.5+.5)*innerWidth}px,${(-V.y*.5+.5)*innerHeight}px) scale(${f})`;q.b.style.zIndex=round(f*50)})}
+function mapFrame(dt){const s=map.spots[mapSel],v=map.view,[px,pz]=v.place(),first=map.lx===undefined,k=first?1:1-Math.exp(-dt*(v.held?24:4));map.lx=lerp(map.lx??0,px+v.x,k);map.lz=lerp(map.lz??0,pz+v.z,k);map.zoom=lerp(map.zoom??v.zoom,v.zoom,first?1:1-Math.exp(-dt*24));map.sun.target.position.set(map.lx,0,map.lz);map.sun.position.set(map.lx-9,8,map.lz+2);
+ const n=map.zoom,a=sin(time*.18)*.05,r=lerp(6.4,7.6,tall)*n,side=-1.5*(1-tall)*n,up=lerp(5.4,8.4,tall)*n;v.far=hypot(up,r)/n;v.pitch=up/hypot(up,r);cam.position.set(map.lx+sin(a)*r+side,up,map.lz+cos(a)*r+lerp(0,.8,tall)*n);cam.lookAt(map.lx+side,(s.p.y-.6)*min(1,n),map.lz+lerp(.2,1.5,tall)*n);
+ map.spots.forEach(q=>{V.copy(q.p).add(map.g.position);V.y-=.72;const f=clamp(lerp(8.4,11,tall)/V.distanceTo(cam.position),.42,1.1);V.project(cam);q.b.style.transform=`translate(${(V.x*.5+.5)*innerWidth}px,${(-V.y*.5+.5)*innerHeight}px) scale(${f})`;q.b.style.zIndex=round(f*50)})}
 
 // ---------- album and postcards ----------
 function album(){$('#aI').innerHTML=tour.ready.map(i=>{const L=LEVELS[i],d=save.done[i];return`<div class="${d?'':'no'}"><img src="${L.item[1]}" alt=""><span>${d?L.item[0]:'?'}</span><img class="p ${d?.s?'':'no'}" src="ui/pom.webp" alt="${d?.s?'רימון זהב נמצא':'רימון זהב חסר'}"></div>`}).join('');
@@ -326,7 +329,7 @@ const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
 const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.03)}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
 jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
-canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='map'){map.ox=clamp(map.ox-dx*.014,-13,13);map.oz=clamp(map.oz-dy*.016,-13,13)}if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
 addEventListener('wheel',e=>{if(state==='photo')photo.d=clamp(photo.d+e.deltaY*.01,2.4,16)},{passive:true});
 $('#zoom').addEventListener('input',e=>photo.d=+e.target.value);
 const touch=v=>{document.body.classList.toggle('keys',!v)};touch(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},true);
@@ -351,7 +354,7 @@ function quality(){post.on=level<2;ratio=min(devicePixelRatio||1,[1.75,1.4,1.15,
 function frame(dt){gamepad();if(state!=='pause'&&state!=='photo'){time+=dt;U.uTime.value=time}
  if(state==='map')mapFrame(dt);else if(W){if(state==='play')play(dt*=lesson.step(dt,sim));if(state==='end')ending(dt);if(state==='photo')photoFrame();if(state==='out')place(dt);if(state==='play'||state==='end'||state==='out')animate(dt);if(state==='photo'){dust.step(0)}}if(!window.__nodraw)draw(dt)}
 const pace=new Pace(save.level??((navigator.hardwareConcurrency||8)<=4&&navigator.maxTouchPoints>0?1:0),l=>{level=save.level=l;store();quality()});level=pace.level;if(level)quality();
-Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
+Promise.all([loadProps(),loadModels(),loadPeople(),loadGazelles(),loadDogs(),loadCat(),loadCity(),loadPlace(first),loadSky(SK[first]||0)]).then(()=>{pomGeo=SCAN.pom;for(const k in SCAN){SCAN[k].keep=true;const n=SCAN[k].attributes.position.count;SCAN[k].setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))}
  cat=makeCat({coat:0,layers:16});sceneA.add(mirrored(cat.g));cat.shells.forEach(q=>q.layers.disable(MIRROR));dove=new Dove;sceneA.add(mirrored(dove.body.g));window.__ready=1;if(!window.__stay)enter()}).catch(e=>{console.error(e);Loading.fail()});
 requestAnimationFrame(tick);
 window.__game={post,get cat(){return cat},env:()=>envRT,begin,frame,toMap,get sim(){return sim},get W(){return W},get pilot(){return W.pilot},get state(){return state},set state(v){state=v},input,save,view,cam,show,album,finish,photoMode,snap,R};

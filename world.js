@@ -6,6 +6,7 @@ import {bin} from './cat.js';
 import * as Shuk from './shuk.js';
 import {Obstacles} from './obstacles.js';
 import {SKINS,paths} from './nature.js';
+import {parkWays} from './park.js';
 import {rides} from './trains.js';
 import {CITY,Ground,streetAt} from './city.js';
 import {Scatter} from './scatter.js';
@@ -133,7 +134,15 @@ export const LEVELS=[
   .roof(4,10,{sign:1,bloom:-1,lamp:-1}).roof(3.8,16,{}).line(24,3.6).roof(0,9,{kit:1,tree:-1}).roof(4,9,{dome:1,secret:-1}).climb(9,3.4,{pots:1}).slide(9,3.4).roof(.6,15,{})
   .fill(50,[b=>b.roof(3.8,9,{lamp:1,sign:1}),b=>b.roof(4,16,{}),b=>b.awn(1.4).roof(.25,10,{dy:3,dome:-1})],30).climb(9,3.2,{}).home(4,{})}},
  {name:'הר הצופים',soon:true,at:[2900,-876],size:380},
- {name:'גן סאקר',soon:true,at:[-393,477],size:260},
+ // Sacher Park: the whole valley from Bezalel Street south, over lawns, picnic tables and the playground, under the hill of the Knesset
+ {name:'גן סאקר',toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
+  b.lawn(0,13,{tree:1}).lawn(3.6,9,{lamp:1}).lawn(3.8,16).table(2.6,7).lawn(3,10,{kit:1}).frame(8,3.4).chute(10,3.4).lawn(.6,16)
+  .until(610,[b=>b.lawn(3.6,9,{lamp:1}),b=>b.lawn(3.8,16),b=>b.table(2.6,7)]).awn(1.4).lawn(.25,15,{dy:-.6})
+  .frame(8,3.2,{lamp:1}).cable(26,1.5).lawn(0,10,{tree:-1,secret:1}).lawn(3.6,16).frame(8,3.2).frame(8,3,{}).chute(14,5.6).lawn(.6,15)
+  .until(400,[b=>b.table(2.6,7).table(2.4,6),b=>b.lawn(3,9,{lamp:-1}),b=>b.lawn(3.8,16)]).lawn(3.6,10,{kit:-1}).awn(1.4).awn(1.8,{dy:1.2}).lawn(.25,15)
+  .until(250,[b=>b.frame(8,3.4).chute(10,3.4).lawn(.6,15),b=>b.lawn(3.8,9,{lamp:1}),b=>b.deck(3,11,{}),b=>b.lawn(3.2,16)])
+  .frame(8,3.4,{lamp:-1}).cable(26,1.5).lawn(0,15).lawn(3.6,10,{kit:1}).lawn(3.8,9,{secret:-1})
+  .until(50,[b=>b.table(2.6,7),b=>b.lawn(3,16),b=>b.awn(1.4).lawn(.25,10,{lamp:1,dy:-.6}),b=>b.lawn(3.8,15)]).frame(8,3.4).chute(10,3.4).lawn(.6,9).home(3.8,{})}},
  {name:'גן החיות התנ״כי',soon:true,at:[-3610,4225],size:330},
 ];
 
@@ -206,8 +215,10 @@ class Builder{
   const f=[];for(let i=0;i<46;i++){const s=i%2?1:-1,t=R(),c=[s*(W/2+.12),.1-t*t*3.6,(s*.22+(R()-.5)*.3)*len];spray(R,f,c,[c[0]-s*1.5,c[1]-.4,c[2]],.5+R()*.4,1,.7+R()*.35)}B.add(f,p.x,y,p.z,p.yaw);
   if(wide)for(const s of[-1,1])for(const e of[-1,1]){const[x,z]=this.at(s*2.95,e*(len/2-.25),p);this.fx.push({t:'solid',x,y,z,r:.42})}}
  // today's Jerusalem
- tile(len,drop,gap=.25){this.aim(gap+len,.24);this.fwd(gap);this.mark();const y=this.y;this.clr=this.L.clear;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2.5,hz:len/2,b:-1e3,thin:1,slope:drop/len});Shuk.tiles(this,p,len,drop);
+ // a steep way down; `draw` makes what it looks like
+ ramp(len,drop,gap,draw){this.aim(gap+len,.24);this.fwd(gap);this.mark();const y=this.y;this.clr=this.clr||this.L.clear;this.fwd(len/2);this.n++;const p=this.plat({kind:'slide',x:this.x,z:this.z,y:y-drop/2,hx:2.5,hz:len/2,b:-1e3,thin:1,slope:drop/len});draw(p);
   for(let i=0;i<4;i++){const t=(i+.8)/4.6,[x,z]=this.at(sin(i*1.4)*1.2,len/2-len*t);this.pom(x,y-drop*t+.9,z)}this.y-=drop;this.fwd(len/2);this.mark();return this}
+ tile(len,drop,gap=.25){this.clr=this.L.clear;return this.ramp(len,drop,gap,p=>Shuk.tiles(this,p,len,drop))}
  hall(gap,len,o={}){return this.roof(gap,len,{...o,w:6.6,hall:1})}
  open(len,drop){this.aim(len,.65);this.y-=drop;this.pin(len,6.4);this.y+=drop;Shuk.street(this,len,drop);return this.line(len,drop)}
  pic(p,kind,w,h,y,lx=0,off=.16){const[x,z]=this.at(lx,p.hz+off,p);this.fx.push({t:'pic',kind,x,y,z,yaw:p.yaw,w,h})}
@@ -251,6 +262,6 @@ class Builder{
  ivy(p,front,y,h){const R=this.r,f=[];for(let i=0;i<78;i++){const c=[(R()-.5)*3.5,-h+.2+R()*(h-.1),front+.16+R()*.16];spray(R,f,c,[c[0]*.6,c[1]-.4,c[2]-1.6],.62+R()*.4,1,.7+R()*.4)}this.bin().add(f,p.x,y,p.z,p.yaw)}
  bush(x,y,z,s=1){const R=this.r,f=[];for(let i=0;i<34;i++){const a=R()*6.28,q=R()*.5,c=[cos(a)*q*s,(.15+R()*.75)*s,sin(a)*q*s];spray(R,f,c,[0,.3*s,0],(.5+R()*.3)*s,R()<.7?1:0,1.05+R()*.6)}this.bin().add(f,x,y,z)}
 }
-Object.assign(Builder.prototype,paths,rides);
+Object.assign(Builder.prototype,paths,parkWays,rides);
 export const linePt=(l,t)=>[lerp(l.a[0],l.b[0],t),lerp(l.a[1],l.b[1],t)-l.sag*4*t*(1-t),lerp(l.a[2],l.b[2],t)];
 export function plan(i){const L=LEVELS[i];L.lv=i;const b=new Builder(L,101+i*37);b.lv=i;L.build(b);let s=0;b.S=b.route.map((p,j)=>p.s=j?s+=hypot(p[0]-b.route[j-1][0],p[2]-b.route[j-1][2]):0);b.line=b.route.filter(p=>!p.around);return b}

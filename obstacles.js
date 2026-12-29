@@ -79,7 +79,26 @@ Object.assign(PIECES, {           // on the plastered roofs of the Old City
   cupolas: {h: 1.05, d: .7, build(put, w) { for (const x of row(w, 1.6)) { put.tube(x, 0, 0, .76, .3, 0xe2d6bd, 'plaster'); put.dome(x, .3, 0, .72, 0xf3ecdc); } }},
   vault: {h: .5, d: .55, build(put, w) { put.vault(0, 0, 0, w, .56, .9, 0xefe6d3); }},
 });
+Object.assign(PIECES, {           // on the lawns of the park
+  tables: {h: .8, d: .62, build(put, w) {
+    for (const z of [-.24, 0, .24]) put.box(0, .72, z, w, .06, .22, 0xc79a63, 'wood');
+    for (const s of [-1, 1]) put.box(0, .42, s * .62, w, .05, .24, 0xbb8d58, 'wood');
+    for (const x of row(w, 1.5)) { put.box(x, 0, 0, .08, .72, .5, 0x5e676b, 'paint'); put.box(x, .34, 0, .08, .07, 1.3, 0x5e676b, 'paint'); }
+  }},
+  grills: {h: .95, d: .4, build(put, w) {    // the grill that every picnic brings
+    for (const x of row(w, 1.15)) {
+      for (const s of [-1, 1]) for (const z of [-.18, .18]) put.box(x + s * .38, 0, z, .03, .74, .03, 0x3c4246, 'paint');
+      put.box(x, .72, 0, .9, .16, .46, 0x2a2d30, 'paint'); put.box(x, .88, 0, .8, .03, .38, 0x6a3a26, 'plain');
+      for (let i = -4; i <= 4; i++) put.box(x + i * .09, .92, 0, .012, .012, .44, 0xaab2b5, 'paint');
+    }
+  }},
+  hedge: {h: .9, d: .5, build(put, w, r) { for (const x of row(w, .6)) put.bush(x, 0, 0, .95 + r() * .12); }},
+  beam: {h: .5, d: .22, build(put, w) {      // a balance beam of the playground
+    put.box(0, .36, 0, w, .14, .26, 0xf2b632, 'paint'); for (const x of row(w, 1.6)) put.box(x, 0, 0, .12, .36, .18, 0x2f7fc1, 'paint');
+  }},
+});
 const PLACES = {
+  lawn: {high: ['tables', 'hedge', 'grills', 'boulders', 'tables', 'chairs'], low: ['beam', 'bench', 'trunk']},
   garden: {high: ['planters', 'chairs', 'heaters', 'planters', 'coolers'], low: ['bench', 'step']},
   souk: {high: ['shafts', 'cupolas', 'tanks', 'vents', 'shafts', 'crates'], low: ['vault', 'step', 'vault', 'duct']},
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},

@@ -4,18 +4,21 @@ import {rng, lerp} from './world.js';
 import {Floor, at, shape} from './npc.js';
 import {Pigeon, Swift, Duck, StreetCat, Kitten} from './animals.js';
 import {Herd, Gazelle} from './gazelles.js';
+import {Pack, Dog} from './dogs.js';
 import {near} from './nature.js';
 import {Crowd, Vendor, Neighbour, Passer} from './people.js';
 
 const {sin, cos, PI, abs, hypot, min, max, floor, round} = Math;
 // ---------- pigeons, in flocks on the roofs of the way ----------
-const PIGEONS = [0x9a9aa4, 0x7c808c, 0xb8b0a8, 0xd8d2c8];
+const PIGEONS = [0x9a9aa4, 0x7c808c, 0xb8b0a8, 0xd8d2c8].map((coat) => ({coat}));
+const CROWS = [{coat: 0x8f8d88, neck: 0x17181a, size: 2.1}];                              // the hooded crow
+const PARAKEET = {coat: 0x6fb83c, neck: 0xb5463c, shape: [1.5, 1.4, 2.5], low: .62};      // green, long tailed, loud
 
-function pigeons(level, r, flocks = 4, size = 5) {
+function pigeons(level, r, flocks = 4, size = 5, kinds = PIGEONS) {
   const roofs = level.plats.filter((q, i) => q.kind === 'roof' && i > 3 && !q.side && q !== level.goal), out = [];
   for (let k = 0; k < flocks; k++) {
     const q = roofs[floor((k + .4 + r() * .4) / flocks * roofs.length)], side = r() < .5 ? 1 : -1, flock = {alarm: 0};
-    for (let j = 0; q && j < size; j++) out.push(new Pigeon({...at(q, side * (.55 + r() * .35) * q.hx, (r() - .5) * q.hz * 1.1), y: q.y + .13, yaw: r() * 6}, PIGEONS[floor(r() * 4)], flock));
+    for (let j = 0; q && j < size; j++) out.push(new Pigeon({...at(q, side * (.55 + r() * .35) * q.hx, (r() - .5) * q.hz * 1.1), y: q.y + .13, yaw: r() * 6}, kinds[floor(r() * kinds.length)], flock));
   }
   return out;
 }
@@ -138,6 +141,16 @@ function gazelles(level, stage, r, herds) {
   }
   return out;
 }
+// dogs on the grass beside the way
+function dogs(level, pack, r, count) {
+  const free = open(level), height = (x, z) => level.ground.at(x, z), out = [];
+  for (let tries = 0; tries < 400 && out.length < count; tries++) {
+    const k = out.length / count, {x, z} = around(level, r, k, k + 1 / count, 5, 7), yard = shape.round(x, z, 17);
+    const grass = new Floor(height, (a, b) => yard(a, b) && free(a, b));
+    if (grass.holds(x, z)) out.push(new Dog(pack, {x, z, yaw: r() * 6}, grass, r));
+  }
+  return out;
+}
 function ducks(level, r, count) {
   const ponds = level.waters.map((w) => {
     const free = open(level, .3), holds = (x, z) => inside(w.p, x, z) && polyIn(w.p, x, z) > 1.2 && !level.plats.some((q) => hypot(q.x - x, q.z - z) < 14 && shape.box(q, .5)(x, z));
@@ -157,9 +170,11 @@ export class Population {
     const [people] = this.stages;
     this.add(...pigeons(level, r, wild ? 2 : 4), ...Array.from({length: 7}, () => new Swift(r)), ...streetCats(level, r, wild ? 3 : 6));
     if (wild) {
-      const herd = new Herd();
-      this.stages.push(herd);
-      this.all.push(...visitors(level, people, r), ...gazelles(level, herd, r, level.L.herds));
+      const {people: most, herds, dogs: count, crows = 0, parakeets = 0} = level.L;
+      this.all.push(...visitors(level, people, r, most));
+      if (herds) { const herd = new Herd(); this.stages.push(herd); this.all.push(...gazelles(level, herd, r, herds)); }
+      if (count) { const pack = new Pack(); this.stages.push(pack); this.all.push(...dogs(level, pack, r, count)); }
+      this.add(...pigeons(level, r, crows, 3, CROWS), ...Array.from({length: parakeets}, () => new Swift(r, PARAKEET)));
       this.add(...ducks(level, r, level.L.ducks));
     } else this.all.push(...market(level, people, r), ...neighbours(level, people, r), ...promenade(level, people, r), ...street(level, people, r, level.L.people));
     scene.add(...this.stages.map((s) => s.mesh));

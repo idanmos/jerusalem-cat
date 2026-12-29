@@ -46,8 +46,8 @@ function birdBody(color, scale, neckColor) {
 
 export class Pigeon extends Npc {
   static first = 'peck';
-  constructor(place, color, flock) {
-    super(birdBody(color, [1.55, 1.55, 1.55]), {...place, range: 90});
+  constructor(place, {coat, neck, size = 1.55}, flock) {
+    super(birdBody(coat, [size, size, size], neck), {...place, range: 90});
     this.home = this.pos.clone();
     this.flock = flock;
     this.nerve = (this.phase / 6 + 1) % 1 * .35; // not all of them jump at once
@@ -131,9 +131,9 @@ export class Duck extends Npc {
 // ---------- swifts: high circles around the hero ----------
 export class Swift extends Npc {
   static first = 'circle';
-  constructor(r) {
-    super(birdBody(0x3a3230, [2.4, 1.8, 1.7]), {x: 0, y: 0, z: 0, range: Infinity});
-    Object.assign(this, {radius: 18 + r() * 26, height: 17 + r() * 14, angle: r() * 6, speed: .35 + r() * .25});
+  constructor(r, {coat = 0x3a3230, neck, shape = [2.4, 1.8, 1.7], low = 0} = {}) {
+    super(birdBody(coat, shape, neck), {x: 0, y: 0, z: 0, range: Infinity});
+    Object.assign(this, {radius: 18 + r() * 26, height: (17 + r() * 14) * (1 - low), angle: r() * 6, speed: .35 + r() * .25});
   }
   circle({hero, view}, dt, t) {
     const a = this.angle += dt * this.speed, r = this.radius;
