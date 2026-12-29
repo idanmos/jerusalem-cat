@@ -5,6 +5,7 @@ import {knesset} from './park.js';
 import {windmill} from './windmill.js';
 import {karem} from './karem.js';
 import {jaffa} from './jaffa.js';
+import {market} from './market.js';
 import {scopus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -56,7 +57,17 @@ const facade=(()=>{let m;return()=>{if(m)return m;m=new T.MeshStandardMaterial({
    diffuseColor.rgb*=1.-.3*has*smoothstep(ws.x+.15,ws.x-.1,abs(f.x))*smoothstep(-ws.y-1.3,-ws.y-.1,f.y)*step(f.y,-ws.y-.12)*(.4+.6*vn(vUm*vec2(5.,.7)));
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb/max(.35,dot(diffuseColor.rgb,vec3(.34)))*.62*vec3(1.,.96,.88),max(trim*.75,sill));gF=max(trim,sill);
    vec2 p=f/ws;float bl=r3<.3?1.:r3<.72?fract(r3*7.3)*.8:.04;vec3 c;float slat=.5+.5*sin(f.y*(shop?52.:92.));
-   if(shop){vec3 pc=r2<.25?vec3(.22,.36,.38):r2<.45?vec3(.42,.44,.45):r2<.65?vec3(.34,.13,.09):r2<.8?vec3(.16,.27,.17):vec3(.5,.47,.4);c=pc*mix(.8,.62+.4*slat,fine);c*=.8+.3*vn(vUm*1.3+sd);gF=max(gF,open);}
+   if(shop){vec3 pc=r2<.25?vec3(.22,.36,.38):r2<.45?vec3(.42,.44,.45):r2<.65?vec3(.34,.13,.09):r2<.8?vec3(.16,.27,.17):vec3(.5,.47,.4);c=pc*mix(.8,.62+.4*slat,fine);c*=.8+.3*vn(vUm*1.3+sd);gF=max(gF,open);
+    // the market's shutters: most of them carry a painted face, no two the same
+    if(vWa.w>1.5&&fract(r1*9.7)<.7){float a=fract(r2*17.3),b=fract(r3*23.1),e=fract(r4*31.7),k=max(px*1.5,.012);vec2 u=vec2(p.x*ws.x/ws.y,p.y);
+     #define EL(x,y,w,h) smoothstep(k,-k,(length((u-vec2(x,y))/vec2(w,h))-1.)*min(w,h))
+     vec3 g1=.52+.33*cos(6.28*(a+vec3(0.,.33,.67))),g2=.5+.3*cos(6.28*(a+.28+vec3(0.,.33,.67))),skin=mix(vec3(.75,.5,.34),vec3(.4,.24,.15),b),hair=e<.3?vec3(.75,.73,.7):e<.7?vec3(.05,.04,.04):vec3(.3,.15,.07);
+     vec3 t=mix(g1,g2,smoothstep(.35,.65,vn(u*vec2(2.2,4.)+sd)));t=mix(t,g2*.35,EL(0.,-1.12,.95,.62));t=mix(t,hair,EL(0.,.24,.45,.5));t=mix(t,skin*.8,EL(0.,-.45,.17,.3));t=mix(t,skin,EL(0.,.1,.35,.46));
+     t=mix(t,skin*.55,EL(.2,.05,.1,.34)*.5);if(b<.55)t=mix(t,hair,EL(0.,-.32,.34,.34+.2*a)*smoothstep(.02,-.06,u.y+.05-abs(u.x)*.9));
+     t=mix(t,vec3(.72),max(EL(-.14,.16,.062,.036),EL(.14,.16,.062,.036)));t=mix(t,vec3(.02),max(EL(-.14,.165,.032,.034),EL(.14,.165,.032,.034)));t=mix(t,vec3(.45,.1,.08),EL(0.,-.16,.12,.03));
+     if(a<.45){float s=min(abs(length(u-vec2(-.15,.16))-.11),abs(length(u-vec2(.15,.16))-.11));t=mix(t,vec3(.02),smoothstep(.025+k,.025-k,s));}
+     if(e>.55){t=mix(t,g2*.25,EL(0.,.55,.42,.22));t=mix(t,g2*.2,EL(0.,.42,.62,.06));}
+     c=t*t*mix(.9,.72+.3*slat,fine);}}
    else if(p.y>1.-2.*bl){c=(r4<.6?vec3(.63,.6,.54):r4<.8?vec3(.42,.36,.29):vec3(.3,.36,.33))*mix(.86,.68+.32*slat,fine);gF=max(gF,open);}
    else{float fr=max(smoothstep(.07,.04,abs(p.x)),max(smoothstep(.86,.9,abs(p.x)),smoothstep(.9,.94,abs(p.y))));c=mix(vec3(.018,.024,.03),vec3(.6,.6,.58),fr*mix(.45,1.,fine));gG=open*(1.-fr);float in_=.5+.5*vn(vUm*1.6+id*7.);gE=gG*step(.86,r4)*in_;}
    // the wall is thick: the frame stands deep in it, under the shade of the stone
@@ -91,7 +102,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  const wd=(x,z)=>{let d=1e9;for(const q of way){const e=(q[0]-x)**2+(q[1]-z)**2;if(e<d)d=e}return sqrt(d)};
  for(const e of D.b){const p=e.p;let cx=0,cz=0,r=0;for(const q of p){cx+=q[0];cz+=q[1]}cx/=p.length;cz/=p.length;for(const q of p)r=max(r,hypot(q[0]-cx,q[1]-cz));let lo=1e9,mid=0;for(const q of p){const h=G.at(q[0],q[1]);lo=min(lo,h);mid+=h/p.length}
   let top=max(mid,lo+.5)+e.h,cap=1e9,near=1e9,touch=false;for(const q of way){const d0=hypot(q[0]-cx,q[1]-cz)-r;if(d0>16)continue;const d=polyD(p,q[0],q[1]);near=min(near,d);if(d<.35){touch=!q[4];cap=min(cap,q[2]-q[3])}else if(q[4])continue;else if(d<7)cap=min(cap,q[2]+.4+d*.25);else if(d<14)cap=min(cap,q[2]+4)}
-  const far=near>1e8?wd(cx,cz)-r:near,cut=top>cap;if(cut)top=cap;if(top<lo+2.1)continue;const q=rng(e.s*31+round(cx)),st=STONES[floor(q()*6)],k=e.k===1&&!cut?1:e.k===2&&!touch?2:0,c=cell(cx,cz),H=top-lo,shop=lv===0&&cz>-130&&cz<120&&cx>-60&&cx<60?1:(lv===0&&q()<.25||lv===4&&near<60)?1:0;
+  const far=near>1e8?wd(cx,cz)-r:near,cut=top>cap;if(cut)top=cap;if(top<lo+2.1)continue;const q=rng(e.s*31+round(cx)),st=STONES[floor(q()*6)],k=e.k===1&&!cut?1:e.k===2&&!touch?2:0,c=cell(cx,cz),H=top-lo,shop=lv===0&&cz>-130&&cz<120&&cx>-60&&cx<60?(cz>-99&&cz<102?2:1):(lv===0&&q()<.25||lv===4&&near<60)?1:0;
   const n=p.length,para=k!==1&&far<150?(touch?.12:.55+q()*.35):0,sd=floor(q()*997)/7,tint=e.k===4?lin(0xf4efe4):st.map(v=>v*(.86+.16*q()));
   for(let i=0;i<n;i++){const a=p[i],d=p[(i+1)%n],l=hypot(a[0]-d[0],a[1]-d[1]);if(l<.05)continue;c.f.quad(d,a,lo-1,lo-1,top+para,top+para,tint,[l,H,sd+i*1.31,shop],-1,H+para)}
   // uv starts a metre under the street, so lift it
@@ -110,7 +121,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
  for(const[S,nr]of[...Object.values(tight).map(s=>[s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
- g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)(lv===4?jaffa:karem)(own,at,D.own);g.add(own.mesh(M))}return g}
+ g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)({0:market,4:jaffa,6:karem})[lv](own,at,D.own);g.add(own.mesh(M))}return g}
 export const polyIn=(p,x,z)=>{let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
 function tile(m,P,c){let[a,b,d]=P,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n);if(l<1e-6)return;n=n.map(q=>q/l);if(n[1]<0)n=n.map(q=>-q);const h=hypot(n[0],n[2]),dx=h>.05?n[0]/h:0,dz=h>.05?n[2]/h:1;for(const q of P)m.v(...q,...n,(q[0]*dz-q[2]*dx)/2.3,-(q[0]*dx+q[2]*dz)/2.3*1.09,c)}
 function eaves(m,p,y,c){const o=inset(p,-.42),n=p.length;for(let i=0;i<n;i++){const j=(i+1)%n,A=[p[i][0],y,p[i][1]],B=[p[j][0],y,p[j][1]],C=[o[j][0],y-.2,o[j][1]],D=[o[i][0],y-.2,o[i][1]];tile(m,[A,C,B],c);tile(m,[A,D,C],c)}}
