@@ -100,6 +100,7 @@ Object.assign(PIECES, {           // on the lawns of the park
 const PLACES = {
   lawn: {high: ['tables', 'hedge', 'grills', 'boulders', 'tables', 'chairs'], low: ['beam', 'bench', 'trunk']},
   garden: {high: ['planters', 'chairs', 'heaters', 'planters', 'coolers'], low: ['bench', 'step']},
+  campus: {high: ['planters', 'vents', 'chairs', 'planters', 'coolers'], low: ['bench', 'step']},
   souk: {high: ['shafts', 'cupolas', 'tanks', 'vents', 'shafts', 'crates'], low: ['vault', 'step', 'vault', 'duct']},
   terrace: {high: ['boulders', 'bushes'], low: ['trunk', 'bench']},
   deck: {high: ['board', 'crates'], low: ['bench', 'trunk']},

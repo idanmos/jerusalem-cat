@@ -2,13 +2,15 @@
 import {inside} from './city.js';
 import {linePt,clamp,lerp} from './world.js';
 const {sin,cos,abs,hypot,min,max,sqrt,sign}=Math;
+// a jump asked for this long (seconds) before landing still counts
+const EARLY=.25;
 const RUN=8.5,JUMP=9.5,G_UP=15,G_CUT=23,G_DOWN=21,R=.34;
 export const HANG=2.35;
 const EARTH={kind:'real',x:0,z:0,y:0,hx:1e6,hz:1e6,c:1,s:0,yaw:0,slope:0,b:-99};
 
 export class Sim{
  constructor(L){this.L=L;this.p=[0,0,0];this.v=[0,0,0];this.face=0;this.reset()}
- reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.home=null;this.wind=null;this.seg=0;this.s=0;this.far=-1;this.held=0;this.trip=0;this.events=[];this.prevJump=false;this.groundY=q.y}
+ reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.soar=false;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.home=null;this.wind=null;this.seg=0;this.s=0;this.far=-1;this.held=0;this.trip=0;this.events=[];this.prevJump=false;this.groundY=q.y}
  ev(t,o){this.events.push({t,...o})}
  local(q){const dx=this.p[0]-q.x,dz=this.p[2]-q.z;return[dx*q.c-dz*q.s,dx*q.s+dz*q.c]}
  top(q,lx,lz){if(q.kind==='dome'){const d=hypot(lx,lz)/q.r;return d<1?q.y+q.r*sqrt(1-d*d)*.98:-1e9}
@@ -23,11 +25,13 @@ export class Sim{
   this.wind=n?[-n.s*n.train.v,-n.c*n.train.v]:this.st==='air'?this.wind:null}
  rail(dt,on){const back=this.home;if(back)this.safe=this.spot(back);
   for(const t of this.L.trains){const p=this.p,rider=on?.train===t?{car:on,x:p[0],y:p[1],z:p[2]}:null;t.step(dt,rider);if(rider){p[0]=rider.x;p[1]=rider.y;p[2]=rider.z}}}
+ // is there a roof right below, so close that a press means the next jump?
+ landing(){const p=this.p,v=this.v,t=EARLY;if(v[1]>-1)return false;const low=p[1]+v[1]*t-(this.gliding?0:G_DOWN*t*t/2);return this.L.plats.some(q=>{const x=p[0]+v[0]*t-q.x,z=p[2]+v[2]*t-q.z,lx=x*q.c-z*q.s,lz=x*q.s+z*q.c;if(abs(lx)>q.hx||abs(lz)>q.hz)return false;const y=this.top(q,lx,lz);return y<p[1]+.3&&low<y})}
  // the place to come back to, on a car that may be moving
  spot({car:q,lx,lz}){return[q.x+lx*q.c+lz*q.s,this.top(q,lx,lz),q.z-lx*q.s+lz*q.c]}
- move(dt,inp){ // inp: x,z = wished direction in the world (length 0..1), jump = held
+ move(dt,inp){ // inp: x,z = wished direction in the world (length 0..1), jump = held, press = asked for just now
   const p=this.p,v=this.v;this.time+=dt;this.cool=max(0,this.cool-dt);this.boost=max(0,this.boost-dt);
-  const press=inp.jump&&!this.prevJump;this.prevJump=inp.jump;if(press)this.buf=.16;else this.buf=max(0,this.buf-dt);
+  const press=inp.press||inp.jump&&!this.prevJump;this.prevJump=inp.jump;inp.press=false;if(press)this.buf=EARLY;else this.buf=max(0,this.buf-dt);
   if(this.st==='carry'){for(const l of this.L.lines)l.at=l.sw=l.sv=0;this.ct+=dt/.7;const t=clamp(this.ct),e=t*t*(3-2*t);for(let i=0;i<3;i++)p[i]=lerp(this.cf[i],this.safe[i],e);p[1]+=sin(t*Math.PI)*2.4;if(t>=1){this.st='air';v[0]=v[1]=v[2]=0;this.p=[...this.safe];this.ev('set')}this.track();return}
   if(this.st==='line'){this.go=0;this.onLine(dt,inp);this.track();return}
   let m=hypot(inp.x,inp.z);const wx=m>0?inp.x/m:0,wz=m>0?inp.z/m:0;{const q=clamp((m-.1)/.86);m=q*(.35+.65*q)}  // the stick is analogue: a small push is a slow walk
@@ -43,12 +47,14 @@ export class Sim{
   // three jumps in a row, each right after landing: the third is higher and ends in a somersault
   if(ground)this.rest=(this.rest||0)+dt;
   if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.04,1.17][this.combo];this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
+  else if(press&&this.st==='air'&&!this.landing()){this.soar=true;this.ev('soar')} // a second press, in the air: glide from here on
+  if(this.st!=='air'||inp.dive)this.soar=false;
   // climb
   this.climbing=false;
   // gravity and glide
   if(this.st==='air'){
    this.gliding=false;
-   if(inp.jump&&v[1]<-1.2&&this.glide>0){if(!this.wasGl)this.ev('glide');this.gliding=true;this.glide-=dt;v[1]=lerp(v[1],-1.6,min(1,dt*7))}
+   if((inp.jump&&!this.buf||this.soar)&&v[1]<-1.2&&this.glide>0){if(!this.wasGl)this.ev('glide');this.gliding=true;this.glide-=dt;v[1]=lerp(v[1],-1.6,min(1,dt*7))}
    else v[1]-=(v[1]>0?(inp.jump?G_UP:G_CUT):G_DOWN)*dt;
    if(inp.dive)v[1]=min(v[1],-15);
    this.wasGl=this.gliding;v[1]=max(v[1],-24);
@@ -97,7 +103,7 @@ export class Sim{
   if(best&&v[1]<=1){
    if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?15.4:14.3;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
    if(was==='air'&&v[1]<-3)this.ev('land',{v:-v[1],q:best});
-   p[1]=by;v[1]=0;this.st='ground';this.on=best;this.groundY=by;
+   p[1]=by;v[1]=0;this.st='ground';this.on=best;this.glide=this.L.L.glide||1.05;this.groundY=by;
    if(best.kind==='stone'&&this.lastStone!==best){this.lastStone=best;best.fx.k=1;this.ev('stone',{q:best})}if(best.kind!=='stone')this.lastStone=null;
    if(best.kind==='roof'||best.kind==='stone'){const [lx,lz]=this.local(best),k=min(1.1,best.hx*.6),X=clamp(lx,-best.hx+k,best.hx-k),Z=clamp(lz+(auto?3.2:0),-best.hz+k,best.hz-k);this.home=null;this.safe=[best.x+X*best.c+Z*best.s,best.y,best.z-X*best.s+Z*best.c]}
    if(best.kind==='car')this.home={car:best,lx:0,lz:clamp(this.local(best)[1],-best.hz+1,best.hz-1)}

@@ -196,7 +196,7 @@ export function meadow(b, D, way) {
   for (const [x, y, z, s] of b.tufts) put('grass', x, y, z, s);
   for (let i = 0; i < 15000; i++) {
     const q = way[floor(r() * way.length)], a = r() * 6.28, d = 2.4 + r() * r() * 24, x = q[0] + cos(a) * d, z = q[1] + sin(a) * d;
-    if (ground.water(x, z) !== null || walked(x, z) || trodden(x, z)) continue;
+    if (D.within && !inside(D.within, x, z) || ground.water(x, z) !== null || walked(x, z) || trodden(x, z)) continue;
     put(r() < (D.mown ? .008 : .045) ? 'anemone' : 'grass', x, ground.at(x, z) - .04, z, D.mown ? .4 + r() * .4 : .8 + r() * .9);
   }
   for (const {p, y} of waters) p.forEach((a, i) => {

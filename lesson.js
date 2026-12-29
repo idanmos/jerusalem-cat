@@ -1,16 +1,18 @@
 // The first lesson, shown inside the game: when the cat gets to its first gap time slows down and a paw shows what to do.
-// Each move is shown until the player has made it once, and never holds the game for long.
+// Each move is shown until the player has made it once (gliding, which one can do without, twice at most), and never holds the game for long.
 const {hypot, abs, min} = Math;
 const SLOW = .22, HOLD = 2.6, AGAIN = 1.2; // speed of time, the longest it stays slow, the pause between two shows (seconds)
 const WORDS = {
-  swipe: {jump: 'נוגעים כדי לקפוץ', side: 'מחליקים לצד'},
-  keys: {jump: 'רווח כדי לקפוץ', side: 'חצים לצדדים'},
-  stick: {jump: 'הכפתור קופץ', side: 'גוררים כדי לרוץ'},
+  swipe: {jump: 'נוגעים כדי לקפוץ', side: 'מחליקים לצד', glide: 'עוד נגיעה באוויר, ומרחפים'},
+  keys: {jump: 'רווח כדי לקפוץ', side: 'חצים לצדדים', glide: 'עוד רווח באוויר, ומרחפים'},
+  stick: {jump: 'הכפתור קופץ', side: 'גוררים כדי לרוץ', glide: 'עוד לחיצה באוויר, ומרחפים'},
 };
+
+export const MOVES = ['jump', 'side', 'glide'];
 
 export class Lesson {
   constructor(el, learned) { this.el = el; this.learned = learned; this.left = []; this.pace = 1; }
-  start(how) { this.stop(); this.words = WORDS[how]; this.left = ['jump', 'side']; this.wait = 0; }
+  start(how, moves = MOVES) { this.stop(); this.words = WORDS[how]; this.left = [...moves]; this.shown = 0; this.wait = 0; }
   stop() { this.left = []; this.hide(); this.pace = 1; }
   did(what) {
     if (!this.left.includes(what)) return;
@@ -21,7 +23,8 @@ export class Lesson {
   // seconds that really passed; answers how fast time goes now
   step(dt, sim) {
     this.wait -= dt;
-    if (this.now) { if ((this.t += dt) > HOLD) { this.hide(); this.wait = AGAIN; } }
+    if (this.now) { if ((this.t += dt) > HOLD) { const {now} = this; this.hide(); this.wait = AGAIN; if (now === 'glide' && ++this.shown === 2) this.did(now); } }
+    else if (this.left[0] === 'glide') { if (this.wait <= 0 && sim.st === 'air' && !sim.climbing && Math.abs(sim.v[1]) < 2) this.show('glide'); }
     else if (this.left.length && this.wait <= 0 && sim.st === 'ground') {
       if (this.left.includes('jump')) { if (gap(sim)) this.show('jump'); }
       else this.show('side');

@@ -38,7 +38,11 @@ export class Bins{
   return this}
  geo(three,m4,col,n='plain'){ // a three.js shape into the same bins
   const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
-  if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}for(let i=0;i<p.length/3;i++){o.c.push(...k);o.u.push((p[3*i]+p[3*i+1]*.6)*.38,(p[3*i+2]+p[3*i+1]*.6)*.38)}return this}
+  if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}
+  // walls of a box carry the picture along the wall, whichever way the box is turned; round shapes get it slantwise
+  const flat=three.type==='BoxGeometry';
+  for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...k);
+   if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
  mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
    b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));b.setIndex(o.i);
    const m=new T.Mesh(b,mats[n]);m.castShadow=shadow&&n!=='glass';if(n==='glass')m.renderOrder=2;m.receiveShadow=true;g.add(m)}return g}
@@ -134,7 +138,16 @@ export const LEVELS=[
   // along Via Dolorosa, up to the viewing roof of the Austrian Hospice
   .roof(4,10,{sign:1,bloom:-1,lamp:-1}).roof(3.8,16,{}).line(24,3.6).roof(0,9,{kit:1,tree:-1}).roof(4,9,{dome:1,secret:-1}).climb(9,3.4,{pots:1}).slide(9,3.4).roof(.6,15,{})
   .fill(50,[b=>b.roof(3.8,9,{lamp:1,sign:1}),b=>b.roof(4,16,{}),b=>b.awn(1.4).roof(.25,10,{dy:3,dome:-1})],30).climb(9,3.2,{}).home(4,{})}},
- {name:'הר הצופים',soon:true,at:[2900,-876],size:380},
+ // Mount Scopus: the botanical garden, the bridge, the campus roofs beside the library's dome and above the amphitheatre, and the look over the Old City
+ {name:'הר הצופים',hard:3,toy:'מהגן הבוטני לתצפית על העיר העתיקה',item:['ספר מהספרייה','ui/i_book.webp'],people:32,pal:0,clear:6,modern:true,things:'campus',at:[3030,-860],size:300,build(b){
+  const G={clr:1.5};
+  b.terrace(0,13,{...G,tree:1}).terrace(2.7,9,{...G,lamp:1}).terrace(2.9,16,G).deck(2.5,12,{}).terrace(2.6,10,{...G,kit:1}).awn(1.4).terrace(.25,15,{...G,dy:.4})
+  .until(485,[b=>b.terrace(2.7,9,{...G,lamp:-1}),b=>b.deck(2.5,11,{}),b=>b.terrace(2.9,16,G)]).cable(26,1.5).terrace(0,10,{...G,secret:1})
+  .climb(9,3.6,{pots:1}).awn(1.4).roof(.25,10,{dy:2.4,lamp:-1}).roof(3,16,{}).line(24,3.6).roof(0,10,{kit:-1,bloom:1})
+  .until(265,[b=>b.roof(2.9,15,{}),b=>b.awn(1.4).roof(.25,10,{dy:2.8,lamp:1}),b=>b.roof(3,9,{tree:-1,pots:1})])
+  .climb(9,3.4,{}).slide(10,3.6).roof(.6,16,{}).roof(3,9,{lamp:-1,bloom:-1})
+  .until(110,[b=>b.roof(2.9,16,{}),b=>b.line(23,3.4).roof(0,10,{lamp:1}),b=>b.roof(3,9,{pots:1,tree:1})])
+  .roof(2.9,10,{kit:1,lamp:1}).awn(1.4).awn(1.8,{dy:1.2}).roof(.25,16,{dy:2}).until(46,[b=>b.roof(2.9,9,{lamp:-1,secret:-1}),b=>b.roof(2.9,16,{})]).home(4,{})}},
  // Sacher Park: the whole valley from Bezalel Street south, over lawns, picnic tables and the playground, under the hill of the Knesset
  {name:'גן סאקר',hard:1,toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
   b.lawn(0,13,{tree:1}).lawn(3.6,9,{lamp:1}).lawn(3.8,16).table(2.6,7).lawn(3,10,{kit:1}).frame(8,3.4).chute(10,3.4).lawn(.6,16)

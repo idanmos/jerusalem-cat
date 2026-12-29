@@ -11,7 +11,7 @@ import {makeCat,loadCat,WIND,FUR} from './cat.js';
 import {Dove} from './animals.js';
 import {Pace} from './pace.js';
 import {Tour} from './tour.js';
-import {Lesson} from './lesson.js';
+import {Lesson,MOVES} from './lesson.js';
 import {loadPeople} from './people.js';
 import {loadGazelles} from './gazelles.js';
 import {MapView} from './mapview.js';
@@ -47,7 +47,7 @@ let tall=0,small=1,fov0=56;function size(){const w=innerWidth,h=innerHeight,a=w/
 addEventListener('resize',size);visualViewport?.addEventListener('resize',size);screen.orientation?.addEventListener?.('change',()=>setTimeout(size,120));new ResizeObserver(size).observe(document.documentElement);size();
 
 // a real evening sky, photographed; it turns so that its sun stands in the west of Jerusalem
-const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0],AZ=[258,266,250,262,254,256,0,250,0,262];
+const SKY=[{n:'sky0',u:.5968,el:9.98,hz:[.325,.393,.414],k:1.5},{n:'sky1',u:.6383,el:7.25,hz:[.825,1.092,1.124],k:.72}],SK=[0,1,0,0,1,0,0,1,0,0],AZ=[258,266,250,262,254,256,0,250,258,262];
 const loadSky=n=>{const q=SKY[n];return q.p||(q.p=new T.TextureLoader().loadAsync(`g/${q.n}.webp`).then(t=>{t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return q.t=t}))};
 const skyU={m:{value:null},su:{value:0},sa:{value:0},k:{value:1},hz:{value:new T.Color},g:{value:new T.Color(0x6d6048)},env:{value:0}};
 const dome=new T.Mesh(new T.SphereGeometry(3000,48,32),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -70,7 +70,6 @@ class Sparks{constructor(map,n){this.n=n;this.a=[];this.g=new T.BufferGeometry;t
 const dust=new Sparks(dot,260),hearts=new Sparks(heartT,40);sceneA.add(dust.m,hearts.m);
 
 let pomGeo,cat,dove;
-const orb=new T.Group;orb.add(glow(0xffc24a,1.5,.8),glow(0xffffff,.45));sceneA.add(orb);
 const blob=new T.Mesh(new T.PlaneGeometry(1.5,1.5).rotateX(-PI/2),new T.MeshBasicMaterial({map:dot,color:0x1a100c,transparent:true,opacity:.28,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));sceneA.add(blob);
 
 // ---------- a neighbourhood ----------
@@ -84,7 +83,7 @@ function load(i){
  clear();lev=i;const L=plan(i),g=new T.Group,D=LEVELS[i];W={L,g,hearts:3,flow:0,lamps:[],kits:[],jars:[],cloths:[],lit:0,got:0,poms:0,kmask:0,sat:.82,follow:[],hist:[],secret:false,modern:D.modern};sim=new Sim(L);W.pilot=new Pilot(sim);
  const lastR=L.route[L.route.length-1],mid=L.route[floor(L.route.length/2)],a0=L.route[L.route.length-4],dx=lastR[0]-a0[0],dz=lastR[2]-a0[2],yaw=Math.atan2(-dx,-dz);W.tdir=yaw;
  palette(i);W.sunDir=palette.sun;bsun.position.copy(W.sunDir).multiplyScalar(100);
- const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs},L.way);g.add(streams(D0.streams,L.ground),...W.meadow.patches)}W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
+ const D0=CITY.lv[i];g.add(mirrored(buildCity(L,D0,parts,Bins,Shuk,i,MODEL)));for(const b of L.chunks)if(b)g.add(mirrored(b.mesh(M,true)));g.add(...L.scatter.build(M));rails(g,L,D0);if(L.waters.length)W.water=new Lakes(L.waters,g,sceneA.fog.color);if(D.skin||D0.garden){W.meadow=meadow(L,{lines:D0.paths,mown:!!D.dogs,within:D0.garden},L.way);g.add(...W.meadow.patches)}if(D.skin)g.add(streams(D0.streams,L.ground));W.back=buildFar(L,D0,Bins,i);W.sails=W.back.getObjectByName('sails');back.add(W.back);
  const stat=new Bins;
  for(const f of L.fx){
   if(f.t==='awn'){const p=f.p,w=5.2,l=p.hz*2,c=cos(p.yaw),s=sin(p.yaw);f.c=new Cloth(12,9,(u,v)=>{const X=(u-.5)*w,Z=(v-.5)*l;return[p.x+X*c+Z*s,p.y+.16-.22*(1-(2*v-1)**2),p.z-X*s+Z*c]},(a,b)=>b===0||b===9,clothMat(f.col,0xf3e4c2,9),{stiff:6,wind:.5});g.add(f.c.m);W.cloths.push([f.c,p.x,p.z]);posts(stat,p.x,p.z,p.y+.14,0,w,l,p.yaw,7);f.k=0}
@@ -122,7 +121,7 @@ function load(i){
  }
  {const q=W.fg=new T.BufferGeometry;q.setAttribute('at',new T.Float32BufferAttribute(FA,4));q.setAttribute('uv',new T.Float32BufferAttribute(FU,2));q.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(FA.length/4*3),3));const f=new T.Mesh(q,flameMat);f.frustumCulled=false;g.add(f);W.fm=f}
  g.add(stat.mesh());sceneA.add(g);life(yaw);
- const q=L.plats[0];cat.g.visible=dove.body.g.visible=orb.visible=true;view.yaw=q.yaw;view.y=0;U.uWaveR.value=-99;U.uSat.value=W.sat;place(0,true);dove.pos.set(q.x,q.y+4,q.z);
+ const q=L.plats[0];cat.g.visible=dove.body.g.visible=true;view.yaw=q.yaw;view.y=0;U.uWaveR.value=-99;U.uSat.value=W.sat;place(0,true);dove.pos.set(q.x,q.y+4,q.z);
  S.air({birds:D.water?.1:.2,wind:D.skin?.14:.09,water:D.water?.3:0});hud();
 }
 const V=new T.Vector3,Mx=new T.Matrix4,Q=new T.Quaternion,E3=new T.Euler,V1=new T.Vector3;
@@ -163,19 +162,21 @@ function flow(n){const o=worth();W.flow=(W.flow||0)+n;W.fl=2.6;const w=worth();i
 function streak(dt){const f=$('#flow');if(sim.st!=='carry'&&sim.st!=='line'&&!sim.car?.train.solo)W.fl=(W.fl||0)-dt;if(W.fl<=0)W.flow=0;const on=W.flow>=4;f.classList.toggle('on',on);S.lift(clamp(W.flow/25,0,1));if(!on)return;f.style.setProperty('--k',clamp(W.fl/2.6,0,1));f.classList.toggle('hot',W.flow>=10);if(f.n!==W.flow){f.n=W.flow;$('#fN').textContent=W.flow;$('#fX').textContent=worth()>1?'×'+worth():'';if(!calm)f.firstElementChild.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],220)}}
 
 // ---------- one step of play ----------
-const lesson=new Lesson($('#lesson'),()=>{save.taught=1;store()});
+const lesson=new Lesson($('#lesson'),()=>{save.taught=2;store()});
 const say=(t,ms=1600)=>{const b=$('#say');b.textContent=t;b.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove('on'),ms)};
 function hud(){if(!W)return;$('#hh').innerHTML=[0,1,2].map(i=>`<svg class="${i<W.hearts?'on':''}" viewBox="0 0 32 30"><path d="M16 28C-6 13 5-3 16 7 27-3 38 13 16 28z"/></svg>`).join('');$('#hh').setAttribute('aria-label',`${W.hearts} לבבות`);$('#hk').innerHTML=W.kits.map(k=>`<i class="${k.got?'on':''}">${CATICON}</i>`).join('');pop('#hl',W.lit+'/'+W.lamps.length);pop('#hp',''+W.poms)}
 const CATICON=$('#wC').innerHTML;
 const pop=(id,v)=>{const e=$(id);if(e.dataset.v===v)return;const old=e.dataset.v;e.dataset.v=v;e.textContent=v;if(old!==undefined&&!calm)e.closest('.pill')?.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-4deg)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,1.8,.5,1)'})};
 // ---------- steering: the cat runs by itself, unless the player chose the joystick ----------
 const stick={x:0,z:0}; // the thumb's movement, smoothed
-const hand={hop:0,up:false,dive:false}; // strokes: a hop lasts long enough for a full jump, and longer while the finger stays
+const hand={press:false,hop:0,up:false,dive:false}; // strokes: a hop lasts long enough for a full jump, and longer while the finger stays
+// every jump, by finger, key or button, is asked for once, so even the shortest press between two pictures counts
+const press=()=>{hand.press=true;hand.hop=.4},pressed=()=>{const p=hand.press;hand.press=false;return p};
 function steer(dt){
  if(!save.stick){const g=W.gp?Math.round(input.x):0;if(g&&g!==W.gx)W.pilot.step(g);W.gx=g;hand.hop-=dt;const air=sim.st==='air';if(!air)hand.dive=false;
-  return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0||W.pilot.hop>0,dive:air&&(hand.dive||input.z>.5)}}
+  return{auto:true,...W.pilot.steer(dt,input.z>.5),jump:input.jump||hand.up||hand.hop>0||W.pilot.hop>0,dive:air&&(hand.dive||input.z>.5),press:pressed()}}
  const s=sin(view.yaw),c=cos(view.yaw),k=1-Math.exp(-dt*(hypot(input.x,input.z)<.05?20:13));stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
- return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump}}
+ return{x:stick.x*c+stick.z*s,z:-stick.x*s+stick.z*c,jump:input.jump,press:pressed()}}
 function play(dt){
  const inp=steer(dt),fast=sim.st==='ground'?hypot(sim.v[0],sim.v[2]):0;
  let left=min(dt,.05);while(left>0){const h=min(left,1/60);sim.step(h,inp);left-=h}
@@ -189,7 +190,7 @@ function play(dt){
   if(e.t==='clink')S.clay(min(.16,.04+e.v*.015));
   if(e.t==='bounce'){S.bounce();flow(2);buzz(14);{const c=e.q.fx.c;c.poke(p[0],p[1],p[2],2.6,0,-.34,0)}cat.squash(3);dust.add(p[0],p[1]+.2,p[2],8,0xffe2a0,{v:2.4,up:2,s:.2})}
   if(e.t==='stone'){W.water?.ripple(e.q.x,e.q.z,1);W.sn=((time-(W.st||-9)<2.2?W.sn:-1)+1)%11;W.st=time;S.bell(W.sn,.11)}
-  if(e.t==='glide'||e.t==='boost'||e.t==='line')S.whoosh(e.t==='glide'?.05:.08);
+  if(e.t==='soar'||e.t==='glide')lesson.did('glide');if(e.t==='glide'||e.t==='boost'||e.t==='line')S.whoosh(e.t==='glide'?.05:.08);
   if(e.t==='ring'){S.bell(6,.1);S.bell(8,.07,.08);S.coo(.03);dust.add(p[0],p[1]+.6,p[2],16,0xffd36a,{v:4,up:1.5,s:.24})}
   if(e.t==='wind')S.whoosh(.1);
   if(e.t==='fall'||e.t==='splash'){W.flow=0;W.leap=null;buzz(45);e.t==='splash'?S.splash():0;S.coo();W.hearts--;hud();if(e.t==='splash')dust.add(p[0],e.y+.2,p[2],22,0xd8f4ee,{v:3,up:5,s:.24,g:-12}),W.water?.ripple(p[0],p[2],2.2)}
@@ -237,10 +238,10 @@ function animate(dt){
   if(f.t==='home'&&W.sails)W.sails.rotation.z=-t*.42;if(f.t==='wind'){const d=hypot(f.x-p[0],f.z-p[2]);if(d<wd){wd=d;wn=f}}if(f.t==='home')f.m.material.opacity=.16+.05*sin(t*2.2)}
  if(wn)gusts.material.uniforms.o.value.set(wn.x,wn.y-1,wn.z);else gusts.material.uniforms.o.value.y=-999;
  creatures(dt,t);
- // the dove and its light lead the way, or carry the cat back
+ // the dove leads the way, or carry the cat back
  const wait=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<15),q=wait?[wait.x,wait.y,wait.z]:sim.along(sim.s+9.5);
  Object.assign(W.world,{lead:q,resting:W.rest>.12,home:state==='end',thrift:level>1});W.npc.update(W.world,dt,t);dove.update(W.world,dt,t);
- orb.position.lerp(V.set(q[0],q[1]+1.25+sin(t*3)*.12,q[2]),min(1,dt*4.5));if(orb.position.distanceTo(V)>30)orb.position.copy(V);if(Math.random()<dt*16)dust.add(orb.position.x,orb.position.y,orb.position.z,1,0xffc850,{v:.3,up:.2,s:.09,L:.9,g:-.4});
+
  U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;motes.material.uniforms.c.value.copy(cam.position);
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
 // the kerchief opens into a small wing and fills with wind
@@ -287,7 +288,7 @@ function buildMap(){
   const q=new T.InstancedMesh(dg,new T.MeshStandardMaterial({roughness:.5}),pts.length);pts.forEach(([x,z],j)=>q.setMatrixAt(j,up.makeTranslation(x,Y(x/k,z/k)+.11,z)));q.castShadow=true;g.add(q);map.trail.push(q)}
  map.view=new MapView(cam,()=>state==='map',()=>{const q=map.spots[mapSel].p;return[q.x+g.position.x,q.z+g.position.z]},[wx/2-2,wz/2-1.6]);g.position.set(-cx,0,-cz)}
 const LOCK='<svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0110 0v3h1.500v10h-13V10zm2.600 0h4.800V7a2.400 2.400 0 00-4.800 0z"/></svg>';
-function toMap(){clear();state='map';size();cat.g.visible=false;for(const o of[dove.body.g,orb,blob])o.visible=false;palette(0);if(!map)buildMap();mapSel=toMap.keep??tour.waiting();toMap.keep=null;S.air({birds:.12,wind:.05});
+function toMap(){clear();state='map';size();cat.g.visible=false;for(const o of[dove.body.g,blob])o.visible=false;palette(0);if(!map)buildMap();mapSel=toMap.keep??tour.waiting();toMap.keep=null;S.air({birds:.12,wind:.05});
  map.spots.forEach((s,i)=>{const d=save.done[i];s.u.uSat.value=d?1:tour.open(i)?.5:.12;s.ball.material.color.set(d?0xffc64a:tour.open(i)?0xd2343f:0xb9aca0);s.pin.gl.material.opacity=d?.6:0;s.ball.visible=s.pin.children[1].visible=false});map.trail.forEach((q,i)=>q.material.color.set(save.done[tour.order[i]]?0xffc62e:0xfff4dc));map.ox=map.oz=0;map.lx=map.lz=undefined; // the camera opens on the chosen place
  const box=$('#pins'),next=tour.waiting();box.innerHTML='';tour.order.forEach(i=>{const L=LEVELS[i],d=save.done[i],o=tour.open(i),b=el('button','pin'+(d?' done':o?'':' lock'),(i===next&&!save.done[i]?`<em>${tour.ready.some(j=>save.done[j])?'הבא במסלול':'מתחילים כאן'}</em>`:'')+`<span>${o?tour.number(i):LOCK}</span>`+(o?`<u>${[0,1,2].map(j=>`<i class="${(d?.k||0)>>j&1?'on':''}">${CATICON}</i>`).join('')}</u>${effort(L.hard)}`:''));b.setAttribute('aria-label',L.name+(o?`, ${EFFORT[L.hard]}`:''));b.onclick=()=>{S.click();mapSel=i;map.view.center();card()};box.append(b);map.spots[i].b=b});card();show('map')}
 const EFFORT=['','קל','בינוני','מאתגר'],effort=n=>`<s class="e${n}">${'<i></i>'.repeat(3)}</s>`; // how hard a place is, as one to three bars
@@ -314,7 +315,7 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';pace.start();show(null);requestAnimationFrame(()=>$('#iris').className='');if(!save.taught)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe');else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);
@@ -324,22 +325,22 @@ tap('#bPause',()=>{state='pause';show('pause')});tap('#res',()=>{state='play';sh
 tap('#bCam',photoMode);tap('#phX',()=>{state=photo.from;show(state==='end'?'end':null)});tap('#phS',snap);tap('#pcX',()=>{state=photo.from;show(state==='end'?'end':null)});
 tap('#oAgain',()=>begin(lev));tap('#oMap',()=>{toMap.keep=lev;toMap()});tap('#next',()=>{const n=tour.after(lev);if(n===undefined){toMap.keep=tour.beside(lev,1);return toMap()}begin(n)});tap('#eCam',photoMode);tap('#eMap',()=>toMap());tap('#eAgain',()=>begin(lev));
 document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{save.mute=!save.mute;S.mute(save.mute);store();lab()}));const lab=()=>document.querySelectorAll('.mute').forEach(b=>b.textContent=save.mute?'להפעיל צליל':'להשתיק');lab();
-const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'גרירה: ריצה. כפתור: קפיצה, והחזקה לדאייה.':'נגיעה: קפיצה, והחזקה לדאייה. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
+const sides=()=>{document.body.classList.toggle('swap',!!save.swap);document.body.classList.toggle('auto',!save.stick);$('#hand').textContent=save.swap?'כפתור הקפיצה משמאל':'כפתור הקפיצה מימין';$('#how').textContent=save.stick?'גרירה: ריצה. כפתור: קפיצה. עוד לחיצה באוויר, או החזקה: ריחוף.':'נגיעה: קפיצה. עוד נגיעה באוויר, או החזקה: ריחוף. החלקה לצד: מעבר נתיב. החלקה למטה: נחיתה מהירה או עצירה.';$('#run').textContent=save.stick?'החתול ירוץ לבד':'ריצה עם ג׳ויסטיק'};sides();tap('#run',()=>{save.stick=!save.stick;input.x=input.z=0;W.pilot.lane=0;store();sides()});tap('#hand',()=>{save.swap=!save.swap;store();sides()});
 let joyId=null,jx=0,jy=0,drag=null;const joy=$('#joy'),knob=$('#knob'),jb=$('#jump');
 const pad=$('#pad');pad.addEventListener('pointerdown',e=>{if(joyId!==null||!save.stick)return;joyId=e.pointerId;pad.setPointerCapture(joyId);jx=e.clientX;jy=e.clientY;joyAt();joy.classList.add('on');lesson.did('side')});
 pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.clientX-jx,y=e.clientY-jy;
  const l=hypot(x,y),m=64;if(l>m){if(l>m*1.6){const k=(l-m*1.6)/l;jx+=x*k;jy+=y*k;joyAt()}x*=m/l;y*=m/l}knob.style.transform=`translate(${x*.72}px,${y*.72}px)`;input.x=x/m;input.z=y/m});
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
-const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.055);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],5,0xfff0d4,{v:1.6,up:.4,s:.24,L:.35,g:0})}),up:running(()=>{hand.hop=.4;hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
+const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.055);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],5,0xfff0d4,{v:1.6,up:.4,s:.24,L:.35,g:0})}),up:running(()=>{press();hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
-jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
+jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;press();jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
 addEventListener('wheel',e=>{if(state==='photo')photo.d=clamp(photo.d+e.deltaY*.01,2.4,16)},{passive:true});
 $('#zoom').addEventListener('input',e=>photo.d=+e.target.value);
 const touch=v=>{document.body.classList.toggle('keys',!v)};touch(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},true);
-let padJ=false,padB=0;function gamepad(){const g=[...navigator.getGamepads?.()||[]].find(Boolean);if(!g)return;const b=i=>g.buttons[i]?.pressed;let x=g.axes[0]||0,z=g.axes[1]||0;if(b(14))x=-1;if(b(15))x=1;if(b(12))z=-1;if(b(13))z=1;const any=hypot(x,z)>.18;if(state==='play'){if(any){input.x=x;input.z=z;W.gp=1;touch(false)}else if(W.gp){input.x=input.z=0;W.gp=0}const j=b(0)||b(1);if(j!==padJ){input.jump=j;padJ=j}}const m=b(0)?1:b(9)?2:0;if(m&&!padB){if(state!=='play'&&m===1)[...document.querySelectorAll('.scr:not([hidden]) .btn')].find(e=>!e.disabled&&!e.hidden)?.click();else if(m===2)(state==='play'?$('#bPause'):$('#res')).click()}padB=m}
+let padJ=false,padB=0;function gamepad(){const g=[...navigator.getGamepads?.()||[]].find(Boolean);if(!g)return;const b=i=>g.buttons[i]?.pressed;let x=g.axes[0]||0,z=g.axes[1]||0;if(b(14))x=-1;if(b(15))x=1;if(b(12))z=-1;if(b(13))z=1;const any=hypot(x,z)>.18;if(state==='play'){if(any){input.x=x;input.z=z;W.gp=1;touch(false)}else if(W.gp){input.x=input.z=0;W.gp=0}const j=b(0)||b(1);if(j!==padJ){input.jump=j;padJ=j;if(j)press()}}const m=b(0)?1:b(9)?2:0;if(m&&!padB){if(state!=='play'&&m===1)[...document.querySelectorAll('.scr:not([hidden]) .btn')].find(e=>!e.disabled&&!e.hidden)?.click();else if(m===2)(state==='play'?$('#bPause'):$('#res')).click()}padB=m}
 const kd={};const kb=()=>{const l=kd.ArrowLeft||kd.KeyA,r=kd.ArrowRight||kd.KeyD,u=kd.ArrowUp||kd.KeyW,d=kd.ArrowDown||kd.KeyS;if(joyId===null){input.x=(r?1:0)-(l?1:0);input.z=(d?1:0)-(u?1:0)}input.jump=!!kd.Space};
-addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=tour.beside(mapSel,e.code==='ArrowRight'?1:-1);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
+addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=tour.beside(mapSel,e.code==='ArrowRight'?1:-1);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){if(e.code==='Space')press();const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('blur',()=>{for(const k in kd)kd[k]=false;hand.up=false;kb()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
 for(const t of['touchmove','gesturestart','contextmenu','dblclick'])document.addEventListener(t,e=>{if(!e.target.closest?.('.scroll,input,#pcI'))e.preventDefault()},{passive:false});
 document.addEventListener('visibilitychange',()=>{S.pause(document.hidden);if(document.hidden&&state==='play'){state='pause';show('pause')}});
 
