@@ -98,7 +98,7 @@ function load(i){
    for(const e of[-.9/l.len,1+.9/l.len]){const q=linePt(l,e),fl=e<0?l.a[1]-.3:l.b[1]-.5,top=q[1]+HANG+.12;for(const w of[-2.7,2.7]){const c=side(q,w);stat.geo(new T.CylinderGeometry(.085,.11,top-fl+.3,10),mat4(c[0],(top+fl)/2,c[2]),0xa87c52,'wood')}const m=new T.Matrix4().makeRotationY(ang).multiply(new T.Matrix4().makeRotationZ(PI/2)).setPosition(q[0],top,q[2]);stat.geo(new T.CylinderGeometry(.1,.1,5.9,10),m,0x9a7048,'wood');stat.geo(new T.TorusGeometry(.1,.035,8,14),new T.Matrix4().makeRotationY(ang+PI/2).setPosition(q[0],top-.03,q[2]),0xc8a878,'linen')}
    // the washing hangs on two lines beside the ride
    for(const w of[-3.4,3.4]){const at=t=>side(linePt(l,t),w,1.75+l.sag*2.2*t*(1-t));stat.geo(new T.TubeGeometry(new T.CatmullRomCurve3([...Array(13)].map((_,k)=>V.set(...at(k/12)).clone())),36,.022,5),new T.Matrix4(),0xb89468,'linen');for(const e of[0,1]){const q=at(e);stat.geo(new T.CylinderGeometry(.06,.08,2.6,8),mat4(q[0],q[1]-1.2,q[2]),0xa87c52,'wood')}
-    for(let k=.1+r()*.08;k<.9;k+=.17+r()*.13){const cw=1.1+r()*.9,h=1+r()*1,t0=k,c=new Cloth(6,7,(u,v)=>{const q=at(t0+(u-.5)*cw/l.len);return[q[0],q[1]-.03-v*h,q[2]]},(a,b)=>b===0,clothMat(...clothes[floor(r()*6)]),{stiff:4,wind:1.25});g.add(c.m);const q=at(t0);W.cloths.push([c,q[0],q[2]])}}
+    for(let k=.1+r()*.08;k<.9;k+=.17+r()*.13){const cw=1.1+r()*.9,h=1+r()*1,t0=k,c=new Cloth(6,7,(u,v)=>{const q=at(t0+(u-.5)*cw/l.len);return[q[0],q[1]-.03-v*h,q[2]]},(a,b)=>b===0,clothMat(...clothes[floor(r()*6)]),{stiff:4,wind:1.25});g.add(c.m);const q=at(t0);W.cloths.push([c,q[0],q[2],140])}}
    // the basket itself, hung from a wheel; its origin is the point on the rope
    const b=new Bins,R=.66;b.scan('basket',0,-HANG-.07,0,PI/2,3.7,0xffffff,0,1.2);b.geo(new T.TorusGeometry(R,.075,10,30),new T.Matrix4().makeScale(.82,1,1.06).multiply(new T.Matrix4().makeRotationX(PI/2)).setPosition(0,-HANG+.45,0),0xc22d2a,'linen');
    for(let k=0;k<4;k++){const a=PI/4+k*PI/2,A=new T.Vector3(cos(a)*R*.82,-HANG+.45,sin(a)*R*1.06),B2=new T.Vector3(cos(a)*.05,-.42,sin(a)*.05);b.geo(new T.TubeGeometry(new T.LineCurve3(A,B2),1,.026,6),new T.Matrix4(),0xc8a470,'linen');b.geo(new T.SphereGeometry(.075,10,8),new T.Matrix4().setPosition(A),0xc8a470,'linen')}
@@ -238,7 +238,7 @@ function animate(dt){
  {let n=0;W.pl.forEach((o,i)=>{const d=hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z),k=clamp((d-2.4)/1.8)*clamp((80-d)/12);if(o.got||k<=0||state==='end')return;Mx.compose(V.set(o.x,o.y-.24+sin(t*2.4+i*.6)*.09,o.z),Q.setFromEuler(E3.set(.12,t*1.4+i*.4,.18)),V1.setScalar(4.7*k));W.pm.setMatrixAt(n++,Mx)});W.pm.count=n}W.pm.instanceMatrix.needsUpdate=true;
  for(const o of W.L.items)if(o.t==='secret'&&!o.got){o.m.rotation.y=t*1.5;o.m.position.y=o.y+sin(t*2)*.12-.3}
  // cloth near the cat is alive; far cloth sleeps
- const ball=[p[0],p[1]+.3,p[2],.42];for(const[c,x,z]of W.cloths){const d=hypot(x-p[0],z-p[2]);if(d<reach)c.step(dt,t,d<8&&sim.st!=='line'?ball:null)}
+ const ball=[p[0],p[1]+.3,p[2],.42];for(const[c,x,z,far=1e9]of W.cloths){const d=hypot(x-p[0],z-p[2]);c.m.visible=d<far;if(d<reach)c.step(dt,t,d<8&&sim.st!=='line'?ball:null)}
  let wn=null,wd=1e9;for(const f of W.L.fx){
   if(f.t==='line'){const l=f.l,on=sim.st==='line'&&sim.ln===l,at=l.at||0,o=f.at||0;f.dip=lerp(f.dip||0,on?.4:.1,min(1,dt*7));
    if(abs(at-o)>1e-4||abs(f.dip-(f.od||0))>.003){f.od=f.dip;const n=(f.pts=rope(l,f.dip,at),f.geo());f.m.geometry.attributes.position.copy(n.attributes.position);f.m.geometry.attributes.position.needsUpdate=true;n.dispose()}
