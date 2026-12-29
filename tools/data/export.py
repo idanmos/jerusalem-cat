@@ -25,7 +25,7 @@ TR=[way((189,-11),(1070,578)),way((191,-14),(1071,573))]
 mid=lambda a,b:[tuple(round((u+v)/2,1) for u,v in zip(p,LineString(TR[1]).interpolate(LineString(TR[1]).project(Point(p))).coords[0])) for p in TR[0] if a<p[0]<b]
 GU.append([(266,68),(300,92),(345,112),(378,128),(402,130)]+mid(418,636)+[(648,284),(662,287),(690,300),(722,322),(752,346),(766,368),(776,391)]+mid(785,892)+[(905,476),(928,460),(948,442)])
 GU+=[ # Yemin Moshe: Bloomfield Garden, the rows of red roofs, the windmill, Mishkenot Sha'ananim, the Cinematheque
- [(1150,1128),(1146,1180),(1140,1225),(1142,1290),(1140,1340),(1133,1385),(1130,1425),(1128,1462),(1138,1492),(1158,1500),(1160,1570),(1170,1605),(1200,1625),(1232,1630),(1252,1640)],None,
+ [(1150,1128),(1146,1180),(1140,1225),(1142,1290),(1140,1340),(1133,1385),(1130,1425),(1128,1462),(1135,1480),(1141,1484),(1146,1490),(1150,1498),(1154,1507),(1159.5,1520),(1160.5,1574),(1170,1605),(1200,1625),(1232,1630),(1252,1640)],None,
  # The Old City: roofs of the Jewish Quarter by Habad Street, over the covered markets, over Khan ez-Zeit, along Via Dolorosa, to the viewing roof of the Austrian Hospice
  [(1700,1150),(1704,1100),(1706,1060),(1710,1030),(1721,1000),(1730,955),(1736,915),(1738,880),(1739,840),(1737,800),(1734,750),(1734,700),(1735,655),(1739,624),(1762,609),(1800,600),(1830,590),(1839,568),(1836,538),(1838,508)] ]
 GU+=[ # Mount Scopus: down the botanical garden, over the bridge to the old National Library, Beit Hillel above the amphitheatre, and along the southern edge of the campus, above the Old City
@@ -89,6 +89,7 @@ for lv,g in enumerate(GU):
     if not area.intersects(q):continue
     if lv==0 and q.contains(Point(38,-114)):SUN=Polygon([(33.7,-109),(43.3,-106),(50.3,-128),(41,-131)]).intersection(q);q=q.difference(SUN.buffer(.02)) # the sundial house, one narrow front of the row
     if lv==2 and (p['names']=='מגדל דוד' and q.area>3000 or q.contains(Point(1612,1320)) or q.centroid.within(box(1433,935,1477,1006)) and q.area<900):continue # the citadel and Zion Gate are in walls.js
+    if lv==5 and q.contains(Point(1160.5,1530)):continue # Mishkenot Sha'ananim, in moshe.js
     if lv==4 and p['names'] in JAFFA.values():continue # drawn by hand in jaffa.js
     if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
     yemin=lv==6 and R0(q)<.3 or lv==5 and q.intersects(box(1080,1205,1236,1462))
@@ -156,6 +157,9 @@ for lv,g in enumerate(GU):
     for t in getattr(q,'geoms',[q]):
       if t.geom_type=='Polygon':d.polygon([F(c) for c in t.exterior.coords],fill=(0,230,0))
   if lv in WILD:d.polygon([F(c) for c in park.exterior.coords],fill=(0,230,0))
+  if lv==5: # the lawns of Bloomfield Garden and the park around it
+    for p,q in use:
+      if p['class']=='park' and (p['names']=='גן בלומפילד' or q.contains(Point(1118,1663))):d.polygon([F(c) for c in q.exterior.coords],fill=(0,255,0))
   if lv==8: # the National Botanical Garden: its own mark in the paint, its paths, and many more trees
     d.polygon([F(c) for c in garden.exterior.coords],fill=(0,255,0))
     J_garden={'garden':ring(garden.simplify(1).exterior.coords),'paths':[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(garden)]}
@@ -210,6 +214,9 @@ for lv,g in enumerate(GU):
     pts=lambda c:[[round(x,1),round(z,1)] for x,z in list(ccw(c))[:-1]]
     J['put']=dict(gate=dict(line=pts(zion.exterior.coords),face=[1612.5,1326.6,-.32]),abbey=ABBEY,tops=dict(citadel=-1.3,gate=-3.3), # tops are measured from the path of the cat
       corner=[[pts([(1429,920),(1420,932),(1436,944),(1444,944),(1440,926)]),5],[pts([(1446,1008),(1462,1011),(1472,999),(1476,990),(1470,988),(1460,1006)]),4.5]]+[[pts(q.exterior.coords),4] for p,q in B if q.centroid.within(box(1433,935,1477,1006)) and q.area<900 and q.area>60]+[[pts([(1597.5,1317.6),(1604.5,1317.6),(1604.5,1323.4),(1597.5,1323)]),-4.5]],away=[[1421,965,1441,1030],[1600,1305,1626,1323.5]])
+  if lv==5:
+    row=next(q for p,q in B if q.contains(Point(1160.5,1530)));J['own']={};J['lawn']=1
+    J['put']=dict(row=[[round(x,1),round(z,1)] for x,z in list(shapely.geometry.polygon.orient(row.simplify(.5),1).exterior.coords)[:-1]],top=-12,away=[[1150,1484,1160,1508],[1156,1575,1165,1590]],lions=[1118,1663],pads=[[1118,1663,8]])
   if lv==4:J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in JAFFA.items() for p,q in B if p['names']==n};J['palms']=[ring(q.exterior.coords) for p,q in use+land if p['names']=='רחבת הדקלים'][0]
   if lv==4:J['tracks']=[I(t) for t in TR]
   if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
