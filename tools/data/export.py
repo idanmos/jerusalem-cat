@@ -189,7 +189,10 @@ for lv,g in enumerate(GU):
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
     J['park']=ring(park.simplify(1).exterior.coords)
   if lv==0:J['own']={'sun':ring(shapely.geometry.polygon.orient(SUN,1).exterior.coords)}
-  if lv==1:J['own']={'wells':[[43,187,.1],[109,196,.05]]}
+  if lv==1:J['put']={'wells':[[43,187,.1],[109,196,.05]]}
+  if lv==9:J['put']=dict(tower=[-552,376],second=[-540,390],lion=[-526,386,1.35],net=[-533,399],ball=[-531,377],omega=[[-524,411],[-515,413]],bell=[-557,242,.3], # the playground inside its two mapped areas
+    pads=[[-550,377,9],[-538,366,8],[-540,389,8.5],[-526,386,7],[-531,401,7.5],[-519,411,7]],
+    sails=[[[-546,366,8.4],[-535,361,6.4],[-536,372,7.4]],[[-559,383,6.6],[-549,390,8.6],[-547,381,6.4]],[[-534,381,7.4],[-523,376,6.2],[-522,392,8.2]],[[-537,405,6.4],[-526,404,8.4],[-528,415,6.2]]])
   if lv==4:J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in JAFFA.items() for p,q in B if p['names']==n};J['palms']=[ring(q.exterior.coords) for p,q in use+land if p['names']=='רחבת הדקלים'][0]
   if lv==4:J['tracks']=[I(t) for t in TR]
   if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
