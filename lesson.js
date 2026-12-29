@@ -5,28 +5,35 @@ const SLOW = .22, HOLD = 2.6, AGAIN = 1.2; // speed of time, the longest it stay
 const WORDS = {
   swipe: {jump: 'נוגעים כדי לקפוץ', side: 'מחליקים לצד', glide: 'עוד נגיעה באוויר, ומרחפים'},
   keys: {jump: 'רווח כדי לקפוץ', side: 'חצים לצדדים', glide: 'עוד רווח באוויר, ומרחפים'},
-  stick: {jump: 'הכפתור קופץ', side: 'גוררים כדי לרוץ', glide: 'עוד לחיצה באוויר, ומרחפים'},
+  stick: {jump: 'הכפתור קופץ', side: 'דוחפים קדימה כדי לרוץ', glide: 'עוד לחיצה באוויר, ומרחפים'},
 };
 
 export const MOVES = ['jump', 'side', 'glide'];
 
 export class Lesson {
   constructor(el, learned) { this.el = el; this.learned = learned; this.left = []; this.pace = 1; }
-  start(how, moves = MOVES) { this.stop(); this.words = WORDS[how]; this.left = [...moves]; this.shown = 0; this.wait = 0; }
+  start(how, moves = MOVES) { this.stop(); this.words = WORDS[how]; this.how = how; this.left = [...moves]; this.shown = 0; this.wait = 0; }
   stop() { this.left = []; this.hide(); this.pace = 1; }
+  of(how) { return WORDS[how]; }
   did(what) {
     if (!this.left.includes(what)) return;
     this.left = this.left.filter((k) => k !== what);
     if (this.now === what) { this.hide(); this.wait = AGAIN; }
     if (!this.left.length) this.learned();
   }
-  // seconds that really passed; answers how fast time goes now
-  step(dt, sim) {
+  // seconds that really passed; answers how fast time goes now. `held`: the cat stands and only a jump takes it on
+  step(dt, sim, held) {
     this.wait -= dt;
+    this.still = held ? (this.still || 0) + dt : 0;
+    if (!this.left.length) { // the lesson is over: a reminder, only when the player seems not to know what to do
+      if (this.now ? !held : this.still > 1.6) this.now ? this.hide() : this.show('jump');
+      return this.pace = 1;
+    }
     if (this.now) { if ((this.t += dt) > HOLD) { const {now} = this; this.hide(); this.wait = AGAIN; if (now === 'glide' && ++this.shown === 2) this.did(now); } }
     else if (this.left[0] === 'glide') { if (this.wait <= 0 && sim.st === 'air' && !sim.climbing && Math.abs(sim.v[1]) < 2) this.show('glide'); }
     else if (this.left.length && this.wait <= 0 && sim.st === 'ground') {
-      if (this.left.includes('jump')) { if (gap(sim)) this.show('jump'); }
+      if (this.how === 'stick' && this.left.includes('side')) this.show('side');
+      else if (this.left.includes('jump')) { if (held || gap(sim)) this.show('jump'); }
       else this.show('side');
     }
     return this.pace += ((this.now ? SLOW : 1) - this.pace) * min(1, dt * 14);
