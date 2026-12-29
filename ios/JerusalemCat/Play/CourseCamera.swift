@@ -40,7 +40,8 @@ struct CourseCamera {
         let s = sin(yaw), c = cos(yaw)
         off = lerp(off, pilot.side?.off ?? 0, ease(22)); middle = lerp(middle, off * 0.38, ease(5))
         if let q = pilot.side { across = [q.x, q.z] }
-        shift += (across * clamp(off - middle, -2.6, 2.6) - shift) * ease(22)
+        let to = across * clamp(off - middle, -2.6, 2.6) - shift, long = hypot(to.x, to.y)
+        shift += to * min(ease(22), 9 * dt / max(long, 1e-9)) // where the way itself jumps aside, as after a fall, the picture only glides there
         let x = p.x - shift.x, z = p.z - shift.y
         position = [x + s * distance, height + lerp(4.3, 5.9, tall) + lift, z + c * distance]
         target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
