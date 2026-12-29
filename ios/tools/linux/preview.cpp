@@ -42,7 +42,7 @@ int main(int argc, char **av) {
   { ifstream f(data + "/cat.body", ios::binary); vector<char> b((istreambuf_iterator<char>(f)), {}); uint32_t *h = (uint32_t *)b.data(); char *p = b.data() + 20; const uint32_t LAYERS = 28;
     for (int part = 0; part < 2; part++) { uint32_t n = h[1 + part * 2], in = h[2 + part * 2], copies = part ? LAYERS : 1; vector<BodyPoint> bp(n); memcpy(bp.data(), p, n * 32); uint32_t *ix = (uint32_t *)(p + n * 32); p += n * 32 + in * 4; vector<FurPoint> out(n * copies); FurSetup s{n, (uint32_t)part, LAYERS, 1.3f, body}; for (uint32_t i = 0; i < n * copies; i++) growFur(bp.data(), bones, s, out.data(), i);
       uint32_t first = V.size(); for (auto &o : out) V.push_back({{o.place.x, o.place.y, o.place.z}, {o.normal.x, o.normal.y, o.normal.z}, {1, 0, 0}, {0, 1, 0}, o.uv0, o.uv1, o.color}); for (uint32_t c = 0; c < copies; c++) for (uint32_t i = 0; i < in; i += 3) tris.push_back({first + c * n + ix[i], first + c * n + ix[i + 1], first + c * n + ix[i + 2], &MATERIALS.at("fur"), false, part == 1}); } }
-  Tracer T; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
+  Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
   // the light
   vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; vec4 look4(1, 1, 1, 0);
   auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); skySurface({&q}); return d.y < 0 ? mix(q.oGlow, vec3(.153f, .117f, .065f), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
@@ -53,18 +53,20 @@ int main(int argc, char **av) {
   float k = tan(field * 3.14159f / 360); vector<vec3> img(W * H);
   auto color = [&](vec3 o, vec3 d) {
     vec3 from = o; float gone = 0;
-    for (int bounce = 0; bounce < 90; bounce++) {
+    for (int bounce = 0; bounce < 200; bounce++) {
       Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [](const Hit &) { return 1; });
       realitykit::Values q; q.custom = look4; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
       if (!hit) return sky(d);
-      else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 1e-4f; o = at + d * 2e-4f; continue; }
+      else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * 4e-6f; continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }
       q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); m->shader({&q});
-      if (q.oAlpha < .5f) { o = at + d * 1e-4f; continue; }
+      if (q.oAlpha < .5f) { o = at + d * 4e-6f; continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
       float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return pic("leaves")->look(u, true).a > .42f ? 2 : 0; });
         if (!dark) { vec3 Hh = normalize(SUNV + E); float a = q.oRough * q.oRough, a2 = a * a, nh = glm::max(dot(N, Hh), 0.f), vh = glm::max(dot(E, Hh), 0.f), D = a2 / glm::max(3.14159f * pow(nh * nh * (a2 - 1) + 1, 2.f), 1e-6f), Vv = .5f / glm::max(nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2), 1e-4f); vec3 F = F0 + (1.f - F0) * pow(1 - vh, 5.f); c += sunLight * nl * (alb + glm::min(D * Vv, 12.f) * F * 3.14159f); } }
+      if (n.y > .7f && m->shader != furSurface && abs(at.y - body[3].y) < .4f) { // CatBody's shade under the belly, as shadeSurface
+        vec3 to = at - vec3(body[3]), along = normalize(vec3(body[2])); float z = dot(to, along), x = length(vec2(to.x, to.z) - vec2(along.x, along.z) * z); c *= 1 - .55f * pow(glm::clamp(1 - length(vec2(x, z * .62f)) / .13f, 0.f, 1.f), 1.6f); }
       return c;
     }
     return vec3(0);

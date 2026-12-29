@@ -12,12 +12,12 @@ constant float3 WARM = float3(1.75, 1.36, 0.95);          // the colour of light
 constant float3 HAZE = float3(0.63, 0.60, 0.56);
 constant float3 GLOW = float3(0.80, 0.40, 0.18);
 
-static float hash(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-static float hash(float3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+static float chance(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+static float chance(float3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 static float noise(float2 p) {
     float2 i = floor(p), f = p - i;
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), f.x), f.y);
+    return mix(mix(chance(i), chance(i + float2(1, 0)), f.x), mix(chance(i + float2(0, 1)), chance(i + float2(1, 1)), f.x), f.y);
 }
 static float layers(float2 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.7) * 0.15; }
 
@@ -106,9 +106,9 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (size.x > 2.2 && size.y > 2.4) {
         float n = max(1.0, floor(size.x / (2.7 + fract(seed * 0.37) * 0.9) + 0.3)), floors = max(1.0, floor(size.y / 3.15 + 0.25));
         float2 cell = float2(size.x / n, size.y / floors), id = floor(m / cell), f = (fract(m / cell) - 0.5) * cell;
-        float r1 = hash(id + seed * 1.7), r2 = hash(id * 1.3 + seed + 5.0), r3 = hash(id * 2.1 + seed * 0.7 + 9.0);
+        float r1 = chance(id + seed * 1.7), r2 = chance(id * 1.3 + seed + 5.0), r3 = chance(id * 2.1 + seed * 0.7 + 9.0);
         float has = step(0.16, r1) * step(0.0, id.y) * step(id.y + 0.5, floors);
-        float2 w = float2(min(0.44 + 0.14 * hash(float2(seed, 3.0)), cell.x * 0.36), 0.66);
+        float2 w = float2(min(0.44 + 0.14 * chance(float2(seed, 3.0)), cell.x * 0.36), 0.66);
         f.y -= 0.08;
         float d = max(abs(f.x) - w.x, abs(f.y) - w.y), far = length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz);
         float soft = max(far * 0.0016, 0.01), open = smoothstep(soft, -soft, d) * has, frame = smoothstep(soft, -soft, d - 0.15) * has * (1.0 - open);
@@ -145,7 +145,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float3 slab = float3(p.textures().metallic().sample(tiled, w).rgb) * float3(1.22, 1.06, 0.86) * (0.78 + 0.36 * layers(q * 0.17 + 3.0));
     float3 grain = float3(p.textures().base_color().sample(tiled, q * 1.9).rgb);
     slab *= mix(1.0, 0.55 + dot(grain, float3(0.30)), 0.5 + 0.4 * near); // each stone is worn in its own way
-    slab *= 0.86 + 0.28 * hash(floor(w * float2(10.0, 5.0)));
+    slab *= 0.86 + 0.28 * chance(floor(w * float2(10.0, 5.0)));
     float3 n = bumpFrom(float3(p.textures().normal().sample(tiled, w).rgb), 1.3 * k.b);
     n += float3(grain.rg - grain.gb, 0.0) * 0.5 * near;
     float4 light = float4(p.textures().roughness().sample(framed, q / 124.0 + 0.5));
@@ -233,7 +233,7 @@ static Skin eye(float3 rest) {
     float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
     float2 q = o.xy / max(0.35, -o.z);
     float r = length(q), a = atan2(q.y, q.x);
-    float lines = hash(float2(floor(a * 26.0), 1.0)) * 0.5 + hash(float2(floor(a * 57.0), 2.0)) * 0.5;
+    float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 + chance(float2(floor(a * 57.0), 2.0)) * 0.5;
     float3 iris = float3(0.48, 0.28, 0.035);
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
     c = mix(c, float3(0.78, 0.62, 0.2), smoothstep(0.5, 0.28, r) * 0.55) * mix(0.75, 1.15, smoothstep(0.5, -0.5, q.y));
@@ -258,16 +258,16 @@ static Skin eye(float3 rest) {
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
     const float FINE = 46.0; // hairs in a decimetre
     float3 q = rest * FINE, cell = floor(q), f = fract(q) - 0.5;
-    float r = hash(cell);
-    float3 jitter = float3(hash(cell + 7.1), hash(cell + 3.7), hash(cell + 11.3)) - 0.5;
+    float r = chance(cell);
+    float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
     float d = length(f - jitter * 0.45), alpha = 1.0;
     if (h > 0.0) {
-        float along = h / (0.55 + 0.45 * hash(cell + 19.7));
-        alpha = fur < 0.02 || along > 1.0 || d > mix(0.68, 0.2, along) ? 0.0 : 1.0;
+        float along = h / (0.55 + 0.45 * chance(cell + 19.7));
+        alpha = fur < 0.06 || along > 1.0 || d > mix(0.68, 0.2, along) ? 0.0 : 1.0;
     }
     float deep = mix(1.0, mix(0.42, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
-    s.color = c * (0.8 + 0.4 * r) * (0.9 + 0.2 * hash(floor(q * 2.7))) * deep;
+    s.color = c * (0.8 + 0.4 * r) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
     s.back = 0.16;

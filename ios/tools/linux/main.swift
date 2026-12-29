@@ -8,16 +8,39 @@ var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
 let start = V2(-4, 6)
 
+// walks up to the middle of every wall in reach, climbs it and looks where the cat ends: is every roof one that can be reached?
+if CommandLine.arguments[2] == "roofs" {
+    struct Map: Decodable { let houses: [Place.House] }
+    let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+    var up = 0, high = 0, lost = [String](), reached = Set<Int>(), tried = Set<Int>(), long: Float = 0
+    for (i, h) in map.houses.enumerated() { for k in h.p.indices {
+        let a = h.p[k], b = h.p[(k + 1) % h.p.count], m = (a + b) / 2, l = simd_length(b - a)
+        guard l > 1.5, simd_length(m) < Place.reach - 2 else { continue }
+        var n = V2(b.y - a.y, a.x - b.x) / l; if Place.inside(h.p, m + n * 0.05) { n = -n }
+        let at = m + n * 0.7
+        guard !place.solid([at.x, place.ground(at) + 0.3, at.y]) else { continue }
+        var cat = Walker(place: place, at: at, yaw: 0), t: Float = 0, climbed = false
+        if h.full - cat.position.y > Walker.tallest { high += 1; continue }
+        guard h.full - cat.position.y > 1.4 else { continue }
+        tried.insert(i)
+        while t < 9 { cat.move(1 / 60, wish: -n, press: cat.wall != nil && cat.state == .ground && !climbed, held: true); t += 1 / 60; if cat.state == .climb { climbed = true }; if climbed, cat.state == .ground { break } }
+        long = max(long, t)
+        if climbed, cat.position.y > h.top - 0.4 { up += 1; reached.insert(i) } else { lost.append("house \(i) wall \(k) \(at) top \(h.top) rim \(h.rim) ended \(cat.position) \(cat.state)") }
+    } }
+    print("walls climbed to the roof \(up), not \(lost.count), too high \(high) | houses reached \(reached.count) of \(tried.count) | longest \(long) s")
+    lost.prefix(12).forEach { print($0) }
+    exit(0)
+}
 if CommandLine.arguments[2] == "shot" {
     let name = CommandLine.arguments[3]
-    // where, which way, how the thumb points, for how long, and when to jump
+    // where, which way, how the thumb points, for how long, and when to jump  (0: as soon as it is at a wall)
     let shots: [String: (V2, Float, V2, Float, Float, V2)] = [
         "alley": (start, 0, [0, -0.45], 1.9, -1, [0, 0]), "run": (start, 0, [0, -1], 2.2, -1, [140, 10]), "sit": ([-4, -4], 2.4, [0, 0], 7, -1, [330, 0]),
-        "jump": (start, 0, [0, -1], 1.72, 1.4, [230, -20]), "court": ([-1, -14], 0, [0.3, -0.5], 1.4, -1, [-60, 20]), "roof": ([-22, -50], 0, [0, 0], 0.4, -1, [0, 0]), "climb": (start, 0, [-1, -0.2], 1.6, 0.5, [-150, 0]),
+        "jump": (start, 0, [0, -1], 1.72, 1.4, [230, -20]), "court": ([-1, -14], 0, [0.3, -0.5], 1.4, -1, [-60, 20]), "roof": (start, 0, [-0.7, -0.1], 3.9, 0, [-40, 60]), "climb": (start, 0, [-1, -0.1], 2.3, 0, [-70, 0]),
     ]
     let (at, yaw, wish, long, jump, look) = shots[name]!
     var cat = Walker(place: place, at: at, yaw: yaw), pose = CatPose(), camera = FollowCamera(behind: cat), t: Float = 0
-    while t < long { let p = jump >= 0 && abs(t - jump) < 0.009; cat.move(1 / 60, wish: wish, press: p, held: true); if t > long - 1 { camera.drag(look / 60) }; camera.update(1 / 60, cat); pose.update(1 / 60, cat); t += 1 / 60 }
+    while t < long { let p = jump == 0 ? cat.wall != nil && t < 3 && cat.state == .ground : jump > 0 && abs(t - jump) < 0.009; cat.move(1 / 60, wish: wish, press: p, held: true); if t > long - 1 { camera.drag(look / 60) }; camera.update(1 / 60, cat); pose.update(1 / 60, cat); t += 1 / 60 }
     var text = "\(camera.position.x) \(camera.position.y) \(camera.position.z) \(camera.target.x) \(camera.target.y) \(camera.target.z)\n"
     for m in [pose.body] + pose.skin { for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { text += "\(c.x) \(c.y) \(c.z) \(c.w) " }; text += "\n" }
     try text.write(toFile: CommandLine.arguments[4] + "/\(name).pose", atomically: true, encoding: .utf8)

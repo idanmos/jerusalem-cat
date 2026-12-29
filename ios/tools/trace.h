@@ -32,6 +32,7 @@ struct Tracer {
     std::nth_element(tris.begin() + from, tris.begin() + m, tris.begin() + to, [&](const Tri &p, const Tri &q) { return axis(mid(p), k) < axis(mid(q), k); });
     split(from, m); int r = split(m, to); nodes[me].count = 0; nodes[me].right = r; return me;
   }
+  float closest = 1e-4f; // hits nearer than this do not count
   template <class F> bool walk(V3 o, V3 d, float far, Hit &h, F take) const {
     V3 q{1 / (std::fabs(d.x) < 1e-9f ? 1e-9f : d.x), 1 / (std::fabs(d.y) < 1e-9f ? 1e-9f : d.y), 1 / (std::fabs(d.z) < 1e-9f ? 1e-9f : d.z)};
     int stack[64], n = 0; stack[n++] = 0; bool any = false; h.t = far;
@@ -44,7 +45,7 @@ struct Tracer {
         const Tri &t = tris[i]; V3 p = cross(d, t.f); float D = dot(t.e, p); if (std::fabs(D) < 1e-12f) continue;
         float k = 1 / D; V3 w = o - t.a; float u = dot(w, p) * k; if (u < 0 || u > 1) continue;
         V3 r = cross(w, t.e); float v = dot(d, r) * k; if (v < 0 || u + v > 1) continue;
-        float T = dot(t.f, r) * k; if (T <= 1e-4f || T >= h.t) continue;
+        float T = dot(t.f, r) * k; if (T <= closest || T >= h.t) continue;
         Hit g{T, u, v, t.id}; int say = take(g); if (!say) continue; h = g; any = true; if (say == 2) return true;
       }
     }
