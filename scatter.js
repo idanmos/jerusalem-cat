@@ -3,7 +3,7 @@
 import * as T from './three.js';
 
 const {floor, round, max, hypot} = Math;
-const NEAR = 15, FAR = 120, BEHIND = -14;
+const NEAR = 15, FAR = 120, BEHIND = -14, ROOFS = 26, ROOFS_FAR = 75;
 
 // a lighter copy: points that share a small cell become one point, and faces that vanish are dropped
 export function lighter(g, parts = 11) {
@@ -43,9 +43,10 @@ const lightOf = (g) => light.get(g) || light.set(g, lighter(g)).get(g);
 
 export class Scatter {
   constructor() { this.kinds = {}; this.age = 0; }
-  // `parts` is [[geometry, material name]]; `m` where it stands
-  put(key, parts, m, tint) {
-    const kind = this.kinds[key] ||= {parts, at: [], tints: []};
+  // `parts` is [[geometry, material or its name]]; `m` where it stands. A kind that brings its own `plain` copy
+  // stands on the roofs: beyond the lighter copy it goes on in that one, and never vanishes
+  put(key, parts, m, tint = 0xffffff, plain) {
+    const kind = this.kinds[key] ||= {parts, plain, ends: plain ? [ROOFS, ROOFS_FAR, Infinity] : [NEAR, FAR], at: [], tints: []};
     kind.at.push(m.elements.slice());
     kind.tints.push(tint);
   }
@@ -54,10 +55,11 @@ export class Scatter {
     for (const kind of Object.values(this.kinds)) {
       const n = kind.at.length, dyed = kind.tints.some((c) => c !== 0xffffff), c = new T.Color();
       kind.colors = kind.tints.map((t) => c.set(t).toArray());
-      kind.sets = [(g) => g, lightOf].map((shape) => {
+      // every detail, the lighter copy (thin rods and washing would be lost in it), and the plain one
+      kind.sets = [kind.parts, kind.parts.map(([g, name]) => [kind.plain && g.index.count < 750 ? g : lightOf(g), name]), kind.plain].filter(Boolean).map((parts, i) => {
         const at = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16).setUsage(T.DynamicDrawUsage);
         const color = dyed ? new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage) : null;
-        const meshes = kind.parts.map(([g, name]) => Object.assign(new T.InstancedMesh(shape(g), mats[name], 0), {instanceMatrix: at, instanceColor: color, castShadow: true, receiveShadow: true, frustumCulled: false}));
+        const meshes = parts.map(([g, name]) => Object.assign(new T.InstancedMesh(g, mats[name] || name, 0), {instanceMatrix: at, instanceColor: color, castShadow: i < 2, receiveShadow: true, frustumCulled: false}));
         this.meshes.push(...meshes);
         return {at, color, meshes, n: 0};
       });
@@ -68,19 +70,19 @@ export class Scatter {
   see(cam) {
     if (this.age++ % 4) return;
     const p = cam.position, d = cam.getWorldDirection(new T.Vector3());
-    for (const {at, colors, sets} of Object.values(this.kinds)) {
+    for (const {at, colors, sets, ends} of Object.values(this.kinds)) {
       for (const s of sets) s.n = 0;
       at.forEach((e, i) => {
         const x = e[12] - p.x, y = e[13] - p.y, z = e[14] - p.z, far = hypot(x, y, z);
-        if (far > FAR || x * d.x + z * d.z < BEHIND) return;
-        const s = sets[far < NEAR ? 0 : 1];
+        if (x * d.x + z * d.z < BEHIND) return;
+        const s = sets[ends.findIndex((end) => far < end)];
+        if (!s) return;
         s.at.array.set(e, s.n * 16);
         s.color?.array.set(colors[i], s.n * 3);
         s.n++;
       });
       for (const s of sets) {
-        s.at.needsUpdate = true;
-        if (s.color) s.color.needsUpdate = true;
+        for (const a of [s.at, s.color]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * a.itemSize); a.needsUpdate = true; }
         for (const m of s.meshes) { m.count = s.n; m.visible = s.n > 0; }
       }
     }
