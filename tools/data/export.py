@@ -32,7 +32,11 @@ GU+=[ # Mount Scopus: down the botanical garden, over the bridge to the old Nati
  [(2874,-1092),(2900,-1070),(2927,-1044),(2965,-1002),(2997,-970),(3020,-945),(3040,-912),(3053,-868),(3066,-846),(3085,-825),(3105,-808),(3125,-780),(3140,-755),(3140,-725),(3118,-692),(3085,-674),(3050,-690),(3015,-712),(2983,-731),(2945,-738),(2915,-742)],
  # Sacher Park, from its north gate by the main paths down the valley, to the crossing of Ruppin Road
  [(-424,232),(-428,262),(-460,284),(-490,312),(-510,350),(-510,385),(-502,425),(-482,462),(-462,500),(-468,535),(-478,570),(-478,620),(-471,665),(-470,720),(-466,775),(-458,812),(-440,842),(-430,880),(-420,920)] ]
-WILD={3:'עמק הצבאים',9:'גן סאקר'}; OLD={2,7}; ONLY=[int(a) for a in sys.argv[1:]] or [i for i,g in enumerate(GU) if g]
+GU.append( # The Biblical Zoo: from the big lake past the waterfowl lake, by the savannah, along Elephants' Road, to Noah's Ark
+ [(-3434,4240),(-3439,4270),(-3443,4300),(-3458,4330),(-3463,4355),(-3476,4370),(-3500,4379),(-3531,4384),(-3548,4394),(-3569,4420),(-3585,4446),(-3595,4465),(-3615,4473),(-3665,4479),(-3706,4480),(-3728,4467),(-3757,4466),(-3780,4474),(-3821,4475),(-3839,4465),(-3860,4458),(-3880,4470),(-3915,4471),(-3940,4470),(-3962,4479),(-3983,4480),(-4001,4466),(-4035,4454),(-4055,4446),(-4090,4441),(-4112,4430),(-4130,4411)])
+# where the animals are: the kinds and their order are the zoo's own, the exact outlines are ours
+YARDS={10:[('flamingo',-3424,4318,22,14),('giraffe',-3481,4342,13,4),('zebra',-3592,4481,10,6),('rhino',-3666,4496,10,2),('gazelle',-3771,4448,11,7),('gazelle',-3877,4449,11,6),('elephant',-4059,4466,15,4)]}
+WILD={3:'עמק הצבאים',9:'גן סאקר',10:'גן החיות התנכי'}; OLD={2,7}; ONLY=[int(a) for a in sys.argv[1:]] or [i for i,g in enumerate(GU) if g]
 B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 and p['class']!='roof']
 alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
 stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8}
@@ -73,16 +77,18 @@ for lv,g in enumerate(GU):
   ln=LineString(g);random.seed(5+lv);out=[];A=[];area=ln.buffer(340 if lv in(2,3,7,8,9) else 330);old=lv in OLD
   for p,q in B:
     if not area.intersects(q):continue
-    if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)):continue # the windmill is built by hand
+    if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)) or q.contains(Point(-4150,4385)):continue # the windmill, the tower and the ark are built by hand
     yemin=lv==5 and q.intersects(box(1080,1205,1236,1462))
     s=int(abs(q.centroid.x*13+q.centroid.y*7))%997;R=random.Random(s);hp=yemin or p['roof_shape'] in('hipped','gabled','pyramidal');n=p['num_floors']
-    q=q.simplify(.25);wing=q.area>150 and q.intersects(box(-745,770,-540,1030)) # the low wings of the Knesset
+    zoo=lv==10 and park.contains(q.centroid);q=q.simplify(.25);wing=q.area>150 and q.intersects(box(-745,770,-540,1030)) or zoo and (q.area>180 or R.random()<.5) # the low wings of the Knesset, the pavilions of the zoo
+    if zoo:hp=not wing
     for k in ([q] if wing else parcels(p,q,R)):
       k=Polygon(k.exterior).simplify(.15);
       if not k.is_valid or k.area<8:continue
       k=shapely.geometry.polygon.orient(k,1);a=k.area;nahl=k.centroid.y>95 and lv<2 or lv==5
       h=stock.get(p['names']) or (n*3.1+1 if n else 0) or (p['height'] or 0)
-      if wing:h=6.5
+      if zoo:h=min(h or 9,3.3+R.random()*1.1)
+      elif wing:h=6.5
       if not h:
         if a<55:h=3.2+R.random()
         elif old:h=R.choice([4.2,6.6,7.2,8.4,9.8])+R.random()
@@ -101,7 +107,7 @@ for lv,g in enumerate(GU):
     t=Point(R.uniform(b[0],b[2]),R.uniform(b[1],b[3]))
     if not area.contains(t) or ln.distance(t)<9:continue
     inn=GR.contains(t)
-    if lv in WILD and park.contains(t) and R.random()>(.5 if not brook.is_empty and brook.distance(t)<14 else .2 if lv==9 else .13):continue
+    if lv in WILD and park.contains(t) and R.random()>(.5 if not brook.is_empty and brook.distance(t)<14 else .2 if lv==9 else .34 if lv==10 else .13):continue
     if R.random()>(.55 if inn else .13) or roads.contains(t) or near.query(t.buffer(1.8),predicate='intersects').size:continue
     tr.append((round(t.x*10),round(t.y*10)));N+=1
   if lv==9: # rows of trees shade the paths of the park
@@ -114,6 +120,17 @@ for lv,g in enumerate(GU):
       t=Point(R.uniform(gx[0],gx[2]),R.uniform(gx[1],gx[3]))
       if garden.contains(t) and 7<ln.distance(t) and not roads.contains(t) and not near.query(t.buffer(1.8),predicate='intersects').size and all((t.x-a/10)**2+(t.y-b/10)**2>14 for a,b in tr[:340]):tr.insert(0,(round(t.x*10),round(t.y*10)))
   if lv==4:tr=[t for t in tr if all(q.distance(Point(t[0]/10,t[1]/10))>3.4 for q,_ in jf)]
+  yards=YARDS.get(lv,[]);tr=[t for t in tr if all((t[0]/10-x)**2+(t[1]/10-z)**2>(rr+2.5)**2 for _,x,z,rr,_n in yards)]
+  if lv==10: # the zoo is a wooded slope: the trees near the way come first
+    for _ in range(1100):
+      o=ln.interpolate(R.uniform(0,ln.length));t=Point(o.x+R.uniform(-55,55),o.y+R.uniform(-55,55))
+      if ln.distance(t)>8 and park.contains(t) and not roads.contains(t) and not any(q.contains(t) for p,q in wet if q.intersects(area)) and not near.query(t.buffer(1.8),predicate='intersects').size and R.random()<.55 and all((t.x-x)**2+(t.y-z)**2>(rr+2.5)**2 for _k,x,z,rr,_n in yards):tr.append((round(t.x*10),round(t.y*10)))
+    # nothing stands between the runner and the animals, or the ark at the end
+    sight=[]
+    for x,z,rr in [(x,z,rr) for _k,x,z,rr,_n in yards]+[(-4150,4385,13)]:
+      at=ln.project(Point(x,z));sight.append(unary_union([Point(x,z).buffer(rr+2),LineString([ln.interpolate(max(0,at-60)),ln.interpolate(max(1,at-8))])]).convex_hull)
+    tr=[t for t in tr if not any(q.contains(Point(t[0]/10,t[1]/10)) for q in sight)]
+    tr.sort(key=lambda t:ln.distance(Point(t[0]/10,t[1]/10)))
   tr=tr[:1500]
   # paint of the ground: red asphalt, green soil, blue paving
   x0,y0,x1,y1=[round(v) for v in ln.buffer(200).bounds];S=2048;k=S/max(x1-x0,y1-y0);im=Image.new('RGB',(S,S),(0,170,30) if lv in(5,8) else (0,40,120));d=ImageDraw.Draw(im);F=lambda c:((c[0]-x0)*k,(c[1]-y0)*k)
@@ -154,8 +171,10 @@ for lv,g in enumerate(GU):
     c=ln.envelope.centroid;H=[round(c.x),round(c.y),560,141];h=hills(*H)
     J['hills']={'grid':H,'h':np.round(h*10-7000).astype(int).ravel().tolist()}
   if lv==8:J.update(J_garden)
+  if yards:J['yards']=[dict(kind=k,x=x,z=z,r=rr,n=n) for k,x,z,rr,n in yards]
   if lv in WILD:
-    J['water']=[ring(q.simplify(1).exterior.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) and q.area>60]
+    J['isles']=[ring(i.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) for i in q.interiors]
+    J['water']=[ring(q.simplify(1).exterior.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) and q.area>(150 if lv==10 else 60)]
     J['streams']=[I(q.simplify(.5).coords) for p,q in wet if q.geom_type=='LineString' and q.intersects(park)]
     J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
     J['park']=ring(park.simplify(1).exterior.coords)
