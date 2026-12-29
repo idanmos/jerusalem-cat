@@ -10,6 +10,7 @@ constexpr sampler framed(address::clamp_to_edge, filter::linear, mip_filter::lin
 constant float3 SUN = float3(-0.573, 0.454, 0.683);       // towards the sun: a winter afternoon. The same in World.swift and tools/export.js
 constant float3 WARM = float3(1.75, 1.36, 0.95);          // the colour of light that comes back from stone
 constant float3 HAZE = float3(0.63, 0.60, 0.56);
+constant float CUT = 0.42;                                // what is less solid than this is not there. Only discard_fragment cuts a hole: set_opacity does nothing on an opaque material
 constant float3 GLOW = float3(0.80, 0.40, 0.18);
 
 static float chance(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -200,12 +201,12 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 // ---- leaves: they let the low sun through, and the wind moves them
 [[visible]] void leafSurface(realitykit::surface_parameters p) {
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
+    if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = pow(max(dot(-p.geometry().view_direction(), SUN), 0.0), 3.0);
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky;
     s.rough = 0.6;
     s.smooth = true;
-    p.surface().set_opacity(c.a);
     finish(p, s);
 }
 [[visible]] void leafWind(realitykit::geometry_parameters p) {
@@ -260,10 +261,10 @@ static Skin eye(float3 rest) {
     float3 q = rest * FINE, cell = floor(q), f = fract(q) - 0.5;
     float r = chance(cell);
     float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
-    float d = length(f - jitter * 0.45), alpha = 1.0;
+    float d = length(f - jitter * 0.45);
     if (h > 0.0) {
         float along = h / (0.55 + 0.45 * chance(cell + 19.7));
-        alpha = fur < 0.06 || along > 1.0 || d > mix(0.68, 0.2, along) ? 0.0 : 1.0;
+        if (fur < 0.06 || along > 1.0 || d > mix(0.68, 0.2, along)) { discard_fragment(); return; }
     }
     float deep = mix(1.0, mix(0.42, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
@@ -274,7 +275,6 @@ static Skin eye(float3 rest) {
     s.smooth = true;
     float edge = pow(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())), 3.0);
     s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips
-    p.surface().set_opacity(half(alpha));
     finish(p, s);
 }
 

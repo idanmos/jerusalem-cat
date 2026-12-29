@@ -59,8 +59,8 @@ int main(int argc, char **av) {
       if (!hit) return sky(d);
       else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * 4e-6f; continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }
-      q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); m->shader({&q});
-      if (q.oAlpha < .5f) { o = at + d * 4e-6f; continue; }
+      q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); discarded = false; m->shader({&q});
+      if (discarded) { o = at + d * 4e-6f; continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
       float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return pic("leaves")->look(u, true).a > .42f ? 2 : 0; });
