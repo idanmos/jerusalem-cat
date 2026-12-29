@@ -1,0 +1,10 @@
+// [DSF=2] node peek.js level [metres] : the side look at the start of a glide, picture by picture; from behind as the player sees it, and close from the side, straight and while changing lanes
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:640,height:480},deviceScaleFactor:+process.env.DSF||1});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>/error/.test(m.type())&&console.log(m.text().slice(0,400)));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0}},taught:2,mute:true}))});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready',null,{timeout:90000});
+await p.evaluate(l=>{window.__nodraw=1;return __game.begin(+l)},process.argv[2]||9);
+
+await p.evaluate(at=>{const G=__game,m=G.sim,L=m.L;const q=L.plats.filter(q=>q.hz>6&&q.hx>2.4&&!q.slope&&q.kind!=='real').map(q=>{let s=0,e=1e9;L.route.forEach((r,i)=>{const k=Math.hypot(r[0]-q.x,r[2]-q.z);if(k<e){e=k;s=i}});return[q,s]}).filter(([,s])=>L.S[s]>=at)[0][0];let s=0,e=1e9;L.route.forEach((r,i)=>{const k=Math.hypot(r[0]-q.x-q.s*q.hz,r[2]-q.z-q.c*q.hz);if(k<e){e=k;s=i}});
+ G.W.hearts=3;m.seg=Math.max(0,s-1);const a=L.route[s];m.p=[a[0],q.y,a[2]];m.v=[-q.s*8.5,0,-q.c*8.5];m.st='ground';m.on=q;m.face=q.yaw;for(let k=0;k<90;k++){m.p=[a[0],q.y,a[2]];G.frame(1/60)}
+ window.go=n=>{window.__nodraw=1;for(let k=0;k<n;k++)G.frame(1/60);window.__nodraw=0;G.frame(.0001);return [m.st,m.gliding,(G.view.pb||0).toFixed(2)].join()};G.input.press=true;G.input.jump=true;go(10);G.input.jump=false;go(18);G.input.press=true;G.input.jump=true;go(3);G.input.jump=false},+(process.argv[3]||40));
+for(let i=0;i<8;i++){console.log(i,await p.evaluate(n=>go(n),i?13:6));await p.waitForTimeout(350);await p.evaluate(()=>__game.frame(.0001));await p.screenshot({path:`shots/peek${i}.png`})}
+await b.close()})()
