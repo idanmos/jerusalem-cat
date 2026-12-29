@@ -98,6 +98,8 @@ export class Sim{
   if(!best&&v[1]<=0&&this.L.realRoofs)for(const r of this.L.realRoofs){if(p[1]>r.y+.02||max(oldY,p[1])<r.y-.3||hypot(p[0]-r.cx,p[2]-r.cz)>r.r||r.y<by||!inside(r.p,p[0],p[2]))continue;by=r.y;best=r.q||(r.q={kind:'real',x:r.cx,z:r.cz,y:r.y,hx:99,hz:99,c:1,s:0,yaw:0,slope:0,b:-99})}
   // in the open country so does the ground itself
   if(!best&&v[1]<=0&&(this.L.L.skin||this.L.L.street)&&this.L.ground.water(p[0],p[2])===null){const y=this.L.ground.at(p[0],p[2]);if(p[1]<=y+(was==='ground'?.35:.02)){by=y;best=EARTH}}
+  // an awning just missed still throws the cat up, also one that slid down the wall behind it
+  if(!best&&was==='air'&&v[1]<-1)for(const q of this.L.plats)if(q.kind==='tramp'&&p[1]<q.y&&p[1]>q.y-1.1){const[lx,lz]=this.local(q);if(abs(lx)<q.hx+.6&&abs(lz)<q.hz+.6){best=q;by=p[1]}}
   if(auto&&this.astray(dt,m))return;
   this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>(this.L.L.street?3:7)){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){

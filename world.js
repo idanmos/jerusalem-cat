@@ -40,7 +40,7 @@ export class Bins{
   const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
   if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}
   // walls of a box carry the picture along the wall, whichever way the box is turned; round shapes get it slantwise
-  const flat=three.type==='BoxGeometry';
+  const flat=three.type==='BoxGeometry'||three.type==='ExtrudeGeometry';
   for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...k);
    if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
  mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
@@ -126,7 +126,17 @@ export const LEVELS=[
   .until(150,[b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(4,9,{bloom:1,lamp:1}),b=>b.awn(1.4).roof(.25,10,{dy:3.2,tree:-1})])
   .cable(26,1.5).terrace(0,13,{...G,lamp:1}).terrace(3.8,16,G).until(62,[b=>b.terrace(3.6,9,G),b=>b.terrace(3.8,16,G)])
   .terrace(3.6,10,{...G,kit:1,lamp:-1}).terrace(3.6,9,{...G,secret:1}).awn(1.4).terrace(.25,15,G).home(3.8,G)}},
- {name:'עין כרם',soon:true,at:[-4745,1930],size:260},
+ // Ein Karem: from the viewpoint above the golden domes, down the terraces of the convents, over Mary's Spring, and by the roofs of the village to the tower of St John
+ {name:'עין כרם',hard:1,toy:'מכיפות הזהב אל מעיין מרים',item:['כד מים מהמעיין','ui/i_jug.webp'],people:28,pal:0,clear:6,modern:true,red:.5,low:true,things:'garden',at:[-4960,2200],size:330,build(b){
+  const G={clr:1.5};
+  b.terrace(0,14,{...G,tree:1}).terrace(3.2,10,{...G,lamp:1}).terrace(3.4,16,G).terrace(3.2,10,{...G,kit:1})
+  .until(600,[b=>b.terrace(3.4,16,G),b=>b.terrace(3.2,11,{...G,lamp:-1}),b=>b.awn(1.4).terrace(.25,12,{...G,dy:-.6})])
+  .hide(8,3.2).cable(26,1.5).terrace(0,12,{...G,secret:1,lamp:1})
+  .until(400,[b=>b.terrace(3.4,16,G),b=>b.terrace(3.2,12,{...G,tree:-1}),b=>b.terrace(3.4,10,{...G,lamp:-1})])
+  .climb(9,3.6,{pots:1}).roof(3.6,15,{bloom:1}).awn(1.4).roof(.25,10,{dy:3,lamp:1}).tile(9,3.4).roof(.6,15,{kit:-1})
+  .until(262,[b=>b.roof(3.8,15,{bloom:-1}),b=>b.roof(3.6,10,{tree:1,lamp:-1})]).line(24,3.6).roof(0,10,{lamp:1,pots:1})
+  .until(120,[b=>b.roof(3.8,15,{bloom:1}),b=>b.awn(1.4).roof(.25,10,{dy:3,lamp:-1}),b=>b.tile(9,3.4).roof(.6,15,{}),b=>b.roof(3.6,10,{pots:1})])
+  .roof(3.6,10,{kit:1,secret:-1,lamp:1}).until(30,[b=>b.roof(3.8,15,{}),b=>b.roof(3.6,10,{lamp:-1,tree:1})]).home(3.8,{open:true})}},
  {name:'העיר העתיקה',hard:3,toy:'על הגגות, מהרובע היהודי עד ויה דולורוזה',item:['פינג׳אן של קפה','ui/i_coffee.webp'],people:30,pal:1,clear:7,modern:true,domes:.6,low:true,at:[1812,810],size:240,build(b){
   // the Jewish Quarter, above Habad Street
   b.roof(0,10,{lamp:1,tree:1}).roof(3.8,16,{}).roof(4,9,{dome:-1,pots:1}).awn(1.4).roof(.25,10,{dy:3.2,sign:1,lamp:-1}).line(24,3.6).roof(0,16,{}).roof(4,9,{dome:1,kit:-1}).roof(3.8,10,{bloom:1,sign:1,lamp:1})
@@ -178,7 +188,7 @@ const CREAM=[0xf6e6c8,0xf0dcb8,0xfaecd2,0xecd2a8,0xf4dcc4],DYE=[0xb33a3a,0xd98a4
 class Builder{
  constructor(L,seed){this.L=L;this.r=rng(seed);this.x=0;this.y=0;this.z=0;this.yaw=0;this.plats=[];this.items=[];this.route=[];this.chunks=[];this.fx=[];this.lines=[];this.last=null;this.n=0;this.gi=0;this.obstacles=new Obstacles(this);this.scatter=new Scatter;
   const D=this.D=CITY.lv[L.lv],G=D.guide;this.g=[];for(let i=0;i<G.length-1;i++){const[a,b]=[G[i],G[i+1]],l=hypot(b[0]-a[0],b[1]-a[1]);for(let k=0;k<l;k++)this.g.push([lerp(a[0],b[0],k/l),lerp(a[1],b[1],k/l)])}
-  [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear,D.water,D.isles);this.waters=this.ground.waters;this.tufts=[]}
+  [this.x,this.z]=this.g[0];this.yaw=Math.atan2(this.x-this.g[14][0],this.z-this.g[14][1]);this.ground=new Ground(this.x,this.z,L.clear,D.water,D.isles,D.level,D.steep);this.waters=this.ground.waters;this.tufts=[]}
  get gy(){return this.y-(this.clr||this.L.clear)-2.5}
  // turn towards the next stretch of the real street, a little at a time
  aim(d,m=.42){let b=1e9,j=this.gi;for(let i=this.gi;i<min(this.g.length,this.gi+60);i++){const e=hypot(this.g[i][0]-this.x,this.g[i][1]-this.z);if(e<b){b=e;j=i}}this.gi=j;const q=this.g[min(this.g.length-1,j+Math.round(d)+3)];let a=(Math.atan2(this.x-q[0],this.z-q[1])-this.yaw+PI*5)%(2*PI)-PI;this.yaw+=clamp(a,-m,m)}
