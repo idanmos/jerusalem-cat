@@ -1,0 +1,7 @@
+// node gapsat.js level s... : the platforms and lines along the way around metre s, in the frame of the way
+const {chromium}=require('playwright');(async()=>{const [,,l,...at]=process.argv,b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:320,height:200}});
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:9,k:0}},taught:2,mute:true}))});await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready',null,{timeout:90000});
+console.log(await p.evaluate(async([l,at])=>{window.__nodraw=1;const G=__game;await G.begin(+l);const s=G.sim,L=s.L,out=[];
+for(const m of at){const i=Math.max(0,L.S.findIndex(v=>v>m)-1);s.seg=i;const a=s.along(+m),c=s.along(+m+1),f=[c[0]-a[0],c[2]-a[2]];out.push('--- '+m+' y '+a[1].toFixed(2));
+for(const q of L.plats){const x=q.x-a[0],z=q.z-a[2],on=x*f[0]+z*f[1],side=-x*f[1]+z*f[0];if(Math.abs(on)<20&&Math.abs(side)<9)out.push([on.toFixed(1),q.kind,q.climb?'climb':'','side',side.toFixed(1),'y',q.y.toFixed(2),'hx',q.hx.toFixed(1),'hz',q.hz.toFixed(1),q.slope?'slope '+q.slope.toFixed(2):'',q.guard?'guard':'',q.b>-90?'b '+q.b.toFixed(1):''].join(' '))}
+for(const k of L.lines){const x=k.a[0]-a[0],z=k.a[2]-a[2];if(Math.hypot(x,z)<40)out.push('line from '+(x*f[0]+z*f[1]).toFixed(1)+' len '+k.len.toFixed(1)+' y '+k.a[1].toFixed(1)+' to '+k.b[1].toFixed(1))}}return out.join('\n')},[l,at]));await b.close()})()
