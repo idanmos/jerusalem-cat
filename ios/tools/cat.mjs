@@ -1,27 +1,27 @@
 // cat.mjs : the cat of the web game (a/cat, cat2, scarf) -> Data/cat.body. The skin is the fine model, the scarf and the whiskers; the fur grows from the light one.
 //   node ios/tools/cat.mjs
-// cat.body: "BODY", then for the skin and for the fur: number of points, number of indices; then the points (32 bytes, see Fur.metal) and the indices of each
+// cat.body: "BODY", number of parts, for each part the number of points and of indices; then the points (32 bytes, see Fur.metal) and the indices of each
 import fs from 'node:fs';
 const root = new URL('../../', import.meta.url), HEAD = 4;
 const read = (n) => {
   const b = Buffer.from(fs.readFileSync(new URL(`a/${n}.txt`, root), 'latin1'), 'base64'), h = b.readUInt32LE(0), m = JSON.parse(b.subarray(4, 4 + h)), o = 4 + h;
   const at = (k, C) => m[k] && new C(b.buffer.slice(b.byteOffset + o + m[k][0], b.byteOffset + o + m[k][0] + m[k][1] * C.BYTES_PER_ELEMENT));
-  return {place: at('position', Int16Array), normal: at('normal', Int8Array), comb: at('comb', Int8Array), fur: at('fur', Uint8Array), bones: at('skinIndex', Uint8Array), weights: at('skinWeight', Uint8Array), coat: at('color0', Uint8Array), index: at('index', Uint16Array)};
+  return {place: at('position', Int16Array), normal: at('normal', Int8Array), comb: at('comb', Int8Array), fur: at('fur', Uint8Array), bones: at('skinIndex', Uint8Array), weights: at('skinWeight', Uint8Array), coats: [0, 1, 2, 3, 4].map((i) => at('color' + i, Uint8Array)), index: at('index', Uint16Array)};
 };
 const mesh = () => ({points: [], index: []});
-const add = (to, g, color) => {
+const add = (to, g, color, coat = 0) => {
   const first = to.points.length;
   for (let i = 0; i < g.place.length / 3; i++) {
     const p = Buffer.alloc(32), k = i * 3, q = i * 4;
-    for (let j = 0; j < 3; j++) { p.writeInt16LE(g.place[k + j], j * 2); p.writeInt8(g.normal[k + j], 8 + j); p.writeInt8(g.comb ? g.comb[k + j] : 0, 12 + j); p[16 + j] = color ? color[j] : g.coat[k + j]; }
+    for (let j = 0; j < 3; j++) { p.writeInt16LE(g.place[k + j], j * 2); p.writeInt8(g.normal[k + j], 8 + j); p.writeInt8(g.comb ? g.comb[k + j] : 0, 12 + j); p[16 + j] = color ? color[j] : g.coats[coat][k + j]; }
     p[19] = g.fur ? g.fur[i] : 0;
     for (let j = 0; j < 4; j++) { p[20 + j] = g.bones[q + j]; p[24 + j] = g.weights[q + j]; }
     to.points.push(p);
   }
   for (const i of g.index) to.index.push(first + i);
 };
-const skin = mesh(), fur = mesh();
-add(skin, read('cat')); add(skin, read('scarf'), [168, 30, 38]); add(fur, read('cat2'));
+const skin = mesh(), fur = mesh(), light = read('cat2'), others = [1, 2, 3, 4].map((coat) => { const m = mesh(); add(m, light, null, coat); return m; }), eyes = [0, 1, 2, 3, 4].map(mesh);
+add(skin, read('cat')); add(skin, read('scarf'), [168, 30, 38]); add(fur, light);
 // whiskers and brows, thin bent blades on the head
 const P = [];
 const hair = (a, b, c, w) => { let last; for (let i = 0; i <= 7; i++) { const t = i / 7, q = [0, 1, 2].map((k) => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), r = w * (1 - t * .92); if (last) for (const ax of [1, 2]) { const o = (p, s, v) => p.map((x, k) => k === ax ? x + s * v : x), [A, B, C, D] = [o(last[0], -1, last[1]), o(last[0], 1, last[1]), o(q, -1, r), o(q, 1, r)]; P.push(A, B, C, C, B, D, C, B, A, D, B, C); } last = [q, r]; } };
@@ -32,12 +32,14 @@ for (const s of [-1, 1]) {
 add(skin, {place: P.flat().map((v) => Math.round(v * 6000)), normal: P.flatMap(() => [0, 127, 0]), bones: P.flatMap(() => [HEAD, 0, 0, 0]), weights: P.flatMap(() => [255, 0, 0, 0]), index: P.map((_, i) => i)}, [255, 250, 240]);
 // eyes: balls on the head, marked by a 1 in the spare place. Their colour is worked out in the shader
 for (const side of [-1, 1]) {
-  const g = {place: [], normal: [], bones: [], weights: [], index: []}, W = 24, H = 16, from = skin.points.length;
+  const g = {place: [], normal: [], bones: [], weights: [], index: []}, W = 24, H = 16, IRIS = [[185, 143, 52], [134, 165, 88], [196, 138, 48], [111, 163, 184], [134, 165, 88]];
   for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const a = i / W * 2 * Math.PI, b = j / H * Math.PI, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; g.place.push(...[side * .18, 2.965, -2.33].map((v, k) => Math.round((v + n[k] * .1365) * 6000))); g.normal.push(...n.map((v) => Math.round(v * 127))); g.bones.push(HEAD, 0, 0, 0); g.weights.push(255, 0, 0, 0); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = j * (W + 1) + i; g.index.push(q, q + 1, q + W + 1, q + 1, q + W + 2, q + W + 1); }
-  add(skin, g, [255, 255, 255]);
-  for (const q of skin.points.slice(from)) q.writeInt16LE(1, 6);
+  [skin, ...eyes.slice(1)].forEach((to, coat) => { const from = to.points.length; add(to, g, IRIS[coat]); for (const q of to.points.slice(from)) q.writeInt16LE(1, 6); });
 }
-const head = Buffer.alloc(20); head.write('BODY'); [skin, fur].forEach((m, i) => { head.writeUInt32LE(m.points.length, 4 + i * 8); head.writeUInt32LE(m.index.length, 8 + i * 8); });
-fs.writeFileSync(new URL('ios/Data/cat.body', root), Buffer.concat([head, ...[skin, fur].flatMap((m) => [...m.points, Buffer.from(new Uint32Array(m.index).buffer)])]));
-console.log('skin', skin.points.length, skin.index.length / 3, 'fur', fur.points.length, fur.index.length / 3);
+// the parts, in this order: skin of the hero, its fur; then for each street cat and kitten (coats 1 to 4) the light body, and its eyes
+const all = [skin, fur, ...others.flatMap((m, i) => [m, eyes[i + 1]])];
+const head = Buffer.alloc(8 + all.length * 8); head.write('BODY'); head.writeUInt32LE(all.length, 4);
+all.forEach((m, i) => { head.writeUInt32LE(m.points.length, 8 + i * 8); head.writeUInt32LE(m.index.length, 12 + i * 8); });
+fs.writeFileSync(new URL('ios/Data/cat.body', root), Buffer.concat([head, ...all.flatMap((m) => [...m.points, Buffer.from(new Uint32Array(m.index).buffer)])]));
+console.log(all.map((m) => `${m.points.length} ${m.index.length / 3}`).join(' | '));

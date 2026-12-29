@@ -2,79 +2,93 @@ import Foundation
 import Metal
 import RealityKit
 
-/// The cat that is seen: its skin, and layer upon layer of fur. Fur.metal moves all of it on the GPU, straight into the meshes.
+/// Moves the skin and the fur of all the cats on the GPU, straight into their meshes. Fur.metal does the work.
 @MainActor
-final class CatBody {
-    static let layers = 28
-
-    let root = Entity()
-    private struct Part { let mesh: LowLevelMesh, source: MTLBuffer, points: Int, copies: Int, first: Int }
-    private struct Setup { var points, first, layers: UInt32; var time: Float; var body: float4x4 } // as FurSetup in Fur.metal
+final class CatFur {
+    /// One of the parts in cat.body: the hero's skin and fur, then a light body and its eyes for each of the other coats.
+    struct Part { let source: MTLBuffer, points: Int, indices: [UInt32] }
+    fileprivate struct Setup { var points, first, layers, copies: UInt32; var time, lid: Float; var body: float4x4 } // as FurSetup in Fur.metal
+    let parts: [Part]
     private let queue: MTLCommandQueue
     private let grow: MTLComputePipelineState
-    private var parts: [Part] = []
-    private let shade = Entity()
 
-    init(device: MTLDevice, library: MTLLibrary, world: World) throws {
+    init(device: MTLDevice, library: MTLLibrary) throws {
         guard let queue = device.makeCommandQueue(), let function = library.makeFunction(name: "growFur") else { throw Files.Missing.file("growFur") }
         self.queue = queue
         grow = try device.makeComputePipelineState(function: function)
-
-        let data = try Files.data("cat", "body")
-        try data.withUnsafeBytes { raw in
+        parts = try Files.data("cat", "body").withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
-            var at = 20
-            for i in 0..<2 {
-                let points = u32(4 + i * 8), count = u32(8 + i * 8), copies = i == 0 ? 1 : CatBody.layers
+            let count = u32(4)
+            var at = 8 + count * 8
+            return try (0..<count).map { i in
+                let points = u32(8 + i * 8), n = u32(12 + i * 8), start = at + points * 32
                 guard let source = device.makeBuffer(bytes: raw.baseAddress! + at, length: points * 32) else { throw Files.Missing.file("cat.body") }
-                let start = at + points * 32
-                let mesh = try CatBody.mesh(points: points * copies, indices: count * copies)
-                mesh.withUnsafeMutableIndices { to in
-                    let to = to.bindMemory(to: UInt32.self)
-                    for c in 0..<copies { for k in 0..<count { to[c * count + k] = UInt32(c * points) + raw.loadUnaligned(fromByteOffset: start + k * 4, as: UInt32.self) } }
-                }
-                parts.append(Part(mesh: mesh, source: source, points: points, copies: copies, first: i))
-                at = start + count * 4
+                at = start + n * 4
+                return Part(source: source, points: points, indices: (0..<n).map { raw.loadUnaligned(fromByteOffset: start + $0 * 4, as: UInt32.self) })
             }
         }
-        for (i, part) in parts.enumerated() {
-            let e = Entity()
-            e.components.set(ModelComponent(mesh: try MeshResource(from: part.mesh), materials: [world.material("fur")]))
-            e.components.set(DynamicLightShadowComponent(castsShadow: i == 0)) // the skin throws the shadow
-            world.watch(e, material: "fur")
-            root.addChild(e)
+    }
+
+    func draw(_ cats: [(body: CatBody, pose: CatPose)], time: Float) {
+        guard !cats.isEmpty, let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return }
+        encoder.setComputePipelineState(grow)
+        let group = grow.threadExecutionWidth // whole groups only, growFur skips what is over: not every simulator can do uneven ones
+        for (body, pose) in cats {
+            encoder.setBytes(pose.skin, length: pose.skin.count * MemoryLayout<float4x4>.stride, index: 1)
+            for coat in body.coats {
+                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.layers), copies: UInt32(coat.copies), time: time, lid: pose.lid, body: pose.body)
+                encoder.setBuffer(coat.part.source, offset: 0, index: 0)
+                encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
+                encoder.setBuffer(coat.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
+                encoder.dispatchThreadgroups(MTLSize(width: (coat.part.points * coat.copies + group - 1) / group, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
+            }
+        }
+        encoder.endEncoding()
+        commands.commit()
+    }
+}
+
+/// One cat that is seen: its skin, layer upon layer of fur, and the shade under its belly.
+@MainActor
+final class CatBody {
+    enum Look { case hero, other(coat: Int) } // coats 1 to 4
+
+    let root = Entity()
+    let layers: Int
+    fileprivate struct Coat { let mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
+    fileprivate private(set) var coats: [Coat] = []
+    private let shade = Entity()
+
+    init(_ look: Look, fur: CatFur, world: World) throws {
+        switch look {
+        case .hero:
+            layers = 28
+            try add(fur.parts[0], first: 0, copies: 1, shadow: true, world)
+            try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
+        case .other(let coat):
+            layers = 12
+            try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
+            try add(fur.parts[2 * coat], first: 1, copies: layers, shadow: false, world)
+            try add(fur.parts[2 * coat + 1], first: 0, copies: 1, shadow: false, world)
         }
         shade.components.set(ModelComponent(mesh: .generatePlane(width: 0.6, depth: 0.6), materials: [world.material("shade")]))
         shade.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(shade)
     }
 
-    func show(_ pose: CatPose, _ cat: Walker, time: Float) {
+    /// Puts the shade where the cat is. The body itself is moved by CatFur.draw
+    func place(_ cat: Walker, size: Float = 1) {
         let floor = cat.place.floor([cat.position.x, cat.position.z], below: cat.position.y + 0.1), high = cat.position.y - floor
         shade.position = [cat.position.x, floor + 0.008, cat.position.z]
         shade.orientation = simd_quatf(angle: cat.yaw, axis: [0, 1, 0])
-        shade.scale = V3(repeating: max(0.01, 1 - high * 1.6))
+        shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size)
         shade.isEnabled = high < 0.6
-
-        guard let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return }
-        encoder.setComputePipelineState(grow)
-        encoder.setBytes(pose.skin, length: pose.skin.count * MemoryLayout<float4x4>.stride, index: 1)
-        for part in parts {
-            var set = Setup(points: UInt32(part.points), first: UInt32(part.first), layers: UInt32(CatBody.layers), time: time, body: pose.body)
-            encoder.setBuffer(part.source, offset: 0, index: 0)
-            encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
-            encoder.setBuffer(part.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
-            let group = grow.threadExecutionWidth // whole groups only, growFur skips what is over: not every simulator can do uneven ones
-            encoder.dispatchThreadgroups(MTLSize(width: (part.points * part.copies + group - 1) / group, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
-        }
-        encoder.endEncoding()
-        commands.commit()
     }
 
-    private static func mesh(points: Int, indices: Int) throws -> LowLevelMesh {
+    private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {
         var d = LowLevelMesh.Descriptor()
-        d.vertexCapacity = points
-        d.indexCapacity = indices
+        d.vertexCapacity = part.points * copies
+        d.indexCapacity = part.indices.count * copies
         d.indexType = .uint32
         d.vertexAttributes = [ // as FurPoint in Fur.metal
             .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
@@ -82,8 +96,17 @@ final class CatBody {
         ]
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
         let mesh = try LowLevelMesh(descriptor: d)
+        mesh.withUnsafeMutableIndices { to in
+            let to = to.bindMemory(to: UInt32.self), n = part.indices.count
+            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + part.indices[k] } }
+        }
         // the points are in the world itself, so the box is as large as the place
-        mesh.parts.replaceAll([.init(indexCount: indices, topology: .triangle, bounds: BoundingBox(min: [-60, -30, -60], max: [60, 50, 60]))])
-        return mesh
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-60, -30, -60], max: [60, 50, 60]))])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("fur")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: shadow))
+        world.watch(e, material: "fur")
+        root.addChild(e)
+        coats.append(Coat(mesh: mesh, part: part, first: first, copies: copies))
     }
 }

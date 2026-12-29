@@ -12,6 +12,7 @@ struct FollowCamera {
     private var turning: Float = 0
     private var held: Float = 0        // after a finger has turned it, it waits a moment
     private var lead = V2.zero
+    private var aim: Float = 0         // how far above `height` it looks: up with a jump, so that the cat stays in the picture
 
     init(behind walker: Walker) { yaw = walker.yaw; height = walker.position.y; update(0, walker) }
 
@@ -44,9 +45,10 @@ struct FollowCamera {
         height += (p.y - height) * ease(cat.state == .air ? 3.5 : 8, dt)
         distance = lerp(distance, free, ease(free < distance ? 16 : 1.8, dt))
         lead += (V2(cat.velocity.x, cat.velocity.z) * 0.09 - lead) * ease(3, dt)
+        aim += ((p.y - height) * 0.6 - aim) * ease(10, dt)
         let lift = clamp((wide - distance) / wide) * 0.35 // close to a wall it looks from higher up
         position = [p.x + sin(yaw) * cos(pitch) * distance, eye + sin(pitch) * distance + lift, p.z + cos(yaw) * cos(pitch) * distance]
         position.y = max(position.y, place.ground([position.x, position.z]) + 0.12)
-        target = [p.x + lead.x - sin(yaw) * 0.35, height + 0.27, p.z + lead.y - cos(yaw) * 0.35]
+        target = [p.x + lead.x - sin(yaw) * 0.35, height + 0.27 + aim, p.z + lead.y - cos(yaw) * 0.35]
     }
 }

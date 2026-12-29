@@ -1,0 +1,99 @@
+import Foundation
+import simd
+
+/// What there is to do and to meet in the place: pomegranates, three lost kittens, a golden one up high, street cats, people, and the things a cat plays with.
+struct Life {
+    private struct File: Decodable { let start: V3, poms: [V3], kittens: [V3], golden: V3, people: [Float], spots: [Antics.Spot] }
+    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event) }
+    struct Pom { var at: V3, taken = false }
+
+    let start: V3
+    private(set) var poms: [Pom]
+    private(set) var golden: Pom
+    private(set) var kittens: [Kitten]
+    private(set) var cats: [StreetCat]
+    private(set) var people: [Person]
+    private(set) var antics: Antics
+    private(set) var events: [Event] = []
+    private var trail = Trail(), order: [Int] = []
+
+    var taken: Int { poms.lazy.filter(\.taken).count }
+    var found: Int { order.count }
+
+    init(_ data: Data, place: Place) throws {
+        let file = try JSONDecoder().decode(File.self, from: data)
+        start = file.start
+        poms = file.poms.map { Pom(at: $0) }
+        golden = Pom(at: file.golden)
+        kittens = file.kittens.map { Kitten(place: place, at: $0) }
+        antics = Antics(file.spots)
+        // people and street cats start in the streets, not on top of each other
+        let home = V2(file.start.x, file.start.z)
+        var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
+        func corner() -> V2 { let p = free.popLast() ?? home; free.removeAll { simd_length($0 - p) < 5 }; return p }
+        people = file.people.map { Person(at: corner(), place: place, size: $0) }
+        cats = (0..<4).map { _ in StreetCat(place: place, at: corner()) }
+    }
+
+    /// The button: meows, or begins what the thing beside the cat is good for.
+    mutating func press(_ hero: Walker) -> Bool {
+        if let spot = antics.near(hero) { antics.start(spot); return true }
+        for i in cats.indices where simd_length(cats[i].walker.position - hero.position) < 14 { cats[i].hear() }
+        return false
+    }
+
+    mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool) {
+        events.removeAll(keepingCapacity: true)
+        if antics.busy, simd_length(wish) > 0.3 || press { antics.stop() }
+        let own = antics.update(dt, &hero)
+        events += antics.events.map { .antic($0) }
+        hero.move(dt, wish: own ?? wish, press: own == nil && press, held: held)
+        makeWay(&hero)
+        trail.add(dt, hero)
+
+        let nose = hero.position + V3(0, 0.15, 0)
+        for i in poms.indices where !poms[i].taken {
+            let d = nose - poms[i].at, far = simd_length(d)
+            if far > 1.05 { continue }
+            poms[i].at += d * min(1, dt * (14 - far * 8)) // they come to the cat
+            if far < 0.3 { poms[i].taken = true; events.append(.pom(poms[i].at)) }
+        }
+        if !golden.taken, simd_length(golden.at - nose) < 0.75 { golden.taken = true; events.append(.golden(golden.at)) }
+
+        for i in kittens.indices {
+            if kittens[i].found {
+                kittens[i].follow(dt, trail, behind: 0.42 * Double(order.firstIndex(of: i)! + 1), hero: hero)
+            } else {
+                kittens[i].wait(dt, hero: hero)
+                if kittens[i].calls { events.append(.call(kittens[i].walker.position, kitten: true)) }
+                if simd_length(kittens[i].walker.position - hero.position) < 0.8 {
+                    order.append(i)
+                    kittens[i].join(trail, behind: 0.42 * Double(order.count))
+                    events.append(.kitten(kittens[i].walker.position))
+                }
+            }
+        }
+        for i in cats.indices {
+            cats[i].update(dt, hero: hero)
+            if cats[i].calls { events.append(.call(cats[i].walker.position, kitten: false)) }
+        }
+        for i in people.indices {
+            people[i].update(dt, hero.place, hero: hero.position)
+            if people[i].stepped { events.append(.foot(people[i].position)) }
+        }
+    }
+
+    /// What the hero turns its head to.
+    func gaze(from p: V3) -> V3? {
+        let others = kittens.filter { !$0.found }.map { $0.walker.position + V3(0, 0.12, 0) } + cats.map { $0.walker.position + V3(0, 0.25, 0) } + (golden.taken ? [] : [golden.at])
+        return others.filter { simd_length($0 - p) < 5 }.min { simd_length($0 - p) < simd_length($1 - p) }
+    }
+
+    /// The cat goes around the legs of people and around other cats, not through them.
+    private func makeWay(_ hero: inout Walker) {
+        for (p, r) in people.map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
+            let d = V2(hero.position.x - p.x, hero.position.z - p.z), l = max(simd_length(d), 1e-3)
+            if l < r { hero.shift(by: V3(d.x, 0, d.y) / l * (r - l) * 0.5) }
+        }
+    }
+}

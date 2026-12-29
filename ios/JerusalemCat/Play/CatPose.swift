@@ -5,6 +5,8 @@ import simd
 /// they are set down on the real ground and stay there until the step is over.
 struct CatPose {
     static let decimetre: Float = 0.1   // life size: the model is measured in decimetres
+    /// What the cat does besides walking.
+    struct Act { var scratch = false, nap = false, glad = false; var paw: Float = 0 }
     static let names = ["hips", "spine", "chest", "neck", "head", "fl1L", "fl2L", "fl3L", "fl1R", "fl2R", "fl3R", "hl1L", "hl2L", "hl3L", "hl4L", "hl1R", "hl2R", "hl3R", "hl4R",
                         "t0", "t1", "t2", "t3", "t4", "t5", "earL", "earR", "cape"]
     private static let parents = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 13, 0, 15, 16, 17, 0, 19, 20, 21, 22, 23, 4, 4, 2]
@@ -18,6 +20,7 @@ struct CatPose {
     // the tail, joint by joint
     private static let standing: [Float] = [-0.62, 0.12, 0.26, 0.3, 0.28, 0.24], running: [Float] = [0.12, 0.02, 0.04, 0.05, 0.06, 0.06]
     private static let flying: [Float] = [-0.2, 0.1, 0.12, 0.1, 0.08, 0.06], seated: [Float] = [-0.75, 0.18, 0.1, 0.05, 0, 0]
+    private static let gliding: [Float] = [-0.1, 0.03, 0.05, 0.05, 0.04, 0.03], happy: [Float] = [-1.15, -0.16, -0.08, 0.06, 0.26, 0.42], asleep: [Float] = [0.42, 0.05, -0.05, -0.1, -0.1, -0.1]
 
     private struct Leg {
         let bones: [Int]          // from the body down
@@ -38,12 +41,16 @@ struct CatPose {
     private(set) var skin = [float4x4](repeating: matrix_identity_float4x4, count: 28)  // for each bone, from the resting body to the moving one
     private(set) var body = matrix_identity_float4x4                                     // from there to the world
     private(set) var steps: [V3] = []                                                    // paws that came down in this picture
-    var head: float4x4 { body * skin[4] }
+    private(set) var lid: Float = 1                                                      // 1 is an open eye
+    let kitten: Bool
+
+    init(kitten: Bool = false) { self.kitten = kitten }
 
     private var time: Float = 0, round: Float = 0, still: Float = 0
     private var walk: Float = 0, run: Float = 0, gallop: Float = 0, air: Float = 0, climb: Float = 0, sit: Float = 0
+    private var fly: Float = 0, nap: Float = 0, rear: Float = 0, paw: Float = 0, glad: Float = 0, cape: Float = 0, blink: Float = 2
     private var side: Float = 0, bank: Float = 0, pitch: Float = 0, slope: Float = 0, nod: Float = 0, call: Float = 0, ground: Float?
-    private var squash: Float = 0, squashing: Float = 0, heat: Float = 0, breath: Float = 0
+    private var squash: Float = 0, squashing: Float = 0, dip: Float = 0, dipping: Float = 0, heat: Float = 0, breath: Float = 0
     private var look = V2.zero, glance = V2.zero, glanceIn: Float = 1, lastYaw: Float?
     private var tail = [V2](repeating: .zero, count: 6), sway = [V2](repeating: .zero, count: 6)
     private var ears = V2.zero, listen = V2.zero, listenIn: Float = 1
@@ -51,23 +58,30 @@ struct CatPose {
     var sitting: Bool { sit > 0.9 }
     mutating func meow() { call = 1.4 }
 
-    mutating func update(_ dt: Float, _ cat: Walker) {
+    /// `gaze` is what the cat looks at.
+    mutating func update(_ dt: Float, _ cat: Walker, act: Act = Act(), gaze: V3? = nil) {
         time += dt
         steps.removeAll(keepingCapacity: true)
         let speed = cat.state == .climb ? 0 : cat.speed, flying = cat.state == .air, up = cat.state == .climb
-        still = speed < 0.1 && cat.state == .ground ? still + dt : 0
-        for e in cat.events { if case .land(let v) = e { squashing -= min(2.4, v * 0.32); for i in 1..<6 { sway[i].x -= 2 + Float(i) * 0.7 } } }
+        let busy = act.scratch || act.nap || act.paw > 0
+        still = speed < 0.1 && cat.state == .ground && !busy ? still + dt : 0
+        for e in cat.events { if case .land(let v) = e { squashing -= min(1.4, v * 0.2); dipping -= min(1.7, v * 0.24); for i in 1..<6 { sway[i].x -= 2 + Float(i) * 0.7 } } }
 
         func toward(_ x: inout Float, _ to: Float, _ rate: Float) { x += (to - x) * ease(rate, dt) }
         toward(&walk, clamp(speed / 0.6), 12); toward(&run, clamp(speed / Walker.run), 10); toward(&gallop, clamp((speed - 1.7) / 1.8), 7)
-        toward(&air, flying ? 1 : 0, flying ? 16 : 20); toward(&climb, up ? 1 : 0, 14); toward(&sit, still > 3.5 ? 1 : 0, still > 3.5 ? 3 : 7)
+        toward(&air, flying ? 1 : 0, flying ? 16 : 20); toward(&climb, up || act.scratch ? 1 : 0, act.scratch ? 7 : 14); toward(&sit, still > 3.5 ? 1 : 0, still > 3.5 ? 3 : 7)
+        toward(&fly, flying && cat.gliding ? 1 : 0, flying ? 6 : 14); toward(&nap, act.nap ? 1 : 0, 2.6); toward(&rear, act.scratch ? 1 : 0, 7); toward(&paw, act.paw, 18); toward(&glad, act.glad ? 1 - clamp(run * 1.6) : 0, 3)
         toward(&heat, run, run > heat ? 0.25 : 0.12); breath += dt * (1.7 + run * 4 + heat * 7)
         squashing += (-squash * 210 - squashing * 17) * dt; squash = clamp(squash + squashing * dt, -0.3, 0.3)
+        // the legs give: they bend before a jump, and take up the landing
+        dipping += ((cat.crouch == nil ? 0 : -0.075) - dip) * 420 * dt - dipping * 26 * dt
+        dip = flying ? dip * (1 - ease(20, dt)) : clamp(dip + dipping * dt, -0.1, 0.012)
+        if flying { dipping = 0 }
         let turned = lastYaw.map { turn(from: $0, to: cat.yaw) / max(dt, 0.004) } ?? 0
         lastYaw = cat.yaw
 
         // One round of the four legs. A paw is on the ground for `down` of it, and in that time the body passes over it by `reach`: so nothing slides.
-        let down = lerp(lerp(0.62, 0.46, clamp((speed - 0.8) / 1.6)), 0.3, gallop), reach = lerp(0.27, 0.42, clamp(speed / 3.5))
+        let down = lerp(lerp(0.62, 0.46, clamp((speed - 0.8) / 1.6)), 0.3, gallop), reach = lerp(0.27, 0.42, clamp(speed / 3.5)) * (kitten ? 0.52 : 1)
         round += dt * (speed > 0.05 ? max(0.6, down * speed / reach) : 0)
         let m = (1 - air) * (1 - climb) * (1 - sit), swing = (walk * (1 - gallop) * 0.62 + gallop * 0.95) * m, fold = gallop * m
         func phase(_ start: Float) -> Float { // pi/2 to 3pi/2 is the time on the ground
@@ -80,12 +94,14 @@ struct CatPose {
         func bend(_ bone: Int, _ x: Float, _ y: Float = 0, _ z: Float = 0) { local[bone] = float4x4(turnX: x, y: y, z: z) }
 
         // back: a gallop folds and stretches it, a turn bends it to the side
-        let arch = sin(beat) * 0.24 * fold, rise = flying ? clamp(cat.velocity.y / 6, -1, 1) : 0, crown = 1 - abs(rise), half = rise * 0.5 + 0.5
-        toward(&pitch, up ? 1.32 : flying ? rise * 0.26 : slope, 9)
-        toward(&side, clamp(turned * 0.075, -0.42, 0.42) * (1 - sit), 7)
+        let arch = sin(beat) * 0.24 * fold, rise = flying ? clamp(cat.velocity.y / 4.5, -1, 1) : 0, crown = 1 - abs(rise)
+        // a jump: the hind legs push off long, at the top everything is gathered under the body, then the front paws reach for the ground
+        func flight(_ off: Float, _ top: Float, _ down: Float) -> Float { max(0, rise) * off + crown * top + max(0, -rise) * down }
+        toward(&pitch, up ? 1.32 : act.scratch ? 1.12 : flying ? lerp(flight(lerp(0.6, 0.4, run), 0.08, -0.42), 0.1 + 0.05 * sin(time * 1.7), fly) : slope, 9)
+        toward(&side, clamp(turned * 0.075, -0.42, 0.42) * (1 - sit), 7); toward(&side, 1.35, 9 * nap)
         let sitUp = sit * 0.7
         bend(0, pitch + sitUp - arch * 0.55 - 0.05 * sit, -side * 0.45, sin(beat) * 0.035 * walk * (1 - gallop))
-        bend(1, arch + sit * 0.1 + air * 0.08, side * 0.55)
+        bend(1, arch + sit * 0.1 + air * lerp(flight(0.12, -0.2, 0.1), 0.08, fly), side * 0.55)
         bend(2, arch * 0.75 - sit * 0.17 - air * 0.06, side * 0.6, -sin(beat) * 0.03 * walk * (1 - gallop))
         let chest = 1 + (0.012 + 0.018 * heat * (1 - run)) * sin(breath)
         local[2] = local[2] * float4x4(scale: [chest, chest, 1])
@@ -98,17 +114,24 @@ struct CatPose {
                 var u: Float = c * swing * 1.02 + 0.06 * m - fl * 0.12
                 var f: Float = -fl * 0.95 + max(0, -c) * 0.1 * swing
                 var p: Float = fl * -0.7 + c * 0.18 * swing
-                u += air * (lerp(0.45, 0.62, half) + 0.35 * crown); f += air * (lerp(-0.15, -0.8, half) - 0.75 * crown); p += air * lerp(0.25, -0.55, half)
+                // gliding, it flies like a hero: one paw stretched ahead, the other held to the chest
+                let heroU: Float = leg.left ? 0.2 : 1.5, heroF: Float = leg.left ? -1.6 : -0.4, heroP: Float = leg.left ? -0.9 : -0.3
+                u += air * lerp(flight(0.85, 1.05, 0.95), heroU, fly); f += air * lerp(flight(-1.0, -1.45, -0.2), heroF, fly); p += air * lerp(flight(-0.5, -0.6, 0.3), heroP, fly)
                 u = lerp(u, 1.5 + 0.62 * pull, climb) - sit * 0.6; f = lerp(f, -0.35 - 0.5 * max(0, -pull), climb) + sit * 0.06; p = lerp(p, 0.35, climb) - sit * 0.06
-                bend(b[0], u, 0, out * (0.02 + air * 0.05)); bend(b[1], f); bend(b[2], p - (up ? 0 : pitch * 0.25))
+                p -= up ? 0 : pitch * 0.25
+                u = lerp(u, 1.25, nap); f = lerp(f, -2.1, nap); p = lerp(p, 1.1, nap)
+                if leg.left { u = lerp(u, 1.35, paw); f = lerp(f, -0.5, paw); p = lerp(p, 0.5, paw) }
+                bend(b[0], u, 0, out * (0.02 + air * 0.05)); bend(b[1], f); bend(b[2], p)
             } else {
                 let fl = lift * (walk * 0.55 * (1 - gallop) + gallop * 1.15) * m
                 var u: Float = c * swing * 0.98 - 0.02 * m + fl * 0.5
                 var f: Float = -fl * 0.85 + c * 0.1 * swing
                 var p: Float = fl * 0.75 - c * 0.15 * swing
-                u += air * (lerp(0.3, -0.55, half) - 0.45 * crown); f += air * lerp(-0.35, 0.35, half); p += air * lerp(0.1, -0.5, half)
+                u += air * lerp(flight(-0.95, 0.55, 0.75), leg.left ? -1.15 : -1.3, fly); f += air * lerp(flight(0.45, -1.35, -0.75), 0.3, fly); p += air * lerp(flight(-0.6, 1.05, 0.6), -0.45, fly)
                 u = lerp(u, 0.35 + 0.5 * pull, climb) + sit * 0.42; f = lerp(f, -0.5 - 0.25 * pull, climb) - sit * 1.62; p = lerp(p, 0.35, climb) + sit * 1.72
-                bend(b[0], u, -out * sit * 0.22, out * (sit * 0.13 + air * 0.05)); bend(b[1], f); bend(b[2], p); bend(b[3], -sit * 1.12 - 0.35 * max(0, -c) * swing + 0.2 * lift * swing)
+                var t: Float = -sit * 1.12 - 0.35 * max(0, -c) * swing + 0.2 * lift * swing
+                u = lerp(lerp(u, -0.62, rear), 1.3, nap); f = lerp(lerp(f, -0.62, rear), -2.05, nap); p = lerp(lerp(p, 0.5, rear), 1.95, nap); t = lerp(lerp(t, -0.35, rear), -1.2, nap)
+                bend(b[0], u, -out * sit * 0.22, out * (sit * 0.13 + air * 0.05)); bend(b[1], f); bend(b[2], p); bend(b[3], t)
             }
         }
 
@@ -116,13 +139,18 @@ struct CatPose {
         toward(&bank, clamp(turned * 0.05, -0.35, 0.35) * run, 8)
         glanceIn -= dt
         if glanceIn < 0 { glanceIn = .random(in: 0.8...3); glance = [.random(in: -0.9...0.9), .random(in: -0.15...0.35)] }
-        let idle = 1 - clamp(speed * 2)
+        var idle = 1 - clamp(speed * 2), goal = glance
+        if let gaze, nap < 0.1 { // towards what it has found, as far as a neck turns
+            let d = gaze - cat.position, far = max(0.2, simd_length(V2(d.x, d.z)))
+            goal = [clamp(turn(from: cat.yaw, to: atan2(-d.x, -d.z)), -1.1, 1.1), clamp(atan2(d.y - 0.1, far), -0.4, 0.6)]
+            idle = 1 - 0.5 * run
+        }
         call = max(0, call - dt)
         toward(&nod, flying ? (rise < 0 ? rise * 0.42 : rise * 0.16) : 0, 7)
-        toward(&look.x, clamp(glance.x * idle + clamp(turned * 0.06, -0.5, 0.5), -1.1, 1.1), 5); toward(&look.y, glance.y * idle + nod, 6)
+        toward(&look.x, clamp(goal.x * idle + clamp(turned * 0.06, -0.5, 0.5), -1.1, 1.1), 5); toward(&look.y, goal.y * idle + nod, 6)
         let lean = pitch * (1 - climb * 0.45) + sitUp, open = smooth(0, 0.25, call) * 0.35
-        bend(3, -lean * 0.42 - arch * 0.9 + look.y * 0.4 - run * 0.12 * m + sit * 0.12 + open, look.x * 0.45)
-        bend(4, -lean * 0.4 - arch * 0.55 + look.y * 0.6 + run * 0.14 * m - sit * 0.02 + open * 0.85, look.x * 0.6, -bank * 0.4)
+        bend(3, -lean * 0.42 - arch * 0.9 + look.y * 0.4 - run * 0.12 * m + sit * 0.12 + open - nap * 0.75, look.x * 0.45 + nap * 0.5)
+        bend(4, -lean * 0.4 - arch * 0.55 + look.y * 0.6 + run * 0.14 * m - sit * 0.02 + open * 0.85 - nap * 0.25, look.x * 0.6 + nap * 0.45, -bank * 0.4)
         listenIn -= dt
         if listenIn < 0 { listenIn = .random(in: 0.5...2.3); if Bool.random() { listen.x = .random(in: -0.55...0.55) } else { listen.y = .random(in: -0.55...0.55) } }
         ears += (listen * (1 - run * 0.7) * (1 - air) - ears) * ease(13, dt)
@@ -133,17 +161,30 @@ struct CatPose {
         var before = clamp(-turned * 0.075, -0.5, 0.5)
         let wind = sin(time * 2.3) * 0.06 + sin(time * 5.1) * 0.03
         for i in 0..<6 {
-            let k = Float(i), stand = CatPose.standing[i], fast = CatPose.running[i], fly = CatPose.flying[i], sat = CatPose.seated[i]
+            let k = Float(i), stand = CatPose.standing[i], fast = CatPose.running[i], soar = lerp(CatPose.flying[i] - rise * 0.16, CatPose.gliding[i] + sin(time * 3.4 - k * 0.8) * 0.06, fly), sat = CatPose.seated[i]
             let slow = sin(time * 1.5 + k * 0.75) * 0.13 * (1 - run * 0.55), quick = sin(beat * 0.5 - k * 0.6) * 0.1 * run
             let y = slow + quick + before + wind * 0.4, wave = sin(beat - k * 0.55) * 0.11 * fold
             var x = lerp(stand * (0.65 + 0.12 * sin(time * 0.8)), fast + wave, run)
-            x = lerp(lerp(lerp(x, fly - rise * 0.16, air), sat, sit * 0.9), 0.15, climb)
+            x = lerp(lerp(lerp(x, soar, air), sat, sit * 0.9), 0.15, climb)
+            x = lerp(lerp(x, CatPose.happy[i], glad * (1 - air) * (1 - sit)), CatPose.asleep[i], nap)
             let stiff = V2(14 - k * 0.9, 13 - k * 1.1), damp = V2(0.5, 0.42)
             let pull = (V2(x, y) - tail[i]) * stiff * stiff, drag = damp * stiff * sway[i] * 2
             sway[i] += (pull - drag) * dt
             tail[i] = simd_clamp(tail[i] + sway[i] * dt, V2(-1.4, -0.9), V2(1.1, 0.9))
             before = tail[i].y * 0.55
             bend(19 + i, tail[i].x, tail[i].y + sit * 0.45)
+        }
+
+        // the kerchief on its back, which opens in the air. A blink now and then
+        toward(&cape, -(clamp(speed / 5) * 0.42 + air * (cat.velocity.y < 0 ? 0.75 : 0.12)), 8)
+        bend(27, cape + sin(time * 13) * 0.08 * run + sin(time * 2.6) * 0.03, 0, sin(time * 9) * 0.06 * run)
+        blink -= dt
+        if blink < 0 { blink = .random(in: 1.6...5.6) }
+        lid = min(1 - 0.85 * nap, blink < 0.1 ? 0.12 : 1)
+        if kitten { // a large head on a small body
+            local[4] = local[4] * float4x4(scale: [1.3, 1.3, 1.3])
+            for i in 25...26 { local[i] = local[i] * float4x4(scale: [0.88, 0.88, 0.88]) }
+            for i in 19...24 { local[i] = local[i] * float4x4(scale: V3(repeating: i == 19 ? 0.8 : 0.97)) }
         }
 
         // from the joints to the world
@@ -153,22 +194,23 @@ struct CatPose {
             let own = float4x4(move: hang) * local[i]
             world[i] = p < 0 ? own : world[p] * own
         }
-        let s = CatPose.decimetre
-        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s, s * (1 + squash * 0.8), s])
+        let s = CatPose.decimetre * (kitten ? V3(0.52, 0.5, 0.46) : V3(1, 1, 1))
+        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank + 0.3 * nap, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s.x, s.y * (1 + squash * 0.8), s.z])
         let soles = legs.map { frame.point(world[$0.bones.last!].point($0.paw)) }
 
         // the lowest paw touches the ground
         let lowest = soles.map(\.y).min()! - cat.position.y, want = flying || up ? 0 : -lowest + fold * max(0, sin(beat + 1.1)) * 0.02
         let height = lerp(ground ?? want, want, ease(flying || up ? 12 : 26, dt))
         ground = height
-        body = float4x4(move: up ? [sin(cat.yaw) * 0.02, height, cos(cat.yaw) * 0.02] : [0, height, 0]) * frame
+        let lie = height - nap * 0.62 * s.y /* it lies down, on a cushion of 7 cm */ + dip * (kitten ? 0.5 : 1)
+        body = float4x4(move: up ? [sin(cat.yaw) * 0.02, height, cos(cat.yaw) * 0.02] : [0, lie, 0]) * frame
 
         // paws: set down on what is there, a step or a slope, and held
-        let footing = cat.state == .ground && sit < 0.4, back = body.inverse
+        let footing = cat.state == .ground && sit < 0.4 && nap < 0.05 && rear < 0.05 && paw < 0.02, back = body.inverse
         var ahead: Float = 0, behind: Float = 0
         for i in legs.indices {
             var leg = legs[i]
-            let sole = soles[i] + V3(0, height, 0), flat = V2(sole.x, sole.z), q = phase(lerp(leg.walk, leg.gallop, gallop)), standing = speed < 0.12 || cos(q) < -0.05
+            let sole = soles[i] + V3(0, lie, 0), flat = V2(sole.x, sole.z), q = phase(lerp(leg.walk, leg.gallop, gallop)), standing = speed < 0.12 || cos(q) < -0.05
             let floor = cat.place.floor(flat, below: cat.position.y + Walker.step), level = abs(floor - cat.position.y) < 0.3 ? floor : cat.position.y
             if leg.front { ahead += level / 2 } else { behind += level / 2 }
             let hold = footing && standing

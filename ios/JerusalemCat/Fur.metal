@@ -21,11 +21,15 @@ struct FurPoint {           // as FurPoint in CatBody.swift: 64 bytes
     float2 spare;
     float4 color;
 };
-struct FurSetup { uint points; uint first; uint layers; float time; float4x4 body; }; // `first` is 0 for the skin, 1 for the fur
+struct FurSetup {           // as Setup in CatBody.swift
+    uint points, first, layers, copies; // the layers of this mesh are first, first + 1 ... ; layer 0 is the skin
+    float time, lid;                    // lid: 1 is an open eye
+    float4x4 body;
+};
 
 kernel void growFur(device const BodyPoint *body [[buffer(0)]], constant float4x4 *bones [[buffer(1)]], constant FurSetup &set [[buffer(2)]],
                     device FurPoint *out [[buffer(3)]], uint id [[thread_position_in_grid]]) {
-    if (id >= set.points * (set.first ? set.layers : 1)) return;
+    if (id >= set.points * set.copies) return;
     BodyPoint p = body[id % set.points];
     uint layer = id / set.points + set.first;
     float h = float(layer) / float(set.layers), fur = float(p.coat.a) / 255.0;
@@ -37,6 +41,7 @@ kernel void growFur(device const BodyPoint *body [[buffer(0)]], constant float4x
         at += n * L * h * (1.0 - 0.42 * h) + lean * L * h * h * 0.85;
         n = normalize(n + comb * h * 0.35);
     }
+    if (p.eye) at.y = 2.965 + (at.y - 2.965) * set.lid;
     float4x4 m = float4x4(0.0);
     for (int i = 0; i < 4; i++) m += bones[p.bones[i]] * (float(p.weights[i]) / 255.0);
     m = set.body * m;

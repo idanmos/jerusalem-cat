@@ -1,4 +1,5 @@
-// export.js : opens the web game's Nahlaot on the bench (see TASKS.md) and writes one piece of it as raw triangles: raw.bin + raw.json.
+// export.js : opens the web game's Nahlaot on the bench (see TASKS.md) and writes one piece of it as raw triangles: raw.bin + raw.json,
+// and what moves or can be touched there, each around its own zero: things.bin + life.json.
 // The houses close by get real windows, doors and sills here; in the web game those are painted by a shader.
 //   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder>
 const {chromium} = require('playwright'), fs = require('fs'), path = require('path');
@@ -38,12 +39,14 @@ async function gather({cx, cz}) {
     }
   };
 
+  const loose = new Set(W.antics.spots.map((o) => o.m)); // what the cat plays with is no part of the place
+
   // ---- what the game has built
   for (const [root, far] of [[W.g, 400], [W.back, FAR]]) {
     root.updateMatrixWorld(true);
     root.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.type !== 'Mesh') return;
-      for (let q = o; q; q = q.parent) if (q.isBone || q.isSkinnedMesh) return;
+      for (let q = o; q; q = q.parent) if (q.isBone || q.isSkinnedMesh || loose.has(q)) return;
       const kind = kindOf(o.material);
       if (!kind || names.get(o.material) === 'gold' && root === W.g) return;
       const reach = kind === 'hill' ? 6000 : kind === 'ground' ? 700 : root === W.back && kind === 'metal' ? 4500 : far;
@@ -139,7 +142,55 @@ async function gather({cx, cz}) {
   const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
   const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]);
   const boxes = L.boxes.filter((b) => hypot(b.cx - cx, b.cz - cz) < 75).map((b) => ({p: b.p, y: b.y, para: 0, tris: []}));
-  return {soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {centre: [cx, cz], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground, sun: [-.573, .454, .683], windows, doors, near: near.length}};
+  // ---- what lives in it. Every thing is made of parts, one for each material, and stands around its own zero
+  const things = [], REACH = 43;
+  const thing = (name, list, back = I) => { // list: [[geometry, matrix, kind, tint], ...]
+    const kept = {...soup}, kinds = [...new Set(list.map((q) => q[2]))];
+    for (const k of kinds) soup[k] = [];
+    for (const [g, m, k, tint] of list) add(k, g, new T.Matrix4().multiplyMatrices(back, m), {tint});
+    for (const k of kinds) { things.push([`${k}.${name}`, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]); soup[k] = kept[k]; }
+  };
+  const inReach = (x, z, far = REACH) => hypot(x - cx, z - cz) < far, rock = L.fx.filter((f) => f.t === 'solid');
+  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', new T.Color(S.kinds.pom.tints[0]).toArray()]);
+  thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
+  const spots = W.antics.spots.filter((o) => inReach(o.x, o.z)).map((o, i) => {
+    o.m.updateMatrixWorld(true);
+    const back = o.m.matrixWorld.clone().invert(), parts = (root, skip) => { const l = []; root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };
+    thing('spot' + i, parts(o.m, o.pot), back);
+    if (o.pot) thing('pot' + i, parts(o.pot), o.pot.matrixWorld.clone().invert());
+    return {kind: o.kind, at: [o.x, o.y, o.z], yaw: o.yaw, size: o.size};
+  });
+  // flat roofs with room in the middle, the lowest first
+  const seeded = (n) => { let a = n; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }, any = seeded(77);
+  const roofs = L.houses.filter((h) => !h.tris && inReach(h.cx, h.cz, REACH - 3) && h.y - h.lo < 13).map((h) => {
+    let best = null, most = .9;
+    for (let i = 0; i < 300; i++) { const x = h.cx + (any() - .5) * h.r * 2, z = h.cz + (any() - .5) * h.r * 2; if (!inside(h.p, x, z)) continue; const d = min(polyIn(h.p, x, z), ...rock.filter((f) => abs(f.y - h.y) < 2.5).map((f) => hypot(f.x - x, f.z - z) - f.r)); if (d > most) { most = d; best = [x, h.y, z]; } }
+    return best && {at: best, high: h.y - h.lo, room: most};
+  }).filter(Boolean).sort((p, q) => p.high - q.high);
+  const streets = L.streets.filter(([x, z]) => inReach(x, z)), start = [cx - 4, cz + 6], away = (p, q) => hypot(p[0] - q[0], p[2] - q[2]);
+  const poms = L.items.filter((o) => o.t === 'pom' && inReach(o.x, o.z)).map((o) => [o.x, o.y, o.z]);
+  roofs.forEach((q, i) => { if (i % 2 === 0 && !poms.some((p) => away(p, q.at) < 3)) for (let k = 0; k < 4; k++) poms.push([q.at[0] + cos(k * PI / 2) * min(1.1, q.room - .3), q.at[1] + .34, q.at[2] + sin(k * PI / 2) * min(1.1, q.room - .3)]); });
+  const kittens = [];
+  for (const q of roofs.filter((q) => q.high > 2.5)) if (kittens.length < 2 && kittens.every((o) => away(o, q.at) > 28) && away([start[0], 0, start[1]], q.at) > 12) kittens.push(q.at);
+  const corner = [...streets].sort((p, q) => hypot(q[0] - start[0], q[1] - start[1]) - hypot(p[0] - start[0], p[1] - start[1])).find(([x, z]) => kittens.every((o) => hypot(o[0] - x, o[2] - z) > 15));
+  kittens.push([corner[0], corner[2], corner[1]]);
+  const golden = roofs.filter((q) => kittens.every((o) => away(o, q.at) > 6)).at(-1).at;
+  // people: the parts of the game's people, each in colours of their own. The limb goes along as the first texture number
+  const {readModels} = await import('./world.js'), {bin} = await import('./cat.js'), P = readModels(await bin('people')), rgb = (h) => new T.Color(h).toArray(), pick = (l) => l[floor(any() * l.length)];
+  const SKIN = [0xe8b894, 0xd9a27a, 0xc48a62, 0xa06c48, 0x6e4a34, 0xefc6a6], HAIR = [0x1c1512, 0x2c1f18, 0x4a3222, 0x77543a, 0x9a9490], TOP = [0xf2efe8, 0x3e6c94, 0x8f2f2c, 0x4a6b4c, 0xd8b45a, 0x2a2e36, 0xb9c4cc, 0xc97b5a, 0x5e4a72, 0x7fa3a0], LOW = [0x2a3550, 0x23262c, 0x6b5f4c, 0x8c8576, 0x3b4a63], EXTRA = [0x2f6b4a, 0xb2402f, 0x274a78, 0x1b1c20, 0xd9d3c4, 0x9a6a3a];
+  const people = [];
+  for (let i = 0; i < 8; i++) {
+    const woman = i % 2 === 0, wear = ['person', woman ? 'long_hair' : 'short_hair'], skin = rgb(pick(SKIN)), top = rgb(TOP[(i * 3 + 1) % TOP.length]), sleeves = any() < .6;
+    if (woman && any() < .5) wear.push('skirt');
+    if (any() < .4) wear.push('shopping'); else if (any() < .4) wear.push('backpack');
+    if (!woman && any() < .35) wear.push('kippa'); else if (any() < .25) wear.push('brim_hat');
+    const paint = {skin, top, low: rgb(pick(LOW)), hair: rgb(pick(HAIR)), extra: rgb(pick(EXTRA)), shoe: [.035, .03, .028], fix: [1, 1, 1], sleeve: sleeves ? top : skin}, list = [];
+    for (const w of wear) for (const [part, g0] of Object.entries(P[w])) { const [limb, colour] = part.split('_'), g = g0.clone(), n = g.attributes.position.count; g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2).fill(+limb), 2)); list.push([g, I, 'person', paint[colour]]); }
+    soup.person = []; thing('body' + i, list);
+    people.push({size: +(.92 + any() * .12).toFixed(3)});
+  }
+  const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
+  return {things, life, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {centre: [cx, cz], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground, sun: [-.573, .454, .683], windows, doors, near: near.length}};
 }
 
 (async () => {
@@ -152,6 +203,10 @@ async function gather({cx, cz}) {
   fs.mkdirSync(out, {recursive: true});
   const parts = [], bufs = []; let off = 0;
   for (const [k, d] of r.soup) { const q = Buffer.from(d, 'base64'); parts.push([k, off, q.length / 56]); off += q.length; bufs.push(q); console.log(k.padEnd(8), q.length / 56 / 3 | 0, 'triangles'); }
+  const held = [], thing = []; let from = 0;
+  for (const [k, d] of r.things) { const q = Buffer.from(d, 'base64'); held.push([k, from, q.length / 56]); from += q.length; thing.push(q); }
+  fs.writeFileSync(path.join(out, 'things.bin'), Buffer.concat(thing)); fs.writeFileSync(path.join(out, 'life.json'), JSON.stringify({parts: held, ...r.life}));
+  console.log('things', held.map((q) => q[0] + ' ' + q[2] / 3).join(', ')); console.log(r.life.poms.length, 'pomegranates, kittens', r.life.kittens, 'golden', r.life.golden, 'spots', r.life.spots.map((o) => o.kind).join());
   fs.writeFileSync(path.join(out, 'raw.bin'), Buffer.concat(bufs));
   fs.writeFileSync(path.join(out, 'raw.json'), JSON.stringify({parts, ...r.json}));
   console.log(r.json.near, 'houses close by,', r.json.windows, 'windows,', r.json.doors, 'doors; sun', r.json.sun);

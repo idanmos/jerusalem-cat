@@ -99,10 +99,12 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void facadeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0(), size = p.geometry().uv1();
     float3 at = p.geometry().world_position();
-    float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb) * tint(p);
+    float tower = step(17.0, size.y); // the high ones are of our time: smooth stone in small courses, not blocks cut by hand
+    float3 stone = float3(p.textures().base_color().sample(tiled, uv * (1.0 + 2.0 * tower)).rgb);
+    float3 c = mix(stone, float3(0.67, 0.60, 0.52), 0.7 * tower) * tint(p);
     float seed = p.geometry().color().a * 160.0;
     Skin s;
-    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.9);
+    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.9 * (1.0 - tower));
     float2 m = float2(uv.x, 1.0 - uv.y) * 3.0;
     if (size.x > 2.2 && size.y > 2.4) {
         float n = max(1.0, floor(size.x / (2.7 + fract(seed * 0.37) * 0.9) + 0.3)), floors = max(1.0, floor(size.y / 3.15 + 0.25));
@@ -217,6 +219,47 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     p.geometry().set_world_position_offset(sway * 0.05 * gust + float3(flutter, flutter * 0.6, -flutter) * 0.012 * gust);
 }
 
+// ---- people. The limbs move here; the first texture number says which one a point belongs to: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.
+// custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand, w turn of the head. As LIMBS in people.js
+static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
+static float3 spinY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
+static float3 spinZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
+static float3 limb(float3 v, float place, float l, float4 pose, float t) { // place: 1 for a point, 0 for a direction
+    float ph = pose.x, st = pose.y, wave = pose.z;
+    if (l > 0.5 && l < 1.5) { float3 o = float3(0.0, 1.5, 0.0) * place; v = spinY(v - o, pose.w) + o; }
+    else if (l > 1.5 && l < 5.5) {
+        bool right = l > 3.5;
+        float side = right ? 1.0 : -1.0, k = right ? wave : 0.0;
+        float3 shoulder = float3(side * 0.19, 1.4, 0.0) * place, elbow = float3(side * 0.222, 1.12, 0.0) * place;
+        float up = mix(-side * sin(ph) * 0.5 * st, 2.75, k), bend = mix(0.14 + 0.3 * st, 0.35, k);
+        if (fmod(l, 2.0) > 0.5) { v = spinX(v - elbow, bend); if (right) v = spinZ(v, sin(t * 8.0 + ph) * 0.45 * wave); v += elbow; }
+        v = spinX(v - shoulder, up) + shoulder;
+    }
+    else if (l > 5.5) {
+        float a = ph + (l < 7.5 ? 0.0 : 3.14159);
+        float3 hip = float3(0.0, 0.92, 0.0) * place, knee = float3(0.0, 0.5, 0.0) * place;
+        if (fmod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.08 + 0.85 * max(0.0, cos(a))) * st) + knee;
+        v = spinX(v - hip, sin(a) * 0.5 * st) + hip;
+    }
+    v.y -= place * 0.035 * st * abs(sin(ph));
+    return v;
+}
+[[visible]] void personLimbs(realitykit::geometry_parameters p) {
+    float4 pose = p.uniforms().custom_parameter();
+    float t = p.uniforms().time(), l = p.geometry().uv0().x;
+    float3 v = p.geometry().model_position();
+    p.geometry().set_model_position_offset(limb(v, 1.0, l, pose, t) - v);
+    p.geometry().set_normal(limb(p.geometry().normal(), 0.0, l, pose, t));
+}
+[[visible]] void personSurface(realitykit::surface_parameters p) {
+    auto out = p.surface();
+    out.set_base_color(half3(tint(p)));
+    out.set_roughness(half(0.82));
+    out.set_metallic(half(0.0));
+    out.set_specular(half(0.35));
+    out.set_emissive_color(half3(tint(p) * WARM * 0.1));
+}
+
 // ---- the sky: a photograph, brighter than the screen where the sun is
 [[visible]] void skySurface(realitykit::surface_parameters p) {
     float3 v = normalize(p.geometry().model_position());
@@ -228,14 +271,13 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 }
 
 // the eyes are balls in the skin of the head; `o` is the way from the middle of the ball
-static Skin eye(float3 rest) {
+static Skin eye(float3 rest, float3 iris) {
     float side = sign(rest.x), turn = side * 0.24;
     float3 d = normalize(rest - float3(side * 0.18, 2.965, -2.33));
     float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
     float2 q = o.xy / max(0.35, -o.z);
     float r = length(q), a = atan2(q.y, q.x);
     float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 + chance(float2(floor(a * 57.0), 2.0)) * 0.5;
-    float3 iris = float3(0.48, 0.28, 0.035);
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
     c = mix(c, float3(0.78, 0.62, 0.2), smoothstep(0.5, 0.28, r) * 0.55) * mix(0.75, 1.15, smoothstep(0.5, -0.5, q.y));
     c *= smoothstep(0.9, 1.14, length(q / float2(0.17, 0.5))) * 0.985 + 0.015; // in the sun the pupil is a slit
@@ -254,9 +296,9 @@ static Skin eye(float3 rest) {
     float4 coat = p.geometry().color();
     float3 rest = float3(p.geometry().uv0(), p.geometry().uv1().x);
     float h = p.geometry().uv1().y, fur = coat.a;
-    if (h < -0.5) { finish(p, eye(rest)); return; }
     float3 c = coat.rgb;
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
+    if (h < -0.5) { finish(p, eye(rest, c)); return; }
     const float FINE = 46.0; // hairs in a decimetre
     float3 q = rest * FINE, cell = floor(q), f = fract(q) - 0.5;
     float r = chance(cell);

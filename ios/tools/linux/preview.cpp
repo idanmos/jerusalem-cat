@@ -10,11 +10,12 @@
 #include "trace.h"
 #include "Surfaces.h" // preview.sh makes these two from the .metal files: v.xyz becomes v.xyz()
 #include "Fur.h"
+#include <glm/gtc/matrix_transform.hpp>
 #undef constant
 #undef thread
 #undef device
 #undef kernel
-using namespace std; using glm::vec2; using glm::vec3; using glm::vec4; using glm::mat4;
+using namespace std; using glm::vec2; using glm::vec3; using glm::vec4; using glm::mat4; using glm::mat3;
 using Shader = void (*)(realitykit::surface_parameters);
 #pragma pack(push, 1)
 struct Point { float p[3]; int8_t n[4], t[4]; float uv[2]; uint8_t c[4]; float e[2]; };
@@ -23,7 +24,7 @@ struct Vertex { vec3 p, n, t, b; vec2 uv0, uv1; vec4 c; };
 struct Material { Shader shader; string base, normal, rough, metal, glow, extra; };
 static map<string, Material> MATERIALS = {
   {"wall", {wallSurface, "block", "block_n"}}, {"facade", {facadeSurface, "block", "block_n"}}, {"roof", {roofSurface, "roof", "roof_n"}}, {"tiles", {tileSurface, "rtile", "rtile_n"}}, {"ashlar", {wallSurface, "ashlar", "block_n"}}, {"plaster", {roofSurface, "plaster", "plaster_n"}},
-  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
+  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
 static map<string, metal::Picture> pictures; static metal::Picture blank;
 static const metal::Picture *pic(const string &n) { auto i = pictures.find(n); return i == pictures.end() ? &blank : &i->second; }
 int main(int argc, char **av) {
@@ -33,15 +34,27 @@ int main(int argc, char **av) {
     bool color = n->find("_n") == string::npos && *n != "ground_light" && *n != "ground_map" && *n != "sky0"; for (size_t i = 0; i < p.px.size(); i++) { vec4 c(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]); c /= 255.f; if (color) { vec3 q(c); q = q * (q * (q * .305306f + .682171f) + .012523f); c = vec4(q, c.a); } p.px[i] = c; } }
   // the world
   vector<Vertex> V; struct Tri { uint32_t a, b, c; const Material *m; bool leaf, fur; }; vector<Tri> tris; vector<string> names;
-  { ifstream f(data + "/Nahlaot.mesh", ios::binary); vector<char> b((istreambuf_iterator<char>(f)), {}); char *p = b.data() + 4; uint32_t n = *(uint32_t *)p; p += 4; struct Head { char name[24]; uint32_t v0, vn, i0, in; float lo[3], hi[3]; }; Head *h = (Head *)p; Point *pt = (Point *)(h + n); uint32_t nv = h[n - 1].v0 + h[n - 1].vn; uint32_t *ix = (uint32_t *)(pt + nv);
-    V.resize(nv); for (uint32_t i = 0; i < nv; i++) { Point &q = pt[i]; Vertex &v = V[i]; v.p = {q.p[0], q.p[1], q.p[2]}; v.n = vec3(q.n[0], q.n[1], q.n[2]) / 127.f; v.t = vec3(q.t[0], q.t[1], q.t[2]) / 127.f; v.b = glm::cross(v.n, v.t) * (q.n[3] < 0 ? -1.f : 1.f); v.uv0 = {q.uv[0], q.uv[1]}; v.uv1 = {q.e[0], q.e[1]}; v.c = vec4(q.c[0], q.c[1], q.c[2], q.c[3]) / 255.f; }
-    for (uint32_t k = 0; k < n; k++) { string nm = h[k].name; nm = nm.substr(0, nm.find('.')); auto *m = &MATERIALS.at(nm); for (uint32_t i = 0; i < h[k].in; i += 3) tris.push_back({h[k].v0 + ix[h[k].i0 + i], h[k].v0 + ix[h[k].i0 + i + 1], h[k].v0 + ix[h[k].i0 + i + 2], m, nm == "leaf", false}); } }
-  // the cat, through the app's own compute function
-  vec3 eye, look; mat4 body, bones[28];
-  { ifstream f(av[3]); f >> eye.x >> eye.y >> eye.z >> look.x >> look.y >> look.z; auto read = [&](mat4 &m) { for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) f >> m[c][r]; }; read(body); for (auto &m : bones) read(m); }
-  { ifstream f(data + "/cat.body", ios::binary); vector<char> b((istreambuf_iterator<char>(f)), {}); uint32_t *h = (uint32_t *)b.data(); char *p = b.data() + 20; const uint32_t LAYERS = 28;
-    for (int part = 0; part < 2; part++) { uint32_t n = h[1 + part * 2], in = h[2 + part * 2], copies = part ? LAYERS : 1; vector<BodyPoint> bp(n); memcpy(bp.data(), p, n * 32); uint32_t *ix = (uint32_t *)(p + n * 32); p += n * 32 + in * 4; vector<FurPoint> out(n * copies); FurSetup s{n, (uint32_t)part, LAYERS, 1.3f, body}; for (uint32_t i = 0; i < n * copies; i++) growFur(bp.data(), bones, s, out.data(), i);
-      uint32_t first = V.size(); for (auto &o : out) V.push_back({{o.place.x, o.place.y, o.place.z}, {o.normal.x, o.normal.y, o.normal.z}, {1, 0, 0}, {0, 1, 0}, o.uv0, o.uv1, o.color}); for (uint32_t c = 0; c < copies; c++) for (uint32_t i = 0; i < in; i += 3) tris.push_back({first + c * n + ix[i], first + c * n + ix[i + 1], first + c * n + ix[i + 2], &MATERIALS.at("fur"), false, part == 1}); } }
+  // a piece of the file is taken when `want` says so; `put` moves its points to their place
+  auto load = [&](string file, auto want, auto put) { ifstream f(data + file, ios::binary); vector<char> b((istreambuf_iterator<char>(f)), {}); char *p = b.data() + 4; uint32_t n = *(uint32_t *)p; p += 4; struct Head { char name[24]; uint32_t v0, vn, i0, in; float lo[3], hi[3]; }; Head *h = (Head *)p; Point *pt = (Point *)(h + n); uint32_t nv = h[n - 1].v0 + h[n - 1].vn; uint32_t *ix = (uint32_t *)(pt + nv);
+    uint32_t base = V.size(); V.resize(base + nv); for (uint32_t i = 0; i < nv; i++) { Point &q = pt[i]; Vertex &v = V[base + i]; v.p = {q.p[0], q.p[1], q.p[2]}; v.n = vec3(q.n[0], q.n[1], q.n[2]) / 127.f; v.t = vec3(q.t[0], q.t[1], q.t[2]) / 127.f; v.b = glm::cross(v.n, v.t) * (q.n[3] < 0 ? -1.f : 1.f); v.uv0 = {q.uv[0], q.uv[1]}; v.uv1 = {q.e[0], q.e[1]}; v.c = vec4(q.c[0], q.c[1], q.c[2], q.c[3]) / 255.f; }
+    for (uint32_t k = 0; k < n; k++) { string nm = h[k].name; size_t dot = nm.find('.'); if (!want(dot == string::npos ? "" : nm.substr(dot + 1))) continue; nm = nm.substr(0, dot); for (uint32_t i = 0; i < h[k].vn; i++) put(V[base + h[k].v0 + i]); auto *m = &MATERIALS.at(nm); for (uint32_t i = 0; i < h[k].in; i += 3) tris.push_back({base + h[k].v0 + ix[h[k].i0 + i], base + h[k].v0 + ix[h[k].i0 + i + 1], base + h[k].v0 + ix[h[k].i0 + i + 2], m, nm == "leaf", false}); } };
+  load("/Nahlaot.mesh", [](string) { return true; }, [](Vertex &) {});
+  // the scene: the camera, then in any order cats, people and things
+  ifstream scene(av[3]); vec3 eye, look; scene >> eye.x >> eye.y >> eye.z >> look.x >> look.y >> look.z; vector<mat4> bodies; string word;
+  ifstream cats(data + "/cat.body", ios::binary); vector<char> cb((istreambuf_iterator<char>(cats)), {}); uint32_t *ch = (uint32_t *)cb.data();
+  while (scene >> word) {
+    if (word == "cat") { // through the app's own compute function
+      int coat; float lid; mat4 bones[28], body; scene >> coat >> lid; auto read = [&](mat4 &m) { for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) scene >> m[c][r]; }; read(body); for (auto &m : bones) read(m); bodies.push_back(body);
+      auto grow = [&](int part, uint32_t from, uint32_t copies, uint32_t layers) { char *p = cb.data() + 8 + ch[1] * 8; for (int i = 0; i < part; i++) p += ch[2 + i * 2] * 32 + ch[3 + i * 2] * 4;
+        uint32_t n = ch[2 + part * 2], in = ch[3 + part * 2]; vector<BodyPoint> bp(n); memcpy(bp.data(), p, n * 32); uint32_t *ix = (uint32_t *)(p + n * 32); vector<FurPoint> out(n * copies); FurSetup s{n, from, layers, copies, 1.3f, lid, body}; for (uint32_t i = 0; i < n * copies; i++) growFur(bp.data(), bones, s, out.data(), i);
+        uint32_t first = V.size(); for (auto &o : out) V.push_back({{o.place.x, o.place.y, o.place.z}, {o.normal.x, o.normal.y, o.normal.z}, {1, 0, 0}, {0, 1, 0}, o.uv0, o.uv1, o.color}); for (uint32_t c = 0; c < copies; c++) for (uint32_t i = 0; i < in; i += 3) tris.push_back({first + c * n + ix[i], first + c * n + ix[i + 1], first + c * n + ix[i + 2], &MATERIALS.at("fur"), false, from == 1}); };
+      if (!coat) { grow(0, 0, 1, 28); grow(1, 1, 28, 28); } else { grow(2 * coat, 0, 1, 12); grow(2 * coat, 1, 12, 12); grow(2 * coat + 1, 0, 1, 12); }
+    } else { // name, place, turn, tip, size; a person also has the four numbers of the pose
+      string name; vec3 at; float yaw, tip, size; vec4 pose(0); scene >> name >> at.x >> at.y >> at.z >> yaw >> tip >> size; if (word == "person") scene >> pose.x >> pose.y >> pose.z >> pose.w;
+      mat4 m = glm::translate(mat4(1), at) * glm::rotate(mat4(1), yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), tip, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(size));
+      load("/Things.mesh", [&](string n) { return n == name; }, [&](Vertex &v) { if (word == "person") { realitykit::Values q; q.model = v.p; q.normal = v.n; q.uv0 = v.uv0; q.custom = pose; q.time = 1.3; personLimbs({&q}); v.p += q.offset; v.n = q.normal; } v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = vec3(1, 0, 0); v.b = vec3(0, 1, 0); });
+    }
+  }
   Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
   // the light
   vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; vec4 look4(1, 1, 1, 0);
@@ -65,8 +78,8 @@ int main(int argc, char **av) {
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
       float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return pic("leaves")->look(u, true).a > .42f ? 2 : 0; });
         if (!dark) { vec3 Hh = normalize(SUNV + E); float a = q.oRough * q.oRough, a2 = a * a, nh = glm::max(dot(N, Hh), 0.f), vh = glm::max(dot(E, Hh), 0.f), D = a2 / glm::max(3.14159f * pow(nh * nh * (a2 - 1) + 1, 2.f), 1e-6f), Vv = .5f / glm::max(nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2), 1e-4f); vec3 F = F0 + (1.f - F0) * pow(1 - vh, 5.f); c += sunLight * nl * (alb + glm::min(D * Vv, 12.f) * F * 3.14159f); } }
-      if (n.y > .7f && m->shader != furSurface && abs(at.y - body[3].y) < .4f) { // CatBody's shade under the belly, as shadeSurface
-        vec3 to = at - vec3(body[3]), along = normalize(vec3(body[2])); float z = dot(to, along), x = length(vec2(to.x, to.z) - vec2(along.x, along.z) * z); c *= 1 - .55f * pow(glm::clamp(1 - length(vec2(x, z * .62f)) / .13f, 0.f, 1.f), 1.6f); }
+      if (n.y > .7f && m->shader != furSurface) for (auto &body : bodies) if (abs(at.y - body[3].y) < .4f) { // CatBody's shade under the belly, as shadeSurface
+        vec3 to = at - vec3(body[3]), along = normalize(vec3(body[2])); float z = dot(to, along), x = length(vec2(to.x, to.z) - vec2(along.x, along.z) * z), wide = .13f * length(vec3(body[0])) * 10; c *= 1 - .55f * pow(glm::clamp(1 - length(vec2(x, z * .62f)) / wide, 0.f, 1.f), 1.6f); }
       return c;
     }
     return vec3(0);

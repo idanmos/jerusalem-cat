@@ -1,4 +1,5 @@
-# pack.py <raw folder> <app data folder> : raw.json -> the light, the meshes, the pictures and the place's own file
+# pack.py <raw folder> <app data folder> : raw.json -> the light, the meshes, the pictures and the place's own file;
+# life.json and things.bin -> what lives in the place. ONLY=life leaves the place as it is
 import json, os, subprocess, sys
 from PIL import Image
 raw, out = sys.argv[1], sys.argv[2]
@@ -8,6 +9,29 @@ d = json.load(open(raw + '/raw.json')); g = d['ground']; cx, cz = d['centre']
 n = g['n']; cy = g['h'][n // 2 * n + n // 2]
 with open(raw + '/raw.parts', 'w') as f:
     f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n"); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
+
+def things():                                           # the format of Nahlaot.mesh (bake.cpp), with nothing worked out ahead: all of the sky, no light from walls
+    import numpy as np
+    L = json.load(open(raw + '/life.json')); soup = np.fromfile(raw + '/things.bin', '<f4').reshape(-1, 14)
+    point = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('t', 'i1', 4), ('uv', '<f4', 2), ('c', 'u1', 4), ('e', '<f4', 2)])
+    heads, points, index, v0, i0 = [], [], [], 0, 0
+    for name, first, count in L['parts']:
+        q = soup[first // 56:first // 56 + count]; o = np.zeros(count, point)
+        o['p'] = q[:, 0:3]; o['n'][:, :3] = np.round(q[:, 3:6] * 127); o['n'][:, 3] = 127; o['uv'] = q[:, 6:8]
+        across = np.cross(np.where(np.abs(q[:, 4:5]) > .9, [[1., 0, 0]], [[0, 1., 0]]), q[:, 3:6]); o['t'][:, :3] = np.round(across / np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-6) * 127)
+        o['c'][:, :3] = np.round(np.sqrt(np.clip(q[:, 8:11], 0, 1)) * 255); o['c'][:, 3] = 255
+        one, ix = np.unique(o.view('V40').ravel(), return_inverse=True); one = one.view(point)
+        heads.append(name.encode().ljust(24, b'\0') + np.array([v0, len(one), i0, count], '<u4').tobytes() + np.array([one['p'].min(0), one['p'].max(0)], '<f4').tobytes())
+        points.append(one.tobytes()); index.append(ix.ravel().astype('<u4').tobytes()); v0 += len(one); i0 += count
+    open(out + '/Things.mesh', 'wb').write(b'CAT1' + np.uint32(len(heads)).tobytes() + b''.join(heads + points + index))
+    # in the web game the things are as small as the cat was made; here they have their own size, and stand so far from the wall that a pot can fall behind them
+    def spot(o): away = {'rug': .1, 'pot': .3, 'nap': .32}[o['kind']]; return {'kind': o['kind'], 'at': V([o['at'][0] + np.sin(o['yaw']) * away, o['at'][1], o['at'][2] + np.cos(o['yaw']) * away]), 'yaw': round(o['yaw'], 4), 'size': {'rug': .42, 'pot': .55, 'nap': .35}[o['kind']]}
+    V = lambda p: [round(float(p[0]) - cx, 3), round(float(p[1]) - cy, 3), round(float(p[2]) - cz, 3)]
+    json.dump({'start': V(L['start']), 'poms': [V(p) for p in L['poms']], 'kittens': [V(p) for p in L['kittens']], 'golden': V(L['golden']), 'people': [p['size'] for p in L['people']],
+               'spots': [spot(o) for o in L['spots']]}, open(out + '/Life.json', 'w'), separators=(',', ':'))
+    print('things', len(heads), v0, 'points')
+things()
+if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', out])

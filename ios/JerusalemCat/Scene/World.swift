@@ -61,6 +61,7 @@ final class World {
             ("fur", "furSurface", Pictures()),
             ("sky", "skySurface", Pictures(emissive: "sky0")),
             ("shade", "shadeSurface", Pictures()),
+            ("person", "personSurface", Pictures()),
         ]
         var loaded: [String: CustomMaterial.Texture] = [:]
         func texture(_ name: String) async -> CustomMaterial.Texture? {
@@ -72,9 +73,9 @@ final class World {
             return loaded[name]
         }
         for (name, shader, pictures) in list {
-            let wind = name == "leaf" ? CustomMaterial.GeometryModifier(named: "leafWind", in: library) : nil
+            let moves = ["leaf": "leafWind", "person": "personLimbs"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
-            do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: wind, lightingModel: name == "sky" || name == "shade" ? .unlit : .lit) }
+            do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: name == "sky" || name == "shade" ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
             if let t = await texture(pictures.base) { m.baseColor = .init(tint: .white, texture: t) }
             if let t = await texture(pictures.normal) { m.normal = .init(texture: t) }
@@ -93,7 +94,7 @@ final class World {
 
     // MARK: - shapes
 
-    private func add(_ piece: Piece) throws {
+    static func mesh(_ piece: Piece) throws -> MeshResource {
         var d = LowLevelMesh.Descriptor()
         d.vertexCapacity = piece.points.count
         d.indexCapacity = piece.indices.count
@@ -108,10 +109,13 @@ final class World {
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { to in piece.points.withUnsafeBytes { to.copyMemory(from: $0) } }
         mesh.withUnsafeMutableIndices { to in piece.indices.withUnsafeBytes { to.copyMemory(from: $0) } }
         mesh.parts.replaceAll([.init(indexCount: piece.indices.count, topology: .triangle, bounds: BoundingBox(min: piece.low, max: piece.high))])
+        return try MeshResource(from: mesh)
+    }
 
+    private func add(_ piece: Piece) throws {
         let entity = Entity()
         entity.name = piece.name
-        entity.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [material(piece.material)]))
+        entity.components.set(ModelComponent(mesh: try World.mesh(piece), materials: [material(piece.material)]))
         entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && piece.material != "ground"))
         root.addChild(entity)
         models.append((entity, piece.material))

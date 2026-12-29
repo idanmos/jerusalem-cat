@@ -4,29 +4,42 @@ import simd
 /// Moves the cat: it goes where the thumb points, jumps, and beside a wall a jump becomes a climb up to the roof.
 struct Walker {
     enum State { case ground, air, climb }
-    enum Event { case jump, land(Float), climb, top }
+    enum Event { case jump, land(Float), climb, top, glide }
 
-    // A real cat: 25 cm at the shoulder, five metres a second at a run, a jump of a metre and a half.
-    static let run: Float = 4.8, jump: Float = 5.8, rise: Float = 11, fall: Float = 15
-    static let radius: Float = 0.14, step: Float = 0.3, climbing: Float = 3.4, tallest: Float = 14
+    // A real cat: 25 cm at the shoulder, five metres a second at a run. The jump on the run is that of the web game (roam.js):
+    // 1.3 metres high, 0.8 seconds long. From standing it is a hop of 75 cm.
+    static let run: Float = 4.8, jump: Float = 5.9, hop: Float = 4.5, rise: Float = 13, fall: Float = 17, cape: Float = 2.3
+    static let radius: Float = 0.14, step: Float = 0.24, climbing: Float = 3.6, tallest: Float = 14
 
     let place: Place
     private(set) var position: V3
     private(set) var velocity = V3.zero
     private(set) var yaw: Float            // 0 looks to the north, -z
     private(set) var state = State.ground
+    private(set) var gliding = false       // the kerchief is open like a cape
     private(set) var events: [Event] = []
     private(set) var wall: Place.Wall?     // the wall it touches, or climbs
     private var asked: Float = 0           // a press waits a moment for the landing
+    private(set) var crouch: Float?        // seconds until the legs push off
     private var grace: Float = 0           // and is still good a moment after the edge
 
     var speed: Float { simd_length(V2(velocity.x, velocity.z)) }
 
-    init(place: Place, at start: V2, yaw: Float) {
+    init(place: Place, at start: V2, yaw: Float) { self.init(place: place, on: [start.x, place.ground(start), start.y], yaw: yaw) }
+    init(place: Place, on start: V3, yaw: Float) {
         self.place = place
         self.yaw = yaw
-        position = [start.x, place.ground(start), start.y]
+        position = [start.x, place.floor([start.x, start.z], below: start.y + 0.5), start.z]
     }
+
+    /// Stands still and quietly turns to a side, and to a place if there is one.
+    mutating func settle(_ dt: Float, at p: V2? = nil, yaw to: Float) {
+        yaw += turn(from: yaw, to: to) * ease(7, dt)
+        if let p { position.x += (p.x - position.x) * ease(8, dt); position.z += (p.y - position.z) * ease(8, dt) }
+    }
+    /// For a kitten that goes in the hero's steps.
+    mutating func shift(by d: V3) { position += d }
+    mutating func halt() { velocity = .zero; events.removeAll() }
 
     /// `wish` is the way to go on the ground, up to 1 long. `held` is whether the jump button is down.
     mutating func move(_ dt: Float, wish: V2, press: Bool, held: Bool) {
@@ -36,17 +49,26 @@ struct Walker {
         if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
 
         let grounded = state == .ground
-        let pace = Walker.run * pow(amount, 1.6), grip = ease(grounded ? (amount > 0 ? 9 : 12) : 3.5, dt)
+        let pace = Walker.run * pow(amount, 1.6) * (gliding ? 1.15 : 1), grip = ease(grounded ? (amount > 0 ? 9 : 12) : 3.5, dt)
         velocity.x += (way.x * pace - velocity.x) * grip
         velocity.z += (way.y * pace - velocity.z) * grip
         if speed > 0.12 { yaw += turn(from: yaw, to: atan2(-velocity.x, -velocity.z)) * ease(grounded ? 10 : 5, dt) }
 
         grace = grounded ? 0.12 : max(0, grace - dt)
-        if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 1.3, wall.top - position.y < Walker.tallest {
-            asked = 0; state = .climb; velocity = .zero; events.append(.climb); return
+        if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.8, wall.top - position.y < Walker.tallest {
+            asked = 0; crouch = nil; state = .climb; gliding = false; velocity = .zero; events.append(.climb); return
         }
-        if asked > 0, grace > 0 { asked = 0; grace = 0; velocity.y = Walker.jump; state = .air; events.append(.jump) }
-        if state == .air { velocity.y = max(-14, velocity.y - (velocity.y > 0 ? Walker.rise * (held ? 1 : 1.7) : Walker.fall) * dt) }
+        if asked > 0, grace > 0, crouch == nil { asked = 0; crouch = grounded ? lerp(0.075, 0.03, clamp(speed / 3)) : 0 }
+        if let left = crouch { // it gathers itself, then the legs push
+            crouch = left - dt
+            if left - dt <= 0 { crouch = nil; grace = 0; velocity.y = lerp(Walker.hop, Walker.jump, clamp(max(speed, amount * 3) / 2.4)); state = .air; events.append(.jump) }
+        }
+        if press, !grounded, crouch == nil, state == .air, !gliding, position.y - place.floor([position.x, position.z], below: position.y + 0.1) > 0.7 { gliding = true; events.append(.glide) }
+        if state == .air {
+            velocity.y -= (velocity.y > 0 ? Walker.rise * (held ? 1 : 1.35) : Walker.fall) * dt
+            if gliding { velocity.y = max(velocity.y, lerp(velocity.y, -Walker.cape, ease(8, dt))) }
+            velocity.y = max(velocity.y, -16)
+        }
 
         // near the end of the piece the way out gets slower and slower
         let far = simd_length(V2(position.x, position.z)), out = V2(position.x, position.z) / max(far, 0.01), leaving = simd_dot(V2(velocity.x, velocity.z), out)
@@ -61,7 +83,7 @@ struct Walker {
             if floor < position.y - Walker.step { state = .air; velocity.y = 0 } else { position.y = lerp(position.y, floor, ease(18, dt)); velocity.y = 0 }
         } else if velocity.y <= 0, position.y <= floor + 0.02 {
             events.append(.land(-velocity.y))
-            position.y = floor; velocity.y = 0; state = .ground
+            position.y = floor; velocity.y = 0; state = .ground; gliding = false
         }
     }
 
@@ -75,6 +97,6 @@ struct Walker {
         }
         velocity = [0, Walker.climbing, 0]
         position.y += Walker.climbing * dt
-        if position.y > wall.top - 0.12 { position.y = wall.top - 0.12; velocity = [-n.x * 1.9, 2.6, -n.y * 1.9]; state = .air; self.wall = nil; events.append(.top) }
+        if position.y > wall.top - 0.12 { position.y = wall.top - 0.12; velocity = [-n.x * 2, 3, -n.y * 2]; state = .air; self.wall = nil; events.append(.top) }
     }
 }

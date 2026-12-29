@@ -58,6 +58,18 @@ final class Place {
         return around(q).contains { houses[$0].full > p.y && Place.inside(houses[$0].p, q) }
     }
 
+    /// Is there room to stand for a body this wide?
+    func open(_ p: V2, wide r: Float) -> Bool {
+        let y = ground(p) + 0.35
+        if solids.contains(where: { abs($0[1] - y) < 1.5 && simd_length(V2($0[0], $0[2]) - p) < $0[3] + r }) { return false }
+        return ![V2(0, 0), V2(r, 0), V2(-r, 0), V2(0, r), V2(0, -r)].contains { solid([p.x + $0.x, y, p.y + $0.y]) }
+    }
+    /// Is the straight way free?
+    func open(from a: V2, to b: V2, wide r: Float) -> Bool {
+        let n = max(1, Int(simd_length(b - a) / 0.3))
+        return (1...n).allSatisfy { open(a + (b - a) * (Float($0) / Float(n)), wide: r) }
+    }
+
     /// Pushes a round body out of the walls, and out of what stands on the roofs. Gives back the highest wall it touched.
     func push(_ p: inout V3, radius: Float, step: Float) -> Wall? {
         var hit: Wall?

@@ -8,6 +8,76 @@ var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
 let start = V2(-4, 6)
 
+// a jump seen from the side, picture by picture: play <json> jump <wish 0...1> <folder> <times...>
+if CommandLine.arguments[2] == "jump" {
+    let push = Float(CommandLine.arguments[3])!, times = CommandLine.arguments[5...].map { Float($0)! }
+    var cat = Walker(place: place, at: [-2, -14], yaw: 0), pose = CatPose(), t: Float = 0, k = 0, high: Float = 0, landed: Float = 0
+    for _ in 0..<150 { cat.move(1 / 120, wish: [0, -push], press: false, held: true); pose.update(1 / 120, cat) }
+    let from = cat.position
+    while t < 1.6 {
+        cat.move(1 / 120, wish: [0, -push], press: t == 0, held: t < 0.3); pose.update(1 / 120, cat); t += 1 / 120
+        high = max(high, cat.position.y - from.y); if landed == 0, cat.events.contains(where: { if case .land = $0 { return true }; return false }) { landed = t }
+        if k < times.count, t >= times[k] {
+            let c = cat.position, eye = V3(c.x + 1.5, from.y + 0.65, c.z - 0.5), look = V3(c.x, from.y + 0.5, c.z - 0.05)
+            try scene(eye, look, [(0, pose)]).write(toFile: CommandLine.arguments[4] + "/jump\(k).pose", atomically: true, encoding: .utf8); k += 1
+        }
+    }
+    print("high \(high) m, back on the ground after \(landed) s"); exit(0)
+}
+// pictures of what lives there: play <json> meet <folder>
+if CommandLine.arguments[2] == "meet" {
+    let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), to = CommandLine.arguments[3]
+    func everyone(_ life: Life, _ pose: CatPose) -> [(coat: Int, pose: CatPose)] { [(0, pose)] + life.kittens.enumerated().map { ([2, 4, 3][$0.offset % 3], $0.element.pose) } + life.cats.enumerated().map { ($0.offset % 4 + 1, $0.element.pose) } }
+    // each play thing, in use
+    for (i, spot) in try Life(data, place: place).antics.spots.enumerated() {
+        var life = try Life(data, place: place), cat = Walker(place: place, on: [spot.front.x + sin(spot.yaw) * 0.6, spot.at.y, spot.front.y + cos(spot.yaw) * 0.6], yaw: spot.yaw), pose = CatPose()
+        _ = life.press(cat)
+        for _ in 0..<(spot.kind == .nap ? 420 : spot.kind == .pot ? 200 : 190) { life.update(1 / 120, hero: &cat, wish: .zero, press: false, held: false); pose.update(1 / 120, cat, act: life.antics.act) }
+        let s = sin(spot.yaw + 1.1), c = cos(spot.yaw + 1.1), look = cat.position + V3(0, 0.16, 0)
+        try scene(look + V3(s * 0.95, 0.35, c * 0.95), look, everyone(life, pose), life).write(toFile: to + "/meet\(i).pose", atomically: true, encoding: .utf8)
+        print(spot.kind, cat.position, life.antics.busy)
+    }
+    // three kittens found, on the way with them; then people in the street
+    var life = try Life(data, place: place), cat = Walker(place: place, on: life.start, yaw: 0), pose = CatPose()
+    for k in life.kittens.map(\.walker.position) { cat = Walker(place: place, on: k + [0.2, 0.1, 0.2], yaw: 0); for _ in 0..<60 { life.update(1 / 120, hero: &cat, wish: .zero, press: false, held: false) } }
+    cat = Walker(place: place, on: [-4, 0, 4], yaw: 0)
+    for i in 0..<520 { life.update(1 / 120, hero: &cat, wish: [0, i < 500 ? -0.62 : 0], press: false, held: false); pose.update(1 / 120, cat, gaze: life.gaze(from: cat.position)) }
+    try scene(cat.position + V3(-1.0, 0.5, -1.1), cat.position + V3(0.15, 0.1, 0.55), everyone(life, pose), life).write(toFile: to + "/meet8.pose", atomically: true, encoding: .utf8)
+    print("kittens", life.kittens.map(\.walker.position), "hero", cat.position)
+    if let p = life.people.min(by: { simd_length($0.position) < simd_length($1.position) }) {
+        try scene(p.position + V3(-sin(p.yaw) * 3.2 + 0.8, 1.0, -cos(p.yaw) * 3.2 + 0.6), p.position + [0, 0.95, 0], everyone(life, pose), life).write(toFile: to + "/meet9.pose", atomically: true, encoding: .utf8)
+    }
+    exit(0)
+}
+// the whole of it: a player who wanders, jumps, glides and presses the button, among the people, the cats and the kittens
+if CommandLine.arguments[2] == "life" {
+    let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), long = Float(CommandLine.arguments[3])!
+    var life = try Life(data, place: place), cat = Walker(place: place, on: life.start, yaw: 0), pose = CatPose(), wish = V2.zero, count: [String: Int] = [:], t: Float = 0, bad = 0, inside = 0, jerk: Float = 0, spent = 0.0, n = 0, slow = 0.0, fly: Float = 0, catWalk: Float = 0, manWalk: Float = 0, top: Float = 0
+    let dt: Float = 1 / 60
+    // each kitten and play thing once by hand, then wander
+    var visits = life.kittens.map(\.walker.position) + [life.golden.at] + life.antics.spots.map { V3($0.front.x, $0.at.y, $0.front.y) + [0.3, 0, 0.3] }, stay: Float = 0
+    while t < long {
+        if n % 45 == 0 { let a = Float.random(in: 0...6.28); wish = [sin(a), cos(a)] * Float.random(in: 0.3...1) }
+        if n % 240 == 0, let p = visits.popLast() { cat = Walker(place: place, on: p + [0, 0.1, 0], yaw: 0); wish = .zero; stay = 3.5 }
+        stay -= dt
+        if n % 240 == 20 || (stay < 0 && Int.random(in: 0..<300) == 0) { count[life.press(cat) ? "used" : "meow", default: 0] += 1 }
+        let old = life.people.map(\.position), oldCats = life.cats.map(\.walker.position), oldKittens = life.kittens.map { ($0.found, $0.walker.position) }
+        let from = Date()
+        life.update(dt, hero: &cat, wish: stay > 0 ? .zero : wish, press: stay < 0 && Int.random(in: 0..<40) == 0, held: true)
+        pose.update(dt, cat, act: life.antics.act, gaze: life.gaze(from: cat.position))
+        let took = -from.timeIntervalSinceNow; spent += took; slow = max(slow, took)
+        if cat.gliding { fly += dt }
+        for e in life.events { let k = "\(e)".prefix { $0 != "(" }; if case .antic(let a) = e { count["\("\(a)".prefix { $0 != "(" })", default: 0] += 1 } else { count[String(k), default: 0] += 1 } }
+        for (i, p) in life.people.enumerated() { manWalk += simd_length(p.position - old[i]); if place.solid(p.position + [0, 0.5, 0]) { inside += 1 }; jerk = max(jerk, simd_length(p.position - old[i])) }
+        for (i, c) in life.cats.enumerated() { catWalk += simd_length(c.walker.position - oldCats[i]); if place.solid(c.walker.position + [0, 0.35, 0]) { inside += 1 } }
+        for (i, k) in life.kittens.enumerated() where oldKittens[i].0 && k.found && n > 2400 { top = max(top, simd_length(k.walker.position - oldKittens[i].1)) }
+        let all = [pose] + life.kittens.map(\.pose) + life.cats.map(\.pose)
+        if all.contains(where: { !($0.body.place.y + $0.skin[7].place.x + $0.skin[24].place.y).isFinite }) { bad += 1 }
+        t += dt; n += 1
+    }
+    print("nan \(bad) in walls \(inside) | \(count.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) | taken \(life.taken) of \(life.poms.count), found \(life.found) | glide \(fly) s, people walked \(manWalk) m, cats \(catWalk) m | biggest step of a person \(jerk), of a kitten \(top) | \(spent / Double(n) * 1e6) us, worst \(slow * 1e6)")
+    exit(0)
+}
 // walks up to the middle of every wall in reach, climbs it and looks where the cat ends: is every roof one that can be reached?
 if CommandLine.arguments[2] == "roofs" {
     struct Map: Decodable { let houses: [Place.House] }
@@ -31,6 +101,22 @@ if CommandLine.arguments[2] == "roofs" {
     lost.prefix(12).forEach { print($0) }
     exit(0)
 }
+/// What preview.cpp draws: the camera, cats (0 is the hero, 1 to 4 the other coats), and what lives in the place.
+func scene(_ eye: V3, _ look: V3, _ cats: [(coat: Int, pose: CatPose)], _ life: Life? = nil) -> String {
+    var text = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
+    for (coat, pose) in cats { text += "cat \(coat) \(pose.lid)\n"; for m in [pose.body] + pose.skin { for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { text += "\(c.x) \(c.y) \(c.z) \(c.w) " }; text += "\n" } }
+    guard let life else { return text }
+    func thing(_ name: String, _ p: V3, _ yaw: Float = 0, _ tip: Float = 0, _ size: Float = 1) { if simd_length(p - eye) < 30 { text += "thing \(name) \(p.x) \(p.y) \(p.z) \(yaw) \(tip) \(size)\n" } }
+    for (i, p) in life.poms.enumerated() where !p.taken { thing("pom", p.at, Float(i)) }
+    if !life.golden.taken { thing("golden", life.golden.at + [0, 0.22, 0], 0, 0, 1.8) }
+    for (i, s) in life.antics.spots.enumerated() {
+        thing("spot\(i)", s.at, s.yaw, 0, s.size); let p = life.antics.place(ofPot: i)
+        if s.kind == .pot, !life.antics.pots[i].broken { thing("pot\(i)", s.at + V3(sin(s.yaw) * p.back, p.height, cos(s.yaw) * p.back) * s.size, s.yaw, p.tip, s.size) }
+    }
+    for (i, p) in life.people.enumerated() where simd_length(p.position - eye) < 40 { text += "person body\(i) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
+    return text
+}
+
 if CommandLine.arguments[2] == "shot" {
     let name = CommandLine.arguments[3]
     // where, which way, how the thumb points, for how long, and when to jump  (0: as soon as it is at a wall)
@@ -41,9 +127,7 @@ if CommandLine.arguments[2] == "shot" {
     let (at, yaw, wish, long, jump, look) = shots[name]!
     var cat = Walker(place: place, at: at, yaw: yaw), pose = CatPose(), camera = FollowCamera(behind: cat), t: Float = 0
     while t < long { let p = jump == 0 ? cat.wall != nil && t < 3 && cat.state == .ground : jump > 0 && abs(t - jump) < 0.009; cat.move(1 / 60, wish: wish, press: p, held: true); if t > long - 1 { camera.drag(look / 60) }; camera.update(1 / 60, cat); pose.update(1 / 60, cat); t += 1 / 60 }
-    var text = "\(camera.position.x) \(camera.position.y) \(camera.position.z) \(camera.target.x) \(camera.target.y) \(camera.target.z)\n"
-    for m in [pose.body] + pose.skin { for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { text += "\(c.x) \(c.y) \(c.z) \(c.w) " }; text += "\n" }
-    try text.write(toFile: CommandLine.arguments[4] + "/\(name).pose", atomically: true, encoding: .utf8)
+    try scene(camera.position, camera.target, [(0, pose)]).write(toFile: CommandLine.arguments[4] + "/\(name).pose", atomically: true, encoding: .utf8)
     print(name, "cat", cat.position, "camera", camera.position, cat.state)
 } else if CommandLine.arguments[2] == "paws" { // straight down the alley: how much does a paw slide while it stands?
     for wish in [0.25, 0.4, 0.55, 0.75, 1] as [Float] {
@@ -77,7 +161,7 @@ if CommandLine.arguments[2] == "shot" {
         if p.y < g - 0.2 { under += 1 }
         if cat.state != .climb, place.solid([p.x, p.y + 0.45, p.z]) { inwall += 1 }
         if place.solid(camera.position) { camera_in += 1 }
-        for e in cat.events { switch e { case .climb: climbs += 1; case .jump: jumps += 1; case .land: lands += 1; case .top: break } }
+        for e in cat.events { switch e { case .glide: break; case .climb: climbs += 1; case .jump: jumps += 1; case .land: lands += 1; case .top: break } }
         if p.y > g + 2.5, cat.state == .ground { roofs += 1 }
         if simd_length(p - last) > 0.3 { print("pop at", i, last, "->", p, cat.state, "floor", place.floor([last.x, last.z], below: last.y + 0.3), "wall", cat.wall as Any) }
         widest = max(widest, simd_length(V2(p.x, p.z))); worst = max(worst, simd_length(p - last))
