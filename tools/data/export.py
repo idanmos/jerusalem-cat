@@ -46,6 +46,7 @@ ISLAND=affinity.rotate(affinity.scale(Point(-1656,2968).buffer(13,4),1.25,.9),25
 def rounded(q): # a shore is rounder than its few points on the map
   t=q.buffer(-6).buffer(14).buffer(-8).simplify(.35)
   return t if q.area>1000 and t.geom_type=='Polygon' and t.area>q.area*.85 else q.simplify(1)
+AVIARY=dict(tropical='צפרייה טרופית',lories='צפריית הלורים')
 ABBEY=[1561,1403]
 QUARTERS=box(35,133,232,305) # Ohel Moshe, Mazkeret Moshe and the small quarters beside them
 JAFFA=dict(generali="בניין ג'נרלי",trinity='השילוש הקדוש',hall='1 עיריית ירושלים')
@@ -94,6 +95,7 @@ for lv,g in enumerate(GU):
     if not area.intersects(q):continue
     if lv==0 and q.contains(Point(38,-114)):SUN=Polygon([(33.7,-109),(43.3,-106),(50.3,-128),(41,-131)]).intersection(q);q=q.difference(SUN.buffer(.02)) # the sundial house, one narrow front of the row
     if lv==2 and (p['names']=='מגדל דוד' and q.area>3000 or q.contains(Point(1612,1320)) or q.centroid.within(box(1433,935,1477,1006)) and q.area<900):continue # the citadel and Zion Gate are in walls.js
+    if lv==10 and p['names'] in AVIARY.values():continue # nets, in zoo.js
     if lv==8:
       if p['names']=='בית הכנסת הכט':continue # in scopus.js
       if q.area>15000: # the outline of the humanities covers the synagogue: open the side its window looks to
@@ -162,6 +164,12 @@ for lv,g in enumerate(GU):
   if lv==6:tr.sort(key=lambda t:ln.distance(Point(t[0]/10,t[1]/10))*R.uniform(.5,1.5))
   if lv in WILD: # no tree stands in the water
     pools=unary_union([Polygon(q.exterior).buffer(1.5) for p,q in wet if q.geom_type=='Polygon' and park.contains(q)]);tr=[t for t in tr if not pools.contains(Point(t[0]/10,t[1]/10))]
+    if lv==10: # the gardens inside the aviaries
+      for q in [q for p,q in B if p['names'] in AVIARY.values()]:
+        a0,b0,a1,b1=q.bounds
+        for _ in range(60):
+          t=Point(R.uniform(a0,a1),R.uniform(b0,b1))
+          if q.buffer(-3).contains(t) and all((t.x-u/10)**2+(t.y-v/10)**2>18 for u,v in tr[:40]):tr.insert(0,(round(t.x*10),round(t.y*10)))
     if lv==3:tr=[(-16600,29650),(-16505,29712),(-16620,29730)]+tr
   tr=tr[:1500]
   # paint of the ground: red asphalt, green soil, blue paving
@@ -220,6 +228,8 @@ for lv,g in enumerate(GU):
     J['park']=ring(park.simplify(1).exterior.coords)
   if lv==0:J['own']={'sun':ring(shapely.geometry.polygon.orient(SUN,1).exterior.coords)}
   if lv==1:J['put']={'wells':[[43,187,.1],[109,196,.05]]}
+  if lv==10:
+    J['own']={k:ring(shapely.geometry.polygon.orient(q.simplify(.5),1).exterior.coords) for k,n in AVIARY.items() for p,q in B if p['names']==n};J['put']=dict(beasts=[-3962,4456],pads=[[-3962,4456,11]])
   if lv==9:J['put']=dict(tower=[-552,376],second=[-540,390],lion=[-526,386,1.35],net=[-533,399],ball=[-531,377],omega=[[-524,411],[-515,413]],bell=[-557,242,.3], # the playground inside its two mapped areas
     pads=[[-550,377,9],[-538,366,8],[-540,389,8.5],[-526,386,7],[-531,401,7.5],[-519,411,7]],
     sails=[[[-546,366,8.4],[-535,361,6.4],[-536,372,7.4]],[[-559,383,6.6],[-549,390,8.6],[-547,381,6.4]],[[-534,381,7.4],[-523,376,6.2],[-522,392,8.2]],[[-537,405,6.4],[-526,404,8.4],[-528,415,6.2]]])
