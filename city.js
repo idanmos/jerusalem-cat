@@ -7,6 +7,7 @@ import {karem} from './karem.js';
 import {jaffa} from './jaffa.js';
 import {market} from './market.js';
 import {nahlaot} from './nahlaot.js';
+import {sacher} from './sacher.js';
 import {scopus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -19,7 +20,7 @@ const line=a=>{const o=[];let x=0,z=0;for(let i=0;i<a.length;i+=2){x+=a[i];z+=a[
 export const CITY={lv:{}};
 const get=async(n,k='json')=>{const r=await fetch('g/'+n);if(!r.ok)throw Error(n);return r[k]()},ints=t=>new Int16Array(Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer);
 export async function loadCity(){const[a,d,f]=await Promise.all([get('all.json'),get('dem.txt','text'),get('far.txt','text')]);const h=ints(d),n=a.near[3]**2;Object.assign(CITY,a,{hn:h.subarray(0,n),hf:h.subarray(n),fb:ints(f)})}
-export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};for(const n in d.own)if(n!=='wells')d.own[n]=line(d.own[n]);d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);if(d.palms)d.palms=line(d.palms);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
+export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};for(const n in d.own)d.own[n]=line(d.own[n]);d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);if(d.palms)d.palms=line(d.palms);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
 const grid=(h,[cx,cz,half,n],x,z)=>{const u=cl((x-cx+half)/(2*half)*(n-1),0,n-1.001),v=cl((z-cz+half)/(2*half)*(n-1),0,n-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j;return(lerp(lerp(h[j*n+i],h[j*n+i+1],a),lerp(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)+7000)/10};
 // finer heights lie over the coarse ones, and fade into them at their edges
 const HILLS=[];
@@ -93,6 +94,8 @@ const tri=p=>T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q[0],q[1])),[]
 const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.length],l1=hypot(q[0]-a[0],q[1]-a[1])||1,l2=hypot(b[0]-q[0],b[1]-q[1])||1,n1=[-(q[1]-a[1])/l1,(q[0]-a[0])/l1],n2=[-(b[1]-q[1])/l2,(b[0]-q[0])/l2],k=min(2.2,1/max(.3,(1+n1[0]*n2[0]+n1[1]*n2[1])));return[q[0]+(n1[0]+n2[0])*d*k,q[1]+(n1[1]+n2[1])*d*k]});
 
 // ---------- the neighbourhood itself ----------
+// buildings made by hand: `own` in the data of a place holds their true outlines, `put` where other things stand
+const BY_LEVEL={0:market,1:nahlaot,4:jaffa,6:karem,9:sacher};
 export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/420)+','+floor(z/420);return wide[k]||(wide[k]={})},tight={},close=(x,z)=>{const k=floor(x/180)+','+floor(z/180);return tight[k]||(tight[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
  const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
@@ -122,7 +125,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
  for(const[S,nr]of[...Object.values(tight).map(s=>[s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
- g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)({0:market,1:nahlaot,4:jaffa,6:karem})[lv](own,at,D.own);g.add(own.mesh(M))}return g}
+ g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);const made=BY_LEVEL[lv];if(made)made(own,at,{...D.own,...D.put});g.add(own.mesh(M))}return g}
 export const polyIn=(p,x,z)=>{let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
 function tile(m,P,c){let[a,b,d]=P,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n);if(l<1e-6)return;n=n.map(q=>q/l);if(n[1]<0)n=n.map(q=>-q);const h=hypot(n[0],n[2]),dx=h>.05?n[0]/h:0,dz=h>.05?n[2]/h:1;for(const q of P)m.v(...q,...n,(q[0]*dz-q[2]*dx)/2.3,-(q[0]*dx+q[2]*dz)/2.3*1.09,c)}
 function eaves(m,p,y,c){const o=inset(p,-.42),n=p.length;for(let i=0;i<n;i++){const j=(i+1)%n,A=[p[i][0],y,p[i][1]],B=[p[j][0],y,p[j][1]],C=[o[j][0],y-.2,o[j][1]],D=[o[i][0],y-.2,o[i][1]];tile(m,[A,C,B],c);tile(m,[A,D,C],c)}}
@@ -147,7 +150,7 @@ function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.m
     vec3 so=diffuseColor.rgb*mix(vec3(.82,.72,.58),vec3(.4,.46,.24),smoothstep(.3,.7,fbm(q*.35)));so=mix(so,diffuseColor.rgb*mix(vec3(.27,.50,.13),vec3(.50,.60,.24),smoothstep(.42,.75,fbm(q*.05+7.)*.6+fbm(q*.6)*.4)),lush);vec3 as=texture2D(ta,q*.31).rgb*.62*(.8+.35*fbm(q*.23));vec3 pa=texture2D(tp,q*.42).rgb*vec3(.80,.86,.95)*(.8+.3*fbm(q*.17+3.));diffuseColor.rgb=so*k.g+as*k.r+pa*k.b;}`)};live(GM,'plain');GM.customProgramCacheKey=()=>'ground'}
  GM.uf.gm.value=t;GM.uf.gw.value=D.park?1:D.garden?-1:D.green||0;GM.uf.gb.value.set(x0,z0,w);const m=new T.Mesh(g,GM);m.receiveShadow=true;return m}
 
-function trees(D,G,wd,parts,Bins,roofs){const L={},o=[];for(let i=0;i<D.trees.length;i+=2){const x=D.trees[i]/10,z=D.trees[i+1]/10,d=wd(x,z);if(d<5||roofs.some(q=>hypot(x-q.cx,z-q.cz)<q.r&&inside(q.p,x,z)))continue;const r=rng(i*7+3),k=D.palms&&inside(D.palms,x,z)?'palm':r()<.3?'cypress':r()<.55?'olive':'broad',f=d<26?1:0,s=f?1+floor(r()*2):1,id=[k,f,s,floor(x/(f?120:260)),floor(z/(f?120:260))].join();(L[id]||(L[id]=[])).push([x,G.at(x,z)-.1,z,r()*6.3,k==='cypress'?.9+r()*.6:.75+r()*.55])}
+function trees(D,G,wd,parts,Bins,roofs){const L={},o=[];for(let i=0;i<D.trees.length;i+=2){const x=D.trees[i]/10,z=D.trees[i+1]/10,d=wd(x,z);if(d<5||D.put?.pads?.some(q=>hypot(x-q[0],z-q[1])<q[2]+1)||roofs.some(q=>hypot(x-q.cx,z-q.cz)<q.r&&inside(q.p,x,z)))continue;const r=rng(i*7+3),k=D.palms&&inside(D.palms,x,z)?'palm':r()<.3?'cypress':r()<.55?'olive':'broad',f=d<26?1:0,s=f?1+floor(r()*2):1,id=[k,f,s,floor(x/(f?120:260)),floor(z/(f?120:260))].join();(L[id]||(L[id]=[])).push([x,G.at(x,z)-.1,z,r()*6.3,k==='cypress'?.9+r()*.6:.75+r()*.55])}
  const M4=new T.Matrix4,q=new T.Quaternion,Y=new T.Vector3(0,1,0);for(const id in L){const[k,f,s]=id.split(','),key='g'+k+f+s;const gs=CITY[key]||(CITY[key]=new Bins().add(parts.tree(k,+s,{cypress:8,olive:5,palm:9}[k]||7,f==='1')).mesh().children.map(m=>(m.geometry.keep=true,[m.geometry,m.material])));for(const[ge,m]of gs){const I=new T.InstancedMesh(ge,m,L[id].length);L[id].forEach((t,i)=>I.setMatrixAt(i,M4.compose(new T.Vector3(t[0],t[1],t[2]),q.setFromAxisAngle(Y,t[3]),new T.Vector3(t[4],t[4],t[4]))));I.castShadow=I.receiveShadow=true;I.computeBoundingSphere();o.push(I)}}return o}
 
 // ---------- parked cars ----------
