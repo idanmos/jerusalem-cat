@@ -4,7 +4,7 @@ import {linePt,clamp,lerp} from './world.js';
 const {sin,cos,abs,hypot,min,max,sqrt,sign}=Math;
 // a jump asked for this long (seconds) before landing still counts
 const EARLY=.25;
-const RUN=8.5,JUMP=9.5,G_UP=15,G_CUT=23,G_DOWN=21,R=.34;
+const RUN=8.5,JUMP=7.6,G_UP=13,G_CUT=18,G_DOWN=17,R=.34;
 export const HANG=2.35;
 const EARTH={kind:'real',x:0,z:0,y:0,hx:1e6,hz:1e6,c:1,s:0,yaw:0,slope:0,b:-99};
 
@@ -44,9 +44,9 @@ export class Sim{
   if(led)this.face=turnTo(this.face,Math.atan2(-wx,-wz),9*dt);else if(sp>.6){const[ax,az]=inp.ahead||[0,0];this.face=turnTo(this.face,Math.atan2(-v[0]-ax*7,-v[2]-az*7),(ground?10:6)*dt)} // crossing over, the cat still looks mostly ahead
   // jump
   this.coyote=ground?.13:max(0,this.coyote-dt);
-  // three jumps in a row, each right after landing: the third is higher and ends in a somersault
+  // three jumps in a row, each right after landing: the third is a little higher
   if(ground)this.rest=(this.rest||0)+dt;
-  if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.04,1.17][this.combo];this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
+  if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.02,1.07][this.combo];this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
   else if(press&&this.st==='air'&&!this.landing()){this.soar=true;this.ev('soar')} // a second press, in the air: glide from here on
   if(this.st!=='air'||inp.dive)this.soar=false;
   // climb
@@ -101,7 +101,7 @@ export class Sim{
   if(auto&&this.astray(dt,m))return;
   this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>(this.L.L.street?3:7)){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){
-   if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?15.4:14.3;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
+   if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?12.4:11.6;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
    if(was==='air'&&v[1]<-3)this.ev('land',{v:-v[1],q:best});
    p[1]=by;v[1]=0;this.st='ground';this.on=best;this.glide=this.L.L.glide||1.05;this.groundY=by;
    if(best.kind==='stone'&&this.lastStone!==best){this.lastStone=best;best.fx.k=1;this.ev('stone',{q:best})}if(best.kind!=='stone')this.lastStone=null;
@@ -132,7 +132,7 @@ export class Sim{
   l.sv+=(lean*9.5-l.sw*13-l.sv*2.1)*dt;l.sw=clamp(l.sw+l.sv*dt,-.85,.85);
   l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt;const q=linePt(l,this.lt),o=this.lo,k=Math.exp(-dt*11);for(let i=0;i<3;i++)o[i]*=k;const S=sin(l.sw)*HANG;
   this.p=[q[0]-f[1]*S+o[0],q[1]+l.by+HANG*(1-cos(l.sw))+o[1],q[2]+f[0]*S+o[2]];this.face=turnTo(this.face,Math.atan2(-f[0],-f[1]),12*dt);
-  const hop=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?9.5:7.2;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,hop?JUMP:9.4,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
+  const hop=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?8:6.6;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,JUMP,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
  zones(dt,inp){const p=this.p,v=this.v;
   for(const l of this.L.lines){l.at??=0;l.by??=0;l.bv??=0;if(this.st!=='line'||this.ln!==l){l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt}l.sw??=0;l.sv??=0;
    if((l.wait=(l.wait||0)-dt)<0)l.at=max(0,l.at-dt*(this.st==='carry'?60:12)/l.len);l.sv+=(-l.sw*13-l.sv*1.6)*dt;l.sw+=l.sv*dt;
@@ -140,7 +140,7 @@ export class Sim{
    if(l.at<.8&&hypot(dx,dz)<1.15&&dy<3.4&&dy>-1.6&&(al>-.75||this.st==='air')&&v[0]*ax+v[2]*az>-1){this.st='line';this.on=null;this.ln=l;this.lt=l.at;this.lo=[dx,dy,dz];this.lv=max(3.5,hypot(v[0],v[2])*.6);l.sv+=clamp((-dx*az+dz*ax)/l.len,-1,1);l.bv=-2.6;this.gliding=false;this.ev('line');return}}
   for(const f of this.L.fx){
    if(f.t==='carpet'&&this.st==='ground'&&abs(p[1]-f.y)<.6){const dx=p[0]-f.x,dz=p[2]-f.z,c=cos(f.yaw),s=sin(f.yaw);if(abs(dx*c-dz*s)<f.hx&&abs(dx*s+dz*c)<f.hz){if(this.boost<.8)this.ev('boost');this.boost=1.5}}
-   else if(f.t==='ring'&&!(f.cd>0)){const dx=p[0]-f.x,dz=p[2]-f.z;if(hypot(dx,dz)<2.4&&abs(p[1]+.5-f.y)<3){const h=hypot(v[0],v[2])||1,s=max(h,9.6)/h;v[0]*=s;v[2]*=s;v[1]=9.4;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;f.cd=1.2;f.k=1;this.ev('ring')}}
+   else if(f.t==='ring'&&!(f.cd>0)){const dx=p[0]-f.x,dz=p[2]-f.z;if(hypot(dx,dz)<2.4&&abs(p[1]+.5-f.y)<3){const h=hypot(v[0],v[2])||1,s=max(h,9.6)/h;v[0]*=s;v[2]*=s;v[1]=JUMP;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;f.cd=1.2;f.k=1;this.ev('ring')}}
    else if(f.t==='ring')f.cd-=dt;
    else if(f.t==='jar'||f.t==='solid'){const dx=p[0]-f.x,dz=p[2]-f.z,d=hypot(dx,dz),r=f.r+.26;if(d<r&&p[1]>f.y-.3&&p[1]<f.y+.75){const nx=dx/(d||1),nz=dz/(d||1),vn=-(v[0]*nx+v[2]*nz);p[0]=f.x+nx*r;p[2]=f.z+nz*r;if(vn>0){v[0]+=nx*vn;v[2]+=nz*vn;if(f.t==='jar'&&vn>1.2&&!(f.hot>0)){f.hot=.35;f.wx=(f.wx||0)-nx*min(vn,9)*.55;f.wz=(f.wz||0)-nz*min(vn,9)*.55;this.ev('clink',{v:vn})}}}if(f.hot>0)f.hot-=dt}
    else if(f.t==='wind'){const d=hypot(p[0]-f.x,p[2]-f.z);if(d<2.7&&p[1]>f.y-3&&p[1]<f.y+f.h){v[1]=min(11,v[1]+48*dt);this.go=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;if(!f.in)this.ev('wind');f.in=1}else f.in=0}}}

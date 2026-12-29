@@ -184,9 +184,9 @@ function play(dt){
  // running into something: a bump, and the streak is over
  if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.14);view.kick=.16;buzz(20);cat.squash(-1.6);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
  const p=sim.p;for(const e of sim.events){
-  if(e.t==='jump'){lesson.did('jump');S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);if(e.n===3&&!calm)W.flip=.001;cat.squash(1.2);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
-  if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(2.2,e.v*.15));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
-  if(e.t==='fling'){if(!calm)W.flip=.001;S.whoosh(.09);S.bell(4,.08);S.bell(7,.08,.09);cat.squash(2.5);const a=W.L.items.filter(o=>o.l===e.l);if(a.length&&!e.l.full&&a.every(o=>o.got)){e.l.full=1;S.chord();say('סל מלא!',1800);W.poms+=10;hud();for(let k=0;k<3;k++)hearts.add(p[0],p[1]+.8+k*.3,p[2],5,[0xffc62e,0xff5a6a,0x8fd66a][k],{v:2.4,up:3.2,s:.36,L:1.1,g:-3})}}
+  if(e.t==='jump'){lesson.did('jump');S.jump();if(e.n>1)S.bell(e.n===2?3:6,.06);cat.squash(.5);dust.add(p[0],p[1]+.1,p[2],5,0xfff0d4,{v:1.4,up:.5,s:.26,L:.45,g:0})}
+  if(e.t==='land'){S.land(e.v);view.kick=min(.3,e.v*.016);if(e.v>13)buzz(12);if(W.leap&&sim.on?.kind!=='crate'){flow(2);W.poms+=worth();hud();S.bell(8,.06);dust.add(p[0],p[1]+.5,p[2],8,0xffd36a,{v:2.2,up:2,s:.18,L:.5})}W.leap=null;cat.squash(-min(1,e.v*.07));dust.add(p[0],p[1]+.1,p[2],6,0xfff0d4,{v:2,up:.4,s:.28,L:.5,g:0})}
+  if(e.t==='fling'){S.whoosh(.09);S.bell(4,.08);S.bell(7,.08,.09);cat.squash(1);const a=W.L.items.filter(o=>o.l===e.l);if(a.length&&!e.l.full&&a.every(o=>o.got)){e.l.full=1;S.chord();say('סל מלא!',1800);W.poms+=10;hud();for(let k=0;k<3;k++)hearts.add(p[0],p[1]+.8+k*.3,p[2],5,[0xffc62e,0xff5a6a,0x8fd66a][k],{v:2.4,up:3.2,s:.36,L:1.1,g:-3})}}
   if(e.t==='train'){S.bell(5,.12);S.bell(3,.12,.22);S.whoosh(.05);if(!W.rode)say(LEVELS[lev].bell,2200);W.rode=1}
   if(e.t==='clink')S.clay(min(.16,.04+e.v*.015));
   if(e.t==='bounce'){S.bounce();flow(2);buzz(14);{const c=e.q.fx.c;c.poke(p[0],p[1],p[2],2.6,0,-.34,0)}cat.squash(3);dust.add(p[0],p[1]+.2,p[2],8,0xffe2a0,{v:2.4,up:2,s:.2})}
@@ -213,8 +213,8 @@ function play(dt){
  place(dt)}
 function animate(dt){
  const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:save.stick?0:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null;if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
- if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
- if(W.flip){W.flip+=dt/.62;if(W.flip>=1||sim.st!=='air')W.flip=0;const a=-2*PI*smooth(W.flip);cat.root.rotation.x=a;cat.root.position.y+=.5-.5*cos(a);cat.root.position.z-=.5*sin(a)}else cat.root.rotation.x=0;
+ if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,sit:W.idle>5||sim.st==='line',t})}
+ 
  kerchief(dt,t);
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
  let by=-1e9;for(const q of W.L.plats){const[lx,lz]=sim.local(q);if(abs(lx)<q.hx&&abs(lz)<q.hz){const y=sim.top(q,lx,lz);if(y<p[1]+.3&&y>by)by=y}}blob.visible=by>-1e8&&sim.st!=='line';blob.position.set(p[0],by+.03,p[2]);const bh=clamp(1-(p[1]-by)/9,.35,1);blob.scale.setScalar(.7+.5*bh);blob.material.opacity=(p[1]-by>.15?.42:.24)*bh;
@@ -245,11 +245,14 @@ function animate(dt){
 
  U.uSat.value=lerp(U.uSat.value,W.sat,min(1,dt*2.5));dust.step(dt);hearts.step(dt);const k=R.domElement.height*.9;for(const m of[motes,wisps,gusts])m.material.uniforms.k.value=k;motes.material.uniforms.c.value.copy(cam.position);
  sun.target.position.set(p[0]-sin(view.yaw)*11,p[1],p[2]-cos(view.yaw)*11);const tx=54/2048;sun.target.position.set(Math.round(sun.target.position.x/tx)*tx,Math.round(sun.target.position.y/tx)*tx,Math.round(sun.target.position.z/tx)*tx);sun.position.copy(sun.target.position).addScaledVector(W.sunDir,75)}
-// the kerchief opens into a small wing and fills with wind
-let wing;function kerchief(dt,t){if(!wing){const g=new T.PlaneGeometry(1,1,14,8);wing=new T.Mesh(g,clothMat(0xa81e26,0xd8a850));wing.castShadow=true;wing.frustumCulled=false;wing.str=[-1,1].map(()=>{const m=new T.Mesh(new T.CylinderGeometry(.012,.012,1,5),wing.material);m.castShadow=true;sceneA.add(m);return m});sceneA.add(wing)}
- wing.o=lerp(wing.o||0,sim.gliding&&state==='play'?1:0,min(1,dt*13));const o=wing.o;wing.visible=o>.04;wing.str.forEach(m=>m.visible=o>.35);cat.scarf.visible=o<.5;if(!wing.visible)return;
- const p=wing.geometry.attributes.position,s=sin(sim.face),c=cos(sim.face);for(let j=0;j<=8;j++)for(let i=0;i<=14;i++){const u=i/14*2-1,v=j/8*2-1,f=sin(t*17+u*4+v*3)*.03*(.3+abs(v))+sin(t*9+u*2)*.02,X=u*(.98-.1*v*v)*o,Z=v*.62*(.35+.65*o)-.12,Y=1.06+.46*o*(1-u*u*.95)*(1-.42*v*v)-(abs(u)**3)*.1+f;p.setXYZ(j*15+i,sim.p[0]+X*c+Z*s,sim.p[1]+Y*(.6+.4*o),sim.p[2]-X*s+Z*c)}p.needsUpdate=true;wing.geometry.computeVertexNormals();
- wing.str.forEach((m,k)=>{const q=k?1:-1,A=V.set(sim.p[0]+q*.93*c,sim.p[1]+1.06,sim.p[2]-q*.93*s),B=V1.set(sim.p[0]+q*.13*c-.35*s,sim.p[1]+.72,sim.p[2]-q*.13*s-.35*c);m.position.copy(A).add(B).multiplyScalar(.5);const d=A.clone().sub(B),l=d.length();m.scale.set(1,l,1);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.divideScalar(l))})}
+// in a glide the kerchief opens into a hero's cape, tied at the neck and streaming behind
+let cape;const CU=14,CV=12;
+function kerchief(dt,t){if(!cape){cape=new T.Mesh(new T.PlaneGeometry(1,1,CU,CV),clothMat(0xa81e26,0xd8a850));cape.castShadow=true;cape.frustumCulled=false;sceneA.add(cape)}
+ const o=cape.o=lerp(cape.o||0,sim.gliding&&state==='play'?1:0,min(1,dt*(sim.gliding?6:11)));cape.visible=o>.04;cat.scarf.visible=o<.3;if(!cape.visible)return;
+ const p=cape.geometry.attributes.position,s=sin(sim.face),c=cos(sim.face),roll=cat.root.rotation.z,cr=cos(roll),sr=sin(roll);
+ for(let j=0;j<=CV;j++)for(let i=0;i<=CU;i++){const u=i/CU*2-1,v=j/CV,wave=sin(t*6-v*5+u*.8)*.075*v+sin(t*11-v*8-u*2)*.02*v;
+  const X=u*lerp(.13,.6,v**.75)*lerp(.5,1,o),Y=.43+.12*sin(v*2.2)-.12*v*v-u*u*lerp(.13,.05,v)+wave,Z=-.36+1.2*v*o,x=X*cr-Y*sr,y=X*sr+Y*cr;p.setXYZ(j*(CU+1)+i,sim.p[0]+x*c+Z*s,sim.p[1]+.42+y,sim.p[2]-x*s+Z*c)}
+ p.needsUpdate=true;cape.geometry.computeVertexNormals()}
 
 // ---------- the evening ends: light spreads over the neighbourhood ----------
 function finish(){
@@ -262,7 +265,7 @@ function ending(dt){W.endT+=dt;const e=W.endT,p=sim.p;U.uWaveR.value=e*e*7+e*9;f
  const D=LEVELS[lev],k=smooth(clamp(e/4)),y=W.tdir,s=sin(y+.32*k),c=cos(y+.32*k),r=lerp(view.D,lerp(5.2,5.8,tall),k);
  V.set(p[0]+s*r,p[1]+lerp(4.3,1.75,k),p[2]+c*r);cam.position.lerp(V,min(1,dt*3));{const wide=(1-tall)*k,a=y+.32*k-wide*.30,q=9*Math.tan(lerp(-.2,lerp(-.16,-.47,tall),k));V.set(p[0]+s*r-sin(a)*9,p[1]+lerp(4.3,1.75,k)+q,p[2]+c*r-cos(a)*9)}view.look.lerp(V,min(1,dt*3));cam.lookAt(view.look);sim.face=turnTo(sim.face,y+PI+.25,dt*(e>1?5:0));if(!W.hop&&e>1.5){W.hop=1;cat.squash(3);hearts.add(p[0],p[1]+1.2,p[2],9,0xff5a6a,{v:1.2,up:2.4,s:.4,L:1.5,g:-.6})}}
 const mmss=t=>`${floor(t/60)}:${String(floor(t%60)).padStart(2,'0')}`;
-function results(){const D=LEVELS[lev],r=W.res,last=tour.ready.every(i=>save.done[i]);$('#next').textContent=tour.after(lev)===undefined?'למפת העיר':'למקום הבא';$('#rT').textContent=last?'כל החתולים בבית':'השכונה מוארת';$('#rN').textContent=D.name;
+function results(){const D=LEVELS[lev],r=W.res,last=tour.ready.every(i=>save.done[i]);const end=tour.after(lev)===undefined;$('#next').textContent=end?'למפת העיר':'למקום הבא';$('#eMap').hidden=end;$('#rT').textContent=last?'כל החתולים בבית':'השכונה מוארת';$('#rN').textContent=D.name;
  $('#rS').innerHTML=`<div><b dir="ltr">${W.lit}/${W.lamps.length}</b>פנסים</div><div><b>${W.poms}</b>רימונים</div><div><b dir="ltr">${mmss(r.t)}</b>${r.best&&!r.first?'שיא חדש':'זמן'}</div>`;
  $('#rI').innerHTML=(r.first?`<img src="${D.item[1]}" alt=""><span>נוסף לאלבום: ${D.item[0]}</span>`:'')+(r.newSecret?`<img class="p" src="ui/pom.webp" alt=""><span>רימון זהב</span>`:'');$('#rI').hidden=!r.first&&!r.newSecret;$('#rK').innerHTML=[0,1,2].map(j=>`<i class="${W.kmask>>j&1?'on':''}" style="--i:${j}">${CATICON}</i>`).join('');$('#next').hidden=false;$('#end').classList.toggle('fin',last);show('end')}
 
@@ -346,6 +349,9 @@ let padJ=false,padB=0;function gamepad(){const g=[...navigator.getGamepads?.()||
 const kd={};const kb=()=>{const l=kd.ArrowLeft||kd.KeyA,r=kd.ArrowRight||kd.KeyD,u=kd.ArrowUp||kd.KeyW,d=kd.ArrowDown||kd.KeyS;if(joyId===null){input.x=(r?1:0)-(l?1:0);input.z=(d?1:0)-(u?1:0)}input.jump=!!kd.Space};
 addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=tour.beside(mapSel,e.code==='ArrowRight'?1:-1);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){if(e.code==='Space')press();const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('blur',()=>{for(const k in kd)kd[k]=false;hand.up=false;kb()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
 for(const t of['touchmove','gesturestart','contextmenu','dblclick'])document.addEventListener(t,e=>{if(!e.target.closest?.('.scroll,input,#pcI'))e.preventDefault()},{passive:false});
+// a phone may take the graphics chip away while the game is in the background: stop, and when it is back draw again what lived only there
+canvas.addEventListener('webglcontextlost',()=>{if(state==='play'){state='pause';show('pause')}});
+canvas.addEventListener('webglcontextrestored',()=>{sun.shadow.map?.dispose();sun.shadow.map=null;relight();size()});
 document.addEventListener('visibilitychange',()=>{S.pause(document.hidden);if(document.hidden&&state==='play'){state='pause';show('pause')}});
 
 // ---------- the loop ----------
