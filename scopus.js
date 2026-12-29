@@ -1,5 +1,6 @@
 // Mount Scopus: the tower of the campus, the white dome of the old National Library, and the amphitheatre above the desert.
 import * as T from './three.js';
+import {kit} from './landmark.js';
 
 const {PI, sin, cos, max} = Math;
 const STONE = 0xeadcbc, PALE = 0xf3e9d2, DARK = 0x2c3136;
@@ -38,4 +39,20 @@ export function scopus(B, ground) {
     for (let i = -3; i <= 3; i++) if (i) put(new T.CylinderGeometry(.42, .48, 5, 16), x + 9, y + 3.1, z + i * 3, PALE);
     for (const s of [-1, 1]) box(x + 9, y + 5.6, z + s * 6, 1.1, .8, 7.6, PALE);
   }
+}
+
+// the Hecht synagogue at the corner of the campus: its outline is from the map, and by written sources one huge window behind the
+// ark looks over the Old City. Its height and the shape of its roof are an estimate
+export function campus(B, ground, {synagogue}) {
+  const {layer, mass} = kit(B, ground), low = Math.min(...synagogue.map(([x, z]) => ground(x, z))), top = low + 11;
+  mass(synagogue, top, PALE);
+  layer(synagogue, top + .3, top + 2.2, STONE, 'ashlar', -2.6); layer(synagogue, top + 2.1, top + 2.5, PALE, 'plaster', -2.2);
+  synagogue.forEach(([x0, z0], i) => {
+    const [x1, z1] = synagogue[(i + 1) % synagogue.length], long = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(z1 - z0, x0 - x1);
+    if (long < 3 || cos(yaw) * .8 - sin(yaw) * .6 < .55) return; // only the sides that look to the Old City
+    const on = (geo, along, up, out, color, kind) => B.geo(geo, new T.Matrix4().makeRotationY(yaw).setPosition((x0 + x1) / 2 - cos(yaw) * along + sin(yaw) * out, up, (z0 + z1) / 2 + sin(yaw) * along + cos(yaw) * out), color, kind);
+    on(new T.BoxGeometry(long - .7, 7.6, .1), 0, top - 5, .03, 0x35505e, 'bronze');
+    const n = max(2, Math.round(long / 1.5)); for (let k = 0; k <= n; k++) on(new T.BoxGeometry(.12, 7.7, .16), (k / n - .5) * (long - .7), top - 5, .1, PALE, 'paint');
+    for (const up of [-8.8, -6.3, -3.7, -1.2]) on(new T.BoxGeometry(long - .6, .14, .16), 0, top + up, .1, PALE, 'paint');
+  });
 }
