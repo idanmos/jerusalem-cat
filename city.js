@@ -12,7 +12,7 @@ import {ramparts} from './walls.js';
 import {moshe} from './moshe.js';
 import {valley} from './valley.js';
 import {scopus,campus} from './scopus.js';
-import {zoo} from './zoo.js';
+import {zoo,gardens} from './zoo.js';
 import * as T from './three.js';
 import {U,M,NOISE,live,tex} from './gfx.js';
 import {storefronts} from './storefront.js';
@@ -100,7 +100,7 @@ const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.
 
 // ---------- the neighbourhood itself ----------
 // buildings made by hand: `own` in the data of a place holds their true outlines, `put` where other things stand
-const BY_LEVEL={0:market,1:nahlaot,2:ramparts,3:valley,4:jaffa,5:moshe,6:karem,8:campus,9:sacher};
+const BY_LEVEL={0:market,1:nahlaot,2:ramparts,3:valley,4:jaffa,5:moshe,6:karem,8:campus,9:sacher,10:gardens};
 export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/420)+','+floor(z/420);return wide[k]||(wide[k]={})},tight={},close=(x,z)=>{const k=floor(x/180)+','+floor(z/180);return tight[k]||(tight[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
  const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}

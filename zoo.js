@@ -76,3 +76,63 @@ export function zoo(B, yards, ground) {
   fences(B, yards, ground);
   ark(B, ground);
 }
+
+// ---------- the sculpture garden: 23 mosaic animals by Niki de Saint Phalle in the real zoo. Theirs are the bright patches and the
+// mirrors; which animals stand here, their shapes and their place on the lawn are ours ----------
+const PATCH = [0xd9352b, 0xf4c21f, 0x2467b8, 0x2f9e58, 0xf07f23, 0xf5f1e6, 0x7b3f98, 0x1f1f24, 0xe86aa0];
+function sculptures(B, ground, [cx, cz]) {
+  let n = 0;
+  const tile = () => { n = (n * 5 + 3) % 97; return n % 8 === 0 ? [0xd8e2e6, 'bronze'] : [PATCH[n % PATCH.length], 'paint']; };
+  const beast = (dx, dz, yaw, s) => {
+    const x = cx + dx, z = cz + dz, here = new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(s, s, s)).setPosition(x, ground(x, z) - .05, z);
+    const put = (g, m, look = tile()) => B.geo(g, m.premultiply(here), ...look);
+    const ball = (r, px, py, pz, sx = 1, sy = 1, sz = 1) => { // a ball of patches
+      const rows = r > .7 ? 5 : 3, cols = r > .7 ? 8 : 5;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) put(new T.SphereGeometry(r, 3, 2, (i + j % 2 / 2) / cols * 2 * PI, 2 * PI / cols, j / rows * PI, PI / rows), new T.Matrix4().makeScale(sx, sy, sz).setPosition(px, py, pz));
+    };
+    const leg = (px, pz, h, r) => { for (let k = 0; k < 3; k++) put(new T.CylinderGeometry(r, r * 1.05, h / 3, 10), new T.Matrix4().makeTranslation(px, h * (k + .5) / 3, pz)); };
+    const curve = (r, thick, px, py, pz, from, long, side = 0) => { const parts = Math.max(3, round(r * long / .45)); for (let k = 0; k < parts; k++) put(new T.TorusGeometry(r, thick, 8, 3, long / parts * 1.02), new T.Matrix4().makeRotationY(side).multiply(new T.Matrix4().makeRotationZ(from + k * long / parts)).setPosition(px, py, pz)); };
+    const eyes = (px, py, pz) => { for (const e of [-1, 1]) { put(new T.SphereGeometry(.13, 10, 8), new T.Matrix4().makeTranslation(px * e, py, pz), [0xf8f6ee, 'paint']); put(new T.SphereGeometry(.07, 8, 6), new T.Matrix4().makeTranslation(px * e, py, pz + .1), [0x15151a, 'paint']); } };
+    return {ball, leg, curve, eyes};
+  };
+  { const {ball, leg, curve, eyes} = beast(-5, -3, .5, 1.15); // an elephant
+    ball(1.35, 0, 2, 0, .95, .95, 1.25); ball(.85, 0, 2.5, 1.85); for (const e of [-1, 1]) { ball(.8, e * .95, 2.6, 1.5, .8, 1, .2); for (const f of [-1, 1]) leg(e * .7, f * .95, 1.4, .36); }
+    curve(.8, .2, 0, 2.2, 2.75, PI * .9, PI * .95, PI / 2); eyes(.36, 2.8, 2.55); }
+  { const {ball, curve, eyes} = beast(4.5, -4.5, -.4, 1.1); // a serpent, in and out of the ground
+    curve(1.7, .42, -3.2, 0, 0, 0, PI); curve(1.3, .36, -.1, 0, 0, 0, PI); curve(.9, .28, 2.2, 0, 0, 0, PI); ball(.62, -5, .7, 0, 1.2, .8, 1); eyes(.3, 1.1, .4); }
+  { const {ball, leg, curve, eyes} = beast(5.5, 3, -.7, 1.1); // a long bird
+    ball(1, 0, 2.3, 0, .8, .9, 1.25); for (const e of [-1, 1]) { leg(e * .35, 0, 1.6, .13); ball(.75, e * .8, 2.5, -.1, .25, .75, 1.2); }
+    curve(1.3, .22, 0, 2.7, 2.2, PI * .55, PI * .5, -PI / 2); ball(.42, 0, 4, 2.1); ball(.3, 0, 3.9, 2.7, .5, .4, 1.6); eyes(.22, 4.2, 2.4); }
+  { const {ball, leg, eyes} = beast(-3.5, 5, .2, 1); // a bear that sits
+    ball(1.15, 0, 1.2, 0, 1, 1.15, .95); ball(.75, 0, 2.85, .1); ball(.32, 0, 2.7, .8); for (const e of [-1, 1]) { ball(.27, e * .55, 3.5, 0); ball(.36, e * 1, 1.7, .5, .8, 1.5, .8); ball(.42, e * .7, .4, 1, .9, .8, 1.4); } eyes(.28, 3.05, .72); }
+  { const {ball, leg, eyes} = beast(1, .5, .1, 1.25); // a cat, of course
+    ball(.95, 0, 1.6, 0, .85, .85, 1.35); ball(.7, 0, 2.5, 1.2); for (const e of [-1, 1]) { ball(.24, e * .42, 3.15, 1.15, .8, 1.5, .5); for (const f of [-1, 1]) leg(e * .5, f * .8, 1.2, .2); } ball(.3, 0, 2.3, -1.4, .5, 2.6, .5); eyes(.27, 2.65, 1.78); }
+}
+
+// an aviary: masts along its outline and a net over them
+function aviary(B, ground, line, high) {
+  const n = line.length, mid = [0, 1].map((k) => line.reduce((s, p) => s + p[k], 0) / n), base = ground(...mid), top = base + high;
+  const rod = (a, b, r, color) => K.beam(a, b, r, color, 5, 5);
+  B.add(K.collect(() => {
+    rod([mid[0], base - 1, mid[1]], [mid[0], top + 3, mid[1]], .14, 0x6d7a70);
+    line.forEach(([x0, z0], i) => {
+      const [x1, z1] = line[(i + 1) % n], parts = Math.max(1, round(Math.hypot(x1 - x0, z1 - z0) / 4));
+      for (let k = 0; k < parts; k++) {
+        const at = (t) => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], [ax, az] = at(k / parts), [bx, bz] = at((k + 1) / parts);
+        rod([ax, ground(ax, az) - .5, az], [ax, top, az], .08, 0x6d7a70); rod([ax, top, az], [mid[0], top + 3, mid[1]], .025, 0x7d8a80);
+        const ga = ground(ax, az), gb = ground(bx, bz); for (let t = 0; t < 1; t += 1 / high) rod([ax, ga + (top - ga) * t, az], [bx, gb + (top - gb) * t, bz], .018, 0x8b978d);
+        for (let c = 1; c < 4; c++) { const [px, pz] = at((k + c / 4) / parts); rod([px, ground(px, pz), pz], [px, top, pz], .015, 0x8b978d); }
+      }
+    });
+  }), 0, 0, 0);
+  for (let i = 0; i < 9; i++) { // bright birds along the ropes; the trees inside come with those of the park
+    const p = line[i * 5 % n], t = .3 + (i * 37 % 60) / 100;
+    B.geo(new T.SphereGeometry(.16, 8, 6), new T.Matrix4().makeScale(1, 1, 1.8).setPosition(mid[0] + (p[0] - mid[0]) * t, top + 3.12 - 3 * t, mid[1] + (p[1] - mid[1]) * t), PATCH[i % 5], 'paint');
+  }
+}
+
+export function gardens(B, ground, {beasts, tropical, lories}) {
+  sculptures(B, ground, beasts);
+  aviary(B, ground, tropical, 9);
+  aviary(B, ground, lories, 7);
+}
