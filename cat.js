@@ -58,7 +58,7 @@ export function makeCat({coat=0,scarf=true,kit=false,layers=16,low=false,shadow=
  if(!low){const w=new T.Mesh(whiskers(),new T.MeshStandardMaterial({color:0xfffaf0,roughness:.4,side:T.DoubleSide}));w.position.set(0,-J.head[1],-J.head[2]);B.head.add(w)}
  let sc;if(scarf){scarfM||(scarfM=new T.MeshStandardMaterial({color:0xa81e26,roughness:.86,side:T.DoubleSide}));sc=skin(G.scarf,scarfM);sc.castShadow=true;sc.receiveShadow=true}
  if(kit){B.head.scale.setScalar(1.3);for(const s of['L','R'])B['ear'+s].scale.setScalar(.88);root.scale.set(S*.52,S*.5,S*.46);for(let i=0;i<6;i++)B['t'+i].scale.setScalar(i?.97:.8)}
- const len=kit?.5:1;let ph=Math.random()*6,sit=0,air=0,cl_=0,run=0,sq=0,sv=0,pit=0,bank=0,fly=0,lx=0,ly=0,tw=[0,0,0,0,0,0],tu=[0,0,0,0,0,0],yaw0=null,look=[0,0],cape=0,blink=2+Math.random()*3,ear=0,breath=Math.random()*6,was=false,heat=0,glad=0,side=0,nod=0,sway=[0,0,0,0,0,0],rise=[0,0,0,0,0,0],earY=[0,0],earN=[0,0],earT=1;
+ const len=kit?.5:1;let ph=Math.random()*6,sit=0,air=0,cl_=0,run=0,sq=0,sv=0,pit=0,bank=0,fly=0,lx=0,ly=0,tw=[0,0,0,0,0,0],tu=[0,0,0,0,0,0],yaw0=null,look=[0,0],cape=0,blink=2+Math.random()*3,ear=0,nap=0,rear=0,paw=0,call=0,breath=Math.random()*6,was=false,heat=0,glad=0,side=0,nod=0,sway=[0,0,0,0,0,0],rise=[0,0,0,0,0,0],earY=[0,0],earN=[0,0],earT=1;
  // a joint that swings past its place and settles, like something with weight
  const spring=(x,v,i,to,stiff,damp,dt)=>{v[i]+=((to-x[i])*stiff*stiff-2*damp*stiff*v[i])*dt;x[i]+=v[i]*dt};
  const paws=['fl3L','fl3R','hl4L','hl4R','hl3L','hl3R'],off=[[0,-.5,-.24],[0,-.5,-.24],[0,-.2,-.2],[0,-.2,-.2],[0,-.02,.1],[0,-.02,.1]];
@@ -67,15 +67,15 @@ export function makeCat({coat=0,scarf=true,kit=false,layers=16,low=false,shadow=
   detail(n){shells.forEach((q,i)=>q.visible=i%n===0||i===shells.length-1)},
   pose(dt,o){const sp=o.speed||0,t=o.t||0,k=(r)=>1-exp(-dt*r);
    run=lerp(run,cl(sp/8.2),k(10));const walk=cl(sp/2.2),gal=cl((run-.34)/.3);ph+=dt*(sp>.15?lerp(5.5,14.2,run)*(kit?1.35:1)*(gal>.5?1:1.25):0);
-   const inAir=o.st==='air'&&!o.climbing;air=lerp(air,inAir?1:0,k(inAir?16:20));cl_=lerp(cl_,o.climbing?1:0,k(14));fly=lerp(fly,inAir&&o.gliding?1:0,k(inAir?6:14));sit=lerp(sit,o.sit?1:0,k(5));
+   const inAir=o.st==='air'&&!o.climbing;air=lerp(air,inAir?1:0,k(inAir?16:20));cl_=lerp(cl_,o.climbing||o.scratch?1:0,k(o.scratch?7:14));nap=lerp(nap,o.nap?1:0,k(2.6));paw=lerp(paw,o.paw||0,k(18));call=lerp(call,o.call?1:0,k(12));fly=lerp(fly,inAir&&o.gliding?1:0,k(inAir?6:14));sit=lerp(sit,o.sit?1:0,k(5));
    sv+=(-sq*210-sv*17)*dt;sq=cl(sq+sv*dt,-.3,.3);heat=lerp(heat,run,dt*(run>heat?.25:.12));breath+=dt*(1.7+run*4+heat*7);glad=lerp(glad,o.glad?1-cl(run*1.6):0,k(3));
    // leaving the ground pulls the tail down behind the body, landing throws it up
    if(inAir!==was){was=inAir;for(let i=0;i<6;i++)rise[i]+=inAir?1.6:-(2.2+i*.8)*cl(-(o.vy??0)/9,.35,1);if(!inAir)ear=.35}
    const m=(1-air)*(1-cl_)*(1-sit),A=(walk*(1-gal)*.42+gal*.92)*m,fx=gal*m;
    const turn=yaw0==null||o.yaw==null?0:((o.yaw-yaw0+PI*5)%(2*PI)-PI)/max(dt,.004);if(o.yaw!=null)yaw0=o.yaw;
    // spine: the gallop folds and stretches it, a turn bends it to the side
-   const bend=sin(ph)*.24*fx,ri=o.vy!=null?cl(o.vy/10,-1,1):0;pit=lerp(pit,o.climbing?1.32:inAir?lerp(ri*.24,.1+.05*sin(t*1.7),fly):0,k(9));
-   const sP=sit*.7;side=lerp(side,cl(turn*.075,-.42,.42)*(1-sit),k(7));R('hips',pit+sP-bend*.55-.05*sit,-side*.45,sin(ph)*.035*walk*(1-gal));R('spine',bend+sit*.1+air*.08,side*.55,0);R('chest',bend*.75-sit*.17-air*.06,side*.6,-sin(ph)*.03*walk*(1-gal));
+   const bend=sin(ph)*.24*fx,ri=o.vy!=null?cl(o.vy/10,-1,1):0;pit=lerp(pit,o.climbing?1.32:o.scratch?1.12:inAir?lerp(ri*.24,.1+.05*sin(t*1.7),fly):0,k(9));
+   const sP=sit*.7;side=lerp(side,cl(turn*.075,-.42,.42)*(1-sit),k(7));side=lerp(side,1.35,nap*k(9));rear=lerp(rear,o.scratch?1:0,k(7));R('hips',pit+sP-bend*.55-.05*sit,-side*.45,sin(ph)*.035*walk*(1-gal));R('spine',bend+sit*.1+air*.08,side*.55,0);R('chest',bend*.75-sit*.17-air*.06,side*.6,-sin(ph)*.03*walk*(1-gal));
    const br=1+(.012+.018*heat*(1-run))*sin(breath);B.chest.scale.set(br,br,1);B.spine.scale.set(1+.016*sin(breath-.5),1+.01*sin(breath-.5),1);
    // gliding, the cat flies like a hero: one paw stretched ahead, the other held to the chest, the hind legs straight behind
    const top=1-abs(ri); // the top of a jump: front paws folded, hind legs trailing
@@ -86,30 +86,34 @@ export function makeCat({coat=0,scarf=true,kit=false,layers=16,low=false,shadow=
      const lead=s==='R';u+=hero(lerp(.45,.62,ri*.5+.5)+.35*top,lead?1.5:.2);f+=hero(lerp(-.15,-.8,ri*.5+.5)-.75*top,lead?-.4:-1.6);p+=hero(lerp(.25,-.55,ri*.5+.5),lead?-.3:-.9);
      if(cl_>.01){const w=sin(t*13+(s==='L'?0:PI));u=lerp(u,1.5+.62*w,cl_);f=lerp(f,-.35-.5*max(0,-w),cl_);p=lerp(p,.35,cl_)}
      if(o.st==='line'){u+=.1*sin(t*3+(s==='L'?1:0));}
-     u+=sit*(-.6);f+=sit*.06;p+=sit*-.06;R('fl1'+s,u-(pit)*(1-cl_)*.0,0,(s==='L'?1:-1)*(.02+air*.05));R('fl2'+s,f);R('fl3'+s,p-(o.climbing?0:pit*.25))}
+     u+=sit*(-.6);f+=sit*.06;p+=sit*-.06;R('fl1'+s,u-(pit)*(1-cl_)*.0,0,(s==='L'?1:-1)*(.02+air*.05));R('fl2'+s,f);R('fl3'+s,p-(o.climbing?0:pit*.25));
+     if(nap>.01){R('fl1'+s,lerp(u,1.25,nap),0,(s==='L'?1:-1)*.05);R('fl2'+s,lerp(f,-2.1,nap));R('fl3'+s,lerp(p,1.1,nap))}
+     if(paw>.01&&s==='L'){R('fl1L',lerp(u,1.35,paw));R('fl2L',lerp(f,-.5,paw));R('fl3L',lerp(p,.5,paw))}}
     else{const a=c*A*.98-.02*m,fl=li*(walk*.55*(1-gal)+gal*1.15)*m;let u=a+fl*.5,f=-fl*.85+c*.1*A,p=fl*.75-c*.15*A;
      u+=hero(lerp(.3,-.55,ri*.5+.5)-.45*top,s==='R'?-1.3:-1.15);f+=hero(lerp(-.35,.35,ri*.5+.5),.3);p+=hero(lerp(.1,-.5,ri*.5+.5),-.45);
      if(cl_>.01){const w=sin(t*13+(s==='L'?PI:0));u=lerp(u,.35+.5*w,cl_);f=lerp(f,-.5-.25*w,cl_);p=lerp(p,.35,cl_)}
-     u+=sit*.42;f+=sit*-1.62;p+=sit*1.72;R('hl1'+s,u,(s==='L'?-1:1)*sit*.22,(s==='L'?1:-1)*(sit*.13+air*.05));R('hl2'+s,f);R('hl3'+s,p);R('hl4'+s,-(sit*1.12)-.35*max(0,-c)*A+.2*li*A)}};
+     u+=sit*.42;f+=sit*-1.62;p+=sit*1.72;R('hl1'+s,u,(s==='L'?-1:1)*sit*.22,(s==='L'?1:-1)*(sit*.13+air*.05));R('hl2'+s,f);R('hl3'+s,p);R('hl4'+s,-(sit*1.12)-.35*max(0,-c)*A+.2*li*A);
+     if(rear>.01){R('hl1'+s,lerp(u,-.62,rear),0,(s==='L'?-1:1)*.08*rear);R('hl2'+s,lerp(f,-.62,rear));R('hl3'+s,lerp(p,.5,rear));R('hl4'+s,-.35*rear)} // standing up, on both hind feet
+     if(nap>.01){R('hl1'+s,lerp(u,1.3,nap),0,0);R('hl2'+s,lerp(f,-2.05,nap));R('hl3'+s,lerp(p,1.95,nap));R('hl4'+s,-1.2*nap)}}};
    const lag=gal*.55;leg('f','L',0,true);leg('f','R',lerp(PI,lag,gal),true);leg('h','L',lerp(PI*.5,PI*.95,gal),false);leg('h','R',lerp(PI*1.5,PI*.95+lag*.8,gal),false);
    // head: steady while the body works, looks where it goes
    bank=lerp(bank,cl(turn*.05,-.35,.35)*run,k(8));
    const idle=1-cl(sp*2);let hx=o.look?cl(o.look[0],-1,1):sin(t*.43)*.35*idle+sin(t*.17+2)*.3*idle,hy=o.look?cl(o.look[1],-.5,.6):sin(t*.31)*.08*idle;nod=lerp(nod,inAir&&!o.gliding?(ri<0?ri*.42:ri*.16):0,k(7));look[0]=lerp(look[0],cl(hx+cl(turn*.06,-.5,.5),-1.1,1.1),k(5));look[1]=lerp(look[1],hy+nod,k(6));
-   const body=pit*(1-cl_*.45)+sP*1;R('neck',-body*.42-bend*.9+look[1]*.4+run*-.12*m+sit*.12,look[0]*.45,0);R('head',-body*.4-bend*.55+look[1]*.6+run*.14*m-sit*.02,look[0]*.6,-bank*.4+sin(t*.23)*.05*idle);
+   const body=pit*(1-cl_*.45)+sP*1;R('neck',-body*.42-bend*.9+look[1]*.4+run*-.12*m+sit*.12+call*.35-nap*.75,look[0]*.45+nap*.5,0);R('head',-body*.4-bend*.55+look[1]*.6+run*.14*m-sit*.02+call*.3-nap*.25,look[0]*.6+nap*.45,-bank*.4+sin(t*.23)*.05*idle);
    // ears, eyes
    ear=max(0,ear-dt);if(ear<=0&&Math.random()<dt*.25)ear=.35;const tk=sin(ear/.35*PI*2)*.25*(ear>0?1:0),back=.28*run+.35*air;
    // each ear listens for itself, and both turn to what the eyes have found
    if((earT-=dt)<0){earT=.5+Math.random()*1.8;earN[Math.random()<.5?0:1]=o.look?look[0]*.5:(Math.random()-.5)*1.1}
    for(const i of[0,1])earY[i]=lerp(earY[i],earN[i]*(1-run*.7)*(1-air),k(13));
    R('earL',-back,-.1*back+earY[0],-.12*back+tk);R('earR',-back,.1*back+earY[1],.12*back-tk*.3);
-   blink-=dt;const bl=blink<.09?1:0;if(blink<0)blink=1.6+Math.random()*4;g.eyes.forEach(e=>e.scale.y=1-.0*bl);
+   blink-=dt;const bl=blink<.09?1:0;if(blink<0)blink=1.6+Math.random()*4;g.eyes.forEach(e=>e.scale.y=1-.8*nap);
    // tail: each joint follows the one before it, with weight and wind
-   const wind=sin(t*2.3)*.06+sin(t*5.1)*.03;let py=cl(turn*-.075,-.5,.5),px;for(let i=0;i<6;i++){const want=(i===0?.0:0)+sin(t*1.5+i*.75)*.13*(1-run*.55)+sin(ph*.5-i*.6)*.1*run+py+wind*.4;spring(tw,sway,i,want+sin(t*2.7+i)*(i>3?.2:.04)*glad,13-i*1.1,.42,dt);tw[i]=cl(tw[i],-.9,.9);py=tw[i]*.55;
+   const wind=sin(t*2.3)*.06+sin(t*5.1)*.03;let py=cl(turn*-.075,-.5,.5),px;for(let i=0;i<6;i++){const want=-nap*[.3,.45,.55,.6,.55,.5][i]+sin(t*1.5+i*.75)*.13*(1-run*.55)+sin(ph*.5-i*.6)*.1*run+py+wind*.4;spring(tw,sway,i,want+sin(t*2.7+i)*(i>3?.2:.04)*glad,13-i*1.1,.42,dt);tw[i]=cl(tw[i],-.9,.9);py=tw[i]*.55;
     const up=o.st==='line'?.18*sin(t*2+i):0,rest=[-.62,.12,.26,.3,.28,.24][i],r2=[.12,.02,.04,.05,.06,.06][i],r3=[-.2,.1,.12,.1,.08,.06][i];px=lerp(lerp(rest*(.65+.12*sin(t*.8)),r2+sin(ph-i*.55)*.11*fx,run),lerp(r3-ri*.16,[-.1,.03,.05,.05,.04,.03][i]+sin(t*3.4-i*.8)*.06,fly),air);px=lerp(px,[-.75,.18,.1,.05,0,0][i],sit*.9);px=lerp(px,.15,cl_);px=lerp(px,[-1.15,-.16,-.08,.06,.26,.42][i],glad*(1-air)*(1-sit)); // up, with a hook at its end: a cat that is glad
-    spring(tu,rise,i,px+up,14-i*.9,.5,dt);tu[i]=cl(tu[i],-1.4,1.1);R('t'+i,tu[i]+(i===0?-0*pit:0),tw[i]+(sit>.3?[.35,.45,.5,.5,.45,.4][i]*sit:0),0)}
+    spring(tu,rise,i,px+up,14-i*.9,.5,dt);tu[i]=cl(tu[i],-1.4,1.1);if(nap>.01)tu[i]=lerp(tu[i],[.42,.05,-.05,-.1,-.1,-.1][i],nap*k(8));R('t'+i,tu[i]+(i===0?-0*pit:0),tw[i]+(sit>.3?[.35,.45,.5,.5,.45,.4][i]*sit:0),0)}
    {const f=cl(sp/9),fl=sin(t*13)*.10*f+sin(t*21+1)*.05*f+sin(t*2.6)*.03;cape=lerp(cape,-(f*.42+air*(o.vy<0?.75:.12)),k(8));R('cape',cape+fl,0,sin(t*9)*.07*f+turn*-.01)}
-   root.scale.y=(kit?S*.5:S)*(1+sq*.8);root.scale.x=root.scale.x;root.rotation.z=bank-fly*(cl(o.side||0,-1,1)*.55+.05*sin(t*1.3));
+   root.scale.y=(kit?S*.5:S)*(1+sq*.8);root.scale.x=root.scale.x;root.rotation.z=.3*nap+bank-fly*(cl(o.side||0,-1,1)*.55+.05*sin(t*1.3));
    // put the lowest paw on the ground
    root.position.y=0;B.hips.position.copy(B.hips.home);
-   if(!inAir&&!o.climbing){g.updateWorldMatrix(true,true);let lo=1e9;for(let i=0;i<6;i++){V.set(...off[i]).applyMatrix4(B[paws[i]].matrixWorld);lo=min(lo,V.y)}const w=g.getWorldPosition(V).y;const d=lo-w,want=-d+(gal*m)*max(0,sin(ph*1+1.1))*.05;this.gy=lerp(this.gy??want,want,k(26));root.position.y=this.gy}else{this.gy=lerp(this.gy??0,o.climbing?.12:0,k(12));root.position.y=this.gy;root.position.z=o.climbing?.12:0}
+   if(!inAir&&!o.climbing){g.updateWorldMatrix(true,true);let lo=1e9;for(let i=0;i<6;i++){V.set(...off[i]).applyMatrix4(B[paws[i]].matrixWorld);lo=min(lo,V.y)}const w=g.getWorldPosition(V).y;const d=lo-w,want=-d+(gal*m)*max(0,sin(ph*1+1.1))*.05;this.gy=lerp(this.gy??want,want,k(26));root.position.y=this.gy-nap*.3}else{this.gy=lerp(this.gy??0,o.climbing?.12:0,k(12));root.position.y=this.gy;root.position.z=o.climbing?.12:0}
    if(!o.climbing)root.position.z=0}}}

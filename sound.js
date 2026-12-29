@@ -31,6 +31,9 @@ export const clay=go(v=>{tone('sine',310,240,.16,0,v);tone('triangle',820,700,.0
 export const tok=go(v=>tone('sine',190,120,.07,0,v));
 export const flutter=go(()=>{for(let i=0;i<9;i++)setTimeout(()=>noise(.05,900+i*60,500,.09*(1-i/11)),i*46)});
 export const bark=go((v=.05)=>{for(const at of[0,.2]){tone('sawtooth',420,190,.11,at,v*.5);tone('square',300,150,.09,at,v*.3)}noise(.1,1500,700,v)});
+export const scratch=go(()=>{noise(.09,1500,2700,.07);noise(.07,3400,2200,.035)});
+export const purr=go(()=>{for(let i=0;i<26;i++)tone('triangle',64-(i>13?6:0),52,.034,i*.05,.055*Math.sin((i+.5)/26*Math.PI),0)});
+export const crash=go(()=>{noise(.16,2600,700,.2);clay(.12);for(const t of[60,130,210])setTimeout(()=>clay(.05),t)});
 export const click=go(()=>tone('sine',660,660,.09,0,.05));
 export const shutter=go(()=>{noise(.06,3000,2500,.14);setTimeout(()=>noise(.07,2200,1800,.1),90)});
 function noise(len,f0,f1,v){const n=A.sampleRate*len|0,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);const s=A.createBufferSource(),q=A.createBiquadFilter(),g=A.createGain();s.buffer=b;q.type='bandpass';q.Q.value=1.2;q.frequency.setValueAtTime(f0,A.currentTime);q.frequency.linearRampToValueAtTime(f1,A.currentTime+len);g.gain.value=v;s.connect(q).connect(g).connect(out);s.start()}

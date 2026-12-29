@@ -23,6 +23,7 @@ import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Tilt} from './tilt.js';
 import {Gaze} from './gaze.js';
+import {Antics} from './antics.js';
 import {Sight,Flock,lighter,upload} from './scatter.js';
 import {Lakes,streams,meadow} from './nature.js';
 import {Population} from './life.js';
@@ -128,7 +129,7 @@ function load(i){
   if(o.t==='secret'){const b=new Bins,q=pomGeo.clone();b.geo(q,new T.Matrix4(),0xffcf6a,'gold');o.m=b.mesh();o.m.scale.setScalar(6);o.m.position.set(o.x,o.y,o.z);o.gl=glow(0xffb63a,3,.45);o.gl.position.copy(o.m.position);g.add(o.m,o.gl)}
  }
  {const q=W.fg=new T.BufferGeometry;q.setAttribute('at',new T.Float32BufferAttribute(FA,4));q.setAttribute('uv',new T.Float32BufferAttribute(FU,2));q.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(FA.length/4*3),3));const f=new T.Mesh(q,flameMat);f.frustumCulled=false;g.add(f);W.fm=f}
- g.add(stat.mesh());sceneA.add(g);life(yaw);
+ g.add(stat.mesh());W.antics=new Antics(L,g,lev*17+3);sceneA.add(g);life(yaw);
  const q=L.plats[0];cat.g.visible=dove.body.g.visible=true;view.yaw=q.yaw;view.y=0;U.uWaveR.value=-99;U.uSat.value=W.sat;place(0,true);dove.pos.set(q.x,q.y+4,q.z);
  S.air({birds:D.water?.1:.2,wind:D.skin?.14:.09,water:D.water?.3:0});hud();
 }
@@ -195,8 +196,24 @@ function steer(dt){
  const k=1-Math.exp(-dt*11);stick.x+=(input.x-stick.x)*k;stick.z+=(input.z-stick.z)*k;
  return{auto:true,hand:true,...W.pilot.steer(dt,false,{side:soft(stick.x),ahead:soft(-stick.z)}),jump:input.jump,press:pressed()}}
 const soft=v=>abs(v)<.12?0:Math.sign(v)*((abs(v)-.12)/.88)**1.25; // a small push is a small step
+// ---------- the nonsense of a cat ----------
+// what is heard and seen of it; `o` is the thing it does it to
+function antic(e,o){const p=sim.p;
+ if(e==='scratch'){S.scratch();buzz(6);dust.add(p[0]-sin(o.face)*.5,p[1]+.7+Math.random()*.4,p[2]-cos(o.face)*.5,2,o.kind==='rug'?0xd9a07a:0xb99a74,{v:.7,up:.2,s:.1,L:.6,g:-1.5})}
+ if(e==='push')S.tok(.06);
+ if(e==='purr'){S.purr();hearts.add(p[0],p[1]+.7,p[2],1,0xff8a8f,{v:.15,up:.7,s:.22,L:1.6,g:.1})}
+ if(e==='crash'){S.crash();buzz(16);const x=o.x-sin(o.yaw)*.6,z=o.z-cos(o.yaw)*.6;dust.add(x,o.y+.1,z,9,0xb5623c,{v:1.9,up:1.6,s:.13,L:.8,g:-7});dust.add(x,o.y+.1,z,7,0x4a3425,{v:1.2,up:1,s:.15,L:.7,g:-6});startle(6);cat.squash(.6)}
+ if(e==='prize'){W.poms+=5;hud();S.bell(8,.06);hearts.add(p[0],p[1]+1,p[2],4,0xffc62e,{v:1.2,up:2,s:.28,L:1,g:-2})}}
+// pigeons close by take fright
+const startle=far=>{for(const n of W.npc.all)if(n.flock&&n.near<far&&n.flock.alarm<=0){n.flock.alarm=1.2;npcEvent('flutter',n)}};
+// the button: a meow is answered by the cats around, and warms whoever stands close
+function nonsense(){if(state!=='play'||W.antics.press(sim)!=='meow')return;S.meow(1,.11);startle(4);const p=sim.p;
+ W.npc.all.filter(n=>n.near<11&&!n.flock&&!(n.range>1e9)).sort((a,b)=>a.near-b.near).slice(0,3).forEach((n,i)=>setTimeout(()=>{if(state!=='play')return;if(n.kin)S.meow(n.voice||1.6,.06);if(n.kin||n.friendly)hearts.add(n.pos.x,n.pos.y+(n.kin?.8:2),n.pos.z,2,0xff6a72,{v:.4,up:1.2,s:.24,L:.9,g:-.4})},450+i*260))}
 function play(dt){
- const inp=steer(dt),fast=sim.st==='ground'?hypot(sim.v[0],sim.v[2]):0;
+ act=W.antics.step(dt,sim,antic);{const near=!act&&!!W.antics.near(sim);if(near!==W.nearby){W.nearby=near;$('#antic').classList.toggle('near',near)}}
+ // any wish of the player ends a nap
+ if(act?.pose&&(hand.press||input.jump||abs(input.x)+abs(input.z)>.4||hand.up)&&W.antics.now?.t>.5){W.antics.stop();act=null}
+ const inp=act?act.inp:steer(dt),fast=sim.st==='ground'?hypot(sim.v[0],sim.v[2]):0;
  let left=min(dt,.05);while(left>0){const h=min(left,1/60);sim.step(h,inp);left-=h}
  // running into something: a bump, and the streak is over
  if(fast>5&&inp.x*inp.x+inp.z*inp.z>.5&&hypot(sim.v[0],sim.v[2])<2.5){S.clay(.1);view.kick=.07;buzz(12);cat.squash(-.8);W.flow=0;dust.add(sim.p[0],sim.p[1]+.4,sim.p[2],6,0xfff0d4,{v:1.8,up:.8,s:.24,L:.4,g:0})}
@@ -228,13 +245,13 @@ function play(dt){
  if(!W.told&&!lesson.left.length&&sim.s>4&&sim.time>3.2){W.told=1;say(LEVELS[lev].toy,1800)}
  if(sim.on===W.L.goal&&sim.st==='ground'){const[lx,lz]=sim.local(W.L.goal);if(lz<W.L.goal.hz-2.6)finish()}
  place(dt)}
-const gaze=new Gaze;
+const gaze=new Gaze;let act=null; // what the cat is up to
 // all that could catch the cat's eye just now
 function sights(){const o=[],p=sim.p;for(const q of W.pl)if(!q.got&&hypot(q.x-p[0],q.z-p[2])<9)o.push({p:[q.x,q.y,q.z],pull:1});
  for(const n of W.npc.all)if(n.near<9&&n.range<1e9)o.push({p:[n.pos.x,n.pos.y+(n.body.g?.2:1.3),n.pos.z],pull:n.flock?3:2.4,glad:n.kin});return o}
 function animate(dt){
- sight.look(cam);for(const q of W.stones)q?.draw(sight);const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null,seen=!look&&state==='play'?gaze.look(dt,p,sim.face,sights):null;if(seen)look=[clamp(seen.side*.75,-1.1,1.1),clamp(seen.up*.7,-.4,.5)];if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
- if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,glad:!!kn||seen?.glad,sit:W.idle>5||sim.st==='line',t})}
+ sight.look(cam);for(const q of W.stones)q?.draw(sight);const p=sim.p,t=time;cat.g.position.set(...p);cat.g.rotation.y=sim.face;cat.g.rotation.z=lerp(cat.g.rotation.z,sim.st==='line'?sim.ln.sw:-view.side*.3,min(1,dt*14));const kn=W.kits.find(o=>!o.got&&hypot(o.x-p[0],o.z-p[2])<9);let look=sim.st==='line'?[-sim.ln.sw*1.3,.05]:null,seen=!look&&!act&&state==='play'?gaze.look(dt,p,sim.face,sights):null;if(seen)look=[clamp(seen.side*.75,-1.1,1.1),clamp(seen.up*.7,-.4,.5)];if(kn){const a=Math.atan2(-(kn.x-p[0]),-(kn.z-p[2]));look=[((a-sim.face+PI*5)%(2*PI)-PI)*.7,.1]}
+ if(state==='end')cat.pose(dt,{speed:0,st:'ground',sit:true,t});else{const sp=sim.st==='line'?0:hypot(sim.v[0],sim.v[2]);W.idle=sp<.3&&sim.st==='ground'?(W.idle||0)+dt:0;cat.pose(dt,{speed:sp,yaw:sim.face,look,call:W.antics.call>0,...(act?.pose||{}),st:sim.st==='carry'?'air':sim.st==='line'?'ground':sim.st,vy:sim.st==='carry'?-1:sim.v[1],gliding:sim.gliding,side:view.side,climbing:sim.climbing,glad:!!kn||seen?.glad,sit:W.idle>5&&!act||sim.st==='line',t})}
  
  cape.step(dt,t,sim.gliding&&state==='play');
  if((sim.boost>0||sim.go>.6)&&sim.st==='ground'&&Math.random()<(sim.boost>0?.5:.22))dust.add(p[0],p[1]+.12,p[2],1,0xe8cfa8,{v:.7,up:.6,s:.34,L:.5,g:0});
@@ -372,14 +389,14 @@ pad.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let x=e.cli
 const running=f=>(...a)=>{if(!save.stick&&state==='play')f(...a)};
 const strokes={side:running(d=>{W.pilot.step(d);lesson.did('side');S.whoosh(.035);if(sim.st==='ground')dust.add(sim.p[0],sim.p[1]+.1,sim.p[2],3,0xfff0d4,{v:1.1,up:.3,s:.22,L:.35,g:0})}),up:running(()=>{press();hand.up=true}),down:running(()=>{hand.up=false;hand.hop=0;if(sim.st==='air')hand.dive=true;else input.z=1}),lift(){hand.up=false;if(!save.stick)input.z=0}};new Swipe(pad,strokes);
 const joyAt=()=>{const r=pad.getBoundingClientRect();joy.style.left=jx-r.left+'px';joy.style.top=jy-r.top+'px'};const joyUp=e=>{hand.rest=false;if(e.pointerId!==joyId)return;joyId=null;input.x=input.z=0;knob.style.transform='';joy.classList.remove('on');joy.style.left=joy.style.top=''};pad.addEventListener('pointerup',joyUp);pad.addEventListener('pointercancel',joyUp);
-jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;press();jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
+const ab=$('#antic');ab.addEventListener('pointerdown',e=>{e.stopPropagation();ab.setPointerCapture(e.pointerId);nonsense()});jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);input.jump=true;press();jb.classList.add('on')});for(const t of['pointerup','pointercancel','lostpointercapture'])jb.addEventListener(t,()=>{input.jump=false;jb.classList.remove('on')});
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(state==='photo'){photo.yaw-=dx*.008;photo.pit=clamp(photo.pit+dy*.005,-.05,1.1)}});
 addEventListener('wheel',e=>{if(state==='photo')photo.d=clamp(photo.d+e.deltaY*.01,2.4,16)},{passive:true});
 $('#zoom').addEventListener('input',e=>photo.d=+e.target.value);
 const touch=v=>{document.body.classList.toggle('keys',!v)};touch(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touch(true)},true);
 let padJ=false,padB=0;function gamepad(){const g=[...navigator.getGamepads?.()||[]].find(Boolean);if(!g)return;const b=i=>g.buttons[i]?.pressed;let x=g.axes[0]||0,z=g.axes[1]||0;if(b(14))x=-1;if(b(15))x=1;if(b(12))z=-1;if(b(13))z=1;const any=hypot(x,z)>.18;if(state==='play'){if(any){input.x=x;input.z=z;W.gp=1;touch(false)}else if(W.gp){input.x=input.z=0;W.gp=0}const j=b(0)||b(1);if(j!==padJ){input.jump=j;padJ=j;if(j)press()}}const m=b(0)?1:b(9)?2:0;if(m&&!padB){if(state!=='play'&&m===1)[...document.querySelectorAll('.scr:not([hidden]) .btn')].find(e=>!e.disabled&&!e.hidden)?.click();else if(m===2)(state==='play'?$('#bPause'):$('#res')).click()}padB=m}
 const kd={};const kb=()=>{const l=kd.ArrowLeft||kd.KeyA,r=kd.ArrowRight||kd.KeyD,u=kd.ArrowUp||kd.KeyW,d=kd.ArrowDown||kd.KeyS;if(joyId===null){input.x=(r?1:0)-(l?1:0);input.z=(d?1:0)-(u?1:0)}input.jump=!!kd.Space};
-addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=tour.beside(mapSel,e.code==='ArrowRight'?1:-1);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){if(e.code==='Space')press();const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('blur',()=>{for(const k in kd)kd[k]=false;hand.up=false;kb()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
+addEventListener('keydown',e=>{touch(false);if(e.code==='Escape'&&state==='pause'){$('#res').click();return}if(state==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){mapSel=tour.beside(mapSel,e.code==='ArrowRight'?1:-1);card()}if(state!=='play')return;kd[e.code]=true;kb();if(!e.repeat){if(e.code==='Space')press();if(e.code==='KeyE'||e.code==='KeyM')nonsense();const d={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1}[e.code];if(d)strokes.side(d);if(e.code==='ArrowUp'||e.code==='KeyW')strokes.up()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='Escape')$('#bPause').click()});addEventListener('blur',()=>{for(const k in kd)kd[k]=false;hand.up=false;kb()});addEventListener('keyup',e=>{kd[e.code]=false;if(e.code==='ArrowUp'||e.code==='KeyW')hand.up=false;if(state==='play')kb()});
 for(const t of['touchmove','gesturestart','contextmenu','dblclick'])document.addEventListener(t,e=>{if(!e.target.closest?.('.scroll,input,#pcI'))e.preventDefault()},{passive:false});
 // a phone may take the graphics chip away while the game is in the background: stop, and when it is back draw again what lived only there
 canvas.addEventListener('webglcontextlost',()=>{if(state==='play'){state='pause';show('pause')}});
