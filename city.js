@@ -10,6 +10,7 @@ import {nahlaot} from './nahlaot.js';
 import {sacher} from './sacher.js';
 import {ramparts} from './walls.js';
 import {moshe} from './moshe.js';
+import {valley} from './valley.js';
 import {scopus,campus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -33,6 +34,8 @@ export class Ground{constructor(x,z,clear,waters=[],isles=[],level=[],steep=1){t
   this.waters=waters.map(p=>{const h=p.map(q=>this.raw(...q)).sort((a,b)=>a-b),xs=p.map(q=>q[0]),zs=p.map(q=>q[1]);return{p,y:h[floor(h.length*.3)],x0:min(...xs)-12,x1:max(...xs)+12,z0:min(...zs)-12,z1:max(...zs)+12}})}
  // the height of the water at a place, or null on dry land
  water(x,z){if(this.isle(x,z))return null;for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1&&inside(w.p,x,z))return w.y;return null}
+ // the point of a shore next to this one, if it is not further than r: the ground is cut along the water
+ shore(x,z,r){let o=[x,z,1e9];for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1)for(const p of[w.p,...this.isles])for(let i=0;i<p.length;i++){const[a,b]=p[i],[c,e]=p[(i+1)%p.length],k=cl(((x-a)*(c-a)+(z-b)*(e-b))/((c-a)**2+(e-b)**2||1)),X=a+(c-a)*k,Z=b+(e-b)*k,d=hypot(X-x,Z-z);if(d<r){r=d;o=[X,Z,w.y-.08]}}return o}
  isle(x,z){return this.isles.find(p=>inside(p,x,z))}
  // what a path is built above: the water or the land
  base(x,z){return this.water(x,z)??this.raw(x,z)}
@@ -97,7 +100,7 @@ const inset=(p,d)=>p.map((q,i)=>{const a=p[(i+p.length-1)%p.length],b=p[(i+1)%p.
 
 // ---------- the neighbourhood itself ----------
 // buildings made by hand: `own` in the data of a place holds their true outlines, `put` where other things stand
-const BY_LEVEL={0:market,1:nahlaot,2:ramparts,4:jaffa,5:moshe,6:karem,8:campus,9:sacher};
+const BY_LEVEL={0:market,1:nahlaot,2:ramparts,3:valley,4:jaffa,5:moshe,6:karem,8:campus,9:sacher};
 export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.ground,R=rng(77),roofs=[],cells={},wide={},cells2=(x,z)=>{const k=floor(x/420)+','+floor(z/420);return wide[k]||(wide[k]={})},tight={},close=(x,z)=>{const k=floor(x/180)+','+floor(z/180);return tight[k]||(tight[k]={})},cell=(x,z)=>{const k=floor(x/130)+','+floor(z/130);return cells[k]||(cells[k]={f:new Mesh3,r:new Mesh3,t:new Mesh3,b:new Bins})};
  // where the path goes: houses under it stay low enough for the cat, and those beside it do not hide the view
  const way=[];for(const p of b.plats){if(p.kind==='crate'||p.kind==='dome'||p.kind==='deck')continue;if(p.train)continue;const cap=p.kind==='hall'||p.hall?.55:p.guard?2.4:p.kind==='slide'?1.4:1.15,nz=max(1,Math.ceil(p.hz/1.5));for(let i=-nz;i<=nz;i++)for(const s of[-1,0,1]){const lx=s*p.hx,lz=i/nz*p.hz;way.push([p.x+lx*p.c+lz*p.s,p.z-lx*p.s+lz*p.c,p.y+p.slope*lz,cap])}}
@@ -143,7 +146,7 @@ let ST;function stuff(Bins,shuk){if(ST)return ST;const grab=b=>b.mesh().children
 
 // ---------- streets: asphalt, stone paving and soil, painted from the map ----------
 let GM;const gt={};
-function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.map(q=>q[0])))/2,mz=(min(...gl.map(q=>q[1]))+max(...gl.map(q=>q[1])))/2,S=1100,n=G.waters.length?230:130,g=new T.PlaneGeometry(S,S,n,n).rotateX(-PI/2),P=g.attributes.position,u=g.attributes.uv,c=[];for(let i=0;i<P.count;i++){const x=P.getX(i)+mx,z=P.getZ(i)+mz;P.setXYZ(i,x,G.at(x,z)-.05-cl((hypot(x-mx,z-mz)-440)/90)*3,z);u.setXY(i,x/3.6,z/3.6);c.push(1,1,1)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
+function ground(G,D,lv){const gl=D.guide,mx=(min(...gl.map(q=>q[0]))+max(...gl.map(q=>q[0])))/2,mz=(min(...gl.map(q=>q[1]))+max(...gl.map(q=>q[1])))/2,S=1100,n=G.waters.length?230:130,g=new T.PlaneGeometry(S,S,n,n).rotateX(-PI/2),P=g.attributes.position,u=g.attributes.uv,c=[];for(let i=0;i<P.count;i++){const[x,z,top]=G.shore(P.getX(i)+mx,P.getZ(i)+mz,S/n*.55);P.setXYZ(i,x,min(top,G.at(x,z)-.05)-cl((hypot(x-mx,z-mz)-440)/90)*3,z);u.setXY(i,x/3.6,z/3.6);c.push(1,1,1)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
  const t=gt[lv]||(gt[lv]=(()=>{const q=new T.TextureLoader().load(`g/gr${lv}.webp`);q.flipY=false;q.anisotropy=4;return q})()),[x0,z0,w]=D.ground;
  if(!GM){GM=new T.MeshStandardMaterial({map:tex('dirt'),normalMap:tex('pave_n',false),normalScale:new T.Vector2(.5,.5),vertexColors:true,roughness:.93});GM.uf={gw:{value:0},gm:{value:t},gb:{value:new T.Vector3},ta:{value:tex('asph')},tp:{value:tex('pave')}};
   GM.onBeforeCompile=s=>{Object.assign(s.uniforms,GM.uf);s.fragmentShader='uniform sampler2D gm,ta,tp;uniform vec3 gb;uniform float gw;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
