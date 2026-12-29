@@ -1,0 +1,8 @@
+// node loadtime.js [kbps] : what is downloaded before the game opens, and when, on a slow phone network
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const c=await b.newContext({viewport:{width:440,height:760},deviceScaleFactor:1,hasTouch:true,isMobile:true}),p=await c.newPage(),kb=+process.argv[2]||5000;p.on('pageerror',e=>console.log('ERR',e.message));
+const s=await c.newCDPSession(p);await s.send('Network.enable');await s.send('Network.emulateNetworkConditions',{offline:false,latency:60,downloadThroughput:kb*125,uploadThroughput:kb*125});
+const t0=Date.now(),T=()=>((Date.now()-t0)/1000).toFixed(1);await p.goto('http://localhost:8123/index.html',{waitUntil:'commit'});let shot=0;
+const iv=setInterval(async()=>{try{const x=await p.evaluate(()=>[document.querySelector('#wait').hidden,document.querySelector('#wait').innerText.replace(/\s+/g,' ')]);console.log(T(),...x);if(!x[0]&&shot<7)await p.screenshot({path:`shots/load${shot++}.png`})}catch(e){}},900);
+await p.waitForFunction('window.__ready',null,{timeout:80000});console.log('ready',T());await p.waitForFunction(()=>document.querySelector('#wait').hidden,null,{timeout:50000});clearInterval(iv);console.log('open',T());
+const r=await p.evaluate(()=>performance.getEntriesByType('resource').map(e=>[e.name.split('8123/')[1],Math.round(e.encodedBodySize/1024),Math.round(e.startTime),Math.round(e.responseEnd)]));console.log(r.length,'files',r.reduce((a,e)=>a+e[1],0),'KB');for(const e of r)console.log(e.join(' '));await b.close()})()

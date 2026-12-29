@@ -1,0 +1,6 @@
+<body style="margin:0;background:#1c160f"><script type="module">
+import * as T from './three.js';import {loadGazelles,Herd,Gazelle} from './gazelles.js';
+await loadGazelles();const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(640,640);R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.append(R.domElement);
+const s=new T.Scene;s.background=new T.Color(0x1c160f);const k=new T.DirectionalLight(0xffd9a8,4);k.position.set(3,4,4);const b=new T.DirectionalLight(0x9fb8ff,1.6);b.position.set(-4,3,-3);s.add(k,b,new T.HemisphereLight(0xfff0dd,0x554030,1.1));
+const h=new Herd,q=h.join({aGait:[1.1,0,0,0],aLook:[0,.5,1,.4]});q.g.rotation.y=1.05;q.g.updateMatrixWorld();h.draw();const m=h.mesh;m.frustumCulled=false;s.add(m);
+const bx=new T.Box3().setFromObject(m);const c=new T.PerspectiveCamera(24,1,.1,50);c.position.set(0,1,4.1);c.lookAt(0,.62,0);R.render(s,c);R.render(s,c);window.__ok=1</script>

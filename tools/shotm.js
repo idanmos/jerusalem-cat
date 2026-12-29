@@ -1,0 +1,12 @@
+// node shot.js outprefix WxH dir spec...   spec = level:progress | map
+const {chromium}=require('playwright');const [,,out,size,port,...specs]=process.argv;const [w,h]=size.split('x').map(Number);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+await Promise.all(specs.map(async sp=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:+(process.env.DSF||1)});p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))console.log(sp,m.text().slice(0,900))});p.on('pageerror',e=>console.log(sp,'ERR',e.message,e.stack?.slice(0,400)));
+await p.addInitScript(()=>{window.__stay=1;window.__hold=1;localStorage.setItem('goldroofs.1',JSON.stringify({v:3,done:{0:{t:71,k:7},1:{t:64,k:3}},mute:true}))});
+await p.goto('http://localhost:'+port+'/index.html');await p.waitForFunction('window.__ready',null,{timeout:90000});
+const [l,f,mode]=sp.split(':');const info=await p.evaluate(async([l,f,mode])=>{const G=__game;if(l==='map'){G.toMap();document.querySelector('#wait').hidden=true;for(let i=0;i<4;i++)G.frame(.05);return''}
+ await G.begin(+l);const s=G.sim,L=s.L;const plats=L.plats.filter(q=>q.kind==='roof'&&!q.side);let q=plats[Math.min(plats.length-1,Math.floor(+f*plats.length))];s.p=[q.x+q.s*q.hz*.5,q.y,q.z+q.c*q.hz*.5];s.v=[0,0,0];s.face=q.yaw;s.st='ground';s.on=q;s.seg=0;
+ let b=1e9;L.route.forEach((r,i)=>{const d=Math.hypot(r[0]-s.p[0],r[2]-s.p[2]);if(d<b){b=d;s.seg=Math.max(0,i-1)}});s.track();G.view.yaw=q.yaw;G.view.y=q.y;window.__nodraw=1;for(let i=0;i<40;i++){G.input.z=(i>28)?-1:0;G.frame(.033)}G.input.z=0;window.__nodraw=0;
+ if(mode==='noao')G.post.on=false;if(mode==='noshadow')G.R.shadowMap.enabled=false;if(mode==='photo'){G.photoMode();document.querySelector('#photo').hidden=true}
+ G.R.info.autoReset=false;const t=performance.now();G.frame(.016);return JSON.stringify({calls:G.R.info.render.calls,tri:G.R.info.render.triangles,tex:G.R.info.memory.textures,ms:Math.round(performance.now()-t)})},[l,f,mode]);
+await p.waitForTimeout(900);await p.evaluate(()=>{document.querySelector('#iris').style.display='none';document.querySelector('#say').style.display='none';__game.frame(.001)});await p.screenshot({path:`${out}-${sp.replace(/:/g,'_')}.png`});console.log(sp,info);await p.close()}));await b.close()})().catch(e=>{console.log(e);process.exit(1)});

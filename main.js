@@ -307,7 +307,10 @@ function photoFrame(){const p=sim.p,h=p[1]+.9;cam.position.set(p[0]+sin(photo.ya
 function snap(){draw();const w=1080,h=1350,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fbf0da';g.fillRect(0,0,w,h);const m=54,iw=w-2*m,ih=1010,s=R.domElement,k=max(iw/s.width,ih/s.height),sw=iw/k,sh=ih/k;g.drawImage(s,(s.width-sw)/2,(s.height-sh)/2,sw,sh,m,m,iw,ih);
  g.fillStyle='#e8b23a';g.fillRect(w/2-60,1112,120,8);g.direction='rtl';g.textAlign='center';g.fillStyle='#6b3423';g.font='900 66px Frank';g.fillText(LEVELS[lev].name,w/2,1236);g.fillStyle='#a0603c';g.font='600 34px Fredoka';g.fillText('ירושלים',w/2,1294);
  shot=c;const t=document.createElement('canvas');t.width=324;t.height=405;t.getContext('2d').drawImage(c,0,0,324,405);save.done[lev]={...save.done[lev]};const th=t.toDataURL('image/jpeg',.72);if(save.done[lev].t)save.done[lev].card=th;else{delete save.done[lev];W.card=th}store();S.shutter();$('#pcI').src=c.toDataURL('image/jpeg',.9);show('postcard')}
-window.claude?.use?.('downloads').then(d=>{if(!d)return;const b=$('#dl');b.hidden=false;b.onclick=()=>shot?.toBlob(async q=>{try{await d.save({filename:`jerusalem-cat-${tour.number(lev)}.jpg`,data:q});say('הגלויה נשמרה')}catch{}},'image/jpeg',.92)}).catch(()=>{});
+function saveCard(save){const b=$('#dl');b.hidden=false;b.onclick=()=>shot?.toBlob(async q=>{try{await save(`jerusalem-cat-${tour.number(lev)}.jpg`,q);say('הגלויה נשמרה')}catch{}},'image/jpeg',.92)}
+// inside claude.ai the page asks for the downloads tool; on an ordinary site a plain link does it
+if(window.claude?.use)window.claude.use('downloads').then(d=>d&&saveCard((filename,data)=>d.save({filename,data}))).catch(()=>{});
+else saveCard((name,q)=>{const a=document.createElement('a');a.href=URL.createObjectURL(q);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)});
 
 // ---------- screens and controls ----------
 function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);$('#hud').hidden=!(state==='play');if(state!=='play'){input.x=input.z=0;input.jump=false}}

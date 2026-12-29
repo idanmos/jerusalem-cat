@@ -1,0 +1,8 @@
+<body style="margin:0;background:#1c160f"><script type="module">
+import * as T from './three.js';import {Bins} from './world.js';import {carMesh} from './trains.js';
+const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(640,640);R.toneMapping=T.ACESFilmicToneMapping;document.body.append(R.domElement);
+const s=new T.Scene;s.background=new T.Color(0x1c160f);const k=new T.DirectionalLight(0xffd9a8,3.6);k.position.set(4,6,-5);const b=new T.DirectionalLight(0x9fb8ff,1.4);b.position.set(-5,3,3);s.add(k,b,new T.HemisphereLight(0xfff0dd,0x554030,1.4));
+const mk=(r,m=0,e=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness:r,metalness:m,side:2,emissive:e});
+const m=carMesh(9,[true,true],new Bins),L={paint:mk(.35),bronze:mk(.25,.3),plain:mk(.7),win:mk(.4,0,0xffe0a0)};
+const c=new Bins;const g=carMesh(9,[true,true],c);g.traverse(o=>{if(o.isMesh)o.material=o.renderOrder?L.paint:L.paint});s.add(g);
+const cam=new T.PerspectiveCamera(22,1,.1,80);cam.position.set(9,6.5,-17);cam.lookAt(0,1.6,-.3);R.render(s,cam);window.__ok=1</script>

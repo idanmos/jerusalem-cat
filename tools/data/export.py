@@ -1,0 +1,181 @@
+from geo import *
+import random,sys,collections
+from PIL import Image,ImageDraw,ImageFilter
+from shapely import affinity
+from shapely.strtree import STRtree
+OUT='../../g/';import os;os.makedirs(OUT,exist_ok=True)
+rail=sorted([g for p,g in seg if p['class']=='light_rail' and g.distance(Point(-60,-115))<30],key=lambda g:-g.length)[0]
+cs=[c for c in rail.coords if -330<c[0]<-34 and -200<c[1]<-60]
+if cs[0][0]<cs[-1][0]: cs=cs[::-1]
+GU=[ [(4,-93),(12,-68),(17,-38),(18.7,-21.7),(21.5,5),(23.6,23),(25.5,40),(30,60),(27,80),(12,88),(-6,82),(-17,68),(-23.5,48),(-24.2,0),(-26,-40),(-27,-72),(-31,-96)]+[(x,z) for x,z in cs if x<-46],
+ [(60,124),(65,170),(64,215),(60,246),(72,258),(95,257),(125,257),(150,248),(166,225),(170,190),(172,166),(184,150),(202,148),(213,160),(212,190),(210,222),(206,250),(200,285)],
+ [(1431,972),(1428,1000),(1435,1040),(1432,1085),(1430,1138),(1428,1207),(1432,1254),(1432,1300),(1446,1318),(1511,1319),(1595,1320),(1622,1318),(1648,1296),(1660,1262),(1665,1236),(1690,1200),(1700,1150),(1710,1112),(1733,1084),(1752,1066)],
+ # Gazelle Valley: the main path from the north, along the stream, over the bird pond and the big lake, to the visitors' centre
+ [(-1662,2420),(-1640,2465),(-1621,2505),(-1614,2560),(-1607,2625),(-1604,2652),(-1621,2690),(-1631,2720),(-1632,2760),(-1632,2800),(-1624,2832),(-1604,2856),(-1588,2880),(-1585,2912),(-1596,2940),(-1606,2975),(-1605,3003),(-1592,3003),(-1580,2982),(-1570,2958),(-1535,2945),(-1475,2912),(-1432,2889)] ]
+# Jaffa Street: over the shops on its south side, down to the light rail, over the houses of Zion Square, the rail again, up to City Hall
+def way(a,b): # the track that runs from a to b
+  import networkx as nx
+  G=nx.DiGraph()
+  for p,g in seg:
+    if p['class']=='light_rail':
+      c=[(round(x,2),round(y,2)) for x,y in g.coords]
+      for u,v in zip(c,c[1:]): d=math.dist(u,v);G.add_edge(u,v,w=d);G.add_edge(v,u,w=d)
+  k=lambda q:min(G.nodes,key=lambda n:math.dist(n,q));return nx.shortest_path(G,k(a),k(b),'w')
+TR=[way((189,-11),(1070,578)),way((191,-14),(1071,573))]
+mid=lambda a,b:[tuple(round((u+v)/2,1) for u,v in zip(p,LineString(TR[1]).interpolate(LineString(TR[1]).project(Point(p))).coords[0])) for p in TR[0] if a<p[0]<b]
+GU.append([(266,68),(300,92),(345,112),(378,128),(402,130)]+mid(418,636)+[(648,284),(662,287),(690,300),(722,322),(752,346),(766,368),(776,391)]+mid(785,892)+[(905,476),(928,460),(948,442)])
+GU+=[ # Yemin Moshe: Bloomfield Garden, the rows of red roofs, the windmill, Mishkenot Sha'ananim, the Cinematheque
+ [(1150,1128),(1146,1180),(1140,1225),(1142,1290),(1140,1340),(1133,1385),(1130,1425),(1128,1462),(1138,1492),(1158,1500),(1160,1570),(1170,1605),(1200,1625),(1232,1630),(1252,1640)],None,
+ # The Old City: roofs of the Jewish Quarter by Habad Street, over the covered markets, over Khan ez-Zeit, along Via Dolorosa, to the viewing roof of the Austrian Hospice
+ [(1700,1150),(1704,1100),(1706,1060),(1710,1030),(1721,1000),(1730,955),(1736,915),(1738,880),(1739,840),(1737,800),(1734,750),(1734,700),(1735,655),(1739,624),(1762,609),(1800,600),(1830,590),(1839,568),(1836,538),(1838,508)] ]
+GU+=[ # Mount Scopus: down the botanical garden, over the bridge to the old National Library, Beit Hillel above the amphitheatre, and along the southern edge of the campus, above the Old City
+ [(2874,-1092),(2900,-1070),(2927,-1044),(2965,-1002),(2997,-970),(3020,-945),(3040,-912),(3053,-868),(3066,-846),(3085,-825),(3105,-808),(3125,-780),(3140,-755),(3140,-725),(3118,-692),(3085,-674),(3050,-690),(3015,-712),(2983,-731),(2945,-738),(2915,-742)],
+ # Sacher Park, from its north gate by the main paths down the valley, to the crossing of Ruppin Road
+ [(-424,232),(-428,262),(-460,284),(-490,312),(-510,350),(-510,385),(-502,425),(-482,462),(-462,500),(-468,535),(-478,570),(-478,620),(-471,665),(-470,720),(-466,775),(-458,812),(-440,842),(-430,880),(-420,920)] ]
+WILD={3:'עמק הצבאים',9:'גן סאקר'}; OLD={2,7}; ONLY=[int(a) for a in sys.argv[1:]] or [i for i,g in enumerate(GU) if g]
+B=[(p,q) for p,g in L('building') for q in getattr(g,'geoms',[g]) if q.area>9 and p['class']!='roof']
+alley=unary_union([g for p,g in seg if p['class'] in('pedestrian','footway','living_street','service') and g.intersects(box(-22,-100,50,104))]).buffer(1.7)
+stock={'משכן הכנסת':-1,'كنيسة القيامة':12,'الكنيسة اللوثرية':17,'التكية النمساوية للعائلة المقدسة':13,'בית הכנסת החורבה':-1,'قبة الصخرة כיפת הסלע':-1,'מגדל דוד':8}
+def parcels(p,q,R):
+  if q.intersects(box(-20,-98,38,100)) and q.area>900: q=q.difference(alley)
+  out=[]
+  for g in getattr(q,'geoms',[q]):
+    m=g.minimum_rotated_rectangle
+    if p['names'] or (p['num_floors'] or 0)>4 or g.area<420 or m.geom_type!='Polygon': out.append(g);continue
+    c=list(m.exterior.coords);a=c[0:2];b=c[1:3];la=math.dist(*a);lb=math.dist(*b);ang=math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);r=affinity.rotate(g,-ang,origin=c[0],use_radians=True);x0,y0,x1,y1=r.bounds
+    nx=max(1,round((x1-x0)/(13 if x1-x0>19 else 99)));ny=max(1,round((y1-y0)/(13 if y1-y0>19 else 99)))
+    for i in range(nx):
+      for j in range(ny):
+        t=r.intersection(box(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny,x0+(x1-x0)*(i+1)/nx,y0+(y1-y0)*(j+1)/ny))
+        out+= [affinity.rotate(k,ang,origin=c[0],use_radians=True) for k in getattr(t,'geoms',[t]) if k.geom_type=='Polygon' and k.area>8]
+  return out
+I=lambda c:[v for x,y in c for v in(round(x*10),round(y*10))]
+def ring(c): # dm, delta coded, counter-clockwise seen from above with z to the south
+  c=list(c)[:-1];o=[];P=(0,0)
+  for x,y in c: x=round(x*10);y=round(y*10);o+=[x-P[0],y-P[1]];P=(x,y)
+  return o
+def hip(q,h):
+  bands=[];step=max(1.0,math.sqrt(q.area)/7);cur=[q];z=0
+  for k in range(9):
+    nxt=[]
+    for g in cur:
+      s=g.buffer(-step,join_style=2,mitre_limit=8);kids=[t for t in getattr(s,'geoms',[s]) if not t.is_empty and t.area>1.2] if k<8 else []
+      kids=[Polygon(t.exterior).simplify(.12) for t in kids];kids=[t for t in kids if t.is_valid and t.area>1]
+      bands.append([round(z*10),round((z+step*.48)*10),ring(g.exterior.coords)]+[ring(t.exterior.coords) for t in kids]);nxt+=kids
+    cur=nxt;z+=step*.48
+    if not cur:break
+  return bands
+tot=0;jf=[(s,p) for p,s in seg if p['class']=='light_rail']
+wet=L('water');
+for lv,g in enumerate(GU):
+  if lv not in ONLY:continue
+  if lv in WILD:park=max([q for p,q in use if p['names']==WILD[lv]],key=lambda q:q.area);brook=unary_union([q for p,q in wet if p['class']=='stream' and q.intersects(park)])
+  ln=LineString(g);random.seed(5+lv);out=[];A=[];area=ln.buffer(340 if lv in(2,3,7,8,9) else 330);old=lv in OLD
+  for p,q in B:
+    if not area.intersects(q):continue
+    if stock.get(p['names'])==-1 or q.contains(Point(1091,1473)) or q.contains(Point(3202,-905)):continue # the windmill is built by hand
+    yemin=lv==5 and q.intersects(box(1080,1205,1236,1462))
+    s=int(abs(q.centroid.x*13+q.centroid.y*7))%997;R=random.Random(s);hp=yemin or p['roof_shape'] in('hipped','gabled','pyramidal');n=p['num_floors']
+    q=q.simplify(.25);wing=q.area>150 and q.intersects(box(-745,770,-540,1030)) # the low wings of the Knesset
+    for k in ([q] if wing else parcels(p,q,R)):
+      k=Polygon(k.exterior).simplify(.15);
+      if not k.is_valid or k.area<8:continue
+      k=shapely.geometry.polygon.orient(k,1);a=k.area;nahl=k.centroid.y>95 and lv<2 or lv==5
+      h=stock.get(p['names']) or (n*3.1+1 if n else 0) or (p['height'] or 0)
+      if wing:h=6.5
+      if not h:
+        if a<55:h=3.2+R.random()
+        elif old:h=R.choice([4.2,6.6,7.2,8.4,9.8])+R.random()
+        elif q.intersects(box(-20,-98,38,100)):h=5.6+R.random()*1.6
+        elif lv==8 and a>600:h=R.choice([10.4,13.5,16.6])+R.random()
+        elif lv==4 and a>260:h=R.choice([10.4,13.5,16.6,19.7])+R.random()
+        elif hp:h=R.choice([4.4,5,7.2,7.8] if nahl else [7.4,8,10.6])+R.random()*.6
+        else:h=R.choice([7.6,9.8,10.4,12.8] if a>120 else [4.4,6.8,7.4])+R.random()*.8
+      dom=old and not hp and not n and 40<a<420 and R.random()<.4
+      out.append([3 if wing else 1 if hp else 2 if dom else 0,round(h*10),s if len(out)%1==0 else s,ring(k.exterior.coords)]+(hip(k,h) if hp and not wing else []));tot+=1
+  tr=[(round(t.x*10),round(t.y*10)) for p,t in land if p['class']=='tree' and t.geom_type=='Point' and area.contains(t)]
+  # green places without mapped trees get a few of their own
+  near=STRtree([q for p,q in B]);green=[q for p,q in use+land if q.geom_type in('Polygon','MultiPolygon') and (p['class'] in('park','garden','forest','scrub','wood','grass','cemetery','recreation_ground','playground','village_green') or p['subtype'] in('park','forest')) and q.intersects(area)]
+  GR=unary_union([q.buffer(0) for q in green]) if green else Polygon();b=area.bounds;R=random.Random(3);roads=unary_union([s.buffer(3) for p,s in seg if s.intersects(area)]);N=0
+  for _ in range(9000):
+    t=Point(R.uniform(b[0],b[2]),R.uniform(b[1],b[3]))
+    if not area.contains(t) or ln.distance(t)<9:continue
+    inn=GR.contains(t)
+    if lv in WILD and park.contains(t) and R.random()>(.5 if not brook.is_empty and brook.distance(t)<14 else .2 if lv==9 else .13):continue
+    if R.random()>(.55 if inn else .13) or roads.contains(t) or near.query(t.buffer(1.8),predicate='intersects').size:continue
+    tr.append((round(t.x*10),round(t.y*10)));N+=1
+  if lv==9: # rows of trees shade the paths of the park
+    for _ in range(620):
+      o=ln.interpolate(R.uniform(0,ln.length));t=Point(o.x+R.uniform(-42,42),o.y+R.uniform(-42,42))
+      if ln.distance(t)>8 and park.contains(t) and not roads.contains(t) and not near.query(t.buffer(1.8),predicate='intersects').size and R.random()<.5:tr.insert(0,(round(t.x*10),round(t.y*10)))
+  if lv==8:
+    garden=max([q for p,q in use if p['names']=='הגן הבוטני הלאומי'],key=lambda q:q.area);gx=garden.bounds
+    for _ in range(1500):
+      t=Point(R.uniform(gx[0],gx[2]),R.uniform(gx[1],gx[3]))
+      if garden.contains(t) and 7<ln.distance(t) and not roads.contains(t) and not near.query(t.buffer(1.8),predicate='intersects').size and all((t.x-a/10)**2+(t.y-b/10)**2>14 for a,b in tr[:340]):tr.insert(0,(round(t.x*10),round(t.y*10)))
+  if lv==4:tr=[t for t in tr if all(q.distance(Point(t[0]/10,t[1]/10))>3.4 for q,_ in jf)]
+  tr=tr[:1500]
+  # paint of the ground: red asphalt, green soil, blue paving
+  x0,y0,x1,y1=[round(v) for v in ln.buffer(200).bounds];S=2048;k=S/max(x1-x0,y1-y0);im=Image.new('RGB',(S,S),(0,170,30) if lv in(5,8) else (0,40,120));d=ImageDraw.Draw(im);F=lambda c:((c[0]-x0)*k,(c[1]-y0)*k)
+  for q in green:
+    for t in getattr(q,'geoms',[q]):
+      if t.geom_type=='Polygon':d.polygon([F(c) for c in t.exterior.coords],fill=(0,230,0))
+  if lv in WILD:d.polygon([F(c) for c in park.exterior.coords],fill=(0,230,0))
+  if lv==8: # the National Botanical Garden: its own mark in the paint, its paths, and many more trees
+    d.polygon([F(c) for c in garden.exterior.coords],fill=(0,255,0))
+    J_garden={'garden':ring(garden.simplify(1).exterior.coords),'paths':[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(garden)]}
+  W={'motorway':15,'motorway_link':7,'primary':13,'secondary':11,'trunk':15,'tertiary':8,'residential':6.4,'service':4.2,'unclassified':6,'living_street':5}
+  for ps in(0,1):
+    for p,s in seg:
+      if s.geom_type!='LineString' or not s.intersects(box(x0,y0,x1,y1)):continue
+      a=p['class'] in W
+      w=(W.get(p['class'],3.4)+(3.6 if not ps and a else 0))*k
+      if ps==0 or a: 
+        col=(255,0,0) if ps and a else (0,0,255);pts=[F(c) for c in s.coords];d.line(pts,fill=col,width=max(1,round(w)),joint='curve')
+        for c in pts:d.ellipse([c[0]-w/2,c[1]-w/2,c[0]+w/2,c[1]+w/2],fill=col)
+  # today's Jaffa street is for the light rail and people: paved
+  for s,p in jf:
+    if s.geom_type=='LineString':d.line([F(c) for c in s.coords],fill=(0,0,255),width=round(7*k))
+  im.filter(ImageFilter.GaussianBlur(1)).save(OUT+f'gr{lv}.webp',quality=70)
+  nm=[[p['names'],I([s.interpolate(t,normalized=True).coords[0] for t in(0,.25,.5,.75,1)])] for p,s in seg if p['names'] and s.geom_type=='LineString' and s.distance(ln)<40]
+  # parked cars along the kerb
+  cars=[]
+  for p,s in seg:
+    if p['class'] in('residential','tertiary','unclassified') and s.geom_type=='LineString' and s.intersects(area) and s.length>25:
+      t=8
+      while t<s.length-8:
+        if R.random()<.55:
+          a=s.interpolate(t);e=s.interpolate(t+1);yaw=math.atan2(e.x-a.x,e.y-a.y);w=W[p['class']]/2-1.0;sd=R.choice([-1,1]);c=(a.x+math.cos(yaw)*w*sd,a.y-math.sin(yaw)*w*sd)
+          if not near.query(Point(c).buffer(1),predicate='intersects').size and all(q.distance(Point(c))>4 for q,_ in jf):cars+= [round(c[0]*10),round(c[1]*10),round(yaw*100)]
+        t+=R.uniform(5.6,13)
+  J={'guide':[[round(x,1),round(y,1)] for x,y in g],'b':out,'trees':[v for t in tr for v in t],'cars':cars[:2100],'ground':[x0,y0,max(x1-x0,y1-y0)],'names':nm}
+  if lv in WILD or lv==8:
+    from hills import hills
+    c=ln.envelope.centroid;H=[round(c.x),round(c.y),560,141];h=hills(*H)
+    J['hills']={'grid':H,'h':np.round(h*10-7000).astype(int).ravel().tolist()}
+  if lv==8:J.update(J_garden)
+  if lv in WILD:
+    J['water']=[ring(q.simplify(1).exterior.coords) for p,q in wet if q.geom_type=='Polygon' and park.contains(q) and q.area>60]
+    J['streams']=[I(q.simplify(.5).coords) for p,q in wet if q.geom_type=='LineString' and q.intersects(park)]
+    J['paths']=[I(q.simplify(.4).coords) for p,q in seg if q.geom_type=='LineString' and p['class'] in('path','track','footway','steps') and q.intersects(park.buffer(20))]
+    J['park']=ring(park.simplify(1).exterior.coords)
+  if lv==4:J['tracks']=[I(t) for t in TR]
+  if lv in(0,4):J['rail']=[ring(list(s.coords)+[(0,0)]) for s,p in jf if s.geom_type=='LineString' and s.intersects(area)]
+  json.dump(J,open(OUT+f'c{lv}.json','w'),ensure_ascii=False,separators=(',',':'));print(lv,round(ln.length),len(out),'trees',len(tr),'cars',len(cars)//3,os.path.getsize(OUT+f'c{lv}.json'),os.path.getsize(OUT+f'gr{lv}.webp'))
+if sys.argv[1:]:sys.exit()
+# all around: every larger building of the city as a plain block
+far=[]
+R=random.Random(9)
+for r in json.load(open('wide_building.json')):
+  g=transform(f,shape(r['g']));p=r['p'];a=g.area;n=p['num_floors'];big=(n or 0)>7 or (p['height'] or 0)>28
+  if a<(150 if -1200<g.centroid.x<3300 and -1500<g.centroid.y<2600 else 330) and not big:continue
+  if p['names'] and ('الصخرة' in p['names'] or 'החורבה' in p['names']):continue
+  c=list(g.minimum_rotated_rectangle.exterior.coords);w=math.dist(c[0],c[1]);l=math.dist(c[1],c[2]);s=math.sqrt(a/max(1,w*l));yaw=math.atan2(c[1][1]-c[0][1],c[1][0]-c[0][0]);h=p['height'] or (n*3.1+1 if n else R.choice([7,10,10,13,13,16]))
+  far.append([round(g.centroid.x),round(g.centroid.y),min(255,round(w*s)),min(255,round(l*s)),round(h),round(yaw*100)])
+far=far[:];np.array(far,np.int16).tofile(OUT+'far.bin');print('far',len(far))
+a=np.load('near.npy');b=np.load('far.npy');c=ll(O[0]+800/94630,O[1]-500/110900)
+np.concatenate([np.round(a*10-7000).astype(np.int16).ravel(),np.round(b*10-7000).astype(np.int16).ravel()]).tofile(OUT+'dem.bin')
+walls=[ring(list(g.coords)+[(0,0)]) for p,g in inf if p['class']=='city_wall' and g.geom_type=='LineString']
+br=[ring(list(g.coords)+[(0,0)]) for p,g in inf if p['names']=='גשר המיתרים']
+P=lambda lo,la:[round(v) for v in ll(lo,la)]
+json.dump({'near':[round(c[0]),round(c[1]),2000,201],'far':[0,0,12000,161],'walls':walls,'bridge':br,'at':{'rock':P(35.23543,31.77805),'aqsa':P(35.23577,31.77613),'hurva':[1769,1050],'sepulchre':P(35.22985,31.77845),'dormition':P(35.22915,31.77215),'minaret':P(35.22775,31.77583),'phasael':P(35.22845,31.77640),'ascension':P(35.24560,31.77800),'augusta':P(35.25140,31.78680),'scopus':P(35.24330,31.79270),'ymca':P(35.22290,31.77445)}},open(OUT+'all.json','w'),separators=(',',':'))
