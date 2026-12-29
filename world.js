@@ -39,10 +39,10 @@ export class Bins{
  geo(three,m4,col,n='plain'){ // a three.js shape into the same bins
   const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
   if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}
-  // walls of a box carry the picture along the wall, whichever way the box is turned; round shapes get it slantwise
-  const flat=three.type==='BoxGeometry'||three.type==='ExtrudeGeometry';
+  // walls of a box carry the picture along the wall, whichever way the box is turned, towers all around; other round shapes get it slantwise
+  const flat=three.type==='BoxGeometry'||three.type==='ExtrudeGeometry',tower=three.type==='CylinderGeometry'&&three.attributes.uv.array,round=tower&&2*PI*Math.max(three.parameters.radiusTop,three.parameters.radiusBottom);
   for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...k);
-   if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
+   if(tower&&abs(q[i+1])<.68)o.u.push(tower[i/3*2]*round*.38,y*.38);else if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
  mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
    b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));b.setIndex(o.i);
    const m=new T.Mesh(b,mats[n]);m.castShadow=shadow&&n!=='glass';if(n==='glass')m.renderOrder=2;m.receiveShadow=true;g.add(m)}return g}

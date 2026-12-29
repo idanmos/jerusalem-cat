@@ -6,6 +6,7 @@ import {windmill} from './windmill.js';
 import {karem} from './karem.js';
 import {jaffa} from './jaffa.js';
 import {market} from './market.js';
+import {nahlaot} from './nahlaot.js';
 import {scopus} from './scopus.js';
 import {zoo} from './zoo.js';
 import * as T from './three.js';
@@ -18,7 +19,7 @@ const line=a=>{const o=[];let x=0,z=0;for(let i=0;i<a.length;i+=2){x+=a[i];z+=a[
 export const CITY={lv:{}};
 const get=async(n,k='json')=>{const r=await fetch('g/'+n);if(!r.ok)throw Error(n);return r[k]()},ints=t=>new Int16Array(Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer);
 export async function loadCity(){const[a,d,f]=await Promise.all([get('all.json'),get('dem.txt','text'),get('far.txt','text')]);const h=ints(d),n=a.near[3]**2;Object.assign(CITY,a,{hn:h.subarray(0,n),hf:h.subarray(n),fb:ints(f)})}
-export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};for(const n in d.own)d.own[n]=line(d.own[n]);d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);if(d.palms)d.palms=line(d.palms);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
+export async function loadPlace(i){if(!CITY.lv[i]){const d=await get(`c${i}.json`);d.b=d.b.map(([k,h,s,r,...hip])=>({k,h:h/10,s,p:line(r),hip:hip.map(([a,b,...q])=>[a/10,b/10,...q.map(line)])}));const pts=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};for(const n in d.own)if(n!=='wells')d.own[n]=line(d.own[n]);d.water=(d.water||[]).map(line);if(d.garden)d.garden=line(d.garden);if(d.palms)d.palms=line(d.palms);d.isles=(d.isles||[]).map(line);d.streams=(d.streams||[]).map(pts);d.paths=(d.paths||[]).map(pts);d.tracks=(d.tracks||[]).map(pts);if(d.hills)HILLS.push([d.hills.h,d.hills.grid]);CITY.lv[i]=d}return CITY.lv[i]}
 const grid=(h,[cx,cz,half,n],x,z)=>{const u=cl((x-cx+half)/(2*half)*(n-1),0,n-1.001),v=cl((z-cz+half)/(2*half)*(n-1),0,n-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j;return(lerp(lerp(h[j*n+i],h[j*n+i+1],a),lerp(h[(j+1)*n+i],h[(j+1)*n+i+1],a),b)+7000)/10};
 // finer heights lie over the coarse ones, and fade into them at their edges
 const HILLS=[];
@@ -121,7 +122,7 @@ export function buildCity(b,D,parts,Bins,shuk,lv,MODEL){const g=new T.Group,G=b.
  const K=stuff(Bins,shuk),V=new T.Matrix4,E=new T.Matrix4;for(const id in cells){const c=cells[id];if(c.f.p.length)g.add(c.f.mesh(facade()));if(c.r.p.length)g.add(c.r.mesh(flatM()));if(c.t.p.length)g.add(c.t.mesh(tileM()));if(Object.keys(c.b.g).length)g.add(c.b.mesh());
   }
  for(const[S,nr]of[...Object.values(tight).map(s=>[s,1]),...Object.values(wide).map(s=>[s,0])])for(const k in S){const L=S[k];for(const[ge,m]of K[k][nr?0:1]){const I=new T.InstancedMesh(ge,m,L.length);L.forEach((q,i)=>I.setMatrixAt(i,V.makeRotationY(q[3]).setPosition(q[0],q[1],q[2])));I.castShadow=!!nr;I.receiveShadow=true;I.computeBoundingSphere();g.add(I)}}
- g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)({0:market,4:jaffa,6:karem})[lv](own,at,D.own);g.add(own.mesh(M))}return g}
+ g.add(ground(G,D,lv),...trees(D,G,wd,parts,Bins,roofs),...cars(D,G,wd,MODEL));walls(g,b,G,Bins,wd);{const own=new Bins,at=(x,z)=>G.at(x,z);if(D.yards)zoo(own,D.yards,at);if(D.own)({0:market,1:nahlaot,4:jaffa,6:karem})[lv](own,at,D.own);g.add(own.mesh(M))}return g}
 export const polyIn=(p,x,z)=>{let d=1e9;for(let i=0;i<p.length;i++)d=min(d,segD(x,z,p[i],p[(i+1)%p.length]));return d};
 function tile(m,P,c){let[a,b,d]=P,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n);if(l<1e-6)return;n=n.map(q=>q/l);if(n[1]<0)n=n.map(q=>-q);const h=hypot(n[0],n[2]),dx=h>.05?n[0]/h:0,dz=h>.05?n[2]/h:1;for(const q of P)m.v(...q,...n,(q[0]*dz-q[2]*dx)/2.3,-(q[0]*dx+q[2]*dz)/2.3*1.09,c)}
 function eaves(m,p,y,c){const o=inset(p,-.42),n=p.length;for(let i=0;i<n;i++){const j=(i+1)%n,A=[p[i][0],y,p[i][1]],B=[p[j][0],y,p[j][1]],C=[o[j][0],y-.2,o[j][1]],D=[o[i][0],y-.2,o[i][1]];tile(m,[A,C,B],c);tile(m,[A,D,C],c)}}
