@@ -10,7 +10,7 @@ const EARTH={kind:'real',x:0,z:0,y:0,hx:1e6,hz:1e6,c:1,s:0,yaw:0,slope:0,b:-99};
 
 export class Sim{
  constructor(L){this.L=L;this.p=[0,0,0];this.v=[0,0,0];this.face=0;this.reset()}
- reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.soar=false;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.home=null;this.wind=null;this.seg=0;this.s=0;this.far=-1;this.held=0;this.trip=0;this.events=[];this.prevJump=false;this.groundY=q.y}
+ reset(){const r=this.L.route,q=this.L.plats[0];this.p=[q.x+q.s*4,q.y,q.z+q.c*4];this.v=[0,0,0];this.face=q.yaw;this.st='air';this.on=null;this.safe=[...this.p];this.coyote=0;this.buf=0;this.soar=false;this.boost=0;this.glide=0;this.cool=0;this.time=0;this.falls=0;this.home=null;this.wind=null;this.seg=0;this.s=0;this.far=-1;this.held=0;this.up=this.ladder=this.blocked=null;this.small=false;this.events=[];this.prevJump=false;this.groundY=q.y}
  ev(t,o){this.events.push({t,...o})}
  local(q){const dx=this.p[0]-q.x,dz=this.p[2]-q.z;return[dx*q.c-dz*q.s,dx*q.s+dz*q.c]}
  top(q,lx,lz){if(q.kind==='dome'){const d=hypot(lx,lz)/q.r;return d<1?q.y+q.r*sqrt(1-d*d)*.98:-1e9}
@@ -35,9 +35,9 @@ export class Sim{
   if(this.st==='carry'){for(const l of this.L.lines)l.at=l.sw=l.sv=0;this.ct+=dt/.7;const t=clamp(this.ct),e=t*t*(3-2*t);for(let i=0;i<3;i++)p[i]=lerp(this.cf[i],this.safe[i],e);p[1]+=sin(t*Math.PI)*2.4;if(t>=1){this.st='air';v[0]=v[1]=v[2]=0;this.p=[...this.safe];this.ev('set')}this.track();return}
   if(this.st==='line'){this.go=0;this.onLine(dt,inp);this.track();return}
   let m=hypot(inp.x,inp.z);const wx=m>0?inp.x/m:0,wz=m>0?inp.z/m:0;{const q=clamp((m-.1)/.86);m=q*(.35+.65*q)}  // the stick is analogue: a small push is a slow walk
-  const fast=this.boost>0,go=this.go=clamp((this.go||0)+(m>.9&&hypot(this.v[0],this.v[2])>RUN*.8?dt/1.1*(this.st==='air'?0:1):-dt*2.5)),top=(fast?13.2:RUN+go*1.6)*m*(inp.pace||1),ground=this.st==='ground',slide=ground&&this.on?.kind==='slide';
+  const fast=this.boost>0,go=this.go=clamp((this.go||0)+(m>.9&&hypot(this.v[0],this.v[2])>RUN*.8?dt/1.1*(this.st==='air'?0:1):-dt*2.5)),top=(fast?13.2:RUN+go*1.6)*m*(inp.pace||1)*(inp.speed??1)*(this.small?.6:1),ground=this.st==='ground',slide=ground&&this.on?.kind==='slide';
   // run
-  const acc=(inp.auto&&m?(ground?75:48):ground?(m?42:36):(m?21:4))*dt;let tx=wx*top,tz=wz*top;if(!ground&&this.wind){tx+=this.wind[0];tz+=this.wind[1]}
+  const acc=(inp.hand?ground?(m?17:18):(m?20:3):inp.auto&&m?(ground?75:48):ground?(m?42:36):(m?21:4))*dt;let tx=wx*top,tz=wz*top;if(!ground&&this.wind){tx+=this.wind[0];tz+=this.wind[1]}
   if(slide){const q=this.on;tx=-q.s*12.5+wx*3;tz=-q.c*12.5+wz*3}
   const dx=tx-v[0],dz=tz-v[2],dl=hypot(dx,dz)||1,a=min(1,acc/dl);v[0]+=dx*a;v[2]+=dz*a;
   const sp=hypot(v[0],v[2]),led=inp.auto&&m>0&&v[0]*wx+v[2]*wz<sp*.6; // a cat that runs by itself looks where it is going, also when a wall throws it back
@@ -46,11 +46,16 @@ export class Sim{
   this.coyote=ground?.13:max(0,this.coyote-dt);
   // three jumps in a row, each right after landing: the third is a little higher
   if(ground)this.rest=(this.rest||0)+dt;
-  if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.02,1.07][this.combo];this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
+  if(ground){this.up=null;this.small=this.leapt=false;this.spring=this.on?.kind==='tramp'?this.on:null}
+  if(this.buf>0&&this.ladder){this.up=this.ladder;this.leapt=true;this.buf=0;this.ev('jump',{n:1})}
+  else if(this.buf>0&&this.coyote>0&&this.spring){const q=this.spring;this.spring=null;v[1]=12.2;this.leapt=true;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;q.fx.k=1;this.ev('bounce',{q})}
+  // from a standstill in front of something low: a hop just over it, which does not carry the cat off the far edge
+  else if(this.buf>0&&this.blocked){v[1]=sqrt(2*G_UP*(this.blocked.y-p[1]+.3));this.small=this.leapt=true;this.buf=this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:1})}
+  else if(this.buf>0&&this.coyote>0){this.combo=this.rest<.24&&hypot(v[0],v[2])>4?(this.combo||0)%3+1:1;v[1]=JUMP*[1,1,1.02,1.07][this.combo];this.leapt=true;this.rest=0;this.buf=0;this.coyote=0;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;this.ev('jump',{n:this.combo})}
   else if(press&&this.st==='air'&&!this.landing()){this.soar=true;this.ev('soar')} // a second press, in the air: glide from here on
   if(this.st!=='air'||inp.dive)this.soar=false;
   // climb
-  this.climbing=false;
+  this.climbing=false;this.ladder=this.blocked=null;
   // gravity and glide
   if(this.st==='air'){
    this.gliding=false;
@@ -70,7 +75,7 @@ export class Sim{
  floor(){const r=this.L.route,a=r[max(0,this.seg-1)][1],b=r[min(r.length-1,this.seg+2)][1];return min(a,b,this.safe[1])-7}
 
  collide(oldY,dt,inp,m,wx,wz){
-  const p=this.p,v=this.v,auto=inp.auto,pace=hypot(v[0],v[2]);let best=null,by=-1e9,held=false;const was=this.st;
+  const p=this.p,v=this.v,auto=inp.auto;let best=null,by=-1e9;const was=this.st;
   for(const q of this.L.plats){
    if(abs(p[0]-q.x)>12+q.hz||abs(p[2]-q.z)>12+q.hz)continue;
    let [lx,lz]=this.local(q);const ex=q.hx+.18,ez=q.hz+.18;
@@ -85,11 +90,12 @@ export class Sim{
    p[0]=q.x+lx*q.c+lz*q.s;p[2]=q.z-lx*q.s+lz*q.c;
    const wnx=nx*q.c+nz*q.s,wnz=-nx*q.s+nz*q.c,into=-(wx*wnx+wz*wnz)*m,vn=v[0]*wnx+v[2]*wnz;if(vn<0){v[0]-=vn*wnx;v[2]-=vn*wnz}
    if(into>.3){const need=t-p[1];
-    if(q.climb&&nz>0){this.climbing=true;v[1]=5.6;v[0]*=.5;v[2]*=.5;this.st='air';this.on=null;this.glide=0;this.face=turnTo(this.face,Math.atan2(wnx,wnz),16*dt);if(need<.7)v[1]=6.5}
-    else if(need<1.5&&this.st==='air'||need<.95||auto&&q.kind==='crate'&&need<2.1){if(auto){held=true;this.trip=max(this.trip||0,pace)}if(v[1]<sqrt(2*G_DOWN*(need+.25)))v[1]=sqrt(2*G_DOWN*(need+.25))*.92;this.st='air';this.on=null;this.mantle=.2}}
+    // a wall never lifts the cat: it waits there until the player jumps, or goes round
+    if(q.climb&&nz>0&&this.up===q){this.climbing=true;v[1]=5.6;v[0]*=.5;v[2]*=.5;this.st='air';this.on=null;this.glide=0;this.face=turnTo(this.face,Math.atan2(wnx,wnz),16*dt);if(need<.7)v[1]=6.5}
+    else if(need<.3){p[1]=t+.01;v[1]=max(v[1],0)} // a kerb
+    else if(this.leapt&&need<1){if(v[1]<sqrt(2*G_DOWN*(need+.25)))v[1]=sqrt(2*G_DOWN*(need+.25))*.92;this.st='air';this.on=null} // the front paws have the edge already
+    else if(was==='ground'){if(q.climb&&nz>0)this.ladder=q;if(q.climb&&nz>0||need<2||this.on?.kind==='tramp')this.blocked=q}}
   }
-  // once over the edge it runs on, a little slower
-  if(this.trip&&!held){const k=max(this.trip*.75,5.5);v[0]=wx*k;v[2]=wz*k;this.trip=0}
   // at the end of the way the cat stops in front of the house, however far it jumped
   {const q=this.L.goal;if(q&&q.stop!=null&&p[1]>q.y-1){const[lx,lz]=this.local(q);if(abs(lx)<q.hx+1&&lz<q.stop&&lz>-q.hz-1){const d=q.stop-lz;p[0]+=d*q.s;p[2]+=d*q.c;const vn=v[0]*q.s+v[2]*q.c;if(vn<0){v[0]-=vn*q.s;v[2]-=vn*q.c}}}}
   // battlements keep the cat on the wall walk
@@ -98,12 +104,12 @@ export class Sim{
   if(!best&&v[1]<=0&&this.L.realRoofs)for(const r of this.L.realRoofs){if(p[1]>r.y+.02||max(oldY,p[1])<r.y-.3||hypot(p[0]-r.cx,p[2]-r.cz)>r.r||r.y<by||!inside(r.p,p[0],p[2]))continue;by=r.y;best=r.q||(r.q={kind:'real',x:r.cx,z:r.cz,y:r.y,hx:99,hz:99,c:1,s:0,yaw:0,slope:0,b:-99})}
   // in the open country so does the ground itself
   if(!best&&v[1]<=0&&(this.L.L.skin||this.L.L.street)&&this.L.ground.water(p[0],p[2])===null){const y=this.L.ground.at(p[0],p[2]);if(p[1]<=y+(was==='ground'?.35:.02)){by=y;best=EARTH}}
-  // an awning just missed still throws the cat up, also one that slid down the wall behind it
-  if(!best&&was==='air'&&v[1]<-1)for(const q of this.L.plats)if(q.kind==='tramp'&&p[1]<q.y&&p[1]>q.y-1.1){const[lx,lz]=this.local(q);if(abs(lx)<q.hx+.6&&abs(lz)<q.hz+.6){best=q;by=p[1]}}
+  // an awning just missed still catches the cat, and then holds it just as far out
+  if(!best&&(was==='air'?v[1]<-1:this.on?.kind==='tramp'&&v[1]<=0))for(const q of this.L.plats)if(q.kind==='tramp'&&p[1]<q.y+.02&&p[1]>q.y-.6){const[lx,lz]=this.local(q);if(abs(lx)<q.hx+.6&&abs(lz)<q.hz+.6){best=q;by=q.y}}
   if(auto&&this.astray(dt,m))return;
   this.lost=this.on?.kind==='real'?(this.lost||0)+dt:best&&best.kind!=='real'?0:this.lost||0;if(this.lost>(this.L.L.street?3:7)){this.lost=0;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return}
   if(best&&v[1]<=1){
-   if(best.kind==='tramp'){p[1]=by;v[1]=inp.jump?12.4:11.6;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;best.fx.k=1;this.ev('bounce',{q:best});return}
+   if(best.kind==='tramp'&&this.on!==best)best.fx.k=.35; // the cloth gives a little; it throws the cat only when the player jumps
    if(was==='air'&&v[1]<-3)this.ev('land',{v:-v[1],q:best});
    p[1]=by;v[1]=0;this.st='ground';this.on=best;this.glide=this.L.L.glide||1.05;this.groundY=by;
    if(best.kind==='stone'&&this.lastStone!==best){this.lastStone=best;best.fx.k=1;this.ev('stone',{q:best})}if(best.kind!=='stone')this.lastStone=null;
@@ -113,33 +119,32 @@ export class Sim{
  }
  // A cat that runs by itself never wanders: when it is under the way or beside it, or held up, the dove sets it down further on
  astray(dt,m){const p=this.p,under=this.on?.kind==='real'&&!this.home&&(p[1]<this.along(this.s)[1]-1||this.off>4.5);
-  if(this.s>this.far+.4||this.climbing||m<.1||this.car||this.on?.side||this.L.fx.some(f=>f.in)){this.far=this.s;this.held=0}else this.held+=dt;
+  if(this.s>this.far+.4||this.climbing||this.blocked||m<.1||this.car||this.on?.side||this.L.fx.some(f=>f.in)){this.far=this.s;this.held=0}else this.held+=dt;
   this.low=under?(this.low||0)+dt:0;
-  if(this.on&&this.held>.3&&this.v[1]<=0&&hypot(this.v[0],this.v[2])<1.5&&!under){this.v[1]=JUMP*.95;this.st='air';this.on=null}
   if(this.low<.2&&this.held<1.8)return false;
   this.low=this.held=0;this.safe=this.onward()||this.safe;this.ev('lift');this.st='carry';this.ct=0;this.cf=[...p];return true}
  // the next place on the way with room to land and run
  onward(){const on=q=>this.L.plats.some(o=>{if(o.kind==='crate'||o.kind==='dome'||o.side)return false;const x=q[0]-o.x,z=q[2]-o.z,a=x*o.c-z*o.s,b=x*o.s+z*o.c;return abs(a)<o.hx&&abs(b)<o.hz&&abs(o.y+(o.slope||0)*b-q[1])<.6});
   for(let s=this.s+1;s<min(this.s+40,this.L.S.at(-1));s++){const a=this.along(s),b=this.along(s+3);if(on(a)&&on(b))return a}return null}
- // Generous jumps: when a landing would fall just short of a roof, lean gently towards it.
- assist(dt,m){const p=this.p,v=this.v;if(v[1]>3||this.climbing)return;let bd=2.6,bx=0,bz=0;const g=this.gliding?0:G_DOWN;
+ // Generous jumps: a landing that would fall just short of a roof is carried a little further ahead, never to the side.
+ assist(dt,m){const p=this.p,v=this.v;if(v[1]>3||this.climbing)return;const sp=hypot(v[0],v[2]);if(sp<3)return;const fx=v[0]/sp,fz=v[2]/sp;let bd=1.5,bx=0,bz=0;const g=this.gliding?0:G_DOWN;
   for(const q of this.L.plats){if(q.kind==='dome'||q.kind==='crate')continue;const y=q.y;if(p[1]<y-.1||hypot(p[0]-q.x,p[2]-q.z)>q.hx+q.hz+9)continue;
    const h=p[1]-y,t=g?(v[1]+sqrt(max(0,v[1]*v[1]+2*g*h)))/g:min(1.2,h/1.7);const w=(q.train?.v||0)*t,X=p[0]+v[0]*t+q.s*w-q.x,Z=p[2]+v[2]*t+q.c*w-q.z,lx=X*q.c-Z*q.s,lz=X*q.s+Z*q.c;
    const ox=lx-clamp(lx,-q.hx+.35,q.hx-.35),oz=lz-clamp(lz,-q.hz+.35,q.hz-.35),d=hypot(ox,oz);if(d<.01)return;
    if(d<bd){const wx=-(ox*q.c+oz*q.s),wz=-(-ox*q.s+oz*q.c);if((wx*v[0]+wz*v[2])>-.5*d*hypot(v[0],v[2])||m<.1){bd=d;const k=1/max(t,.18);bx=wx*k;bz=wz*k}}}
-  if(bd<2.6){const l=hypot(bx,bz),k=min(1,5/l);v[0]+=bx*k*min(1,dt*9);v[2]+=bz*k*min(1,dt*9)}}
+  const on=clamp(bx*fx+bz*fz,0,3)*min(1,dt*9);v[0]+=fx*on;v[2]+=fz*on}
  // The basket: it hangs HANG below the rope, rolls down it, and swings to the side the player leans.
  onLine(dt,inp){const l=this.ln,f=[(l.b[0]-l.a[0])/l.len,(l.b[2]-l.a[2])/l.len],lean=clamp(-inp.x*f[1]+inp.z*f[0],-1,1);
   this.lv=lerp(this.lv,11.5,dt*1.3);this.lt=min(1,this.lt+this.lv*dt/l.len);l.at=this.lt;l.wait=.7;
   l.sv+=(lean*9.5-l.sw*13-l.sv*2.1)*dt;l.sw=clamp(l.sw+l.sv*dt,-.85,.85);
-  l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt;const q=linePt(l,this.lt),o=this.lo,k=Math.exp(-dt*11);for(let i=0;i<3;i++)o[i]*=k;const S=sin(l.sw)*HANG;
+  l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt;const q=linePt(l,this.lt),o=this.lo,k=Math.exp(-dt*6);for(let i=0;i<3;i++)o[i]*=k;const S=sin(l.sw)*HANG;
   this.p=[q[0]-f[1]*S+o[0],q[1]+l.by+HANG*(1-cos(l.sw))+o[1],q[2]+f[0]*S+o[2]];this.face=turnTo(this.face,Math.atan2(-f[0],-f[1]),12*dt);
-  const hop=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?8:6.6;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,JUMP,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
+  const hop=this.leapt=this.buf>0;if(hop||this.lt>=1){const w=l.sv*HANG*.35,g=hop?8:6.6;this.buf=0;this.st='air';this.on=null;this.cool=.6;this.v=[f[0]*g-f[1]*w*.6,hop?JUMP:2.2,f[1]*g+f[0]*w*.6];this.glide=this.L.L.glide||1.05;l.bv=2;this.ev(hop?'jump':'fling',{l,n:1});l.k=1}}
  zones(dt,inp){const p=this.p,v=this.v;
   for(const l of this.L.lines){l.at??=0;l.by??=0;l.bv??=0;if(this.st!=='line'||this.ln!==l){l.bv+=(-l.by*150-l.bv*9)*dt;l.by+=l.bv*dt}l.sw??=0;l.sv??=0;
    if((l.wait=(l.wait||0)-dt)<0)l.at=max(0,l.at-dt*(this.st==='carry'?60:12)/l.len);l.sv+=(-l.sw*13-l.sv*1.6)*dt;l.sw+=l.sv*dt;
    if(this.cool)continue;const ax=l.b[0]-l.a[0],az=l.b[2]-l.a[2],q=linePt(l,l.at),dx=p[0]-q[0],dy=p[1]-q[1],dz=p[2]-q[2],al=(dx*ax+dz*az)/l.len;
-   if(l.at<.8&&hypot(dx,dz)<1.15&&dy<3.4&&dy>-1.6&&(al>-.75||this.st==='air')&&v[0]*ax+v[2]*az>-1){this.st='line';this.on=null;this.ln=l;this.lt=l.at;this.lo=[dx,dy,dz];this.lv=max(3.5,hypot(v[0],v[2])*.6);l.sv+=clamp((-dx*az+dz*ax)/l.len,-1,1);l.bv=-2.6;this.gliding=false;this.ev('line');return}}
+   if(l.at<.8&&abs(al)<1.15&&abs(dx*az-dz*ax)/l.len<2.6&&dy<3.4&&dy>-1.6&&(al>-.75||this.st==='air')&&v[0]*ax+v[2]*az>-1){this.st='line';this.on=null;this.ln=l;this.lt=l.at;this.lo=[dx,dy,dz];this.lv=max(3.5,hypot(v[0],v[2])*.6);l.sv+=clamp((-dx*az+dz*ax)/l.len,-1,1);l.bv=-2.6;this.gliding=false;this.ev('line');return}}
   for(const f of this.L.fx){
    if(f.t==='carpet'&&this.st==='ground'&&abs(p[1]-f.y)<.6){const dx=p[0]-f.x,dz=p[2]-f.z,c=cos(f.yaw),s=sin(f.yaw);if(abs(dx*c-dz*s)<f.hx&&abs(dx*s+dz*c)<f.hz){if(this.boost<.8)this.ev('boost');this.boost=1.5}}
    else if(f.t==='ring'&&!(f.cd>0)){const dx=p[0]-f.x,dz=p[2]-f.z;if(hypot(dx,dz)<2.4&&abs(p[1]+.5-f.y)<3){const h=hypot(v[0],v[2])||1,s=max(h,9.6)/h;v[0]*=s;v[2]*=s;v[1]=JUMP;this.st='air';this.on=null;this.glide=this.L.L.glide||1.05;f.cd=1.2;f.k=1;this.ev('ring')}}
