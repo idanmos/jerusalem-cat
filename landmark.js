@@ -19,7 +19,7 @@ export function kit(B, ground) {
       put(new T.CircleGeometry(w / 2, 14, 0, PI), x1, up + h, z1, DARK, 'plain', yaw);
     };
     const cross = (px, up, pz, s, color = GOLD, kind = 'gold') => { box(px, up, pz, .1 * s, 1.7 * s, .1 * s, color, kind); box(px, up + 1.05 * s, pz, .95 * s, .1 * s, .1 * s, color, kind); };
-    return {box, drum, lathe, arch, cross};
+    return {put, box, drum, lathe, arch, cross};
   };
   // one layer of a building on an outline, `out` metres wider than it
   const layer = (line, from, to, color, kind = 'ashlar', out = 0) => {

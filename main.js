@@ -18,6 +18,7 @@ import {loadGazelles} from './gazelles.js';
 import {MapView} from './mapview.js';
 import {loadDogs} from './dogs.js';
 import {loadBeasts} from './beasts.js';
+import {loadLion} from './lions.js';
 import {Pilot} from './pilot.js';
 import {Swipe} from './swipe.js';
 import {Lakes,streams,meadow} from './nature.js';
@@ -321,7 +322,7 @@ function show(id){document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==i
 let busy=false,quiet=[];T.DefaultLoadingManager.onStart=()=>{busy=true};T.DefaultLoadingManager.onLoad=()=>{busy=false;quiet.splice(0).forEach(f=>f())};
 const settled=()=>new Promise(r=>{if(!busy)return r();quiet.push(r);setTimeout(r,8000)});
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // lets the bar move before a long piece of work
-async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts()]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
+async function begin(i){Loading.stage(`טוען את ${LEVELS[i].name}…`);show('wait');$('#iris').className='shut';await Promise.all([loadPlace(i),loadSky(SK[i]||0),LEVELS[i].beasts&&loadBeasts(),LEVELS[i].lion&&loadLion(LEVELS[i].lion)]);Loading.step(.3);await painted();load(i);Loading.step(.65);await painted();R.compile(sceneA,cam);Loading.step(.85);await settled();Loading.step(1);await new Promise(r=>setTimeout(r,calm?60:420));state='play';hand.press=false;pace.start();show(null);document.activeElement?.blur();window.focus();requestAnimationFrame(()=>$('#iris').className='');if(save.taught!==2)lesson.start(document.body.classList.contains('keys')?'keys':save.stick?'stick':'swipe',save.taught?['glide']:MOVES);else{lesson.stop();setTimeout(()=>state==='play'&&say(LEVELS[i].name,1500),400)}}
 const tap=(s,f)=>$(s).addEventListener('click',()=>{S.click();f()});
 // sound may only begin after a touch or a key
 let woke=0;const wake=()=>{S.start();if(++woke>2)for(const t of['pointerup','touchend','keydown'])removeEventListener(t,wake,true)};for(const t of['pointerup','touchend','keydown'])addEventListener(t,wake,true);

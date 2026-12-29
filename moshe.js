@@ -1,9 +1,11 @@
 // Yemin Moshe: Mishkenot Sha'ananim, the first houses outside the walls (1860), and the Lions Fountain in Bloomfield Garden.
 // The outline of the long house and the place of the fountain are from the map. From written sources: a roof crenellated like the
-// ramparts, 28 small homes in a row with a door each, iron work brought from Ramsgate; lions of gilded bronze, by Gernot Rumpf.
+// ramparts, 28 small homes in a row with a door each, iron work brought from Ramsgate; the fountain by Gernot Rumpf, 1989:
+// bronze and gold plate, lions around a tree of life. How many lions, their pose and the size of the pool are estimates.
 import * as T from './three.js';
 import * as K from './kit.js';
 import {kit, STONE, PALE, DARK, GOLD} from './landmark.js';
+import {lion} from './lions.js';
 
 const {PI, sin, cos, hypot, atan2, round, min} = Math;
 const IRON = 0x3d5a4c, DOOR = 0x4f7a86, WATER = 0x5fa3b5;
@@ -35,19 +37,24 @@ export function moshe(B, ground, {row, top, away, lions}) {
     for (let k = 0; k <= posts; k++) on(new T.CylinderGeometry(.06, .08, 6, 8), k / posts, top - 4.8, 2.4, IRON, 'paint');
   });
 
-  { // the fountain: a round pool, and lions of gold around a pillar
-    const [x, z] = lions, {drum, box} = site(x, z);
-    drum(0, -1, 0, 6.6, 6.6, 1.5, PALE, 'ashlar', 36); drum(0, .5, 0, 6.1, 6.1, .06, WATER, 'paint', 36); drum(0, 0, 0, 1.5, 1.2, 2.1, STONE, 'ashlar', 14); drum(0, 2.1, 0, 2, 1.8, .3, PALE, 'plaster', 18);
-    const lion = (dx, up, dz, yaw, s) => { // facing +z, sitting
-      const here = new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(s, s, s)).setPosition(x + dx, ground(x, z) + up, z + dz);
-      const part = (geo, px, py, pz, sx = 1, sy = 1, sz = 1, tip = 0) => B.geo(geo, new T.Matrix4().makeRotationX(tip).scale(new T.Vector3(sx, sy, sz)).setPosition(px, py, pz).premultiply(here), GOLD, 'gold');
-      const ball = (r) => new T.SphereGeometry(r, 14, 10);
-      part(ball(.4), 0, .62, -.05, .85, 1.35, .95, .35); part(ball(.4), 0, .35, -.35, 1.15, .85, 1);       // body and haunches
-      for (const [r, d] of [[.36, .17], [.27, .27]]) part(new T.TorusGeometry(r, .2, 8, 16), 0, 1.24, d, 1, 1.1, .9); part(ball(.27), 0, 1.28, .42); part(ball(.14), 0, 1.2, .66, 1.2, .8, 1); // mane, head, muzzle
-      for (const k of [-1, 1]) { part(new T.CylinderGeometry(.09, .1, .8, 8), k * .2, .4, .34); part(ball(.12), k * .2, .07, .44, 1, .6, 1.4); part(ball(.09), k * .25, 1.58, .42); }
-      part(new T.TorusGeometry(.3, .045, 6, 12, PI), .3, .2, -.75); part(ball(.09), .6, .2, -.75);
-    };
-    for (let i = 0; i < 6; i++) { const a = i * PI / 3; lion(sin(a) * 4.3, .55, cos(a) * 4.3, a, 1.25); box(sin(a) * 4.3, -.2, cos(a) * 4.3, 1.5, .78, 1.5, PALE, 'plaster'); }
-    lion(0, 2.4, 0, PI / 2, 1.5);
+  { // the fountain: a round pool, a tree of life whose bent trunks part three ways in three stages, Noah's dove on top, and the lions
+    const [x, z] = lions, {put, drum, box, lathe} = site(x, z), bronze = [0xb98a3c, 'bronze'];
+    drum(0, -1, 0, 6.6, 6.6, 1.5, PALE, 'ashlar', 36); drum(0, .5, 0, 6.1, 6.1, .06, WATER, 'paint', 36);
+    drum(0, 0, 0, 1.5, 1.3, 1, PALE, 'ashlar', 18);
+    for (let stage = 0; stage < 3; stage++) for (let i = 0; i < 3; i++) {
+      const a = (i + stage / 2) * PI * 2 / 3, up = .9 + stage * 1.35, out = 1.7 - stage * .35, on = (r, y) => new T.Vector3(sin(a) * r, up + y, cos(a) * r);
+      const bough = new T.CatmullRomCurve3([on(.12, 0), on(.2, .9), on(out * .6, 1.5), on(out, 1.45), on(out + .18, 1.12)]);
+      put(new T.TubeGeometry(bough, 16, .17 - stage * .035, 8), 0, 0, 0, ...bronze);
+      for (let k = 0; k < 7; k++) { const q = bough.getPoint(.5 + k * .08); put(new T.SphereGeometry(.2, 8, 6).scale(1, .35, .6), q.x + sin(k * 2.4) * .16, q.y + .14, q.z + cos(k * 2.4) * .16, 0xc99a45, 'bronze', k * 1.3); }
+      const drop = on(out + .18, 1.12); drum(drop.x, .5 - 0, drop.z, .035, .02, drop.y - .5, 0xdff1f5, 'glass', 6);
+    }
+    lathe(0, .9, 0, [[.34, 0], [.24, .8], [.2, 2.4], [.12, 3.9], [.02, 4.6]], ...bronze, 10);
+    put(new T.SphereGeometry(.2, 12, 8).scale(.8, .8, 1.5), 0, 5.55, 0, GOLD, 'gold'); put(new T.SphereGeometry(.12, 10, 8), 0, 5.75, .27, GOLD, 'gold');
+    for (const s of [-1, 1]) put(new T.SphereGeometry(.3, 10, 6).scale(1.2, .12, .6), s * .35, 5.68, -.05, GOLD, 'gold');
+    for (let i = 0; i < 4; i++) {
+      const a = PI / 4 + i * PI / 2, px = sin(a) * 4.4, pz = cos(a) * 4.4;
+      put(new T.BoxGeometry(2, .95, 2.8), px, .3, pz, PALE, 'ashlar', a);
+      lion(B, 'sit', x + px, ground(x, z) + .77, z + pz, a, 1.35, 0xd9a441, 'gold');
+    }
   }
 }

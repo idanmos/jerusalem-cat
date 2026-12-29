@@ -4,6 +4,7 @@
 // cloth on grey poles, and a soft floor in blue, green and orange. How they are set out and how they look is an estimate.
 import * as T from './three.js';
 import {kit, SLATE, DARK} from './landmark.js';
+import {lion as carved} from './lions.js';
 
 const {PI, sin, cos, atan2, hypot} = Math;
 const WOOD = 0xb88a58, PALEWOOD = 0xcaa06c, STEEL = 0xc9d0d3, POLE = 0x8b9296, ROPE = 0x3f8f55, YELLOW = 0xf0c02e, ORANGE = 0xe07b34, BLUE = 0x3b7fb8, GREEN = 0x6fa64b, CLOTH = 0xe9e2cf;
@@ -53,19 +54,9 @@ export function sacher(B, ground, {tower, second, lion, net, ball, omega, bell, 
       for (const s of [-1, 1]) { const o = side.clone().multiplyScalar(s), up = V(0, 1.1, 0); rod(p.clone().add(o).add(up), q.clone().add(o).add(up), .035, ROPE); rod(p.clone().add(o), q.clone().add(o).add(up), .02, ROPE); }
     }
   }
-  { // the lion of the city, sitting, out of planks
-    const {box, drum} = site(...lion), put = (geo, x, y, z, color, kind = 'wood', rx = 0, ry = 0, rz = 0) => { const [lx, lz, turn] = lion; B.geo(geo, new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z).premultiply(new T.Matrix4().makeRotationY(turn).setPosition(lx, ground(lx, lz), lz)), color, kind); };
-    for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI; put(new T.BoxGeometry(.5, 3.1, .16), cos(a) * 1.15, 1.7, -.7 + sin(a) * 1.35, i % 2 ? WOOD : PALEWOOD, 'wood', -.16, PI / 2 - a, 0); }
-    put(new T.SphereGeometry(1, 16, 10).scale(1.12, .75, 1.35), 0, 3.05, -.45, WOOD); // the back
-    for (const s of [-1, 1]) {
-      drum(s * .75, -.3, .95, .34, .3, 2.9, PALEWOOD, 'wood', 8); box(s * .75, 0, 1.3, .8, .42, 1.1, WOOD, 'wood');
-      put(new T.CylinderGeometry(1, 1, .5, 12), s * 1.25, .95, -.7, WOOD, 'wood', 0, 0, PI / 2); box(s * 1.4, 0, .3, .65, .4, 1.3, PALEWOOD, 'wood');
-    }
-    for (const [n, long, z, color] of [[22, 1.75, .5, 0x8a5a32], [18, 1.45, .72, 0xa9713d]]) for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; put(new T.BoxGeometry(.3, long, .14).translate(0, long / 2, 0), 0, 3.75, z, i % 3 ? color : WOOD, 'wood', 0, 0, a); }
-    for (let i = 0; i < 6; i++) box(0, 2.85 + i * .3, .95, 1.5 - Math.abs(i - 2.6) * .22, .27, .4, i % 2 ? PALEWOOD : 0xd9b47e, 'wood');
-    box(0, 3.05, 1.3, .85, .62, .5, 0xd9b47e, 'wood'); box(0, 3.55, 1.5, .36, .2, .3, DARK, 'plain');
-    for (const s of [-1, 1]) { put(new T.SphereGeometry(.13, 12, 8), s * .38, 3.98, 1.17, DARK, 'paint'); box(s * .62, 4.55, .8, .42, .42, .2, WOOD, 'wood'); }
-    put(new T.CylinderGeometry(.1, .1, 2.6, 8), 1, 1.6, -2.4, WOOD, 'wood', -.7, 0, -.3); put(new T.SphereGeometry(.34, 10, 8), 1.4, 2.75, -3.2, 0x8a5a32, 'wood');
+  { // the lion of the city, sitting, carved in wood
+    const [x, z, turn] = lion; carved(B, 'sit', x, ground(x, z) + .1, z, turn, 2.5, 0xc08a55, 'wood');
+    site(x, z, turn).box(0, -.3, .1, 3, .5, 4.2, PALEWOOD, 'wood');
   }
   { // the net of green rope around a mast
     const top = at(net, 6), feet = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => at([net[0] + cos(i * PI / 4) * 3.6, net[1] + sin(i * PI / 4) * 3.6], .1));

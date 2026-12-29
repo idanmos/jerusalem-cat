@@ -37,11 +37,11 @@ export class Bins{
    const f=o.p.length/3;put(a);put(b);put(c);o.i.push(f,f+1,f+2);if(d){put(d);o.i.push(f,f+2,f+3)}}
   return this}
  geo(three,m4,col,n='plain'){ // a three.js shape into the same bins
-  const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col);
+  const g=three.clone().applyMatrix4(m4),o=this.bin(n),f=o.p.length/3,p=g.attributes.position.array,q=g.attributes.normal.array,k=col3(col),shade=three.attributes.shade?.array;
   if(g.index)for(const i of g.index.array)o.i.push(f+i);else for(let i=0;i<p.length/3;i++)o.i.push(f+i);for(let i=0;i<p.length;i++){o.p.push(p[i]);o.n.push(q[i])}
   // walls of a box carry the picture along the wall, whichever way the box is turned, towers all around; other round shapes get it slantwise
   const flat=three.type==='BoxGeometry'||three.type==='ExtrudeGeometry',tower=three.type==='CylinderGeometry'&&three.attributes.uv.array,round=tower&&2*PI*Math.max(three.parameters.radiusTop,three.parameters.radiusBottom);
-  for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...k);
+  for(let i=0;i<p.length;i+=3){const[x,y,z]=[p[i],p[i+1],p[i+2]],wall=flat&&abs(q[i+1])<.68;o.c.push(...(shade?k.map(v=>v*shade[i/3]):k));
    if(tower&&abs(q[i+1])<.68)o.u.push(tower[i/3*2]*round*.38,y*.38);else if(wall)o.u.push((x*q[i+2]-z*q[i])*.38,y*.38);else if(flat)o.u.push(x*.38,z*.38);else o.u.push((x+y*.6)*.38,(z+y*.6)*.38)}return this}
  mesh(mats=M,shadow=true){const g=new T.Group;for(const n in this.g){const o=this.g[n],b=new T.BufferGeometry;
    b.setAttribute('position',new T.Float32BufferAttribute(o.p,3));b.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));b.setAttribute('color',new T.Float32BufferAttribute(o.c,3));b.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));b.setIndex(o.i);
@@ -118,12 +118,12 @@ export const LEVELS=[
   .deck(0,11,{lamp:1}).steps(9,276).deck(2.6,16,{}).steps(8,238).deck(2.6,10,{kit:1}).steps(10,216).terrace(3,10,{lamp:-1})
   .awn(1.4).terrace(.25,15).until(60,[b=>b.trunk(2.6,8),b=>b.terrace(3,16),b=>b.deck(3.4,10,{lamp:1}),b=>b.terrace(3.6,9,{lamp:-1})]).hide(8,3.2).awn(1.4).until(20,[b=>b.terrace(.25,9,{dy:-1})]).home(4,{})}},
  // Jaffa Street: over the shops, on the trains of the red line to Zion Square, over its houses, and on to City Hall
- {name:'רחוב יפו',hard:2,toy:'קופצים מרכבת לרכבת',bell:'הקו האדום יוצא לדרך',item:['הרכבת הקלה','ui/i_tram.webp'],people:44,pal:0,clear:7,modern:true,street:true,at:[600,262],size:300,build(b){
+ {name:'רחוב יפו',lion:'wing',hard:2,toy:'קופצים מרכבת לרכבת',bell:'הקו האדום יוצא לדרך',item:['הרכבת הקלה','ui/i_tram.webp'],people:44,pal:0,clear:7,modern:true,street:true,at:[600,262],size:300,build(b){
   b.roof(0,13,{sign:1,pots:1}).roof(3.6,9,{lamp:1}).roof(3.8,15,{}).awn(1.4).roof(.25,10,{dy:3,lamp:-1,secret:1}).roof(3.8,9,{sign:1,kit:1}).until(712,[b=>b.roof(3.8,9,{lamp:1})]).ride(5)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,sign:1}).roof(3.8,15,{}).roof(3.8,9,{kit:1,pic:'cat'}).line(24,3.6).roof(0,9,{lamp:-1}).roof(3.8,9,{tree:1}).until(222,[b=>b.roof(3.8,9,{lamp:1}),b=>b.roof(3.8,15,{})]).ride(2)
   .awn(1.4).roof(.25,10,{dy:3.5,lamp:1,kit:-1}).until(20,[b=>b.roof(3.8,9,{lamp:-1})]).home(4.2,{})}},
  // through Bloomfield Garden, over the red roofs of the first quarter outside the walls, past the windmill, along Mishkenot Sha'ananim, down to the Cinematheque
- {name:'ימין משה',hard:1,toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
+ {name:'ימין משה',lion:'sit',hard:1,toy:'על הגגות האדומים, לרגלי טחנת הרוח',item:['טחנת הרוח','ui/i_mill.webp'],people:30,pal:0,clear:6,modern:true,red:.9,low:true,things:'garden',at:[1121,1441],size:230,build(b){
   const G={clr:1.5};
   b.terrace(0,13,{...G,tree:1}).terrace(3.6,9,{...G,lamp:1}).terrace(3.8,16,G).awn(1.4).terrace(.25,10,{...G,dy:.5,kit:1})
   .climb(9,3.8,{pots:1}).awn(1.4).roof(.25,10,{dy:3,bloom:1,lamp:-1}).roof(4,15,{sign:1}).tile(9,3.4).roof(.6,10,{bloom:-1,lamp:1}).roof(4,9,{tree:1,secret:-1})
@@ -167,7 +167,7 @@ export const LEVELS=[
   .until(110,[b=>b.roof(2.9,16,{}),b=>b.line(23,3.4).roof(0,10,{lamp:1}),b=>b.roof(3,9,{pots:1,tree:1})])
   .roof(2.9,10,{kit:1,lamp:1}).awn(1.4).awn(1.8,{dy:1.2}).roof(.25,16,{dy:2}).until(46,[b=>b.roof(2.9,9,{lamp:-1,secret:-1}),b=>b.roof(2.9,16,{})]).home(4,{})}},
  // Sacher Park: the whole valley from Bezalel Street south, over lawns, picnic tables and the playground, under the hill of the Knesset
- {name:'גן סאקר',hard:1,toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
+ {name:'גן סאקר',lion:'sit',hard:1,toy:'מגלשות, מדשאות וכלבים שמחים',item:['מנגל בגן סאקר','ui/i_grill.webp'],people:26,dogs:9,crows:3,parakeets:9,pal:0,clear:1.5,modern:true,skin:'lawn',at:[-470,560],size:300,build(b){
   b.lawn(0,13,{tree:1}).lawn(3.6,9,{lamp:1}).lawn(3.8,16).table(2.6,7).lawn(3,10,{kit:1}).frame(8,3.4).chute(10,3.4).lawn(.6,16)
   .until(610,[b=>b.lawn(3.6,9,{lamp:1}),b=>b.lawn(3.8,16),b=>b.table(2.6,7)]).awn(1.4).lawn(.25,15,{dy:-.6})
   .frame(8,3.2,{lamp:1}).cable(26,1.5).lawn(0,10,{tree:-1,secret:1}).lawn(3.6,16).frame(8,3.2).frame(8,3,{}).chute(14,5.6).lawn(.6,15)
