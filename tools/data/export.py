@@ -34,7 +34,7 @@ GU+=[ # Mount Scopus: down the botanical garden, over the bridge to the old Nati
  [(-424,232),(-428,262),(-460,284),(-490,312),(-510,350),(-510,385),(-502,425),(-482,462),(-462,500),(-468,535),(-478,570),(-478,620),(-471,665),(-470,720),(-466,775),(-458,812),(-440,842),(-430,880),(-420,920)] ]
 GU.append( # The Biblical Zoo: from the big lake past the waterfowl lake, by the savannah, along Elephants' Road, to Noah's Ark
  [(-3434,4240),(-3439,4270),(-3443,4300),(-3458,4330),(-3463,4355),(-3476,4370),(-3500,4379),(-3531,4384),(-3548,4394),(-3569,4420),(-3585,4446),(-3595,4465),(-3615,4473),(-3665,4479),(-3706,4480),(-3728,4467),(-3757,4466),(-3780,4474),(-3821,4475),(-3839,4465),(-3860,4458),(-3880,4470),(-3915,4471),(-3940,4470),(-3962,4479),(-3983,4480),(-4001,4466),(-4035,4454),(-4055,4446),(-4090,4441),(-4112,4430),(-4130,4411)])
-GU[6]=[(-4550,1850),(-4575,1905),(-4620,1925),(-4665,1922),(-4705,1915),(-4740,1925),(-4755,1955),(-4772,1985),(-4800,2020),(-4830,2060),(-4855,2105),(-4892,2135),(-4915,2150),(-4960,2158),(-5010,2150),(-5060,2165),(-5085,2190),(-5085,2230),(-5108,2255),(-5128,2292),(-5115,2325),(-5125,2355),(-5150,2372)] # Ein Karem: under the wall of St John, down HaMaayan Street to Mary's Spring, up the stairs of the Visitation, to the Russian cathedral
+GU[6]=[(-5148,2492),(-5146,2445),(-5140,2402),(-5128,2365),(-5115,2325),(-5126,2292),(-5108,2255),(-5085,2230),(-5082,2190),(-5060,2165),(-5010,2150),(-4960,2158),(-4915,2150),(-4892,2135),(-4855,2105),(-4830,2060),(-4800,2020),(-4778,1990),(-4762,1966)] # Ein Karem: from the viewpoint over the Russian cathedral, down the stairs by the Visitation, past Mary's Spring and up HaMaayan Street, to the tower of St John
 # where the animals are: the kinds and their order are the zoo's own, the exact outlines are ours
 YARDS={10:[('flamingo',-3424,4318,22,14),('giraffe',-3481,4342,13,4),('zebra',-3592,4481,10,6),('rhino',-3666,4496,10,2),('gazelle',-3771,4448,11,7),('gazelle',-3877,4449,11,6),('elephant',-4059,4466,15,4)]}
 WILD={3:'עמק הצבאים',9:'גן סאקר',10:'גן החיות התנכי'}; OLD={2,7}; ONLY=[int(a) for a in sys.argv[1:]] or [i for i,g in enumerate(GU) if g]
@@ -173,7 +173,7 @@ for lv,g in enumerate(GU):
     from hills import hills
     c=ln.envelope.centroid;H=[round(c.x),round(c.y),560,141];h=hills(*H)
     J['hills']={'grid':H,'h':np.round(h*10-7000).astype(int).ravel().tolist()}
-  if lv==6:J['green']=.6;J['level']=[[-5188,2257,24],[-5202,2398,30],[-4683,1877,26]];J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in dict(john='כנסיית יוחנן בהרים',visit='כנסיית הביקור',spring='מסגד המעיין').items() for p,q in B if p['names']==n}
+  if lv==6:J['green']=.6;J['steep']=.5;J['level']=[[-5188,2257,24],[-5202,2398,30],[-4683,1877,26]];J['own']={k:ring(shapely.geometry.polygon.orient(q,1).exterior.coords) for k,n in dict(john='כנסיית יוחנן בהרים',visit='כנסיית הביקור',spring='מסגד המעיין').items() for p,q in B if p['names']==n}
   if lv==8:J.update(J_garden)
   if yards:J['yards']=[dict(kind=k,x=x,z=z,r=rr,n=n) for k,x,z,rr,n in yards]
   if lv in WILD:
