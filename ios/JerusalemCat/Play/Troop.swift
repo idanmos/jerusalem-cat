@@ -1,0 +1,112 @@
+import Foundation
+import simd
+
+/// The cat of a course as it is drawn. On a course cats are three and a third times as large as life, so that they are seen well:
+/// the same body and the same gaits serve both, and everything here is counted in the metres of a real cat.
+struct CourseCat: Mover {
+    static let size: Float = 1 / 0.3
+    let course: Course
+    private(set) var position = V3.zero, velocity = V3.zero, yaw: Float = 0, state = Walker.State.ground, events: [Walker.Event] = []
+    private(set) var gliding = false, sits = false, swing: Float = 0
+    private var near: [Plat] = [], ground: Float = 0
+    let haste: Float = 1.35
+    var size: Float { CourseCat.size }
+
+    init(_ course: Course) { self.course = course }
+
+    /// The hero, `slack` metres from where the rules say: a sudden step of the rules is seen as a glide.
+    mutating func follow(_ cat: Runner, slack: D3, sitting: Bool) {
+        show(cat.p + slack, velocity: cat.state == .line || cat.state == .carry ? .zero : cat.v, yaw: cat.face, state: cat.climbing ? .climb : cat.state == .air || cat.state == .carry ? .air : .ground, ground: cat.ground)
+        gliding = cat.gliding || cat.state == .carry
+        sits = sitting || cat.state == .line
+        swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : 0
+        events = cat.events.compactMap { e in
+            switch e {
+            case .jump, .bounce: .jump
+            case .land(let v, _): .land(Float(v) / CourseCat.size)
+            case .glide: .glide
+            default: nil
+            }
+        }
+    }
+    /// Any other cat of the course: a kitten that waits, or goes along.
+    mutating func show(_ p: D3, velocity v: D3, yaw: Double, state: Walker.State, ground: Double, sits: Bool = false, swing: Double = 0) {
+        (position, velocity) = (V3(SIMD3<Float>(p)) / CourseCat.size, V3(SIMD3<Float>(v)) / CourseCat.size)
+        (self.yaw, self.state, self.sits, self.swing, self.ground) = (Float(yaw), state, sits, Float(swing), Float(ground) / CourseCat.size)
+        near = course.plats.filter { $0.kind != .car && abs($0.x - p.x) < $0.halfX + $0.halfZ + 2 && abs($0.z - p.z) < $0.halfX + $0.halfZ + 2 }
+    }
+    func floor(_ p: V2, below y: Float) -> Float {
+        let x = Double(p.x * size), z = Double(p.y * size), top = Double(y * size)
+        var best = -1e9
+        for q in near { let l = q.local(x, z); if abs(l.x) < q.halfX, abs(l.z) < q.halfZ { let t = q.top(l.x, l.z); if t < top, t > best { best = t } } }
+        return best > -1e8 ? Float(best) / size : ground
+    }
+}
+
+/// The three kittens: each waits where it was lost and calls. Once found it goes in the hero's steps, sits around a hero that rests, and rides along in the basket.
+final class Kit {
+    let item: Course.Item, number: Int
+    private(set) var cat: CourseCat, pose = CatPose(kitten: true)
+    private(set) var calls = false                      // it calls in this picture
+    private var p: D3, yaw: Double, rank: Int?, seated = false, next: Double
+    private static let seat = [(0.0, -0.5, 0.0), (-0.36, 0.3, 0.7), (0.36, 0.3, -0.7)], circle = [1.9, -1.9, 2.75]
+
+    init(_ item: Course.Item, course: Course) {
+        (self.item, number, p, next) = (item, item.number, item.at, 2 + Double(item.number))
+        yaw = course.plats.min { hypot($0.x - item.at.x, $0.z - item.at.z) < hypot($1.x - item.at.x, $1.z - item.at.z) }.map { $0.yaw + .pi * 0.85 } ?? 0
+        cat = CourseCat(course)
+    }
+
+    func join(_ rank: Int) { self.rank = rank }
+
+    /// `view`: which way the camera looks. `home`: the hero has come home
+    func update(_ dt: Double, hero: Runner, trail: Steps, view: Double, home: Bool) {
+        calls = false
+        let was = p
+        guard let rank else {
+            next -= dt
+            if hypot(hero.p.x - p.x, hero.p.z - p.z) < 26, next < 0 { next = 4; calls = true }
+            cat.show(p, velocity: .zero, yaw: yaw, state: .ground, ground: p.y, sits: true)
+            let head = hero.p + D3(0, 0.6, 0)
+            pose.update(Float(dt), cat, gaze: hypot(hero.p.x - p.x, hero.p.z - p.z) < 14 ? V3(SIMD3<Float>(head)) / CourseCat.size : nil)
+            return
+        }
+        if hero.state == .line {
+            let (x, z, turn) = Self.seat[rank % 3], s = sin(hero.face), c = cos(hero.face), swing = hero.rope?.swing ?? 0
+            let goal = hero.p + D3(x * c + z * s, 0.1 - x * sin(swing) * 0.5, -x * s + z * c)
+            p += (goal - p) * (seated ? 1 : 1 - exp(-dt * 9))
+            if hypot3(p.x - goal.x, p.y - goal.y, p.z - goal.z) < 0.25 { seated = true }
+            yaw = Runner.turn(yaw, hero.face + turn, dt * 9)
+            cat.show(p, velocity: .zero, yaw: yaw, state: .ground, ground: p.y, sits: true, swing: swing)
+        } else {
+            seated = false
+            var step = trail.spot((rank + 1) * 10)
+            if trail.rest > 0.12 || home { // a place in the circle around the hero, on the same roof
+                let a = home ? hero.face + .pi - Self.circle[rank % 3] : view + Self.circle[rank % 3], q = hero.on ?? hero.course.goal
+                let l = q.local(hero.p.x + sin(a) * 1.15, hero.p.z + cos(a) * 1.15), w = q.world(clamp(l.x, -q.halfX + 0.3, q.halfX - 0.3), clamp(l.z, -q.halfZ + 0.3, q.halfZ - 0.3))
+                step = Steps.Step(p: [w.x, hero.p.y, w.z], air: false)
+            }
+            p += (step.p - p) * (1 - exp(-dt * (hypot(step.p.x - p.x, step.p.z - p.z) > 4 ? 5 : 11)))
+            let v = (p - was) / max(dt, 0.001), speed = hypot(v.x, v.z)
+            if speed > 0.5 { yaw = Runner.turn(yaw, atan2(-v.x, -v.z), dt * 10) } else if home { yaw = Runner.turn(yaw, hero.face, dt * 4) }
+            cat.show(p, velocity: speed < 0.3 ? .zero : v, yaw: yaw, state: step.air ? .air : .ground, ground: step.p.y, sits: speed < 0.3 && !step.air)
+        }
+        pose.update(Float(dt), cat)
+    }
+}
+
+/// Where the hero has been: a place for every 12 centimetres, the newest first.
+struct Steps {
+    struct Step { var p: D3, air: Bool }
+    private var steps: [Step] = []
+    private(set) var rest = 0.0                          // how long the hero has stood still
+
+    mutating func update(_ dt: Double, _ hero: Runner) {
+        if let last = steps.first, hypot3(last.p.x - hero.p.x, last.p.y - hero.p.y, last.p.z - hero.p.z) <= 0.12 {} else {
+            steps.insert(Step(p: hero.p, air: hero.state == .air || hero.state == .carry), at: 0)
+            if steps.count > 60 { steps.removeLast() }
+        }
+        rest = hero.state == .ground && hero.on != nil && hypot(hero.v.x, hero.v.z) < 1 ? rest + dt : 0
+    }
+    func spot(_ i: Int) -> Step { steps.isEmpty ? Step(p: .zero, air: false) : steps[min(i, steps.count - 1)] }
+}

@@ -134,12 +134,13 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void groundSurface(realitykit::surface_parameters p) {
     float3 at = p.geometry().world_position();
     float2 q = at.xz;
-    float3 k = float3(p.textures().custom().sample(framed, (q + float2(240.0, 308.0)) / 561.0).rgb);
+    bool course = p.uniforms().custom_parameter().w > 0.5; // there the map's place and the light come with the points
+    float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
     k += float3(0.0, 0.12, 0.10);
     k.g += (0.5 - k.r) * 0.2 * noise(q * 0.3);
     k /= dot(k, float3(1.0));
-    float home = smoothstep(75.0, 55.0, length(q)); // the alleys here are paved with stone
+    float home = course ? 0.0 : smoothstep(75.0, 55.0, length(q)); // the alleys here are paved with stone
     k = mix(k, float3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
     float near = smoothstep(7.0, 1.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
     float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, layers(q * 0.35)));
@@ -159,6 +160,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.rough = mix(0.93, 0.78, k.b);
     s.sky = mix(0.85, light.r * light.r, here);
     s.back = mix(0.08, light.g * light.g, here);
+    if (course) { s.sky = p.geometry().color().a; s.back = p.geometry().uv1().x; }
     finish(p, s);
 }
 
@@ -217,6 +219,30 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float a = t * 1.35 + at.x * 0.22 + at.z * 0.27, gust = 0.55 + 0.45 * sin(t * 0.37 + at.x * 0.03), flutter = sin(t * 7.0 + dot(at, float3(5.0, 3.0, 4.0)));
     float3 sway = float3(sin(a) + 0.4 * sin(a * 2.7 + at.y * 2.0), 0.25 * sin(a * 1.9 + at.x), cos(a * 0.9) + 0.4 * sin(a * 3.1 + at.x * 2.0));
     p.geometry().set_world_position_offset(sway * 0.05 * gust + float3(flutter, flutter * 0.6, -flutter) * 0.012 * gust);
+}
+
+// ---- cloth and signs: their pictures are on one sheet of the place. uv1.y is how far a point of a cloth is from where it hangs
+[[visible]] void clothSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float3 c = float3(p.textures().base_color().sample(framed, uv).rgb);
+    float2 w = uv * float2(4.0, 8.0) * 120.0;
+    Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
+    float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the sun shines through it
+    s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky;
+    s.smooth = true;
+    finish(p, s);
+}
+[[visible]] void clothWind(realitykit::geometry_parameters p) {
+    float t = p.uniforms().time(), loose = p.geometry().uv1().y;
+    float3 at = p.geometry().world_position();
+    float a = t * 1.7 + at.x * 0.8 + at.z * 0.9, gust = 0.5 + 0.5 * sin(t * 0.43 + at.x * 0.05);
+    p.geometry().set_world_position_offset(p.geometry().normal() * (sin(a) * 0.16 + sin(a * 2.3 + at.y * 3.0) * 0.05) * loose * gust);
+}
+[[visible]] void signSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, float3(p.textures().base_color().sample(framed, p.geometry().uv0()).rgb));
+    s.smooth = true;
+    s.rough = 0.6;
+    finish(p, s);
 }
 
 // ---- people. The limbs move here; the first texture number says which one a point belongs to: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.

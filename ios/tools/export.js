@@ -1,29 +1,58 @@
-// export.js : opens the web game's Nahlaot on the bench (see TASKS.md) and writes one piece of it as raw triangles: raw.bin + raw.json,
+// export.js : opens a place of the web game on the bench (see TASKS.md) and writes it as raw triangles: raw.bin + raw.json,
 // and what moves or can be touched there, each around its own zero: things.bin + life.json.
 // The houses close by get real windows, doors and sills here; in the web game those are painted by a shader.
-//   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder>
+//   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder> [number of the course; without it, the free roaming in Nahlaot]
 const {chromium} = require('playwright'), fs = require('fs'), path = require('path');
-const out = process.argv[2] || 'ios/build';
+const out = process.argv[2] || 'ios/build', COURSE = process.argv[3] ? +process.argv[3] : null;
 
 async function gather({cx, cz}) {
   const T = await import('./three.js'), {M} = await import('./gfx.js'), {lighter} = await import('./scatter.js'), {inside, polyIn} = await import('./city.js');
   const W = __game.W, L = W.L, G = L.ground, {hypot, max, min, floor, round, abs, PI, sin, cos} = Math;
-  const NEAR = 54, MID = 200, FAR = 1500, lerp = (a, b, t) => a + (b - a) * t;
-  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark'];
+  const lerp = (a, b, t) => a + (b - a) * t, course = !L.streets;
+  // How far from the way each thing is still taken. The way is the course, or the middle of the place where the cat roams freely
+  const {NEAR, FINE, MID, FULL, LIGHT, SMALL, WOODS, TOWN, FAR} = course ? {NEAR: 11, FINE: 6, MID: 110, FULL: 7, LIGHT: 45, SMALL: 45, WOODS: 110, TOWN: 260, FAR: 1500} : {NEAR: 54, FINE: 40, MID: 200, FULL: 24, LIGHT: 60, SMALL: 70, WOODS: 150, TOWN: 400, FAR: 1500};
+  const way = [];
+  if (course) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
+  else way.push([cx, cz]);
+  const off = (x, z, y = 1e9) => { let d = 1e9; for (const p of way) { const e = (p[0] - x) ** 2 + (p[1] - z) ** 2 + max(0, (p[2] ?? -1e9) - y - 1) ** 2 * 4; if (e < d) d = e; } return Math.sqrt(d); }; // what lies deep under the way counts as further off
+  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', ...course ? ['cloth', 'sign'] : []];
   const soup = Object.fromEntries(IDS.map((k) => [k, []])); // 14 numbers a point: place, normal, uv, colour, extra
   const names = new Map(Object.entries(M).map(([k, v]) => [v, k]));
   const kindOf = (m) => {
     m = m.twin ? Object.getPrototypeOf(m) : m;
     const n = names.get(m);
+    if (course && n === 'win') return 'glass';
     if (n) return {block: 'ashlar', ashlar: 'ashlar', flag: 'ashlar', rock: 'ashlar', plaster: 'plaster', leaf: 'leaf', plain: 'plain', paint: 'plain', clay: 'plain', linen: 'plain', fruit2: 'plain', wood: 'wood', bronze: 'metal', rail: 'metal', gold: 'metal', prop: 'prop', bark: 'bark', ground: 'ground', hill: 'hill'}[n];
     const key = m.customProgramCacheKey?.() || '', pic = (m.map?.image?.src || '').split('/').pop();
-    return key === 'facade' ? 'facade' : key === 'ground' ? 'ground' : pic === 'roof.webp' ? 'roof' : pic === 'rtile.webp' ? 'tiles' : key === 'plain0' ? 'plain' : null;
+    return key === 'facade' ? 'facade' : key === 'ground' ? 'ground' : pic === 'roof.webp' ? 'roof' : pic === 'rtile.webp' ? 'tiles' : key === 'plain0' ? 'plain' : course && key === 'cloth1' ? 'cloth' : null;
   };
-  const near = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < NEAR);
+  // A course keeps no list of its houses, so they are read back from their painted walls: six points a wall, each wall going on where the last one ended
+  const housesOf = (root) => {
+    const all = [];
+    root.traverse((o) => {
+      if (!o.isMesh || kindOf(o.material) !== 'facade') return;
+      const {position: P, wa: A} = o.geometry.attributes, at = (i) => [P.getX(i), P.getZ(i)], same = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) < 1e-3;
+      let h = null;
+      for (let i = 0; i < P.count; i += 6) {
+        const q = [...Array(6).keys()].map((k) => i + k), y = q.map((k) => P.getY(k)), low = min(...y), high = max(...y);
+        if (A.getX(i) < .11) { if (h) h.para = high - low - .02; continue; } // the inner side of the rim of the roof
+        const ends = q.filter((k) => P.getY(k) < low + .01).map(at), a = ends[0], b = ends.find((p) => !same(p, a)), last = h?.p.at(-1);
+        if (!b) continue;
+        const next = last && abs(h.top - high) < 1e-3 && (same(last, a) ? b : same(last, b) ? a : null);
+        if (next) h.p.push(next); else all.push(h = {p: [b, a], top: high, lo: low + 1, para: 0, first: [a, b]});
+      }
+    });
+    return all.map((h) => {
+      const p = h.p.slice(0, -1), c = [0, 1].map((k) => p.reduce((s, q) => s + q[k], 0) / p.length); // the last corner is the first again
+      return {p, y: h.top - h.para, lo: h.lo, para: h.para, cx: c[0], cz: c[1], r: max(...p.map((q) => hypot(q[0] - c[0], q[1] - c[1])))};
+    }).filter((h) => h.p.length > 2);
+  };
+  const near = (L.houses || housesOf(W.g)).filter((h) => off(h.cx, h.cz) - h.r < NEAR);
   const ofNear = (x, z) => near.some((h) => hypot(h.cx - x, h.cz - z) < h.r + 1 && polyIn(h.p, x, z) < .06);
   const v = new T.Vector3, n = new T.Vector3, N3 = new T.Matrix3, I = new T.Matrix4;
   // copies a geometry, triangle by triangle
-  const add = (kind, g, m, {tint = [1, 1, 1], far = 1e9, skip} = {}) => {
+  const [gx, gz, gw] = L.D.ground;
+  const add = (kind, g, m, {tint = [1, 1, 1], far = 1e9, skip, tile, hangs} = {}) => {
     const {position: P, normal: N, uv: U, color: C, wa: A} = g.attributes, ix = g.index?.array, count = ix ? ix.length : P.count, q = soup[kind];
     N3.getNormalMatrix(m);
     for (let i = 0; i < count; i += 3) {
@@ -31,50 +60,63 @@ async function gather({cx, cz}) {
       for (let k = 0; k < 3; k++) {
         const j = ix ? ix[i + k] : i + k;
         v.fromBufferAttribute(P, j).applyMatrix4(m); n.fromBufferAttribute(N, j).applyMatrix3(N3).normalize();
-        t.push([v.x, v.y, v.z, n.x, n.y, n.z, U ? U.getX(j) : 0, U ? U.getY(j) : 0, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : 0, A ? A.getZ(j) : 0]);
+        let a = U ? U.getX(j) : 0, b = U ? U.getY(j) : 0;
+        const loose = hangs ? b : 0; // how far a point of a cloth is from where it hangs
+        if (tile !== undefined) { a = (tile % 4 + .01 + .98 * a) / 4; b = (floor(tile / 4) + .99 - .98 * b) / 8; } // its own picture is one of 4 by 8 on one sheet
+        if (course && kind === 'ground') { a = (v.x - gx) / gw; b = 1 - (v.z - gz) / gw; } // its place on the painted map
+        t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : loose, A ? A.getZ(j) : 0]);
       }
+      if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; [1.08, 1.01, .9].forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .8 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
       const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
-      if (hypot(x - cx, z - cz) > far || skip?.(x, z, t)) continue;
+      if (off(x, z) > far || skip?.(x, z, t)) continue;
       for (const p of t) q.push(...p);
     }
   };
 
-  const loose = new Set(W.antics.spots.map((o) => o.m)); // what the cat plays with is no part of the place
+  const ropes = L.fx.filter((f) => f.t === 'line'), awnings = L.fx.filter((f) => f.t === 'awn'), sheet = [];
+  const tileOf = (m) => { const c = m.map.image, i = sheet.indexOf(c); return i < 0 ? sheet.push(c) - 1 : i; };
+  const loose = new Set(course ? [...ropes.map((f) => f.b), ...awnings.map((f) => f.c.m), ...W.npc.all.map((n) => n.body.g)] : W.antics.spots.map((o) => o.m)); // what moves, or what the cat plays with, is no part of the place
+
+  const cloths = W.cloths.map(([c]) => [c.m, L.fx.some((f) => f.c === c) ? 'lies' : 'hangs']);
 
   // ---- what the game has built
-  for (const [root, far] of [[W.g, 400], [W.back, FAR]]) {
+  for (const [root, far] of [[W.g, TOWN], [W.back, FAR]]) {
     root.updateMatrixWorld(true);
     root.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.type !== 'Mesh') return;
       for (let q = o; q; q = q.parent) if (q.isBone || q.isSkinnedMesh || loose.has(q)) return;
       const kind = kindOf(o.material);
+      if (course && o.geometry.type === 'PlaneGeometry' && o.material.map?.image?.toDataURL) { add('sign', o.geometry, o.matrixWorld, {tile: tileOf(o.material)}); return; }
       if (!kind || names.get(o.material) === 'gold' && root === W.g) return;
+      if (kind === 'cloth') { const [, c] = cloths.find((q) => q[0] === o); add(kind, o.geometry, o.matrixWorld, {tile: tileOf(o.material), hangs: c === 'hangs'}); return; }
       const reach = kind === 'hill' ? 6000 : kind === 'ground' ? 700 : root === W.back && kind === 'metal' ? 4500 : far;
-      const skip = kind === 'facade' && root === W.g ? (x, z, t) => t[0][12] > .6 && ofNear(x, z) : kind === 'ground' ? (x, z) => max(abs(x - cx), abs(z - cz)) < 63 : null;
+      const skip = kind === 'facade' && root === W.g ? (x, z, t) => t[0][12] > .6 && ofNear(x, z) : kind === 'ground' ? course ? null : (x, z) => max(abs(x - cx), abs(z - cz)) < 63 : null;
       add(kind, o.geometry, o.matrixWorld, {far: reach, skip});
     });
   }
-  const S = L.scatter, at = new T.Matrix4;
+  const S = L.scatter, at = new T.Matrix4, count = () => IDS.reduce((n, k) => n + soup[k].length / 42, 0), told = [['built', count()]];
   for (const [name, k] of Object.entries(S.kinds)) {
     if (['pom', 'apple'].includes(name)) continue;
-    const light = k.parts.map(([g, m]) => [lighter(g, 10), m]);
+    const light = k.parts.map(([g, m]) => [lighter(g, course ? 7 : 10), m]), full = course ? k.parts.map(([g, m]) => [lighter(g, name === 'basket' ? 30 : 20), m]) : k.parts; // the camera of a course is never close
     k.at.forEach((e, i) => {
-      const d = hypot(e[12] - cx, e[14] - cz), c = new T.Color(k.tints[i]);
-      if (d > (k.plain ? 170 : 70)) return;
-      for (const [g, m] of d < 24 ? k.parts : d < 60 || !k.plain ? light : k.plain) { const mat = typeof m === 'string' ? M[m] : m; add(kindOf(mat), g, at.fromArray(e), {tint: [c.r, c.g, c.b]}); }
+      const d = off(e[12], e[14], e[13]), c = new T.Color(k.tints[i]);
+      if (d > (k.plain ? WOODS + 20 : SMALL)) return;
+      for (const [g, m] of d < FULL ? full : d < LIGHT || !k.plain ? light : k.plain) { const mat = typeof m === 'string' ? M[m] : m; add(kindOf(mat), g, at.fromArray(e), {tint: [c.r, c.g, c.b]}); }
     });
   }
+  told.push(['small things', count()]);
   for (const o of S.groves) o.at.forEach((e, i) => {
-    if (hypot(e[12] - cx, e[14] - cz) > (o.colors ? 120 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : 150)) return;
+    if (off(e[12], e[14]) > (o.colors ? WOODS - 30 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : WOODS)) return;
     for (const m of o.meshes) add(kindOf(m.material), m.geometry, at.fromArray(e), {tint: o.colors ? o.colors[i] : [1, 1, 1]});
   });
 
+  told.push(['trees and cars', count()]);
   // ---- the ground close by, on a net of one metre; the cat walks on the same heights
   const n0 = 64, size = n0 * 2 + 1, heights = [];
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) heights.push(+G.at(cx - n0 + i, cz - n0 + j).toFixed(3));
   const H = (i, j) => heights[min(size - 1, max(0, j)) * size + min(size - 1, max(0, i))];
   const point = (i, j) => { const a = H(i - 1, j) - H(i + 1, j), b = H(i, j - 1) - H(i, j + 1), l = hypot(a, 2, b); return [cx - n0 + i, H(i, j), cz - n0 + j, a / l, 2 / l, b / l, 0, 0, 1, 1, 1, 0, 0, 0]; };
-  for (let j = 0; j < size - 1; j++) for (let i = 0; i < size - 1; i++) { const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)]; soup.ground.push(...a, ...b, ...c, ...a, ...c, ...d); }
+  if (!course) for (let j = 0; j < size - 1; j++) for (let i = 0; i < size - 1; i++) { const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)]; soup.ground.push(...a, ...b, ...c, ...a, ...c, ...d); }
 
   // ---- walls with real openings
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -107,7 +149,7 @@ async function gather({cx, cz}) {
       const covered = (u, y) => { const q = V(u, y, .45); return near.some((o) => o !== h && o.y + o.para > y - .8 && hypot(o.cx - q[0], o.cz - q[2]) < o.r + 1 && inside(o.p, q[0], q[2])); };
       const land = (u) => { const q = V(u, 0, .3); return G.at(q[0], q[2]); };
       if (len < 2.2 || high < 2.4) { wall(0, len, h.lo - 1, top); return; }
-      const fine = hypot((a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cz) < 40;
+      const fine = off((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < FINE;
       const cols = max(1, floor(len / (2.7 + r() * .9) + .3)), cw = len / cols, floors = max(1, floor((high - h.para) / 3.15 + .25)), fh = (high - h.para) / floors;
       wall(0, len, h.lo - 1, h.lo); if (h.para) wall(0, len, top - h.para, top);
       for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
@@ -139,25 +181,33 @@ async function gather({cx, cz}) {
     });
   });
 
+  const things = [];
+  const thing = (name, list, back = I) => { // list: [[geometry, matrix, kind, tint], ...]
+    const kept = {...soup}, kinds = [...new Set(list.map((q) => q[2]))];
+    for (const k of kinds) soup[k] = [];
+    for (const [g, m, k, tint, more] of list) add(k, g, new T.Matrix4().multiplyMatrices(back, m), {tint, ...more});
+    for (const k of kinds) { things.push([`${k}.${name}`, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]); soup[k] = kept[k]; }
+  };
+  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', new T.Color(S.kinds.pom.tints[0]).toArray()]);
+  thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
+  const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, near: near.length, told: [...told, ['walls', count()]], ...json}});
+  const partsOf = (root, skip) => { const l = []; root.updateMatrixWorld(true); root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };
+  if (course) {
+    for (const f of ropes.slice(0, 1)) { f.b.rotation.set(0, 0, 0); thing('basket', partsOf(f.b, f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); f.wh.rotation.set(0, 0, 0); thing('wheel', partsOf(f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); }
+    awnings.forEach((f, i) => thing('awning' + i, [[f.c.m.geometry, I, 'cloth', [1, 1, 1], {tile: tileOf(f.c.m.material)}]], new T.Matrix4().makeTranslation(-f.p.x, -f.p.y, -f.p.z)));
+    return pack({way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
+  }
   const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
   const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]);
   const boxes = L.boxes.filter((b) => hypot(b.cx - cx, b.cz - cz) < 75).map((b) => ({p: b.p, y: b.y, para: 0, tris: []}));
   // ---- what lives in it. Every thing is made of parts, one for each material, and stands around its own zero
-  const things = [], REACH = 43;
-  const thing = (name, list, back = I) => { // list: [[geometry, matrix, kind, tint], ...]
-    const kept = {...soup}, kinds = [...new Set(list.map((q) => q[2]))];
-    for (const k of kinds) soup[k] = [];
-    for (const [g, m, k, tint] of list) add(k, g, new T.Matrix4().multiplyMatrices(back, m), {tint});
-    for (const k of kinds) { things.push([`${k}.${name}`, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]); soup[k] = kept[k]; }
-  };
+  const REACH = 43;
   const inReach = (x, z, far = REACH) => hypot(x - cx, z - cz) < far, rock = L.fx.filter((f) => f.t === 'solid');
-  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', new T.Color(S.kinds.pom.tints[0]).toArray()]);
-  thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
   const spots = W.antics.spots.filter((o) => inReach(o.x, o.z)).map((o, i) => {
     o.m.updateMatrixWorld(true);
-    const back = o.m.matrixWorld.clone().invert(), parts = (root, skip) => { const l = []; root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };
-    thing('spot' + i, parts(o.m, o.pot), back);
-    if (o.pot) thing('pot' + i, parts(o.pot), o.pot.matrixWorld.clone().invert());
+    const back = o.m.matrixWorld.clone().invert();
+    thing('spot' + i, partsOf(o.m, o.pot), back);
+    if (o.pot) thing('pot' + i, partsOf(o.pot), o.pot.matrixWorld.clone().invert());
     return {kind: o.kind, at: [o.x, o.y, o.z], yaw: o.yaw, size: o.size};
   });
   // flat roofs with room in the middle, the lowest first
@@ -190,25 +240,27 @@ async function gather({cx, cz}) {
     people.push({size: +(.92 + any() * .12).toFixed(3)});
   }
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
-  return {things, life, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {centre: [cx, cz], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground, sun: [-.573, .454, .683], windows, doors, near: near.length}};
+  return {...pack({centre: [cx, cz], way: [[cx, cz]], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
 }
 
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 64, height: 64}});
   p.on('pageerror', (e) => console.log('ERR', e.stack || e));
+  await p.addInitScript(`window.__place = ${COURSE ?? 12}`);
   await p.addInitScript(() => { window.__stay = window.__hold = window.__nodraw = 1; localStorage.setItem('goldroofs.1', JSON.stringify({v: 3, ctl: 2, done: {0: {t: 9, k: 0}}, taught: 2, mute: true, pace: 2, level: 0})); });
   await p.goto('http://localhost:8123/'); await p.waitForFunction('window.__ready');
-  await p.evaluate(() => { window.__game.begin(12); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === 12, null, {timeout: 60000});
+  await p.evaluate(() => { window.__game.begin(window.__place); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === window.__place, null, {timeout: 60000});
   const r = await p.evaluate(gather, {cx: 100, cz: 232});
   fs.mkdirSync(out, {recursive: true});
   const parts = [], bufs = []; let off = 0;
   for (const [k, d] of r.soup) { const q = Buffer.from(d, 'base64'); parts.push([k, off, q.length / 56]); off += q.length; bufs.push(q); console.log(k.padEnd(8), q.length / 56 / 3 | 0, 'triangles'); }
   const held = [], thing = []; let from = 0;
   for (const [k, d] of r.things) { const q = Buffer.from(d, 'base64'); held.push([k, from, q.length / 56]); from += q.length; thing.push(q); }
-  fs.writeFileSync(path.join(out, 'things.bin'), Buffer.concat(thing)); fs.writeFileSync(path.join(out, 'life.json'), JSON.stringify({parts: held, ...r.life}));
-  console.log('things', held.map((q) => q[0] + ' ' + q[2] / 3).join(', ')); console.log(r.life.poms.length, 'pomegranates, kittens', r.life.kittens, 'golden', r.life.golden, 'spots', r.life.spots.map((o) => o.kind).join());
+  fs.writeFileSync(path.join(out, 'things.bin'), Buffer.concat(thing)); fs.writeFileSync(path.join(out, 'life.json'), JSON.stringify({parts: held, ...r.life || {}}));
+  console.log('things', held.map((q) => q[0] + ' ' + q[2] / 3).join(', ')); if (r.life) console.log(r.life.poms.length, 'pomegranates, kittens', r.life.kittens, 'golden', r.life.golden, 'spots', r.life.spots.map((o) => o.kind).join());
   fs.writeFileSync(path.join(out, 'raw.bin'), Buffer.concat(bufs));
   fs.writeFileSync(path.join(out, 'raw.json'), JSON.stringify({parts, ...r.json}));
   console.log(r.json.near, 'houses close by,', r.json.windows, 'windows,', r.json.doors, 'doors; sun', r.json.sun);
+  console.log('triangles after each step:', r.json.told.map((q) => q.join(' ')).join(', '));
   await b.close();
 })();

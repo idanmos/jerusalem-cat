@@ -77,12 +77,12 @@ final class CatBody {
     }
 
     /// Puts the shade where the cat is. The body itself is moved by CatFur.draw
-    func place(_ cat: Walker, size: Float = 1) {
-        let floor = cat.place.floor([cat.position.x, cat.position.z], below: cat.position.y + 0.1), high = cat.position.y - floor
-        shade.position = [cat.position.x, floor + 0.008, cat.position.z]
+    func place(_ cat: some Mover, size: Float = 1) {
+        let floor = cat.floor([cat.position.x, cat.position.z], below: cat.position.y + 0.1), high = cat.position.y - floor
+        shade.position = V3(cat.position.x, floor + 0.008, cat.position.z) * cat.size
         shade.orientation = simd_quatf(angle: cat.yaw, axis: [0, 1, 0])
-        shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size)
-        shade.isEnabled = high < 0.6
+        shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size * cat.size)
+        shade.isEnabled = high < 0.6 && cat.swing == 0
     }
 
     private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {
@@ -101,7 +101,7 @@ final class CatBody {
             for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + part.indices[k] } }
         }
         // the points are in the world itself, so the box is as large as the place
-        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-60, -30, -60], max: [60, 50, 60]))])
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-900, -60, -900], max: [900, 90, 900]))])
         let e = Entity()
         e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("fur")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: shadow))

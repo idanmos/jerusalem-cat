@@ -59,17 +59,18 @@ struct CatPose {
     mutating func meow() { call = 1.4 }
 
     /// `gaze` is what the cat looks at.
-    mutating func update(_ dt: Float, _ cat: Walker, act: Act = Act(), gaze: V3? = nil) {
+    mutating func update(_ dt: Float, _ cat: some Mover, act: Act = Act(), gaze: V3? = nil) {
         time += dt
         steps.removeAll(keepingCapacity: true)
         let speed = cat.state == .climb ? 0 : cat.speed, flying = cat.state == .air, up = cat.state == .climb
         let busy = act.scratch || act.nap || act.paw > 0
-        still = speed < 0.1 && cat.state == .ground && !busy ? still + dt : 0
+        still = cat.sits ? 9 : speed < 0.1 && cat.state == .ground && !busy ? still + dt : 0
         for e in cat.events { if case .land(let v) = e { squashing -= min(1.4, v * 0.2); dipping -= min(1.7, v * 0.24); for i in 1..<6 { sway[i].x -= 2 + Float(i) * 0.7 } } }
 
         func toward(_ x: inout Float, _ to: Float, _ rate: Float) { x += (to - x) * ease(rate, dt) }
-        toward(&walk, clamp(speed / 0.6), 12); toward(&run, clamp(speed / Walker.run), 10); toward(&gallop, clamp((speed - 1.7) / 1.8), 7)
-        toward(&air, flying ? 1 : 0, flying ? 16 : 20); toward(&climb, up || act.scratch ? 1 : 0, act.scratch ? 7 : 14); toward(&sit, still > 3.5 ? 1 : 0, still > 3.5 ? 3 : 7)
+        let haste = speed * cat.haste
+        toward(&walk, clamp(speed / 0.6), 12); toward(&run, clamp(haste / Walker.run), 10); toward(&gallop, clamp((haste - 1.7) / 1.8), 7)
+        toward(&air, flying ? 1 : 0, flying ? 16 : 20); toward(&climb, up || act.scratch ? 1 : 0, act.scratch ? 7 : 14); toward(&sit, still > 3.5 ? 1 : 0, still > 8.9 ? 6 : still > 3.5 ? 3 : 7)
         toward(&fly, flying && cat.gliding ? 1 : 0, flying ? 6 : 14); toward(&nap, act.nap ? 1 : 0, 2.6); toward(&rear, act.scratch ? 1 : 0, 7); toward(&paw, act.paw, 18); toward(&glad, act.glad ? 1 - clamp(run * 1.6) : 0, 3)
         toward(&heat, run, run > heat ? 0.25 : 0.12); breath += dt * (1.7 + run * 4 + heat * 7)
         squashing += (-squash * 210 - squashing * 17) * dt; squash = clamp(squash + squashing * dt, -0.3, 0.3)
@@ -81,7 +82,7 @@ struct CatPose {
         lastYaw = cat.yaw
 
         // One round of the four legs. A paw is on the ground for `down` of it, and in that time the body passes over it by `reach`: so nothing slides.
-        let down = lerp(lerp(0.62, 0.46, clamp((speed - 0.8) / 1.6)), 0.3, gallop), reach = lerp(0.27, 0.42, clamp(speed / 3.5)) * (kitten ? 0.52 : 1)
+        let down = lerp(lerp(0.62, 0.46, clamp((haste - 0.8) / 1.6)), 0.3, gallop), reach = lerp(0.27, 0.42, clamp(speed / 3.5)) * (kitten ? 0.52 : 1)
         round += dt * (speed > 0.05 ? max(0.6, down * speed / reach) : 0)
         let m = (1 - air) * (1 - climb) * (1 - sit), swing = (walk * (1 - gallop) * 0.62 + gallop * 0.95) * m, fold = gallop * m
         func phase(_ start: Float) -> Float { // pi/2 to 3pi/2 is the time on the ground
@@ -195,7 +196,7 @@ struct CatPose {
             world[i] = p < 0 ? own : world[p] * own
         }
         let s = CatPose.decimetre * (kitten ? V3(0.52, 0.5, 0.46) : V3(1, 1, 1))
-        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank + 0.3 * nap, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s.x, s.y * (1 + squash * 0.8), s.z])
+        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank + 0.3 * nap + cat.swing, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s.x, s.y * (1 + squash * 0.8), s.z])
         let soles = legs.map { frame.point(world[$0.bones.last!].point($0.paw)) }
 
         // the lowest paw touches the ground
@@ -211,7 +212,7 @@ struct CatPose {
         for i in legs.indices {
             var leg = legs[i]
             let sole = soles[i] + V3(0, lie, 0), flat = V2(sole.x, sole.z), q = phase(lerp(leg.walk, leg.gallop, gallop)), standing = speed < 0.12 || cos(q) < -0.05
-            let floor = cat.place.floor(flat, below: cat.position.y + Walker.step), level = abs(floor - cat.position.y) < 0.3 ? floor : cat.position.y
+            let floor = cat.floor(flat, below: cat.position.y + Walker.step), level = abs(floor - cat.position.y) < 0.3 ? floor : cat.position.y
             if leg.front { ahead += level / 2 } else { behind += level / 2 }
             let hold = footing && standing
             if hold && !leg.down { if speed > 0.2 { steps.append([sole.x, level, sole.z]) }; leg.planted = [sole.x, level, sole.z] }
@@ -229,6 +230,7 @@ struct CatPose {
         slope += (tilt - slope) * ease(8, dt)
 
         for i in 0..<28 { skin[i] = world[i] * float4x4(move: -CatPose.rest[i]) }
+        if cat.size != 1 { body = float4x4(scale: V3(repeating: cat.size)) * body; for i in steps.indices { steps[i] *= cat.size } }
     }
 
     /// Moves the lower end of a leg by `shift`: the first two bones turn like an arm that reaches, the rest goes along.

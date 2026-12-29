@@ -1,8 +1,33 @@
 import Foundation
 import simd
 
+/// What a body needs to know of a cat to be drawn. All of it is measured as if the cat had its real size; `size` says how much larger it is shown.
+protocol Mover {
+    var position: V3 { get }
+    var velocity: V3 { get }
+    var yaw: Float { get }
+    var state: Walker.State { get }
+    var events: [Walker.Event] { get }
+    var gliding: Bool { get }
+    var crouch: Float? { get }
+    var sits: Bool { get }          // sits at once, without waiting
+    var swing: Float { get }        // leans to a side, as in a basket
+    var haste: Float { get }        // a gallop begins at a lower speed when this is more than 1
+    var size: Float { get }
+    func floor(_ p: V2, below y: Float) -> Float
+}
+extension Mover {
+    var speed: Float { simd_length(V2(velocity.x, velocity.z)) }
+    var crouch: Float? { nil }
+    var gliding: Bool { false }
+    var sits: Bool { false }
+    var swing: Float { 0 }
+    var haste: Float { 1 }
+    var size: Float { 1 }
+}
+
 /// Moves the cat: it goes where the thumb points, jumps, and beside a wall a jump becomes a climb up to the roof.
-struct Walker {
+struct Walker: Mover {
     enum State { case ground, air, climb }
     enum Event { case jump, land(Float), climb, top, glide }
 
@@ -23,7 +48,7 @@ struct Walker {
     private(set) var crouch: Float?        // seconds until the legs push off
     private var grace: Float = 0           // and is still good a moment after the edge
 
-    var speed: Float { simd_length(V2(velocity.x, velocity.z)) }
+    func floor(_ p: V2, below y: Float) -> Float { place.floor(p, below: y) }
 
     init(place: Place, at start: V2, yaw: Float) { self.init(place: place, on: [start.x, place.ground(start), start.y], yaw: yaw) }
     init(place: Place, on start: V3, yaw: Float) {

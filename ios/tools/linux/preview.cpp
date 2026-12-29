@@ -24,7 +24,7 @@ struct Vertex { vec3 p, n, t, b; vec2 uv0, uv1; vec4 c; };
 struct Material { Shader shader; string base, normal, rough, metal, glow, extra; };
 static map<string, Material> MATERIALS = {
   {"wall", {wallSurface, "block", "block_n"}}, {"facade", {facadeSurface, "block", "block_n"}}, {"roof", {roofSurface, "roof", "roof_n"}}, {"tiles", {tileSurface, "rtile", "rtile_n"}}, {"ashlar", {wallSurface, "ashlar", "block_n"}}, {"plaster", {roofSurface, "plaster", "plaster_n"}},
-  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
+  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"cloth", {clothSurface, "sheet"}}, {"sign", {signSurface, "sheet"}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
 static map<string, metal::Picture> pictures; static metal::Picture blank;
 static const metal::Picture *pic(const string &n) { auto i = pictures.find(n); return i == pictures.end() ? &blank : &i->second; }
 int main(int argc, char **av) {
@@ -37,8 +37,9 @@ int main(int argc, char **av) {
   // a piece of the file is taken when `want` says so; `put` moves its points to their place
   auto load = [&](string file, auto want, auto put) { ifstream f(data + file, ios::binary); vector<char> b((istreambuf_iterator<char>(f)), {}); char *p = b.data() + 4; uint32_t n = *(uint32_t *)p; p += 4; struct Head { char name[24]; uint32_t v0, vn, i0, in; float lo[3], hi[3]; }; Head *h = (Head *)p; Point *pt = (Point *)(h + n); uint32_t nv = h[n - 1].v0 + h[n - 1].vn; uint32_t *ix = (uint32_t *)(pt + nv);
     uint32_t base = V.size(); V.resize(base + nv); for (uint32_t i = 0; i < nv; i++) { Point &q = pt[i]; Vertex &v = V[base + i]; v.p = {q.p[0], q.p[1], q.p[2]}; v.n = vec3(q.n[0], q.n[1], q.n[2]) / 127.f; v.t = vec3(q.t[0], q.t[1], q.t[2]) / 127.f; v.b = glm::cross(v.n, v.t) * (q.n[3] < 0 ? -1.f : 1.f); v.uv0 = {q.uv[0], q.uv[1]}; v.uv1 = {q.e[0], q.e[1]}; v.c = vec4(q.c[0], q.c[1], q.c[2], q.c[3]) / 255.f; }
-    for (uint32_t k = 0; k < n; k++) { string nm = h[k].name; size_t dot = nm.find('.'); if (!want(dot == string::npos ? "" : nm.substr(dot + 1))) continue; nm = nm.substr(0, dot); for (uint32_t i = 0; i < h[k].vn; i++) put(V[base + h[k].v0 + i]); auto *m = &MATERIALS.at(nm); for (uint32_t i = 0; i < h[k].in; i += 3) tris.push_back({base + h[k].v0 + ix[h[k].i0 + i], base + h[k].v0 + ix[h[k].i0 + i + 1], base + h[k].v0 + ix[h[k].i0 + i + 2], m, nm == "leaf", false}); } };
-  load("/Nahlaot.mesh", [](string) { return true; }, [](Vertex &) {});
+    for (uint32_t k = 0; k < n; k++) { string nm = h[k].name; size_t dot = nm.find('.'); if (!want(dot == string::npos ? "" : nm.substr(dot + 1))) continue; nm = nm.substr(0, dot); for (uint32_t i = 0; i < h[k].vn; i++) put(V[base + h[k].v0 + i]); auto *m = &MATERIALS.at(nm); for (uint32_t i = 0; i < h[k].in; i += 3) tris.push_back({base + h[k].v0 + ix[h[k].i0 + i], base + h[k].v0 + ix[h[k].i0 + i + 1], base + h[k].v0 + ix[h[k].i0 + i + 2], m, nm == "leaf" || nm == "cloth", false}); } };
+  const char *place = getenv("PLACE"); // a course, by its number: unpacked before (preview.sh)
+  load(place ? "/" + string(place) + ".mesh" : "/Nahlaot.mesh", [](string) { return true; }, [](Vertex &) {});
   // the scene: the camera, then in any order cats, people and things
   ifstream scene(av[3]); vec3 eye, look; scene >> eye.x >> eye.y >> eye.z >> look.x >> look.y >> look.z; vector<mat4> bodies; string word;
   ifstream cats(data + "/cat.body", ios::binary); vector<char> cb((istreambuf_iterator<char>(cats)), {}); uint32_t *ch = (uint32_t *)cb.data();
@@ -52,14 +53,15 @@ int main(int argc, char **av) {
     } else { // name, place, turn, tip, size; a person also has the four numbers of the pose
       string name; vec3 at; float yaw, tip, size; vec4 pose(0); scene >> name >> at.x >> at.y >> at.z >> yaw >> tip >> size; if (word == "person") scene >> pose.x >> pose.y >> pose.z >> pose.w;
       mat4 m = glm::translate(mat4(1), at) * glm::rotate(mat4(1), yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), tip, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(size));
-      load("/Things.mesh", [&](string n) { return n == name; }, [&](Vertex &v) { if (word == "person") { realitykit::Values q; q.model = v.p; q.normal = v.n; q.uv0 = v.uv0; q.custom = pose; q.time = 1.3; personLimbs({&q}); v.p += q.offset; v.n = q.normal; } v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = vec3(1, 0, 0); v.b = vec3(0, 1, 0); });
+      load(place ? "/" + string(place) + ".things" : "/Things.mesh", [&](string n) { return n == name; }, [&](Vertex &v) { if (word == "person") { realitykit::Values q; q.model = v.p; q.normal = v.n; q.uv0 = v.uv0; q.custom = pose; q.time = 1.3; personLimbs({&q}); v.p += q.offset; v.n = q.normal; } v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = vec3(1, 0, 0); v.b = vec3(0, 1, 0); });
     }
   }
   Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
   // the light
-  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; vec4 look4(1, 1, 1, 0);
+  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; vec4 look4(1, 1, 1, place ? 1 : 0);
   auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); skySurface({&q}); return d.y < 0 ? mix(q.oGlow, vec3(.153f, .117f, .065f), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
   vec3 sh[9] = {}; auto basis = [](vec3 n, float *b) { b[0] = .282095f; b[1] = .488603f * n.y; b[2] = .488603f * n.z; b[3] = .488603f * n.x; b[4] = 1.092548f * n.x * n.y; b[5] = 1.092548f * n.y * n.z; b[6] = .315392f * (3 * n.z * n.z - 1); b[7] = 1.092548f * n.x * n.z; b[8] = .546274f * (n.x * n.x - n.y * n.y); };
+  auto on = [](vec3 p) { return 4e-6f + 1.5e-6f * (abs(p.x) + abs(p.y) + abs(p.z)); }; // far from zero a number is less exact, and the next look must start behind this face
   const int N = 20000; for (int i = 0; i < N; i++) { float y = 1 - 2 * (i + .5f) / N, r = sqrt(1 - y * y), a = i * 2.399963f; vec3 d(r * cos(a), y, r * sin(a)); vec3 c = glm::min(sky(d), vec3(6)); float b[9]; basis(d, b); for (int k = 0; k < 9; k++) sh[k] += c * b[k] * (12.56637f / N); }
   auto ambient = [&](vec3 n) { float b[9]; basis(n, b); vec3 c(0); const float A[9] = {1, .6667f, .6667f, .6667f, .25f, .25f, .25f, .25f, .25f}; for (int k = 0; k < 9; k++) c += sh[k] * b[k] * A[k]; return glm::max(c, vec3(0)); };
   vec3 f = normalize(look - eye), right = normalize(glm::cross(f, vec3(0, 1, 0))), upv = glm::cross(right, f); mat4 view(1); view[3] = vec4(-eye, 1);
@@ -70,10 +72,10 @@ int main(int argc, char **av) {
       Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [](const Hit &) { return 1; });
       realitykit::Values q; q.custom = look4; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
       if (!hit) return sky(d);
-      else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * 4e-6f; continue; }
+      else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * on(at); continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }
       q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); discarded = false; m->shader({&q});
-      if (discarded) { o = at + d * 4e-6f; continue; }
+      if (discarded) { o = at + d * on(at); continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
       float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return pic("leaves")->look(u, true).a > .42f ? 2 : 0; });

@@ -1,15 +1,18 @@
 # pack.py <raw folder> <app data folder> : raw.json -> the light, the meshes, the pictures and the place's own file;
 # life.json and things.bin -> what lives in the place. ONLY=life leaves the place as it is
-import json, os, subprocess, sys
+#   pack.py <raw folder> <app data folder> <number> : a course, into Places/<number>.mesh, .things and .jpg
+import json, os, subprocess, sys, zlib
 from PIL import Image
-raw, out = sys.argv[1], sys.argv[2]
+raw, out, course = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None
 here = os.path.dirname(os.path.abspath(__file__)); repo = os.path.join(here, '..', '..')
 os.makedirs(out, exist_ok=True)
-d = json.load(open(raw + '/raw.json')); g = d['ground']; cx, cz = d['centre']
-n = g['n']; cy = g['h'][n // 2 * n + n // 2]
+d = json.load(open(raw + '/raw.json')); way = d['way'] if course else []
+if course: cx = cy = cz = 0                              # a course keeps the numbers of the web game, as its rules do
+else: g = d['ground']; cx, cz = d['centre']; n = g['n']; cy = g['h'][n // 2 * n + n // 2]
 with open(raw + '/raw.parts', 'w') as f:
-    f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n"); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
+    f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n{len(way)}\n"); f.writelines(' '.join(map(str, p)) + '\n' for p in way); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
 
+def squeeze(b): z = zlib.compressobj(9, wbits=-15); return z.compress(b) + z.flush() # as NSData.decompressed(using: .zlib) reads it
 def things():                                           # the format of Nahlaot.mesh (bake.cpp), with nothing worked out ahead: all of the sky, no light from walls
     import numpy as np
     L = json.load(open(raw + '/life.json')); soup = np.fromfile(raw + '/things.bin', '<f4').reshape(-1, 14)
@@ -17,24 +20,33 @@ def things():                                           # the format of Nahlaot.
     heads, points, index, v0, i0 = [], [], [], 0, 0
     for name, first, count in L['parts']:
         q = soup[first // 56:first // 56 + count]; o = np.zeros(count, point)
-        o['p'] = q[:, 0:3]; o['n'][:, :3] = np.round(q[:, 3:6] * 127); o['n'][:, 3] = 127; o['uv'] = q[:, 6:8]
+        o['p'] = q[:, 0:3]; o['n'][:, :3] = np.round(q[:, 3:6] * 127); o['n'][:, 3] = 127; o['uv'] = q[:, 6:8]; o['e'][:, 1] = q[:, 12]
         across = np.cross(np.where(np.abs(q[:, 4:5]) > .9, [[1., 0, 0]], [[0, 1., 0]]), q[:, 3:6]); o['t'][:, :3] = np.round(across / np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-6) * 127)
         o['c'][:, :3] = np.round(np.sqrt(np.clip(q[:, 8:11], 0, 1)) * 255); o['c'][:, 3] = 255
         one, ix = np.unique(o.view('V40').ravel(), return_inverse=True); one = one.view(point)
         heads.append(name.encode().ljust(24, b'\0') + np.array([v0, len(one), i0, count], '<u4').tobytes() + np.array([one['p'].min(0), one['p'].max(0)], '<f4').tobytes())
         points.append(one.tobytes()); index.append(ix.ravel().astype('<u4').tobytes()); v0 += len(one); i0 += count
-    open(out + '/Things.mesh', 'wb').write(b'CAT1' + np.uint32(len(heads)).tobytes() + b''.join(heads + points + index))
+    whole = b'CAT1' + np.uint32(len(heads)).tobytes() + b''.join(heads + points + index)
+    if course: open(f'{out}/Places/{course}.things', 'wb').write(squeeze(whole)); return
+    open(out + '/Things.mesh', 'wb').write(whole)
     # in the web game the things are as small as the cat was made; here they have their own size, and stand so far from the wall that a pot can fall behind them
     def spot(o): away = {'rug': .1, 'pot': .3, 'nap': .32}[o['kind']]; return {'kind': o['kind'], 'at': V([o['at'][0] + np.sin(o['yaw']) * away, o['at'][1], o['at'][2] + np.cos(o['yaw']) * away]), 'yaw': round(o['yaw'], 4), 'size': {'rug': .42, 'pot': .55, 'nap': .35}[o['kind']]}
     V = lambda p: [round(float(p[0]) - cx, 3), round(float(p[1]) - cy, 3), round(float(p[2]) - cz, 3)]
     json.dump({'start': V(L['start']), 'poms': [V(p) for p in L['poms']], 'kittens': [V(p) for p in L['kittens']], 'golden': V(L['golden']), 'people': [p['size'] for p in L['people']],
                'spots': [spot(o) for o in L['spots']]}, open(out + '/Life.json', 'w'), separators=(',', ':'))
     print('things', len(heads), v0, 'points')
+if course: os.makedirs(out + '/Places', exist_ok=True)
 things()
 if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
-subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', out])
+subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw if course else out, 'Course' if course else 'Nahlaot'])
+if course:                                              # the pictures of its cloths and signs go on one sheet, four by eight
+    import base64, io
+    packed = squeeze(open(raw + '/Course.mesh', 'rb').read()); open(f'{out}/Places/{course}.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
+    sheet = Image.new('RGB', (2048, 2048), (128, 120, 110))
+    for i, p in enumerate(d['sheet']): sheet.paste(Image.open(io.BytesIO(base64.b64decode(p.split(',')[1]))).convert('RGB').resize((512, 256), Image.LANCZOS), (i % 4 * 512, i // 4 * 256))
+    sheet.save(f'{out}/Places/{course}.jpg', quality=88); sys.exit()
 R = lambda v: round(v, 3)
 P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
