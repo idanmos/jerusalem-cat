@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import CoreHaptics
 import GameController
 import Observation
@@ -7,9 +10,10 @@ import Observation
 @MainActor @Observable
 final class PadAndKeys {
     /// what is in the player's hand, or nil for a finger. The touch controls hide then, and menus show what is picked.
-    private(set) var used: Device.From?
+    private(set) var used = Machine.bare
     var inUse: Bool { used != nil }
     @ObservationIgnored let device: Device
+    @ObservationIgnored var wheel: (Float) -> Void = { _ in } // of the mouse, up is more. Only on a Mac
     @ObservationIgnored private let hands: Hands
     @ObservationIgnored private let gone: () -> Void
     @ObservationIgnored private var watch: [any NSObjectProtocol] = []
@@ -25,14 +29,19 @@ final class PadAndKeys {
             watch.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if let self { what(self) } } })
         }
         on(.GCControllerDidConnect) { $0.find() }
-        on(.GCKeyboardDidConnect) { $0.find() }
         on(.GCControllerDidDisconnect) { $0.lost(.controller) }
+        #if os(macOS)
+        listen()
+        #else
+        on(.GCKeyboardDidConnect) { $0.find() }
         on(.GCKeyboardDidDisconnect) { $0.lost(.keyboard) }
+        #endif
         find()
+        touched()
     }
 
     /// a finger is on the screen again
-    func touched() { hands.byDevice = false; device.now = nil; if used != nil { used = nil } }
+    func touched() { hands.byDevice = Machine.bare != nil; device.now = Machine.bare; if used != Machine.bare { used = Machine.bare } }
     func letGo() { device.forget(.keyboard); device.forget(.controller) }
 
     private func lost(_ from: Device.From) {
@@ -43,9 +52,11 @@ final class PadAndKeys {
     }
 
     private func find() {
+        #if !os(macOS)
         GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = { [weak self] _, _, code, down in
             MainActor.assumeIsolated { if let key = PadAndKeys.keys[code] { self?.device.press(code.rawValue, key, .keyboard, down) } }
         }
+        #endif
         for controller in GCController.controllers() {
             guard let pad = controller.extendedGamepad else { continue }
             pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.device.lean([x, -y]) } } // up is more there, and less here
@@ -61,8 +72,30 @@ final class PadAndKeys {
         }
     }
 
+    #if os(macOS)
+    /// On a Mac the keys come with the events of the window. Those of the game go no further, or the Mac would beep at each of them.
+    private func listen() {
+        _ = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .scrollWheel]) { [weak self] event in
+            MainActor.assumeIsolated {
+                if event.type == .scrollWheel { self?.wheel(Float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06)); return event }
+                let command = !event.modifierFlags.isDisjoint(with: [.command, .control])
+                if event.type == .flagsChanged { if command { self?.letGo() }; return event } // while Command is down no key is heard to come up
+                guard let self, let key = PadAndKeys.keys[event.keyCode], !command else { return event }
+                self.device.press(Int(event.keyCode), key, .keyboard, event.type == .keyDown)
+                NSCursor.setHiddenUntilMouseMoves(true)
+                return nil
+            }
+        }
+    }
+    /// by their place on the keyboard, so that they are the same in Hebrew
+    private static let keys: [UInt16: Device.Key] = [
+        123: .left, 0: .left, 124: .right, 2: .right, 126: .up, 13: .up, 125: .down, 1: .down,
+        49: .jump, 36: .jump, 76: .jump, 14: .act, 46: .act, 53: .pause, 35: .pause,
+    ]
+    #else
     private static let keys: [GCKeyCode: Device.Key] = [
         .leftArrow: .left, .keyA: .left, .rightArrow: .right, .keyD: .right, .upArrow: .up, .keyW: .up, .downArrow: .down, .keyS: .down,
         .spacebar: .jump, .returnOrEnter: .jump, .keypadEnter: .jump, .keyE: .act, .keyM: .act, .escape: .pause, .keyP: .pause, // some keyboards of an iPad have no Escape
     ]
+    #endif
 }

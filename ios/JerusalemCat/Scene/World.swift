@@ -2,7 +2,6 @@ import Foundation
 import CoreGraphics
 import Metal
 import RealityKit
-import UIKit
 
 /// Everything that stands still: the houses, the street, the trees, the hills, the sky and the sun. One place is open at a time.
 @MainActor
@@ -62,7 +61,7 @@ final class World {
 
     func apply(_ look: Look) {
         let course = site != .roaming
-        sun.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
+        sun.components.set(DirectionalLightComponent(color: DirectionalLightComponent.Color(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
         var values = look.forShaders
         values.w = course ? 1 : 0

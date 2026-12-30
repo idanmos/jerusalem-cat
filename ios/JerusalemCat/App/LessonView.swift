@@ -12,7 +12,7 @@ struct LessonView: View {
                 VStack(spacing: 10) {
                     Image(systemName: sign(hint)).font(.system(size: 38, weight: .semibold))
                         .phaseAnimator(calm ? [0.0] : [-1.0, 1.0]) { sign, k in move(sign, hint, k) } animation: { _ in .easeInOut(duration: 0.55) }
-                    Text(words(hint)).font(.title3.bold()).multilineTextAlignment(.center)
+                    Text(words(hint)).font(.of(.title3).bold()).multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 22).padding(.vertical, 14)
                 .background(.black.opacity(0.5), in: .rect(cornerRadius: 20))
@@ -39,7 +39,7 @@ struct LessonView: View {
         case (.controller?, _): "gamecontroller.fill"
         case (.keyboard?, .side): hint.way == .stick ? "arrowkeys.up.filled" : "arrow.left.and.right"
         case (.keyboard?, _): "space"
-        case (nil, .side): hint.way == .tilt ? Room.device : "hand.point.up.left.fill"
+        case (nil, .side): hint.way == .tilt ? Machine.sign : "hand.point.up.left.fill"
         case (nil, _): "hand.tap.fill"
         }
     }

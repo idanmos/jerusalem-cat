@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import QuartzCore
-import UIKit
 
 /// Counts pictures, and writes the same numbers as the button that copies the speed in the web game, so that the two can be compared.
 @MainActor @Observable
@@ -15,11 +14,13 @@ final class Pace {
 
     func loaded(in seconds: Double) {
         loading = seconds
+        #if !os(macOS)
         let link = CADisplayLink(target: self, selector: #selector(refresh)) // asks a ProMotion screen for its full pace
-        let most = Float(UIScreen.main.maximumFramesPerSecond)
+        let most = Float(Machine.pictures)
         link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
         link.add(to: .main, forMode: .common)
         self.link = link
+        #endif
     }
     @objc private func refresh() {}
 
@@ -42,8 +43,8 @@ final class Pace {
         guard n > 0 else { return "" }
         let mean = Double(n) / all.reduce(0, +), slow = sorted.suffix(max(1, n / 100)), low = Double(slow.count) / slow.reduce(0, +), missed = all.filter { $0 > 1.5 / mean }.count
         let heat = ["cool", "getting warm", "warm", "very warm"][min(3, ProcessInfo.processInfo.thermalState.rawValue)]
-        report = String(format: "Native, %@, %@\nLoading %.1f s (%@)\nAverage %.1f pictures a second, the slowest hundredth %.1f, stalls %d of %d\nMemory %.0f MB, heat: %@, screen up to %d",
-                        UIDevice.current.model, UIDevice.current.systemVersion, loading, marks.sorted { $0.key < $1.key }.map { String(format: "%@ %.2f", $0.key, $0.value) }.joined(separator: ", "), mean, low, missed, n, Pace.memory, heat, UIScreen.main.maximumFramesPerSecond)
+        report = String(format: "Native, %@\nLoading %.1f s (%@)\nAverage %.1f pictures a second, the slowest hundredth %.1f, stalls %d of %d\nMemory %.0f MB, heat: %@, screen up to %d",
+                        Machine.name, loading, marks.sorted { $0.key < $1.key }.map { String(format: "%@ %.2f", $0.key, $0.value) }.joined(separator: ", "), mean, low, missed, n, Pace.memory, heat, Machine.pictures)
         return report
     }
 

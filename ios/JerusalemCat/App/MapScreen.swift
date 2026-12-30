@@ -31,12 +31,12 @@ struct MapScreen: View {
     private var head: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Jerusalem Cat").font(.largeTitle.bold())
-                Text("Where to today?").font(.headline)
+                Text("Jerusalem Cat").font(.of(.largeTitle).bold())
+                Text("Where to today?").font(.of(.headline))
             }
             .shadow(color: .black.opacity(0.7), radius: 6)
             Spacer()
-            Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.headline).padding(12).background(.black.opacity(0.42), in: .capsule) }
+            Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) }
                 .accessibilityLabel("How the cat is steered")
         }
     }
@@ -96,7 +96,7 @@ private struct PinView: View {
 
     var body: some View {
         VStack(spacing: -3) {
-            mark.font(.headline).monospacedDigit().foregroundStyle(home ? .black : .white)
+            mark.font(.of(.headline)).monospacedDigit().foregroundStyle(home ? .black : .white)
                 .frame(width: 40, height: 40).background(color, in: .circle)
                 .overlay { Circle().strokeBorder(.white, lineWidth: picked ? 4 : 2) }
             Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11)).foregroundStyle(.white)
@@ -108,7 +108,7 @@ private struct PinView: View {
     private var home: Bool { record?.time != nil }
     @ViewBuilder private var mark: some View {
         if let order {
-            if ready { Text("\(order)") } else { Image(systemName: "hammer.fill").font(.footnote) }
+            if ready { Text("\(order)") } else { Image(systemName: "hammer.fill").font(.of(.footnote)) }
         } else { Image(systemName: "pawprint.fill") }
     }
     private var color: Color {
@@ -123,8 +123,8 @@ private struct PlacePanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(pin.map { LocalizedStringKey($0.name) } ?? "Free roaming").font(.title.bold())
-            Text(pin.map { LocalizedStringKey($0.hint) } ?? "The alleys of Nahlaot, with no course and no clock").font(.callout)
+            Text(pin.map { LocalizedStringKey($0.name) } ?? "Free roaming").font(.of(.title).bold())
+            Text(pin.map { LocalizedStringKey($0.hint) } ?? "The alleys of Nahlaot, with no course and no clock").font(.of(.callout))
             if let pin { facts(pin) }
             Button(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built") { game.play(game.chosen) }
                 .buttonStyle(Big()).disabled(!game.chosen.ready).opacity(game.chosen.ready ? 1 : 0.5)
@@ -149,6 +149,6 @@ private struct PlacePanel: View {
             if let time = record?.time { Label(clock(time), systemImage: "stopwatch").monospacedDigit() }
             if record?.golden == true { Image(systemName: "crown.fill").foregroundStyle(.yellow) }
         }
-        .font(.footnote.bold())
+        .font(.of(.footnote).bold())
     }
 }

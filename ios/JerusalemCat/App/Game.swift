@@ -163,6 +163,7 @@ final class Game {
         input.device.onPause = { [weak self] in self?.pause() }
         input.device.onAct = { [weak self] in self?.act() }
         input.device.onGo = { [weak self] in self?.go($0) }
+        input.wheel = { [weak self] in if self?.screen == .map { self?.city?.zoom(exp($0), from: .zero) } }
     }
     private func go(_ way: Device.Go) {
         let step = way == .back ? -1 : 1

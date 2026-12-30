@@ -1,4 +1,26 @@
 import SwiftUI
+
+/// Where the hands meet the picture.
+struct HandsView: View {
+    let game: Game
+    #if os(macOS)
+    @State private var last = CGSize.zero
+    /// the keys lead the cat, and the mouse turns the view, as in the browser game
+    var body: some View {
+        Color.clear.contentShape(.rect).gesture(DragGesture(minimumDistance: 1)
+            .onChanged { g in game.hands.drag(V2(Float(g.translation.width - last.width), Float(g.translation.height - last.height))); last = g.translation }
+            .onEnded { _ in last = .zero })
+    }
+    #else
+    var body: some View { TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() } }
+    private var mode: TouchPad.Mode {
+        if game.site == .roaming { return .roam }
+        return switch game.save.steering { case .stick: .stick; case .swipe: .swipe; case .tilt: .tilt }
+    }
+    #endif
+}
+
+#if !os(macOS)
 import UIKit
 
 /// The whole screen as one touch surface. Right thumb: a stick that appears where it lands. Left thumb: jump. Any finger above them turns the view.
@@ -145,3 +167,4 @@ struct TouchPad: UIViewRepresentable {
         }
     }
 }
+#endif

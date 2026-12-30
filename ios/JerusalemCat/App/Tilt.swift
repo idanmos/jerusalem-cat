@@ -1,3 +1,4 @@
+#if os(iOS)
 import CoreMotion
 import UIKit
 
@@ -34,3 +35,14 @@ final class Tilt {
         return lean
     }
 }
+#else
+/// Nothing to tilt
+@MainActor
+final class Tilt {
+    let isOn = false, isThere = false
+    func toggle() {}
+    func stop() {}
+    func start() {}
+    func read() -> Lean { Lean() }
+}
+#endif

@@ -826,6 +826,28 @@
         }
       }
     },
+    "The cat runs by itself" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החתול רץ לבד"
+          }
+        }
+      }
+    },
+    "You lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אתם מובילים"
+          }
+        }
+      }
+    },
     "Tap again in the air, and glide" : {
       "extractionState" : "manual",
       "localizations" : {

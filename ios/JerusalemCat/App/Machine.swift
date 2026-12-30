@@ -1,0 +1,118 @@
+import Foundation
+import QuartzCore
+import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// What the devices do not have in common. The rest of the game asks here.
+@MainActor
+enum Machine {
+    /// what the player holds as long as nothing else is touched. nil: only fingers
+    #if os(macOS)
+    static let bare: Device.From? = .keyboard
+    static let isPad = false
+    static var pictures: Int { NSScreen.main?.maximumFramesPerSecond ?? 60 }     // a second, at the most
+    static func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
+    private static var awake: (any NSObjectProtocol)?
+    static func stayAwake(_ on: Bool) {
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = on ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A game") : nil
+    }
+    #else
+    static let bare: Device.From? = nil
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    static var pictures: Int { UIScreen.main.maximumFramesPerSecond }
+    static func copy(_ text: String) { UIPasteboard.general.string = text }
+    static func stayAwake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+    #endif
+
+    static var sign: String { isPad ? "ipad" : "iphone.gen3" }
+
+    /// Such as iPhone17,3 or Mac16,1, and its system
+    static var name: String {
+        #if os(macOS)
+        let key = "hw.model"
+        #else
+        let key = "hw.machine"
+        #endif
+        var size = 0
+        sysctlbyname(key, nil, &size, nil, 0)
+        var text = [CChar](repeating: 0, count: size + 1)
+        sysctlbyname(key, &text, &size, nil, 0)
+        return String(cString: text) + ", " + ProcessInfo.processInfo.operatingSystemVersionString
+    }
+}
+
+extension Font {
+    /// The same words in the same size everywhere. A Mac has smaller ones by itself, for windows full of text, and is read from farther than a phone.
+    static func of(_ style: TextStyle) -> Font {
+        #if os(macOS)
+        let size: CGFloat = switch style {
+        case .largeTitle: 40
+        case .title: 32
+        case .title2: 26
+        case .title3: 23
+        case .headline, .body: 19
+        case .callout: 18
+        case .footnote: 15
+        default: 14
+        }
+        return .system(size: size, weight: style == .headline ? .semibold : .regular)
+        #else
+        return .system(style)
+        #endif
+    }
+}
+
+extension View {
+    /// Nothing but the game on the screen.
+    func alone() -> some View {
+        #if os(macOS)
+        buttonStyle(.plain)
+        #else
+        statusBarHidden().persistentSystemOverlays(.hidden)
+            .defersSystemGestures(on: .all) // a thumb near the edge plays, and does not close the game
+        #endif
+    }
+}
+
+// MARK: - moving pictures
+
+#if os(macOS)
+/// A view of layers, counted from the top as on a phone.
+class LayerView: NSView {
+    init() {
+        super.init(frame: .zero)
+        layer = CALayer() // its own, so that the Mac leaves it as it is
+        wantsLayer = true
+        layer?.isGeometryFlipped = true
+        layer?.masksToBounds = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func layout() { super.layout(); arrange() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    var ground: CALayer { layer! }
+    func arrange() {}
+}
+struct Layers: NSViewRepresentable {
+    let make: () -> LayerView
+    func makeNSView(context: Context) -> LayerView { make() }
+    func updateNSView(_ view: LayerView, context: Context) {}
+}
+#else
+class LayerView: UIView {
+    init() { super.init(frame: .zero); clipsToBounds = true; isUserInteractionEnabled = false }
+    required init?(coder: NSCoder) { fatalError() }
+    override func layoutSubviews() { super.layoutSubviews(); arrange() }
+    var ground: CALayer { layer }
+    func arrange() {}
+}
+struct Layers: UIViewRepresentable {
+    let make: () -> LayerView
+    func makeUIView(context: Context) -> LayerView { make() }
+    func updateUIView(_ view: LayerView, context: Context) {}
+}
+#endif
