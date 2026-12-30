@@ -94,6 +94,8 @@ node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
 node ios/tools/birds.mjs                                              # the dove and the pigeons
+node ios/tools/gazelles.mjs                                           # the mountain gazelle: male, female and young
+node ios/tools/waterbirds.mjs                                         # ferruginous ducks and coots of the lakes
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
@@ -106,6 +108,7 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | 7 Old City | 736 m | 22 MB | |
 | 5 Yemin Moshe | 634 m | 24 MB | 71 MB open |
 | 2 Ramparts Walk | 814 m | 17 MB | |
+| 3 Gazelle Valley | 905 m | 25.6 MB | rough light for now: bake it once more without `QUICK=1` |
 | Free roaming | 92 m across | 35 MB, not packed | |
 | City map | the whole city | 8 MB | |
 

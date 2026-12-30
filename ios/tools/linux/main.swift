@@ -233,6 +233,69 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "thumb" {
     }
     exit(0)
 }
+// main <folder of courses> herds <number> [folder] : the gazelles alone and with a cat that comes by; with a folder also pictures of them, each second of a flight
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "herds" {
+    let args = CommandLine.arguments, course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3]).json")))
+    let wild = try JSONDecoder().decode(Wild.self, from: Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])life.json")))
+    var herds = Herds(wild, course)
+    let g = herds.all[0], far = D3(g.p.x + 40, g.p.y, g.p.z), dt = 1.0 / 60
+    var high = 0.0, fast = 0.0, jump = 0.0, wet = 0, close = 9.0, starts: [Double] = [], steep = 0.0
+    func look(_ t: Double) {
+        guard args.count > 4 else { return }
+        let g = herds.all[0], eye = D3(g.p.x + 5.5, g.p.y + 1.7, g.p.z + 4)
+        var o = "\(eye.x) \(max(eye.y, course.height(eye.x, eye.z) + 1)) \(eye.z) \(g.p.x) \(g.p.y + 0.4) \(g.p.z)\n"
+        o += wildLines(herds, WaterBirds(wild), near: eye)
+        try? o.write(toFile: args[4] + "/herd\(Int((t * 10).rounded())).pose", atomically: true, encoding: .utf8)
+    }
+    for t in 0..<60 * 150 {
+        let s = Double(t) * dt, now = herds.all[0].p, hero = s > 60 && s < 62.1 ? D3(now.x + 9, now.y, now.z) : far, was = herds.all // it comes near after a minute
+        herds.update(Senses(dt: dt, time: s, cat: hero, catRuns: s >= 62), course)
+        if herds.start != nil { starts.append((s * 10).rounded() / 10) }
+        for (a, b) in zip(was, herds.all) {
+            let v = hypot(b.p.x - a.p.x, b.p.z - a.p.z) / dt
+            (high, fast, jump, steep) = (max(high, b.up), max(fast, v), max(jump, abs(b.p.y - a.p.y)), max(steep, abs(b.seen.pitch)))
+            if course.water(b.p.x, b.p.z) != nil { wet += 1 }
+        }
+        if s > 63, s < 66 { for i in 0..<herds.all.count { for j in 0..<i where herds.all[i].herd == herds.all[j].herd { close = min(close, hypot(herds.all[i].p.x - herds.all[j].p.x, herds.all[i].p.z - herds.all[j].p.z)) } } }
+        if [5, 61.5, 62.8, 63.2, 63.6, 64, 64.4].contains(where: { abs($0 - s) < dt / 2 }) { look(s) }
+    }
+    print("\(herds.all.count) gazelles, herds start at \(starts) s, the fastest runs \(fast) m/s, the highest leap \(high) m, at most \(jump) m up or down in a picture, in water \(wet), the closest two \(close) m, slope \(steep)")
+    let ok = starts.contains { $0 >= 62 && $0 < 62.2 } && fast > 9 && fast < 14 && high > 0.3 && high < 1 && wet == 0 && close > 0.3
+    print(ok ? "PASS" : "FAIL"); exit(ok ? 0 : 1)
+}
+/// The lines by which the previewer draws the wild animals around a place
+func wildLines(_ herds: Herds, _ lakes: WaterBirds, near eye: D3) -> String {
+    var o = ""
+    for a in herds.all where hypot(a.p.x - eye.x, a.p.z - eye.z) < 140 { let l = a.seen; o += "gazelle \(a.kind.rawValue) \(l.p.x) \(l.p.y) \(l.p.z) \(l.yaw) \(l.pitch) \(l.size) \(l.pose.x) \(l.pose.y) \(l.pose.z) \(l.pose.w)\n" }
+    func piece(_ name: String, _ m: float4x4) { o += "bird \(name) "; for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { o += "\(c.x) \(c.y) \(c.z) \(c.w) " }; o += "\n" }
+    for b in lakes.all where b.seen.seen && hypot(b.p.x - eye.x, b.p.z - eye.z) < 70 {
+        let l = b.seen, n = b.kind.rawValue
+        piece(n, l.body); piece(n + ".head", l.head)
+        if let up = l.wing { for side in [1, -1] as [Float] { piece(n + ".wing", l.body * float4x4(simd_quatf(angle: side * Float(0.35 + up * 0.8), axis: [0, 0, 1]), at: [side * 0.05, 0.06, -0.04]) * float4x4(scale: [side, 1, 1])) } }
+    }
+    return o
+}
+// main <folder of courses> lakes <number> [folder] : the water birds, left alone for a minute, then with a cat that runs by the first of them
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lakes" {
+    let args = CommandLine.arguments, course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3]).json")))
+    let wild = try JSONDecoder().decode(Wild.self, from: Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])life.json")))
+    var lakes = WaterBirds(wild), dives = Set<Int>(), dry = 0, fled = 0, fast = 0.0, close = 9.0
+    let dt = 1.0 / 60
+    for t in 0..<60 * 90 {
+        let s = Double(t) * dt, q = lakes.all[0].p, was = lakes.all
+        lakes.update(Senses(dt: dt, time: s, cat: s < 60 ? D3(q.x + 30, q.y, q.z) : D3(q.x + max(0.5, 9 - (s - 60) * 4), q.y + 1, q.z), catRuns: s >= 60 && s < 64), course)
+        if lakes.fright != nil { fled += 1 }
+        for (i, b) in lakes.all.enumerated() { if !b.seen.seen { dives.insert(i) }; if course.water(b.p.x, b.p.z) == nil { dry += 1 }; fast = max(fast, hypot(b.p.x - was[i].p.x, b.p.z - was[i].p.z) / dt) }
+        if args.count > 4, [8, 61.6].contains(where: { abs($0 - s) < dt / 2 }) {
+            let q = lakes.all[0].p, eye = D3(q.x + 1.7, q.y + 0.85, q.z + 1.5)
+            try ("\(eye.x) \(eye.y) \(eye.z) \(q.x) \(q.y) \(q.z)\n" + wildLines(Herds(wild, course), lakes, near: eye)).write(toFile: args[4] + "/lake\(Int(s)).pose", atomically: true, encoding: .utf8)
+        }
+        if s > 40, s < 41 { for i in 0..<lakes.all.count { for j in 0..<i { close = min(close, hypot(lakes.all[i].p.x - lakes.all[j].p.x, lakes.all[i].p.z - lakes.all[j].p.z)) } } }
+    }
+    print("\(lakes.all.count) birds on \(wild.ponds.count) lakes, \(dives.count) of them dived, frights \(fled), the fastest \(fast) m/s, on dry land \(dry), the closest two \(close) m")
+    let ok = dives.count > 4 && fled > 0 && fast > 3 && fast < 6 && dry == 0
+    print(ok ? "PASS" : "FAIL"); exit(ok ? 0 : 1)
+}
 // main <folder of courses> view <recording> <out folder> [seconds…]; the last scene is the end of the way
 if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
@@ -242,6 +305,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
+    var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
         for (coat, p) in [(0, pose)] + kits.filter({ hypot($0.cat.position.x - shown.position.x, $0.cat.position.z - shown.position.z) < 14 }).map({ ([2, 4, 3][$0.number % 3], $0.pose) }) {
@@ -260,6 +324,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         }
         bird(birds.dove.look, ["dove", birds.dove.carries ? "dove.reach" : "dove.tucked"], [])
         for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly", "fly.\(p.coat)"], ["stand", "stand.\(p.coat)"]) }
+        if let l = living { o += wildLines(l.0, l.1, near: eye) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }
     for t in 0..<r.steps {
@@ -285,6 +350,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
         birds.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + slack, kitten: kits.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
+        if living != nil { let s = Senses(dt: 1 / 60, time: Double(t) / 60, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 3); living!.0.update(s, course); living!.1.update(s, course); if living!.0.start != nil { stampedes.append(String(format: "%.1f", Double(t) / 60)) } }
         if birds.fright != nil { frights.append(String(format: "%.1f", Double(t) / 60)) }
         // the body as it is seen: its middle, in the world
         let seen = pose.body.point(pose.skin[1].point([0, 2.2, 0.2])), set = cat.events.contains { $0.name == "set" }
@@ -298,6 +364,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         if let s = times.first, s < 0 ? cape.open > 0.97 : Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
     }
     try write(camera.position, camera.target)
+    if living != nil { print("herds ran at", stampedes.joined(separator: ", "), "s") }
     print("flocks took fright at", frights.joined(separator: ", "), "s; carried back", cat.falls, "times")
     print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")

@@ -16,6 +16,6 @@ if place and os.path.exists(f'{sys.argv[1]}/Places/{place}map.png'):
     im = Image.open(f'{sys.argv[1]}/Places/{place}map.png').convert('RGBA'); open(sys.argv[2] + '/ground_map.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
-    for f in (f'{place}.mesh', f'{place}.things', 'birds.things'):
+    for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'gazelles.things', 'waterbirds.things'):
         if os.path.exists(f'{sys.argv[1]}/Places/{f}'): open(f'{sys.argv[3]}/{f}', 'wb').write(zlib.decompress(open(f'{sys.argv[1]}/Places/{f}', 'rb').read(), -15))
 P

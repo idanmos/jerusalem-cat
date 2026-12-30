@@ -127,10 +127,13 @@ final class World {
             ("plain", "plainSurface", Pictures()),
             ("metal", "metalSurface", Pictures()),
             ("glass", "glassSurface", Pictures()),
+            ("water", "waterSurface", Pictures(custom: "clouds")),
+            ("grass", "grassSurface", Pictures()),
             ("fur", "furSurface", Pictures()),
             ("sky", "skySurface", Pictures(emissive: "sky0")),
             ("shade", "shadeSurface", Pictures()),
             ("person", "personSurface", Pictures()),
+            ("gazelle", "gazelleSurface", Pictures()),
             ("cloth", "clothSurface", Pictures()),
             ("cape", "capeSurface", Pictures()),
             ("sign", "signSurface", Pictures()),
@@ -139,7 +142,7 @@ final class World {
         ]
         await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
-            let moves = ["leaf": "leafWind", "person": "personLimbs", "cloth": "clothWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
+            let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
             do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow", "city"].contains(name) ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
@@ -152,7 +155,7 @@ final class World {
             if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
-            if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
+            if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
             if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m
@@ -188,7 +191,7 @@ final class World {
         let entity = Entity()
         entity.name = piece.name
         entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
-        entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && piece.material != "ground"))
+        entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && !["ground", "grass", "water"].contains(piece.material)))
         still.addChild(entity)
         models.append((entity, piece.material))
     }

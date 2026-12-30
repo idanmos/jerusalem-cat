@@ -37,6 +37,7 @@ def things():                                           # the format of Nahlaot.
     print('things', len(heads), v0, 'points')
 if course: os.makedirs(out + '/Places', exist_ok=True)
 things()
+if d.get('herds') or d.get('ponds'): json.dump({'herds': d['herds'], 'ponds': d['ponds']}, open(f'{out}/Courses/{course}life.json', 'w'), separators=(',', ':'))
 if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])

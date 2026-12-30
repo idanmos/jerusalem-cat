@@ -34,7 +34,7 @@ final class Feel {
 
     init(world: Entity) async {
         root = world
-        let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe"]
+        let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe", "hooves"]
         let results = await withTaskGroup(of: (String, Result<AudioFileResource, Error>).self) { group in // all at once, so that they wait together
             for name in once + ["purr", "birds", "wind", "music"] {
                 group.addTask {
@@ -109,6 +109,7 @@ final class Feel {
     }
     func mew(_ p: D3, soft: Double) { play("mew", -3 - soft * 14, at: V3(SIMD3<Float>(p))) }
     func flutter(_ p: D3) { play("cape", -9, at: V3(SIMD3<Float>(p))) } // wings that start all at once
+    func hooves(_ p: D3) { play("hooves", -8, at: V3(SIMD3<Float>(p))) }
     func arrive(_ p: D3) { play("chord", -2, at: V3(SIMD3<Float>(p))); beatTwice(); Task { try? await Task.sleep(for: .seconds(0.9)); meow() } }
     func sad() { play("meow", -8); tap(0.8, 0.1) }
 

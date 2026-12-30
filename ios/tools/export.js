@@ -15,11 +15,12 @@ async function gather({cx, cz}) {
   if (course) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
   else way.push([cx, cz]);
   const off = (x, z, y = 1e9) => { let d = 1e9; for (const p of way) { const e = (p[0] - x) ** 2 + (p[1] - z) ** 2 + max(0, (p[2] ?? -1e9) - y - 1) ** 2 * 4; if (e < d) d = e; } return Math.sqrt(d); }; // what lies deep under the way counts as further off
-  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', ...course ? ['cloth', 'sign'] : []];
+  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', ...course ? ['cloth', 'sign', 'water', 'grass'] : []];
   const soup = Object.fromEntries(IDS.map((k) => [k, []])); // 14 numbers a point: place, normal, uv, colour, extra
   const names = new Map(Object.entries(M).map(([k, v]) => [v, k]));
   const kindOf = (m) => {
     m = m.twin ? Object.getPrototypeOf(m) : m;
+    if (course && (m === W.water?.water.mat || m.color?.getHex() === 0x24403c && !m.vertexColors)) return 'water'; // the lakes, and the brooks
     const n = names.get(m);
     if (course && n === 'win') return 'glass';
     if (n) return {block: 'ashlar', ashlar: 'ashlar', flag: 'ashlar', rock: 'ashlar', plaster: 'plaster', leaf: 'leaf', plain: 'plain', paint: 'plain', clay: 'plain', linen: 'plain', fruit2: 'plain', wood: 'wood', bronze: 'metal', rail: 'metal', gold: 'metal', prop: 'prop', bark: 'bark', ground: 'ground', hill: 'hill'}[n];
@@ -47,6 +48,17 @@ async function gather({cx, cz}) {
       return {p, y: h.top - h.para, lo: h.lo, para: h.para, cx: c[0], cz: c[1], r: max(...p.map((q) => hypot(q[0] - c[0], q[1] - c[1])))};
     }).filter((h) => h.p.length > 2);
   };
+  // A pond beside the way lies as low as the map has it, but the land there was raised to the way: in the browser it is a pit. Here it is raised with the land.
+  const raised = [];
+  for (const w of course ? G.waters : []) { const h = w.p.map((q) => G.land(...q)).sort((a, b) => a - b), y = h[floor(h.length * .3)]; if (y - w.y > 1.2) { raised.push({...w, was: w.y, now: y}); w.y = y; } }
+  const lifted = (x, z, y, kind) => {
+    const w = raised.find((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && (inside(w.p, x, z) || polyIn(w.p, x, z) < 13));
+    if (!w) return y;
+    if (kind === 'water') return abs(y - w.was) < .02 ? w.now : G.at(x, z) + .07;
+    const d = inside(w.p, x, z) ? 0 : polyIn(w.p, x, z), bank = d < .15 && kind !== 'grass' ? w.now - .08 : max(G.at(x, z) - .05, w.now + .05 - max(0, d - 1.5) * .3); // where the land falls away, a low dam holds the water
+    return bank;
+  };
+  let lush = 0; W.g.traverse((o) => { if (o.material?.uf?.gw) lush = o.material.uf.gw.value; });
   const near = (L.houses || housesOf(W.g)).filter((h) => off(h.cx, h.cz) - h.r < NEAR);
   const ofNear = (x, z) => near.some((h) => hypot(h.cx - x, h.cz - z) < h.r + 1 && polyIn(h.p, x, z) < .06);
   const v = new T.Vector3, n = new T.Vector3, N3 = new T.Matrix3, I = new T.Matrix4;
@@ -60,11 +72,13 @@ async function gather({cx, cz}) {
       for (let k = 0; k < 3; k++) {
         const j = ix ? ix[i + k] : i + k;
         v.fromBufferAttribute(P, j).applyMatrix4(m); n.fromBufferAttribute(N, j).applyMatrix3(N3).normalize();
+        if (raised.length && (kind === 'ground' || kind === 'water')) { const y = lifted(v.x, v.z, v.y, kind); if (y !== v.y) { v.y = y; if (kind === 'ground') n.set(G.at(v.x - 2, v.z) - G.at(v.x + 2, v.z), 4, G.at(v.x, v.z - 2) - G.at(v.x, v.z + 2)).normalize(); } }
         let a = U ? U.getX(j) : 0, b = U ? U.getY(j) : 0;
         const loose = hangs ? b : 0; // how far a point of a cloth is from where it hangs
         if (tile !== undefined) { a = (tile % 4 + .01 + .98 * a) / 4; b = (floor(tile / 4) + .99 - .98 * b) / 8; } // its own picture is one of 4 by 8 on one sheet
         if (course && kind === 'ground') { a = (v.x - gx) / gw; b = 1 - (v.z - gz) / gw; } // its place on the painted map
-        t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : loose, A ? A.getZ(j) : 0]);
+        const green = course && kind === 'ground' ? lush : loose; // how green it is, 0 to 1, or -1: only the gardens on the map are
+        t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : green, A ? A.getZ(j) : 0]);
       }
       if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; (kind === 'plaster' ? [1.02, 1.1, 1.26] : [1.08, 1.01, .9]).forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .85 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
       const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
@@ -94,10 +108,13 @@ async function gather({cx, cz}) {
       add(kind, o.geometry, o.matrixWorld, {far: reach, skip});
     });
   }
-  const S = L.scatter, at = new T.Matrix4, count = () => IDS.reduce((n, k) => n + soup[k].length / 42, 0), told = [['built', count()]];
+  const S = L.scatter, at = new T.Matrix4, count = () => IDS.reduce((n, k) => n + soup[k].length / 42, 0), told = [['built', count()]], solid = []; // what an animal walks around
   for (const [name, k] of Object.entries(S.kinds)) {
     if (['pom', 'apple'].includes(name)) continue;
-    const light = k.parts.map(([g, m]) => [lighter(g, 10), m]), full = course ? k.parts.map(([g, m]) => [lighter(g, 30), m]) : k.parts; // the camera of a course is never close
+    const stone = course && /^r\d/.test(name); // field stones lie there by the thousand
+    const light = k.parts.map(([g, m]) => [lighter(g, stone ? 4 : 10), m]), full = course ? k.parts.map(([g, m]) => [lighter(g, stone ? 6 : 30), m]) : k.parts; // the camera of a course is never close
+    const wide = max(...k.parts.map(([g]) => { g.computeBoundingBox(); const b = g.boundingBox; return max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; }));
+    if (course) for (const e of k.at) { const R = min(1.2, wide * hypot(e[0], e[1], e[2])); if (R > .4) solid.push([e[12], e[14], R + .5]); }
     k.at.forEach((e, i) => {
       const d = off(e[12], e[14], e[13]), c = new T.Color(k.tints[i]);
       if (d > (k.plain ? WOODS + 20 : SMALL)) return;
@@ -111,6 +128,87 @@ async function gather({cx, cz}) {
   });
 
   told.push(['trees and cars', count()]);
+  // ---- grass, reeds and anemones: every blade is one triangle, or two where it is tall, and knows how loose it hangs in the wind
+  if (course && W.meadow) {
+    const {rng} = await import('./world.js'), r = rng(5), col = (h) => new T.Color(h).toArray(), pick = (l) => l[floor(r() * l.length)];
+    const GREEN = [0x93c04c, 0x7cad42, 0xa9c65c, 0xc6c574].map(col), REED = [0x8ea053, 0xa7ab62, 0x74903f, 0xb9ae72].map(col), RED = [0xc4161c, 0xd42a24, 0xb01226].map(col);
+    const tri = (pts) => { for (const [p, c, l] of pts) soup.grass.push(...p, 0, 1, 0, 0, 0, ...c, 0, l, 0); };
+    const plant = (kind, x, y, z, s) => {
+      const d = off(x, z), reed = kind === 'reeds';
+      if (d > (reed ? 90 : 26)) return;
+      if (kind === 'anemone') {
+        for (let i = 0; i < 3; i++) {
+          const X = x + (r() - .5) * .5, Z = z + (r() - .5) * .5, h = .3 + r() * .2, c = pick(RED), top = [X, y + h, Z];
+          tri([[[X - .012, y, Z], [.09, .16, .04], 0], [[X + .012, y, Z], [.09, .16, .04], 0], [top, [.12, .2, .05], h]]);
+          for (let q = 0; q < 5; q++) { const a = q * PI * .4, e = a + 1.2; tri([[[X, y + h, Z], [.03, .01, .04], h], [[X + cos(a) * .09, y + h + .035, Z + sin(a) * .09], c, h], [[X + cos(e) * .09, y + h + .035, Z + sin(e) * .09], c, h]]); }
+        }
+        return;
+      }
+      const n = reed ? 9 : d < 6 ? 14 : d < 12 ? 7 : 4, thick = reed ? .03 * s : d < 6 ? .010 + .004 * r() : d < 12 ? .016 : .026, tall = (reed ? 2.1 : .33) * min(s, reed ? 9 : 1.4);
+      for (let i = 0; i < n; i++) {
+        const a = r() * 6.28, e = (reed ? r() : Math.sqrt(r())) * .4 * s, X = x + cos(a) * e, Z = z + sin(a) * e, h = tall * (.55 + r() * .45), t = r() * 6.28, wx = cos(t) * thick, wz = sin(t) * thick, lean = h * (.14 + r() * .32), c = pick(reed ? REED : GREEN).map((q) => q * (reed ? 1 : .62 + r() * .3)), root = c.map((q) => q * .5);
+        const tip = [X + cos(a) * lean, y + h, Z + sin(a) * lean];
+        if (!reed) { tri([[[X - wx, y, Z - wz], root, 0], [[X + wx, y, Z + wz], root, 0], [tip, c, h]]); continue; }
+        const m = [X + cos(a) * lean * .35, y + h * .6, Z + sin(a) * lean * .35], A = [m[0] - wx * .8, m[1], m[2] - wz * .8], B = [m[0] + wx * .8, m[1], m[2] + wz * .8], half = c.map((q) => q * .9);
+        tri([[[X - wx, y, Z - wz], root, 0], [[X + wx, y, Z + wz], root, 0], [B, half, h * .6]]); tri([[[X - wx, y, Z - wz], root, 0], [B, half, h * .6], [A, half, h * .6]]); tri([[A, half, h * .6], [B, half, h * .6], [tip, c, h]]);
+        if (i < 2) for (let q = 0; q < 3; q++) { const f = q * 2.1, g = f + 2.1, R = .05, brown = [.11, .055, .025], p = [tip[0] + cos(f) * R, tip[1] - .3, tip[2] + sin(f) * R], o = [tip[0] + cos(g) * R, tip[1] - .3, tip[2] + sin(g) * R]; tri([[p, brown, h], [o, brown, h], [[tip[0], tip[1] + .06, tip[2]], brown, h]]); }
+      }
+    };
+    for (const [kind, {list}] of Object.entries(W.meadow.patches)) for (const {at} of list) for (let k = 0; k < at.length; k += 16) plant(kind, at[k + 12], lifted(at[k + 12], at[k + 14], at[k + 13], 'grass'), at[k + 14], hypot(at[k], at[k + 1], at[k + 2]));
+    // the banks of a brook are overgrown, with open places between
+    const under = (x, z) => L.plats.some((q) => abs((x - q.x) * q.c - (z - q.z) * q.s) < q.hx + .3 && abs((x - q.x) * q.s + (z - q.z) * q.c) < q.hz + .3);
+    for (const line of L.D.streams || []) line.forEach((a, i) => {
+      const b = line[i + 1]; if (!b) return;
+      const l = hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+      for (const side of [-1, 1]) for (let t = 0; t < l; t += .35 + r() * .7) {
+        const o = side * (.9 + r() * r() * 1.7), x = lerp(a[0], b[0], t / l) + nx * o, z = lerp(a[1], b[1], t / l) + nz * o, full = sin((x + z) * .13) + .4 * sin((x - z) * .37);
+        if (off(x, z) > 90 || under(x, z)) continue;
+        if (full > -.1 && r() < .7 && off(x, z) > 3.2) plant('reeds', x, G.at(x, z) - .06, z, .35 + max(0, full) * .35 + r() * .2); else plant('grass', x, G.at(x, z) - .04, z, 1.1 + r() * .7);
+      }
+    });
+    told.push(['grass', count()]);
+  }
+  // ---- the herds of the valley: where each grazes, and where it runs to. All of it is open: no water, no trunk, no rock, nothing of the way
+  const herds = [], ponds = [];
+  if (course && L.L.herds) {
+    const {rng} = await import('./world.js'), r = rng(31);
+    for (const o of S.groves) for (const e of o.at) solid.push([e[12], e[14], 1.6]);
+    const cell = new Map(), key = (x, z) => floor(x / 8) + ',' + floor(z / 8);
+    for (const q of solid) { const k = key(q[0], q[1]); cell.has(k) ? cell.get(k).push(q) : cell.set(k, [q]); }
+    const brook = (x, z) => (L.D.streams || []).some((l) => l.some((b, i) => { if (!i) return false; const a = l[i - 1], n = hypot(b[0] - a[0], b[1] - a[1]) || 1, t = max(0, min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / n / n)); return hypot(lerp(a[0], b[0], t) - x, lerp(a[1], b[1], t) - z) < 3; }));
+    const open = (x, z) => {
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((cell.get(key(x + i * 8, z + j * 8)) || []).some((q) => hypot(q[0] - x, q[1] - z) < q[2])) return false;
+      return G.water(x, z) === null && !G.waters.some((w) => x > w.x0 - 3 && x < w.x1 + 3 && z > w.z0 - 3 && z < w.z1 + 3 && (inside(w.p, x, z) || polyIn(w.p, x, z) < 2)) && !brook(x, z)
+        && !L.plats.some((q) => abs((x - q.x) * q.c - (z - q.z) * q.s) < q.hx + 1.4 && abs((x - q.x) * q.s + (z - q.z) * q.c) < q.hz + 1.4) && !near.some((h) => hypot(h.cx - x, h.cz - z) < h.r + 4);
+    };
+    const share = (x, z, R) => { let n = 0, all = 0; for (let i = -R; i <= R; i += 1.5) for (let j = -R; j <= R; j += 1.5) if (hypot(i, j) <= R) { all++; if (open(x + i, z + j)) n++; } return n / all; };
+    const free = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / d, nz = (a[0] - b[0]) / d; let bad = 0, all = 0; for (let t = 0; t <= d; t += 1.5) for (const o of [-3, -1, 1, 3]) { all++; if (!open(lerp(a[0], b[0], t / d) + nx * o, lerp(a[1], b[1], t / d) + nz * o)) bad++; } return bad / all; };
+    const spots = Array.from({length: 1500}, () => { const p = way[floor(r() * way.length)], a = r() * 2 * PI, d = 8 + r() * 26; return [p[0] + cos(a) * d, p[1] + sin(a) * d]; }).filter(([x, z]) => { const d = off(x, z); return d > 7 && d < 32 && share(x, z, 6) > .93; });
+    const MOST = 5;
+    for (let h = 0; h < MOST; h++) {
+      const from = way[floor((h + .55) / MOST * way.length)], first = spots.filter(([x, z]) => hypot(x - from[0], z - from[1]) < 80 && !herds.flat().some((q) => hypot(q[0] - x, q[1] - z) < 30)).sort((a, b) => off(...a) - off(...b));
+      let best = null;
+      for (const a of first.slice(0, 60)) for (const b of spots) { const d = hypot(b[0] - a[0], b[1] - a[1]); if (d < 28 || d > 75) continue; const c = free(a, b); if (!best || c < best.c) best = {c, a, b}; if (c === 0) break; }
+      if (best && best.c < .06) herds.push([best.a, best.b].map((q) => q.map((v) => +v.toFixed(1))));
+    }
+    // open water that a bird can swim to
+    for (const w of G.waters) {
+      const spots = [];
+      for (let i = 0; i < 1200 && spots.length < 40; i++) {
+        const x = w.x0 + r() * (w.x1 - w.x0), z = w.z0 + r() * (w.z1 - w.z0);
+        if (off(x, z) < 45 && inside(w.p, x, z) && polyIn(w.p, x, z) > 1.1 && [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => G.water(x + i, z + j) !== null)) && !L.plats.some((q) => abs((x - q.x) * q.c - (z - q.z) * q.s) < q.hx + .6 && abs((x - q.x) * q.s + (z - q.z) * q.c) < q.hz + .6) && !spots.some((q) => hypot(q[0] - x, q[1] - z) < 1.6)) spots.push([+x.toFixed(1), +z.toFixed(1)]);
+      }
+      if (spots.length > 3) ponds.push({y: +w.y.toFixed(2), spots});
+    }
+    // leaves of the white water lily lie on the small ponds; in winter few, and without flowers
+    for (const w of G.waters.filter((w) => (w.x1 - w.x0) * (w.z1 - w.z0) < 900)) for (let i = 0, n = 0; i < 400 && n < 26; i++) {
+      const x = w.x0 + r() * (w.x1 - w.x0), z = w.z0 + r() * (w.z1 - w.z0), d = polyIn(w.p, x, z); if (!inside(w.p, x, z) || d > 2.2 || d < .3 || off(x, z) > 60) continue;
+      n++; const R = .07 + r() * .07, turn = r() * 6.28, c = new T.Color([0x3f5a26, 0x54692c, 0x6b5a2e][floor(r() * 3)]).toArray();
+      for (let k = 0; k < 9; k++) for (const a of [[k, k + 1]]) { const p = (q) => [x + cos(turn + q * .66) * R, w.y + .012, z + sin(turn + q * .66) * R]; for (const q of [[x, w.y + .01, z], p(a[1]), p(a[0])]) soup.plain.push(...q, 0, 1, 0, 0, 0, ...c, 0, 0, 0); }
+    }
+    told.push(['ponds', ponds.length]);
+    told.push(['meadows ' + spots.length + ', herds', herds.length]);
+  }
   // ---- the ground close by, on a net of one metre; the cat walks on the same heights
   const n0 = 64, size = n0 * 2 + 1, heights = [];
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) heights.push(+G.at(cx - n0 + i, cz - n0 + j).toFixed(3));
@@ -196,7 +294,7 @@ async function gather({cx, cz}) {
     for (const f of ropes.slice(0, 1)) { f.b.rotation.set(0, 0, 0); thing('basket', partsOf(f.b, f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); f.wh.rotation.set(0, 0, 0); thing('wheel', partsOf(f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); }
     awnings.forEach((f, i) => thing('awning' + i, [[f.c.m.geometry, I, 'cloth', [1, 1, 1], {tile: tileOf(f.c.m.material)}]], new T.Matrix4().makeTranslation(-f.p.x, -f.p.y, -f.p.z)));
     const {LEVELS} = await import('./world.js');
-    return pack({map: LEVELS[__game.lev].of ?? __game.lev, way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
+    return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
   }
   const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
   const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]);

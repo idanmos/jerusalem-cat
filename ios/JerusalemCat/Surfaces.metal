@@ -38,8 +38,7 @@ struct Skin {
 };
 
 // custom_parameter: x light from the walls, y sky, z haze
-static void finish(realitykit::surface_parameters p, Skin s) {
-    float4 look = p.uniforms().custom_parameter();
+static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
@@ -55,6 +54,7 @@ static void finish(realitykit::surface_parameters p, Skin s) {
     out.set_ambient_occlusion(half(saturate(s.sky * look.y)));
     out.set_specular(half(0.5));
 }
+static void finish(realitykit::surface_parameters p, Skin s) { finish(p, s, p.uniforms().custom_parameter()); }
 
 static float3 bumpFrom(float3 c, float strength) { float3 n = c * 2.0 - 1.0; return float3(n.xy * strength, max(n.z, 0.2)); }
 static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().color().rgb; return c * c; } // stored as a square root
@@ -144,6 +144,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     bool course = p.uniforms().custom_parameter().w > 0.5; // there the map's place and the light come with the points
     float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
+    float green = course ? p.geometry().uv1().y : 0.0;     // of the whole place, or, below zero, only where the map is all garden
+    if (green < 0.0) green = smoothstep(0.92, 0.98, k.g);
     k += float3(0.0, 0.12, 0.10);
     k.g += (0.5 - k.r) * 0.2 * clouds(q * 0.3).x;
     k /= dot(k, float3(1.0));
@@ -151,6 +153,10 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     k = mix(k, float3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
     float near = smoothstep(7.0, 1.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
     float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, clouds(q * 0.35).y));
+    if (green > 0.0) {
+        float3 lawn = mix(float3(0.21, 0.47, 0.11), float3(0.44, 0.58, 0.21), smoothstep(0.42, 0.75, clouds(q * 0.05 + 7.0).y * 0.6 + clouds(q * 0.6).y * 0.4));
+        soil = mix(soil, float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * lawn, green);
+    }
     float3 road = float3(p.textures().emissive_color().sample(tiled, q * 0.31).rgb) * 0.62 * (0.8 + 0.35 * clouds(q * 0.23).y);
     float2 w = q * 0.42;
     float3 slab = float3(p.textures().metallic().sample(tiled, w).rgb) * float3(1.22, 1.06, 0.86) * (0.78 + 0.36 * clouds(q * 0.17 + 3.0).y);
@@ -188,6 +194,32 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void plainSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62; finish(p, s); }
 [[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) { Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06; finish(p, s); }
+// the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks
+[[visible]] void waterSurface(realitykit::surface_parameters p) {
+    float2 q = p.geometry().world_position().xz;
+    float t = p.uniforms().time(), far = length((p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz);
+    auto many = [&](float2 q) { return float2(p.textures().custom().sample(soft, q / 64.0).rg) - 0.5; };
+    float2 wave = many(q * 1.7 + t * float2(0.5, 0.32)) + many(q.yx * 3.9 - t * float2(0.6, -0.45)) * 0.7;
+    Skin s = lit(p, mix(float3(0.030, 0.046, 0.026), float3(0.058, 0.066, 0.036), many(q * 0.16).y + 0.5));
+    s.bump = normalize(float3(wave.x, -wave.y, 0.0) * 0.16 / (1.0 + far * 0.03) + float3(0.0, 0.0, 1.0));
+    s.rough = 0.05 + min(far * 0.0012, 0.12);
+    finish(p, s);
+}
+// ---- grass and reeds: each blade is a triangle, darker at its root. The low sun shines through it. uv1.y is how high above the root
+[[visible]] void grassSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, tint(p));
+    float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
+    s.glow = s.color * float3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky;
+    s.rough = 0.8;
+    s.smooth = true;
+    finish(p, s);
+}
+[[visible]] void grassWind(realitykit::geometry_parameters p) {
+    float t = p.uniforms().time(), high = p.geometry().uv1().y;
+    float3 at = p.geometry().world_position();
+    float gust = 0.5 + 0.5 * sin(t * 0.5 - at.x * 0.09 + at.z * 0.05), a = t * 2.1 - at.x * 0.6 + at.z * 0.35; // gusts cross the meadow
+    p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
+}
 [[visible]] void propSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
@@ -329,6 +361,74 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     float3 v = p.geometry().model_position();
     p.geometry().set_model_position_offset(limb(v, 1.0, l, pose, t) - v);
     p.geometry().set_normal(limb(p.geometry().normal(), 0.0, l, pose, t));
+}
+// ---- the mountain gazelle: four legs, neck, head and tail, as quadruped.js of the web game moves them. Shapes: tools/gazelles.mjs
+// custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
+static float3 around(float3 v, float3 joint, float place, float a) { return spinX(v - joint * place, a) + joint * place; }
+static float3 gazelleLimb(float3 v, float place, float l, float4 pose, float t) {
+    float ph = pose.x, run = saturate(pose.y - 1.0), walk = saturate(pose.y) * (1.0 - run), leap = pose.z, down = floor(pose.w / 8.0) / 511.0, look = fmod(pose.w, 8.0) - 4.0;
+    run *= 0.75;
+    if (l < 0.5) return v;
+    if (l < 2.5) {
+        float3 neck = float3(0.0, 0.6, -0.3), nape = float3(0.0, 0.94, -0.46);
+        if (l > 1.5) { // a head that grazes bites off a mouthful now and then
+            v = around(v, nape, place, down * 0.95 + 0.07 * sin(t * 2.1 + ph) * down);
+            v = spinY(v - nape * place, look * 0.6) + nape * place;
+        }
+        v = around(v, neck, place, -down * 2.12 - run * 0.35 + 0.05 * sin(ph * 2.0) * walk);
+        return spinY(v - neck * place, look * 0.5 * (1.0 - down)) + neck * place;
+    }
+    if (l > 10.5) return around(v, float3(0.0, 0.63, 0.42), place, 0.25 + run * 1.4 + 0.35 * sin(t * 9.0 + ph) * step(0.6, sin(t * 0.9 + ph))); // the tail flicks, and stands up in flight
+    bool front = l < 6.5, lower = fmod(l, 2.0) < 0.5;
+    float side = fmod(floor((l - 3.0) / 2.0), 2.0);
+    float3 hip = front ? float3(0.0, 0.55, -0.268) : float3(0.0, 0.56, 0.3), knee = front ? float3(0.0, 0.325, -0.263) : float3(0.0, 0.318, 0.355);
+    float a = ph + side * 3.1416 + (front ? 0.0 : 1.7), g = ph + side * 0.45 + (front ? 0.0 : 2.6);
+    float swing = mix(sin(a) * 0.42 * walk, sin(g) * 0.95, run) + leap * (front ? -0.95 : 0.85);
+    float bend = mix(max(0.0, cos(a)) * 0.75 * walk, max(0.0, cos(g)) * 1.5, run) + (front ? max(0.0, -leap) * 1.5 : -min(leap, 0.0) * 0.8);
+    if (lower) v = around(v, knee, place, front ? bend : -bend);
+    return around(v, hip, place, -swing);
+}
+[[visible]] void gazelleLimbs(realitykit::geometry_parameters p) {
+    float4 pose = p.uniforms().custom_parameter();
+    float t = p.uniforms().time(), l = floor(p.geometry().uv1().y / 8.0 + 0.01);
+    float3 v = p.geometry().model_position();
+    p.geometry().set_model_position_offset(gazelleLimb(v, 1.0, l, pose, t) - v);
+    p.geometry().set_normal(gazelleLimb(p.geometry().normal(), 0.0, l, pose, t));
+}
+// a dark brown back, a narrow dark band along the flank, a white belly, light brown legs, a pale line with a dark edge down each side of the face, a black tail
+[[visible]] void gazelleSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float z = uv.x, y = uv.y, x = p.geometry().uv1().x, tag = p.geometry().uv1().y + 0.01, l = floor(tag / 8.0), k = fmod(tag, 8.0);
+    float3 back = float3(0.250, 0.158, 0.092), pale = float3(0.42, 0.285, 0.175), white = float3(0.80, 0.745, 0.65), dark = float3(0.042, 0.029, 0.021), c;
+    float hair = noise(float2(z * 55.0 + x * 40.0, y * 240.0)) - 0.5; // short hair that lies backwards
+    y += hair * 0.007;
+    if (k < 1.0 && l > 0.5) c = mix(white, mix(pale, back, smoothstep(-0.01, 0.1, z + 0.325 + (y - 0.6) * 0.5)), smoothstep(-0.02, 0.03, z + 0.325 + (y - 0.6) * 0.5)); // the throat is white
+    else if (k < 1.0) {
+        float up = y + 0.05 * (z - 0.1) * (z - 0.1), band = smoothstep(0.474, 0.486, up) * (1.0 - smoothstep(0.512, 0.530, up)) * smoothstep(-0.30, -0.20, z) * (1.0 - smoothstep(0.24, 0.33, z));
+        c = mix(white, mix(pale, back, smoothstep(0.52, 0.60, up)), smoothstep(0.474, 0.488, up));
+        c = mix(c, dark, band * 0.92);
+        c = mix(c, white, smoothstep(0.385, 0.405, z) * (1.0 - smoothstep(0.045, 0.075, x))); // around the tail
+    }
+    else if (k < 2.0) {
+        float snout = 1.0 - smoothstep(-0.50, -0.47, z), line = smoothstep(0.020, 0.025, x) * (1.0 - smoothstep(0.034, 0.038, x)) * snout, edge = smoothstep(0.034, 0.038, x) * (1.0 - smoothstep(0.044, 0.049, x)) * snout;
+        c = mix(white, mix(back * 1.15, pale, smoothstep(0.03, 0.05, x)), smoothstep(0.905, 0.925, y));
+        c = mix(mix(c, dark * 2.0, edge * 0.8 * smoothstep(0.905, 0.92, y)), white, line * 0.9 * step(0.905, y));
+    }
+    else if (k < 3.0) c = mix(pale, back, 0.5);
+    else if (k < 4.0) {
+        c = mix(white, pale, max(smoothstep(-0.012, 0.012, x - 0.066) * 0.9 + 0.1, smoothstep(0.5, 0.58, y)));
+        c = mix(c, back, smoothstep(0.56, 0.66, y));
+        if (l > 6.5) c = mix(c, white, 0.85 * smoothstep(0.372, 0.390, z) * smoothstep(0.33, 0.36, y)); // the white line down the thigh ends at the hock
+    }
+    else if (k < 5.0) c = dark;
+    else c = float3(0.075, 0.062, 0.049) * (k < 6.0 ? 0.72 + 0.5 * smoothstep(-0.3, 0.5, sin(y * 400.0)) * (1.0 - smoothstep(1.16, 1.20, y)) : 1.0); // rings on a male's horns, not up to the tip
+    Skin s;
+    s.color = c * tint(p) * (1.0 + hair * 0.35);
+    s.sky = 0.62 + 0.38 * smoothstep(-0.6, 0.6, p.geometry().normal().y);
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    s.rough = k > 5.0 ? 0.6 : 0.88;
+    s.smooth = true;
+    finish(p, s, float4(1.0));
 }
 [[visible]] void personSurface(realitykit::surface_parameters p) {
     auto out = p.surface();
