@@ -95,3 +95,4 @@ public struct Window: Scene { public init<V: View>(_ t: LocalizedStringKey, id: 
 extension Scene { public func defaultSize(width: CGFloat, height: CGFloat) -> some Scene { self }; public func windowStyle(_ s: WindowStyle_) -> some Scene { self } }
 public struct WindowStyle_ { public static let hiddenTitleBar = WindowStyle_() }
 extension View { public func frame(minWidth: CGFloat? = nil, minHeight: CGFloat? = nil) -> Any_ { Any_() } }
+extension View { public func gesture<G: Gesture>(_ g: G) -> Any_ { Any_() } }

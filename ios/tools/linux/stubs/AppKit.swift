@@ -4,7 +4,7 @@
 public typealias NSPoint = CGPoint
 @MainActor open class NSView { public init(frame: CGRect) {}; public required init?(coder: NSCoder) {}; public var layer: CALayer?, wantsLayer = false; public var bounds = CGRect.zero; open func layout() {}; open func hitTest(_ p: NSPoint) -> NSView? { nil } }
 @MainActor public final class NSScreen { public static var main: NSScreen?; public var maximumFramesPerSecond = 60 }
-public final class NSColor: @unchecked Sendable { public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}; public static let white = NSColor(red: 1, green: 1, blue: 1, alpha: 1) }
+public final class NSColor: @unchecked Sendable { public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}; public static let white = NSColor(red: 1, green: 1, blue: 1, alpha: 1), lightGray = white }
 public final class NSPasteboard { public struct PasteboardType { public static let string = PasteboardType() }; public static let general = NSPasteboard(); @discardableResult public func clearContents() -> Int { 0 }; @discardableResult public func setString(_ s: String, forType: PasteboardType) -> Bool { true } }
 public final class NSCursor { public class func setHiddenUntilMouseMoves(_ b: Bool) {} }
 public final class NSEvent {
