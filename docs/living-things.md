@@ -38,6 +38,23 @@ Rules for every kind:
 | Vehicle | parked only | | drives on the streets that have cars, brakes, waits, gives a short honk; none in Nahlaot's lanes |
 | Baskets, awnings, cloths | `CourseThings.swift` | move by the rules or by the wind | they are things, not figures: see [realism.md](realism.md) |
 
+## How the animals look
+
+**Decided by Idan, Dec 30:** every animal, in every place, more realistic. One after the other, each a push of its own with a close picture to Idan: 1. gazelle, 2. ducks and coots, 3. pigeons, 4. street cats.
+
+What is wrong with the gazelle now (`tools/gazelles.mjs`, the browser's model): body, neck and legs are separate tubes with seams at the shoulder and the thigh, the fur is streaked, the face is flat.
+
+Wanted, for each:
+
+- [ ] one continuous body with real proportions and muscles; joints that bend the skin (weights between two bones for each point) instead of parts that turn beside each other
+- [ ] thin legs with their real joints, hooves or feet that stand on the ground
+- [ ] short soft fur or true feathers, without streaks; shiny eyes; ears, horns and bill in their exact shape
+- [ ] gaits compared with films: walk, trot, gallop, leap
+
+*Done when* it was drawn from the side, the front and close to the face, held beside photographs, its test still passes, and points and cost are written here. Photographs are only looked at and never put into the repository.
+
+One model of each animal, in variants, serves every place, the free roaming and Android.
+
 ## What each one wants, and how it answers the cat
 
 *Suggested* wherever no source is given.

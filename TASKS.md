@@ -12,14 +12,15 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
    - [ ] Bake its light in full: `export.js` and `pack.py` for 3, without `QUICK=1` (about 3 minutes, up to 26 MB).
    - [ ] Draw six moments of each recorded run (`view`, then the previewer) and look: gazelles from the way, birds from the side, the dam around the raised pond, reeds, the thin new grass (163,000 triangles, thin it further if it costs frames).
    - [ ] A picture for Idan.
-2. [ ] **Free roaming in Nahlaot** as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its three open questions go to Idan before step 2.
-3. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
-4. [ ] **Real physics on the courses**: [docs/realism.md](docs/realism.md), "Things with weight", from step 4.
-5. [ ] **The round of details** on the places that exist: the same plan, "The round of details". Bake course 5 again on the way: its gardens should be green.
-6. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
-7. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles, with the models of the market.
-8. [ ] **Album**: what was found in each place, and the secrets of the free roaming.
-9. [ ] **Store pictures**: [docs/native-plan.md](docs/native-plan.md), "The store".
+2. [ ] **All animals, in every place, more realistic** (Idan, Dec 30: "תהפוך את הצבאים ובכלל כל החיות ליותר ריאליסטיות", "לכל חיה בכל מקום"). It comes before the free roaming. [docs/living-things.md](docs/living-things.md), "How the animals look".
+3. [ ] **Free roaming in Nahlaot** as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its open questions go to Idan before step 2. Part of its logic is being written by Gemini: read "Written elsewhere" there first.
+4. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
+5. [ ] **Real physics on the courses**: [docs/realism.md](docs/realism.md), "Things with weight", from step 4.
+6. [ ] **The round of details** on the places that exist: the same plan, "The round of details". Bake course 5 again on the way: its gardens should be green.
+7. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
+8. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles, with the models of the market.
+9. [ ] **Album**: what was found in each place, and the secrets of the free roaming.
+10. [ ] **Store pictures**: [docs/native-plan.md](docs/native-plan.md), "The store".
 
 All along: **everything that moves is alive** ([docs/living-things.md](docs/living-things.md) has the steps for each kind).
 

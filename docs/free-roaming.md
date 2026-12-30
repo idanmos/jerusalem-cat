@@ -18,6 +18,10 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 | Who is there | 8 people, 4 street cats | they wander without a destination |
 | Light | one winter afternoon, worked out ahead into every point (`bake.cpp`) | does not change |
 
+## Written elsewhere
+
+Gemini is writing the logic of the living Nahlaot into Idan's Drive: `Hours`, `Ways`, `Neighbours`, `Residents`, `AlleyCats`, `Leisure`, `Loose`, `Neighbourhood`, `RoamingChecks`. **Nothing of it is here yet, and nobody writes these files in parallel.** When it comes it is material, not finished work: compiled and tested on Linux first, then joined, credited as "written by Gemini, checked and joined by Claude". How things look is made here.
+
 ## One world, in pieces
 
 This is settled before the first figure is added, so that nothing is done twice.
@@ -36,7 +40,7 @@ Each can be played by itself.
 Cut today's place into tiles in `tools/export.js` and `pack.py`, pack them as the courses are, open and close them around the cat. *Done when* the random player (`Nahlaot.json 60 1`) walks for ten minutes without a gap or a fall, the place looks the same as before from ten drawn points, and it weighs under 15 MB.
 
 ### 2. The hour
-From before sunrise to night. *Suggested:* 24 minutes for a day, and the player can also stay in the hour they like. The direct sun, its shadows and the sky are live already and can turn. What is worked out ahead is the shade of the sky and the light that walls give back, and only the second depends on the sun. *Suggested:* bake it for three suns (morning, noon, afternoon) into spare numbers of each point and mix them; lamps and windows for the night are baked once. *Done when* eight hours of one lane were drawn and look right, and the place grew by less than a third. *Not known:* whether 44 bytes a point have room, or the points grow.
+From before sunrise to night. **A day lasts 24 minutes** (decided by Idan, Dec 30). *Suggested:* the player can also stay in the hour they like. The direct sun, its shadows and the sky are live already and can turn. What is worked out ahead is the shade of the sky and the light that walls give back, and only the second depends on the sun. *Suggested:* bake it for three suns (morning, noon, afternoon) into spare numbers of each point and mix them; lamps and windows for the night are baked once. *Done when* eight hours of one lane were drawn and look right, and the place grew by less than a third. *Not known:* whether 44 bytes a point have room, or the points grow.
 
 ### 3. The living neighbourhood
 People, cats and birds on the shared base, each with a day. *Done when* a test runs a whole day and every figure reached what it wanted, nobody stands in a wall or inside another, and a drawn morning, noon, evening and night differ by who is there.
@@ -95,6 +99,5 @@ The Old City may join later. Idan was told of it as a possible extension, and ha
 
 ## Open questions for Idan
 
-1. A day of 24 minutes, or the real hour in Jerusalem?
-2. Do the pomegranates stay in the free roaming, or only people, secrets and kittens?
-3. Shabbat in the game: does the market close and the neighbourhood grow quiet once a week?
+1. Do the pomegranates stay in the free roaming, or only people, secrets and kittens?
+2. Shabbat in the game: does the market close and the neighbourhood grow quiet once a week?

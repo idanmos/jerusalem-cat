@@ -23,6 +23,8 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 **Everything that moves is alive.** Idan, Dec 30: every living figure, person, train or vehicle has to be an NPC. Nothing runs in a loop: it has somewhere to go, a pace and stops, and it notices the cat and answers as the real one would. All of them use one small base, `Play/Npc.swift`.
 
+**Built once, used again everywhere.** Idan, Dec 30: it is important to reuse every object and everything that is built in the game. How we read it: one shared library, in which each model comes with its behaviour, physics and sound, in variants of size, colour and character, and the same models serve Android. Look there before you make anything new. An animal appears only where it really lives.
+
 ## 1. What is where
 
 - **Work only in `ios/` and in the documents above.** The app is in `ios/JerusalemCat`, its data in `ios/Data`, the tools that make the data in `ios/tools`.
