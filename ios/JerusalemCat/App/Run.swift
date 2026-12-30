@@ -6,7 +6,7 @@ import simd
 @MainActor
 final class Run: Stage {
     enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
-    static let steering = [Save.Steering.stick: "האגודל בצד ימין מוביל, והאגודל בצד שמאל קופץ", .swipe: "החתול רץ לבד: החלקה לצד, למעלה קפיצה", .tilt: "הטיית הטלפון מובילה, ונגיעה קופצת"]
+    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "The cat runs by itself: swipe to a side, up to jump"), .tilt: String(localized: "Lean the phone to lead, touch to jump")]
 
     let root = Entity()
     let number: Int, course: Course
@@ -131,11 +131,11 @@ final class Run: Stage {
         case .kitten(let o, let count):
             kittens.first { $0.item === o }?.join(count - 1)
             things.burst(o.at + D3(0, 0.9, 0), 8, .heart)
-            word = (["חתול ראשון חזר", "עוד אחד בדרך הביתה", "כל השלושה איתך"][min(2, count - 1)], 3)
-        case .golden(let o): things.burst(o.at, 14, .flame); word = ("מצאת רימון זהב נסתר", 3)
-        case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); word = ("לב חזר אליך", 2.2)
-        case .streak(let worth): word = (worth == 2 ? "רצף! כל רימון שווה 2" : "רצף מטורף! כל רימון שווה 3", 1.8)
-        case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); word = ("סל מלא!", 1.8)
+            word = ([String(localized: "The first kitten is back"), String(localized: "Another one on the way home"), String(localized: "All three are with you")][min(2, count - 1)], 3)
+        case .golden(let o): things.burst(o.at, 14, .flame); word = (String(localized: "You found a hidden golden pomegranate"), 3)
+        case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); word = (String(localized: "You got a heart back"), 2.2)
+        case .streak(let worth): word = (worth == 2 ? String(localized: "A streak! Every pomegranate counts as 2") : String(localized: "A wild streak! Every pomegranate counts as 3"), 1.8)
+        case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); word = (String(localized: "A full basket!"), 1.8)
         case .leap: things.burst(cat.p + D3(0, 0.5, 0), 6, .flame)
         case .bump: break
         }

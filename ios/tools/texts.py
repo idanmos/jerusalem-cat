@@ -1,0 +1,22 @@
+# texts.py : every text a player sees is in English in the code and has its Hebrew in Localizable.xcstrings, and nothing there is left over
+import glob, json, os, re, sys
+app = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); bad = []
+catalog = json.load(open(f'{app}/JerusalemCat/Localizable.xcstrings'))['strings']
+code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/*/*.swift')}
+hebrew = re.compile('[\u0590-\u05ff]')
+for f, s in code.items(): bad += [f'Hebrew in the code: {os.path.basename(f)}: {line.strip()[:90]}' for line in s.splitlines() if hebrew.search(line)]
+marked = lambda s: re.sub(r'\\\((?:[^()"]|\((?:[^()]|\([^()]*\))*\)|"[^"]*")*\)', '%@', s)   # numbers inside a text become marks
+literals = {m for s in code.values() for m in re.findall(r'"((?:[^"\\]|\\.)*)"', marked(s))} # every written string, with its numbers as marks
+as_mark = lambda k: re.sub('%lld|%@', '%@', k)
+places = {v for p in json.load(open(f'{app}/Data/City.json'))['courses'] for v in (p['name'], p['hint'], p['find'])}
+for k, v in catalog.items():
+    he = v.get('localizations', {}).get('he', {}).get('stringUnit', {}).get('value', '')
+    if not hebrew.search(he): bad.append(f'no Hebrew: {k}')
+    if re.findall('%lld|%@', k) != re.findall('%lld|%@', he): bad.append(f'the numbers differ: {k}')
+    if as_mark(k) not in literals and k not in places: bad.append(f'not used: {k}')
+bad += [f'a place without Hebrew: {k}' for k in places if k not in catalog]
+shown = r'(?:Text|Button|Label|String\(localized:|accessibilityLabel|title:|number\([^,]+,|slider)\s*\(?\s*'
+for f, s in code.items():
+    for m in re.findall(shown + r'"((?:[^"\\]|\\.)*)"', marked(s)):
+        if re.search('[A-Za-z]{2}', m.replace('%@', '')) and m not in map(as_mark, catalog): bad.append(f'not in the catalog: {m} ({os.path.basename(f)})')
+print('\n'.join(bad) or f'{len(catalog)} texts, each in English and Hebrew'); sys.exit(bool(bad))

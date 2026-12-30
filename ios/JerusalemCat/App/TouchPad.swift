@@ -34,7 +34,7 @@ struct TouchPad: UIViewRepresentable {
             button.addSubview(arrow)
             [ring, knob, button].forEach(addSubview)
             isAccessibilityElement = true
-            accessibilityLabel = "שליטה בחתול"
+            accessibilityLabel = String(localized: "Steering the cat")
         }
         required init?(coder: NSCoder) { fatalError() }
 

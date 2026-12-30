@@ -1,7 +1,7 @@
 #!/bin/sh
 # check.sh <work folder> : type-checks the whole app on Linux against stubs/. SWIFTC and ROOT as in run.sh
 set -e
-here=$(cd "$(dirname "$0")" && pwd); w=$1; rm -rf "$w/stubs" "$w/app"; mkdir -p "$w/stubs" "$w/app"
+here=$(cd "$(dirname "$0")" && pwd); python3 "$here/../texts.py"; w=$1; rm -rf "$w/stubs" "$w/app"; mkdir -p "$w/stubs" "$w/app"
 cp "$here"/stubs/*.swift "$here"/simd.swift "$w/stubs/"; cp "$here"/../../JerusalemCat/*/*.swift "$w/app/"
 # two things that only Apple's compiler accepts: #selector, and Swift's Data as Core Foundation's
 sed -i 's/#selector(refresh)/Selector("")/; s/@objc //; s/data as CFData/data.bridged/; s/(data as NSData).decompressed(using: .zlib) as Data/data/' "$w"/app/*.swift

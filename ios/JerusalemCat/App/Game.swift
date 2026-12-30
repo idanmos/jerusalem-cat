@@ -56,7 +56,7 @@ final class Game {
             if let light { content.environment = .skybox(light) }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             problems = dark + feel.problems
-            pace.mark("מה שמשותף", since: from)
+            pace.mark("shared", since: from)
             choose(next)
             try await open(.city)
             pace.loaded(in: Date().timeIntervalSince(from))
@@ -71,14 +71,14 @@ final class Game {
         self.site = site
         let from = Date(), base = progress
         try await world.open(site, look) { progress = base + (0.95 - base) * $0 }
-        pace.mark("צורות", since: from)
+        pace.mark("shapes", since: from)
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
         case .roaming: try Roaming(tools, aspect: aspect)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
         }
-        pace.mark("חיים", since: built)
+        pace.mark("life", since: built)
         problems += world.takeProblems()
         problems.forEach { print("JerusalemCat:", $0) }
         stage = new

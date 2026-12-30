@@ -1,0 +1,1051 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld pictures a second · slowest %lld ms" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld תמונות בשנייה · האיטית %lld אלפיות"
+          }
+        }
+      }
+    },
+    "A Jerusalem bagel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בייגלה ירושלמי"
+          }
+        }
+      }
+    },
+    "A barbecue in Sacher Park" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנגל בגן סאקר"
+          }
+        }
+      }
+    },
+    "A book from the library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ספר מהספרייה"
+          }
+        }
+      }
+    },
+    "A crate of oranges" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ארגז תפוזים"
+          }
+        }
+      }
+    },
+    "A finjan of coffee" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פינג׳אן של קפה"
+          }
+        }
+      }
+    },
+    "A full basket!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סל מלא!"
+          }
+        }
+      }
+    },
+    "A jug of water from the spring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כד מים מהמעיין"
+          }
+        }
+      }
+    },
+    "A key to a house in Nahlaot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפתח לבית בנחלאות"
+          }
+        }
+      }
+    },
+    "A lamp from the market" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פנס מהשוק"
+          }
+        }
+      }
+    },
+    "A mountain gazelle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צבי ארץ ישראלי"
+          }
+        }
+      }
+    },
+    "A streak! Every pomegranate counts as 2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצף! כל רימון שווה 2"
+          }
+        }
+      }
+    },
+    "A wild streak! Every pomegranate counts as 3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצף מטורף! כל רימון שווה 3"
+          }
+        }
+      }
+    },
+    "All three are with you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל השלושה איתך"
+          }
+        }
+      }
+    },
+    "All three are with you!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל השלושה איתך!"
+          }
+        }
+      }
+    },
+    "Another kitten joins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד גור מצטרף"
+          }
+        }
+      }
+    },
+    "Another one on the way home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד אחד בדרך הביתה"
+          }
+        }
+      }
+    },
+    "Biblical Zoo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גן החיות התנ״כי"
+          }
+        }
+      }
+    },
+    "Ein Karem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עין כרם"
+          }
+        }
+      }
+    },
+    "Evening in Mahane Yehuda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ערב במחנה יהודה"
+          }
+        }
+      }
+    },
+    "Free roaming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיטוט חופשי"
+          }
+        }
+      }
+    },
+    "From the botanical garden to the view of the Old City" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מהגן הבוטני לתצפית על העיר העתיקה"
+          }
+        }
+      }
+    },
+    "From the golden domes to Mary’s Spring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכיפות הזהב אל מעיין מרים"
+          }
+        }
+      }
+    },
+    "From the start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מההתחלה"
+          }
+        }
+      }
+    },
+    "Gazelle Valley" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עמק הצבאים"
+          }
+        }
+      }
+    },
+    "Go again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לצאת שוב"
+          }
+        }
+      }
+    },
+    "Go wherever you like. A jump beside a wall is a climb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס"
+          }
+        }
+      }
+    },
+    "Golden pomegranate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רימון זהב"
+          }
+        }
+      }
+    },
+    "Haze" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אובך"
+          }
+        }
+      }
+    },
+    "Hop over the stones of the lake, beside the gazelles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים בין אבני האגם, ליד הצבאים"
+          }
+        }
+      }
+    },
+    "How the cat is steered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "איך מובילים את החתול"
+          }
+        }
+      }
+    },
+    "Jaffa Street" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רחוב יפו"
+          }
+        }
+      }
+    },
+    "Jerusalem Cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חתול ירושלמי"
+          }
+        }
+      }
+    },
+    "Jerusalem is waking up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ירושלים מתעוררת"
+          }
+        }
+      }
+    },
+    "Jump along the roof of the light rail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים על גג הרכבת הקלה"
+          }
+        }
+      }
+    },
+    "Jump from tram to tram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים מרכבת לרכבת"
+          }
+        }
+      }
+    },
+    "Keep going" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ממשיכים"
+          }
+        }
+      }
+    },
+    "Lean the phone to lead, touch to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטיית הטלפון מובילה, ונגיעה קופצת"
+          }
+        }
+      }
+    },
+    "Light from the walls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אור מהקירות"
+          }
+        }
+      }
+    },
+    "Mahane Yehuda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחנה יהודה"
+          }
+        }
+      }
+    },
+    "Map: © OpenStreetMap contributors, Overture Maps Foundation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפה: © OpenStreetMap contributors, Overture Maps Foundation"
+          }
+        }
+      }
+    },
+    "Meow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מיאו"
+          }
+        }
+      }
+    },
+    "Mount Scopus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הר הצופים"
+          }
+        }
+      }
+    },
+    "Nahlaot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נחלאות"
+          }
+        }
+      }
+    },
+    "Nap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לנמנם"
+          }
+        }
+      }
+    },
+    "Noah’s Ark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תיבת נח"
+          }
+        }
+      }
+    },
+    "Not loaded (touch the speed line to copy): %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נטען (נגיעה בשורת הקצב מעתיקה): %@"
+          }
+        }
+      }
+    },
+    "Off we go" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יוצאים לדרך"
+          }
+        }
+      }
+    },
+    "Old City" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "העיר העתיקה"
+          }
+        }
+      }
+    },
+    "Once more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד פעם"
+          }
+        }
+      }
+    },
+    "Over the red roofs, below the windmill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "על הגגות האדומים, לרגלי טחנת הרוח"
+          }
+        }
+      }
+    },
+    "Over the roofs, from the Jewish Quarter to the Via Dolorosa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "על הגגות, מהרובע היהודי עד ויה דולורוזה"
+          }
+        }
+      }
+    },
+    "Past the elephants and the giraffes, to Noah’s Ark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ליד הפילים והג׳ירפות, עד תיבת נח"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפסקה"
+          }
+        }
+      }
+    },
+    "Push" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לדחוף"
+          }
+        }
+      }
+    },
+    "Ramparts Walk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טיילת החומות"
+          }
+        }
+      }
+    },
+    "Run on the walls of the Old City" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצים על חומות העיר העתיקה"
+          }
+        }
+      }
+    },
+    "Sacher Park" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גן סאקר"
+          }
+        }
+      }
+    },
+    "Scratch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לשרוט"
+          }
+        }
+      }
+    },
+    "Sky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שמיים"
+          }
+        }
+      }
+    },
+    "Slide down red roof tiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחליקים על רעפים אדומים"
+          }
+        }
+      }
+    },
+    "Slides, lawns and happy dogs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מגלשות, מדשאות וכלבים שמחים"
+          }
+        }
+      }
+    },
+    "Steering the cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שליטה בחתול"
+          }
+        }
+      }
+    },
+    "Stick" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ג׳ויסטיק"
+          }
+        }
+      }
+    },
+    "Still being built" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד נבנה"
+          }
+        }
+      }
+    },
+    "Streak %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצף %lld"
+          }
+        }
+      }
+    },
+    "Streak %lld · times %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצף %lld · כפול %lld"
+          }
+        }
+      }
+    },
+    "Sun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שמש"
+          }
+        }
+      }
+    },
+    "Swipes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלקות"
+          }
+        }
+      }
+    },
+    "The alleys of Nahlaot, with no course and no clock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסמטאות של נחלאות, בלי מסלול ובלי שעון"
+          }
+        }
+      }
+    },
+    "The cat needs a little rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החתול צריך לנוח רגע"
+          }
+        }
+      }
+    },
+    "The cat runs by itself: swipe to a side, up to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החתול רץ לבד: החלקה לצד, למעלה קפיצה"
+          }
+        }
+      }
+    },
+    "The first kitten is back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חתול ראשון חזר"
+          }
+        }
+      }
+    },
+    "The first kitten is found, and it follows you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גור ראשון נמצא, והוא הולך אחריך"
+          }
+        }
+      }
+    },
+    "The light rail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרכבת הקלה"
+          }
+        }
+      }
+    },
+    "The market after the rain, among the lamps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "השוק אחרי הגשם, בין הפנסים"
+          }
+        }
+      }
+    },
+    "The neighborhood is lit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "השכונה מוארת"
+          }
+        }
+      }
+    },
+    "The numbers were copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הנתונים הועתקו"
+          }
+        }
+      }
+    },
+    "The right thumb leads, the left thumb jumps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האגודל בצד ימין מוביל, והאגודל בצד שמאל קופץ"
+          }
+        }
+      }
+    },
+    "The windmill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טחנת הרוח"
+          }
+        }
+      }
+    },
+    "Tilt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטיה"
+          }
+        }
+      }
+    },
+    "Tilt is on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטיה פועלת"
+          }
+        }
+      }
+    },
+    "To the city map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למפת העיר"
+          }
+        }
+      }
+    },
+    "To the next place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למקום הבא"
+          }
+        }
+      }
+    },
+    "Where to today?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לאן רצים היום?"
+          }
+        }
+      }
+    },
+    "Yemin Moshe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ימין משה"
+          }
+        }
+      }
+    },
+    "You found a hidden golden pomegranate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצאת רימון זהב נסתר"
+          }
+        }
+      }
+    },
+    "You got a heart back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לב חזר אליך"
+          }
+        }
+      }
+    },
+    "easy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קל"
+          }
+        }
+      }
+    },
+    "hard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קשה"
+          }
+        }
+      }
+    },
+    "lanterns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פנסים"
+          }
+        }
+      }
+    },
+    "medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בינוני"
+          }
+        }
+      }
+    },
+    "new record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיא חדש"
+          }
+        }
+      }
+    },
+    "pomegranates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רימונים"
+          }
+        }
+      }
+    },
+    "time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זמן"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

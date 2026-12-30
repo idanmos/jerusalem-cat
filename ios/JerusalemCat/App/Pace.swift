@@ -3,7 +3,7 @@ import Observation
 import QuartzCore
 import UIKit
 
-/// Counts pictures, and writes the same numbers as "העתקת נתוני מהירות" in the web game, so that the two can be compared.
+/// Counts pictures, and writes the same numbers as the button that copies the speed in the web game, so that the two can be compared.
 @MainActor @Observable
 final class Pace {
     private(set) var line = ""
@@ -33,7 +33,7 @@ final class Pace {
         if all.count < 60_000 { all.append(dt) }
         guard times.reduce(0, +) > 0.5 else { return }
         let fps = Double(times.count) / times.reduce(0, +), slow = 1000 * (times.max() ?? 0)
-        line = String(format: "%.0f תמונות בשנייה · האיטית %.0f אלפיות", fps, slow)
+        line = String(localized: "\(Int(fps.rounded())) pictures a second · slowest \(Int(slow.rounded())) ms")
         times.removeAll(keepingCapacity: true)
     }
 
@@ -41,8 +41,8 @@ final class Pace {
         let sorted = all.sorted(), n = sorted.count
         guard n > 0 else { return "" }
         let mean = Double(n) / all.reduce(0, +), slow = sorted.suffix(max(1, n / 100)), low = Double(slow.count) / slow.reduce(0, +), missed = all.filter { $0 > 1.5 / mean }.count
-        let heat = ["רגיל", "מתחמם", "חם", "חם מאוד"][min(3, ProcessInfo.processInfo.thermalState.rawValue)]
-        report = String(format: "נייטיב, %@, iOS %@\nטעינה %.1f שניות (%@)\nממוצע %.1f תמונות בשנייה, האחוז האיטי %.1f, קפיצות %d מתוך %d\nזיכרון %.0f מ״ב, חום: %@, מסך עד %d",
+        let heat = ["cool", "getting warm", "warm", "very warm"][min(3, ProcessInfo.processInfo.thermalState.rawValue)]
+        report = String(format: "Native, %@, %@\nLoading %.1f s (%@)\nAverage %.1f pictures a second, the slowest hundredth %.1f, stalls %d of %d\nMemory %.0f MB, heat: %@, screen up to %d",
                         UIDevice.current.model, UIDevice.current.systemVersion, loading, marks.sorted { $0.key < $1.key }.map { String(format: "%@ %.2f", $0.key, $0.value) }.joined(separator: ", "), mean, low, missed, n, Pace.memory, heat, UIScreen.main.maximumFramesPerSecond)
         return report
     }

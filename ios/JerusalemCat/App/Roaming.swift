@@ -14,7 +14,7 @@ final class Roaming: Stage {
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
-    private var word: (line: String, seconds: Float)? = ("הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס", 5)
+    private var word: (line: String, seconds: Float)? = (String(localized: "Go wherever you like. A jump beside a wall is a climb"), 5)
 
     init(_ tools: Tools, aspect: Float) throws {
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
@@ -77,8 +77,8 @@ final class Roaming: Stage {
         hud.use = life.antics.near(walker).map { life.antics.spots[$0].kind }
         for event in life.events {
             switch event {
-            case .kitten: word = (["גור ראשון נמצא, והוא הולך אחריך", "עוד גור מצטרף", "כל השלושה איתך!"][min(2, life.found - 1)], 3.5)
-            case .golden: word = ("מצאת רימון זהב נסתר", 3.5)
+            case .kitten: word = ([String(localized: "The first kitten is found, and it follows you"), String(localized: "Another kitten joins"), String(localized: "All three are with you!")][min(2, life.found - 1)], 3.5)
+            case .golden: word = (String(localized: "You found a hidden golden pomegranate"), 3.5)
             default: break
             }
         }

@@ -17,8 +17,8 @@ struct GameView: View {
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
                 case .map: MapScreen(game: game)
                 case .playing: TouchPad(hands: game.hands, mode: mode).ignoresSafeArea(); PlayView(game: game)
-                case .paused: MenuView(title: "הפסקה", game: game) { Button("ממשיכים") { game.resume() }.buttonStyle(Big()) }
-                case .out: MenuView(title: "החתול צריך לנוח רגע", game: game) { Button("עוד פעם") { game.again() }.buttonStyle(Big()) }
+                case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.resume() }.buttonStyle(Big()) }
+                case .out: MenuView(title: "The cat needs a little rest", game: game) { Button("Once more") { game.again() }.buttonStyle(Big()) }
                 case .result: ResultView(game: game)
                 }
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
@@ -27,7 +27,6 @@ struct GameView: View {
         }
         .foregroundStyle(.white)
         .background(LoadingScreen.dawn)
-        .environment(\.layoutDirection, .rightToLeft)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all) // a thumb near the edge plays, and does not close the game
@@ -49,6 +48,7 @@ struct PlayView: View {
     let game: Game
     @State private var tuning = false
     @State private var copied = false
+    @Environment(\.layoutDirection) private var words
     @Environment(\.verticalSizeClass) private var height
     private var low: Bool { height == .compact } // the phone lies on its side
 
@@ -58,7 +58,7 @@ struct PlayView: View {
                 numbers
                 if low, let run = game.hud.run { way(run) }
                 Spacer()
-                if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "הטיה פועלת" : "הטיה").plate() } }
+                if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "Tilt is on" : "Tilt").plate() } }
                 Button { game.pause() } label: { Image(systemName: "pause.fill").font(.headline).padding(12).background(.black.opacity(0.42), in: .capsule) }
             }
             if !low, let run = game.hud.run { way(run) }
@@ -67,7 +67,7 @@ struct PlayView: View {
             Button { game.act() } label: {
                 Label(doing.name, systemImage: doing.sign).font(.footnote.bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, 150) // on the left, above the jump
+            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, 150) // on the left, above the jump
             MapCredit()
         }
         .overlay(alignment: .top) { if let word = game.word { Text(word).font(.headline).plate().padding(.top, low ? 62 : 128).allowsHitTesting(false) } }
@@ -95,7 +95,7 @@ struct PlayView: View {
         HStack(spacing: 8) {
             Bar(part: Double(run.way) / 100, color: .white).frame(width: 120, height: 4)
             if run.streak > 0 {
-                Text("רצף \(run.streak)" + (run.worth > 1 ? " · כפול \(run.worth)" : "")).font(.footnote.bold()).foregroundStyle(.yellow)
+                Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.footnote.bold()).foregroundStyle(.yellow)
                 Bar(part: Double(run.warm) / 100, color: .yellow).frame(width: 50, height: 4)
             }
         }
@@ -105,29 +105,29 @@ struct PlayView: View {
     /// Pictures a second. A touch copies them, a long one opens the strength of the light
     private var speed: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(copied ? "הנתונים הועתקו" : game.pace.line).monospacedDigit().plate()
+            (copied ? Text("The numbers were copied") : Text(game.pace.line)).monospacedDigit().plate()
                 .onTapGesture { UIPasteboard.general.string = ([game.pace.makeReport()] + game.problems).joined(separator: "\n"); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
                 .onLongPressGesture { tuning.toggle() }
-            if !game.problems.isEmpty { Text("לא נטען (נגיעה בשורת הקצב מעתיקה): " + game.problems.joined(separator: " · ")).lineLimit(4).padding(6).background(.red.opacity(0.6)) }
+            if !game.problems.isEmpty { Text("Not loaded (touch the speed line to copy): \(game.problems.joined(separator: " · "))").lineLimit(4).padding(6).background(.red.opacity(0.6)) }
             if tuning {
-                Group { slider("שמש", \.sun); slider("אור מהקירות", \.walls); slider("שמיים", \.sky); slider("אובך", \.haze) }
+                Group { slider("Sun", \.sun); slider("Light from the walls", \.walls); slider("Sky", \.sky); slider("Haze", \.haze) }
                     .padding(.horizontal, 10).background(.black.opacity(0.4), in: .rect(cornerRadius: 8))
             }
         }
     }
 
     /// What the button does now
-    private var doing: (name: String, sign: String) {
+    private var doing: (name: LocalizedStringKey, sign: String) {
         switch game.hud.use {
-        case .rug: ("לשרוט", "hand.raised.fill")
-        case .pot: ("לדחוף", "hand.point.left.fill")
-        case .nap: ("לנמנם", "moon.zzz.fill")
-        case nil: ("מיאו", "speaker.wave.2.fill")
+        case .rug: ("Scratch", "hand.raised.fill")
+        case .pot: ("Push", "hand.point.left.fill")
+        case .nap: ("Nap", "moon.zzz.fill")
+        case nil: ("Meow", "speaker.wave.2.fill")
         }
     }
 
-    private func slider(_ name: String, _ value: WritableKeyPath<Look, Float>) -> some View {
-        HStack { Text("\(name) \(game.look[keyPath: value], format: .number.precision(.fractionLength(2)))").frame(width: 120, alignment: .leading)
+    private func slider(_ name: LocalizedStringKey, _ value: WritableKeyPath<Look, Float>) -> some View {
+        HStack { HStack(spacing: 4) { Text(name); Text(verbatim: String(format: "%.2f", game.look[keyPath: value])) }.frame(width: 150, alignment: .leading)
             Slider(value: Binding(get: { game.look[keyPath: value] }, set: { game.look[keyPath: value] = $0 }), in: 0...2.5) }
     }
 }
@@ -135,7 +135,7 @@ struct PlayView: View {
 // MARK: - the screens
 
 struct MenuView<First: View>: View {
-    let title: String, game: Game
+    let title: LocalizedStringKey, game: Game
     @ViewBuilder let first: First
     @Environment(\.verticalSizeClass) private var height
     private var low: Bool { height == .compact } // the phone lies on its side
@@ -152,9 +152,9 @@ struct MenuView<First: View>: View {
         .card()
     }
     private var name: some View { Text(title).font(.title.bold()) }
-    @ViewBuilder private var again: some View { if game.screen == .paused { Button("מההתחלה") { game.again() }.buttonStyle(Plain()) } }
+    @ViewBuilder private var again: some View { if game.screen == .paused { Button("From the start") { game.again() }.buttonStyle(Plain()) } }
     @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } }
-    private var map: some View { Button("למפת העיר") { game.toMap() }.buttonStyle(Plain()) }
+    private var map: some View { Button("To the city map") { game.toMap() }.buttonStyle(Plain()) }
 }
 
 struct ResultView: View {
@@ -172,25 +172,25 @@ struct ResultView: View {
         }
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
-        Text("השכונה מוארת").font(.title.bold())
+        Text("The neighborhood is lit").font(.title.bold())
         HStack(spacing: 14) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").font(.title).foregroundStyle(.orange).opacity(r.score.kittens >> i & 1 > 0 ? 1 : 0.25) } }
         HStack(spacing: 26) {
-            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "פנסים")
-            number("\(r.score.poms)", "רימונים")
-            number(clock(r.score.home ?? 0), r.best && !r.first ? "שיא חדש" : "זמן")
+            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns")
+            number("\(r.score.poms)", "pomegranates")
+            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time")
         }
-        if r.score.golden { Label("רימון זהב", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
+        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
     }
     @ViewBuilder private var onward: some View {
-        Button("למקום הבא") { game.onward() }.buttonStyle(Big())
-        Button("עוד פעם") { game.again() }.buttonStyle(Plain())
+        Button("To the next place") { game.onward() }.buttonStyle(Big())
+        Button("Once more") { game.again() }.buttonStyle(Plain())
     }
-    private func number(_ value: String, _ name: String) -> some View { VStack(spacing: 2) { Text(value).font(.title2.bold()).monospacedDigit(); Text(name).font(.footnote).opacity(0.8) } }
+    private func number(_ value: String, _ name: LocalizedStringKey) -> some View { VStack(spacing: 2) { Text(value).font(.title2.bold()).monospacedDigit(); Text(name).font(.footnote).opacity(0.8) } }
 }
 
 struct SteeringPicker: View {
     let game: Game
-    private let all: [(Save.Steering, String, String)] = [(.stick, "ג׳ויסטיק", "circle.circle"), (.swipe, "החלקות", "hand.draw.fill"), (.tilt, "הטיה", "iphone.gen3")]
+    private let all: [(Save.Steering, LocalizedStringKey, String)] = [(.stick, "Stick", "circle.circle"), (.swipe, "Swipes", "hand.draw.fill"), (.tilt, "Tilt", "iphone.gen3")]
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<3) { i in
@@ -210,7 +210,7 @@ struct SteeringPicker: View {
 func clock(_ time: Double) -> String { String(format: "%d:%02d", Int(time) / 60, Int(time) % 60) }
 
 struct MapCredit: View {
-    var body: some View { Text("מפה: © OpenStreetMap contributors, Overture Maps Foundation").font(.system(size: 9)).opacity(0.8).frame(maxWidth: .infinity).allowsHitTesting(false) }
+    var body: some View { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").font(.system(size: 9)).opacity(0.8).frame(maxWidth: .infinity).allowsHitTesting(false) }
 }
 private struct Bar: View {
     let part: Double, color: Color

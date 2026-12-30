@@ -4,6 +4,7 @@ import SwiftUI
 struct MapScreen: View {
     let game: Game
     @State private var steering = false
+    @Environment(\.layoutDirection) private var words
     @State private var dragged = CGSize.zero
     @State private var pinched: CGFloat = 1
     @Environment(\.verticalSizeClass) private var height
@@ -17,12 +18,12 @@ struct MapScreen: View {
                     .frame(height: low ? 130 : 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 12) {
                     head
-                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: low ? .leading : .center) }
+                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: !low ? .center : words == .rightToLeft ? .leading : .trailing) }
                     Spacer()
                     if !low { PlacePanel(game: game) }
                     MapCredit()
                 }
-                .overlay(alignment: .trailing) { if low { PlacePanel(game: game).frame(maxWidth: 300) } } // on the left, and the place is seen beside it
+                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if low { PlacePanel(game: game).frame(maxWidth: 300) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
@@ -31,13 +32,13 @@ struct MapScreen: View {
     private var head: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("חתול ירושלמי").font(.largeTitle.bold())
-                Text("לאן רצים היום?").font(.headline)
+                Text("Jerusalem Cat").font(.largeTitle.bold())
+                Text("Where to today?").font(.headline)
             }
             .shadow(color: .black.opacity(0.7), radius: 6)
             Spacer()
             Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.headline).padding(12).background(.black.opacity(0.42), in: .capsule) }
-                .accessibilityLabel("איך מובילים את החתול")
+                .accessibilityLabel("How the cat is steered")
         }
     }
 
@@ -123,10 +124,10 @@ private struct PlacePanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(pin?.name ?? "שיטוט חופשי").font(.title.bold())
-            Text(pin?.hint ?? "הסמטאות של נחלאות, בלי מסלול ובלי שעון").font(.callout)
+            Text(pin.map { LocalizedStringKey($0.name) } ?? "Free roaming").font(.title.bold())
+            Text(pin.map { LocalizedStringKey($0.hint) } ?? "The alleys of Nahlaot, with no course and no clock").font(.callout)
             if let pin { facts(pin) }
-            Button(game.chosen.ready ? (record?.time == nil ? "יוצאים לדרך" : "לצאת שוב") : "עוד נבנה") { game.play(game.chosen) }
+            Button(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built") { game.play(game.chosen) }
                 .buttonStyle(Big()).disabled(!game.chosen.ready).opacity(game.chosen.ready ? 1 : 0.5)
         }
         .padding(18).frame(maxWidth: 380)
@@ -143,7 +144,7 @@ private struct PlacePanel: View {
         HStack(spacing: 14) {
             HStack(spacing: 3) {
                 ForEach(0..<3) { i in Capsule().fill(.white.opacity(i < pin.hard ? 1 : 0.3)).frame(width: 5, height: CGFloat(8 + i * 4)) }
-                Text(["קל", "בינוני", "קשה"][min(max(pin.hard, 1), 3) - 1]).padding(.leading, 3)
+                Text(([1: "easy", 2: "medium"] as [Int: LocalizedStringKey])[pin.hard] ?? "hard").padding(.leading, 3)
             }
             HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").foregroundStyle(.orange).opacity((record?.kittens ?? 0) >> i & 1 > 0 ? 1 : 0.3) } }
             if let time = record?.time { Label(clock(time), systemImage: "stopwatch").monospacedDigit() }

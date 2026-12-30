@@ -164,7 +164,21 @@ for n, d in enumerate(place):
 # ---- where the pins stand, and what the map says of each place
 PINS = {0: (-60, -130), 1: (190, 340), 2: (1470, 1240), 3: (-1585, 2740), 4: (600, 262), 5: (1121, 1441), 6: (-4960, 2200), 7: (1812, 810), 8: (3030, -860), 9: (-470, 560), 10: (-3790, 4390), 11: (-360, 30)} # `at` in LEVELS of world.js
 spot = lambda x, z: [round(x * K, 3), round(float((ground(x, z) - BASE) * K * UP), 3), round(z * K, 3)]
-def pin(n): c = json.load(open(f'{out}/Courses/{n}.json')); return {'number': n, 'name': c['name'], 'hint': c['hint'], 'find': c['find'], 'hard': c.get('hard') or 0, 'at': spot(*PINS[n])}
+WORDS = {  # the keys of the texts: their Hebrew is in Localizable.xcstrings
+    0: ["Mahane Yehuda", "Jump along the roof of the light rail", "A crate of oranges"],
+    1: ["Nahlaot", "Slide down red roof tiles", "A key to a house in Nahlaot"],
+    2: ["Ramparts Walk", "Run on the walls of the Old City", "A Jerusalem bagel"],
+    3: ["Gazelle Valley", "Hop over the stones of the lake, beside the gazelles", "A mountain gazelle"],
+    4: ["Jaffa Street", "Jump from tram to tram", "The light rail"],
+    5: ["Yemin Moshe", "Over the red roofs, below the windmill", "The windmill"],
+    6: ["Ein Karem", "From the golden domes to Mary’s Spring", "A jug of water from the spring"],
+    7: ["Old City", "Over the roofs, from the Jewish Quarter to the Via Dolorosa", "A finjan of coffee"],
+    8: ["Mount Scopus", "From the botanical garden to the view of the Old City", "A book from the library"],
+    9: ["Sacher Park", "Slides, lawns and happy dogs", "A barbecue in Sacher Park"],
+    10: ["Biblical Zoo", "Past the elephants and the giraffes, to Noah’s Ark", "Noah’s Ark"],
+    11: ["Evening in Mahane Yehuda", "The market after the rain, among the lamps", "A lamp from the market"],
+}
+def pin(n): c = json.load(open(f'{out}/Courses/{n}.json')); return {'number': n, 'name': WORDS[n][0], 'hint': WORDS[n][1], 'find': WORDS[n][2], 'hard': c.get('hard') or 0, 'at': spot(*PINS[n])}
 json.dump({'courses': [pin(n) for n in PINS], 'roaming': spot(-40, 790)}, open(out + '/City.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 
 np.asarray(soup, '<f4').tofile(work + '/soup.bin'); land.astype('<f4').tofile(work + '/land.bin'); paint.astype('<f4').tofile(work + '/paint.bin')

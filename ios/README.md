@@ -47,6 +47,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 - **A pin opens by itself** once `Data/Places/<number>.mesh` exists (`World.Site.ready`).
 - **A point** is 44 bytes and goes to the GPU as it is in the file. `World.layout` and `Out` in `tools/bake.cpp` have to agree.
 - **When something is missing**, a picture, a sound, the sky, the game goes on without it. It is listed in `problems`: a red strip, the console (`JerusalemCat:`) and the copied numbers. Only Metal, or the shapes and rules of the place itself, stop it.
+- **Texts.** English in the code, Hebrew in `Localizable.xcstrings`. A new text goes into both; `tools/texts.py` finds what is missing. The layout follows the language, so what belongs under a thumb is placed by `layoutDirection`, never by leading and trailing alone.
 - **Wide and upright.** Every camera takes `aspect` and eases to it. Screens ask for the vertical size class (`low`).
 
 ## Test it without Xcode
@@ -54,7 +55,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 On Linux with Swift, from the root of the repository. This tests rules, movement and cameras; the app itself is only type-checked, against stand-ins written by hand from Apple's documentation (`tools/linux/stubs`), so Xcode can still find errors.
 
 ```sh
-sh ios/tools/linux/check.sh /tmp/check       # types, the whole app
+sh ios/tools/linux/check.sh /tmp/check       # types, the whole app, and that every text is in both languages
 sh ios/tools/linux/run.sh /tmp/play          # builds the test player
 P=/tmp/play/play; R=ios/tools/linux/runs
 $P ios/Data/Courses run $R/*.json            # rules, against recordings of the browser: "same" on every line. And the save

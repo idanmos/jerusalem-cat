@@ -5,6 +5,7 @@ import UIKit
 struct LoadingScreen: View {
     let progress: Double
     @State private var seen = false
+    @Environment(\.layoutDirection) private var words
     @Environment(\.verticalSizeClass) private var height
     private var low: Bool { height == .compact } // the phone lies on its side
 
@@ -14,9 +15,9 @@ struct LoadingScreen: View {
             FlyingCat().opacity(seen ? 1 : 0)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("חתול ירושלמי").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: low ? .leading : .center).padding(.top, low ? 26 : 86).padding(.leading, low ? 100 : 0) // beside the tower
+                Text("Jerusalem Cat").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !low ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, low ? 26 : 86).padding(.horizontal, low ? 100 : 0) // beside the tower
                 Spacer()
-                Text("ירושלים מתעוררת").font(.headline)
+                Text("Jerusalem is waking up").font(.headline)
                 GeometryReader { space in
                     Capsule().fill(.white.opacity(0.28))
                         .overlay(alignment: .leading) { Capsule().fill(Color(red: 1, green: 0.76, blue: 0.3)).frame(width: max(6, space.size.width * progress)) }
@@ -28,7 +29,7 @@ struct LoadingScreen: View {
         }
         .ignoresSafeArea()
         .onAppear { withAnimation(.easeOut(duration: 0.35)) { seen = true } }
-        .accessibilityLabel("ירושלים מתעוררת")
+        .accessibilityLabel("Jerusalem is waking up")
     }
 
     /// the colour of the launch screen (LaunchColor in the assets), so that nothing flashes
