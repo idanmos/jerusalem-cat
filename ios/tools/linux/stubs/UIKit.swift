@@ -15,7 +15,7 @@ public class UIImage { public init?(systemName: String, withConfiguration: Confi
 public final class UIColor: @unchecked Sendable { public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}; public static let lightGray = UIColor(red: 0, green: 0, blue: 0, alpha: 1); public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1); public func withAlphaComponent(_ a: CGFloat) -> UIColor { self } }
 @MainActor public final class UIImpactFeedbackGenerator { public enum FeedbackStyle { case soft }; public init(style: FeedbackStyle) {}; public func prepare() {}; public func impactOccurred(intensity: CGFloat) {} }
 @MainActor public final class UIScreen { public static let main = UIScreen(); public var maximumFramesPerSecond = 60 }
-@MainActor public final class UIDevice { public static let current = UIDevice(); public var model = "", systemVersion = "" }
+@MainActor public final class UIDevice { public static let current = UIDevice(); public var model = "", systemVersion = "", userInterfaceIdiom = UIUserInterfaceIdiom.phone }
 @MainActor public final class UIPasteboard { public static let general = UIPasteboard(); public var string: String? }
 @MainActor public final class UIApplication { public static let shared = UIApplication(); public var isIdleTimerDisabled = false; public var connectedScenes: Set<UIScene> = [] }
 @MainActor public class UIScene: @preconcurrency Hashable { public nonisolated static func == (a: UIScene, b: UIScene) -> Bool { a === b }; public nonisolated func hash(into h: inout Hasher) {} }
@@ -23,3 +23,4 @@ public final class UIColor: @unchecked Sendable { public init(red: CGFloat, gree
 public enum UIInterfaceOrientation: Int { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight }
 extension ProcessInfo { public enum ThermalState: Int { case nominal, fair, serious, critical }; public var thermalState: ThermalState { .nominal } }
 extension String { public struct LocalizationValue: ExpressibleByStringInterpolation { public init(stringLiteral: String) {} }; public init(localized: LocalizationValue) { self = "" } }
+public enum UIUserInterfaceIdiom { case phone, pad }

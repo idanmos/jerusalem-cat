@@ -4,9 +4,11 @@
 import Foundation
 import simd
 // the map screen's camera: main <City.json> map <out folder>
+// the width of the picture through its height: a phone, a phone on its side, an iPad, an iPad on its side
+let shape = ["lying": 852.0 / 393, "pad": 0.75, "padlying": 4.0 / 3][CommandLine.arguments.last!] ?? 0.46
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     let city = try JSONDecoder().decode(City.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-    let lying = CommandLine.arguments.contains("lying"), tall: Float = lying ? 393 : 852, wide: Float = lying ? 852 : 393
+    let tall: Float = 852, wide = tall * Float(shape)
     for n in [4, 7, 1] {
         let home = city.courses.first { $0.number == n }!
         var c = CityCamera(home.at, far: 34, aspect: wide / tall)
@@ -23,7 +25,6 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     }
     exit(0)
 }
-let shape = CommandLine.arguments.contains("lying") ? 852.0 / 393 : 0.46 // the phone on its side
 // steering by leaning, while the phone is turned: main x lean
 @MainActor func keys() { // a finger, a keyboard and a controller together
     var bad = 0, playing = true, said: [String] = [], used: [Device.From] = []
@@ -91,6 +92,7 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "birds" {
     for n in 0..<12 {
         let course = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(n).json"))), birds = Birds(course, number: n), same = Birds(course, number: n)
         check("the same birds every time, on \(n)", birds.pigeons.map(\.home) == same.pigeons.map(\.home) && birds.pigeons.map(\.coat) == same.pigeons.map(\.coat)); check("at most twenty", birds.pigeons.count <= 20)
+        for (i, a) in birds.pigeons.enumerated() { for b in birds.pigeons[..<i] { check("room for each, on \(n)", far(a.home, b.home) > 1.2) } }
         check("on a roof, on \(n)", birds.pigeons.allSatisfy { b in course.plats.contains { q in let at = q.local(b.home.x, b.home.z); return abs(at.x) <= q.halfX && abs(at.z) <= q.halfZ && abs(q.y + q.slope * at.z - b.home.y) < 0.01 } })
         print("  ", n, birds.pigeons.count, "pigeons")
     }

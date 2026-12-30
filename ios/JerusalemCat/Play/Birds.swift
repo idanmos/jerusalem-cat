@@ -19,8 +19,13 @@ struct Birds {
         for k in 0..<4 {
             let q = roofs[Int((Double(k) + 0.4 + dice.roll() * 0.4) / 4 * Double(roofs.count))], side = dice.roll() < 0.5 ? 1.0 : -1
             alarms.append(0)
-            for _ in 0..<5 {
-                let x = side * (0.55 + dice.roll() * 0.35) * q.halfX, z = (dice.roll() - 0.5) * q.halfZ * 1.1, at = q.world(x, z)
+            var spots: [(x: Double, z: Double)] = []
+            for _ in 0..<60 where spots.count < 5 { // each has room for itself
+                let x = side * (0.45 + dice.roll() * 0.47) * q.halfX, z = (dice.roll() - 0.5) * q.halfZ * 1.3
+                if spots.allSatisfy({ hypot($0.x - x, $0.z - z) > Pigeon.room }) { spots.append((x, z)) }
+            }
+            for (x, z) in spots {
+                let at = q.world(x, z)
                 pigeons.append(Pigeon(home: [at.x, q.y + q.slope * z, at.z], yaw: dice.roll() * 6, coat: Int(dice.roll() * 3), flock: k))
             }
         }
@@ -81,7 +86,7 @@ struct Dove {
 /// On its roof it stands, walks and pecks. When the cat comes near, the whole flock flies up, one a moment after the other, and comes home when it is quiet.
 struct Pigeon {
     enum State { case peck, fly, home }
-    static let alarm = 1.2, size: Float = 0.5, hip: Float = 0.264, stages = 10
+    static let alarm = 1.2, room = 1.25, size: Float = 0.5, hip: Float = 0.264, stages = 10
     let home: D3, coat: Int, flock: Int
     private(set) var p: D3, state = State.peck
     private var v = D3.zero, yaw: Double, pitch = 0.0, bank = 0.0, clock = 0.0, phase: Double, seed: Double, nerve: Double
@@ -101,7 +106,7 @@ struct Pigeon {
         case .peck:
             let mood = sin(t * 1.3), off = p - home
             pitch = lerp(pitch, mood > 0.6 ? -0.85 * abs(sin(t * 7)) : 0, ease(16))
-            if mood < -0.7, hypot3(off.x, off.y, off.z) < 0.8 { p += [-sin(yaw) * dt * 0.4, 0, -cos(yaw) * dt * 0.4] }
+            if mood < -0.7, hypot3(off.x, off.y, off.z) < (Pigeon.room - 0.65) / 2 { p += [-sin(yaw) * dt * 0.4, 0, -cos(yaw) * dt * 0.4] }
             else if mood > 0.97 { yaw += dt * 2 }
             if alarm > 0, alarm < Pigeon.alarm - nerve {
                 let away = 2.5 / max(near, 0.1)

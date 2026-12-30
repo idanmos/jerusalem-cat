@@ -11,7 +11,8 @@ extension App { public static func main() {} }
 public struct WindowGroup: Scene { public init<V: View>(@ViewBuilder _ c: () -> V) {} }
 @propertyWrapper public struct State<T> { public init(wrappedValue: T) { v = wrappedValue }; let v: T; public var wrappedValue: T { get { v } nonmutating set {} }; public var projectedValue: Binding<T> { fatalError() } }
 @propertyWrapper public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) { g = get }; let g: () -> T; public var wrappedValue: T { get { g() } nonmutating set {} } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase = .active; public var layoutDirection: LayoutDirection = .leftToRight; public var verticalSizeClass: UserInterfaceSizeClass? = nil; public var accessibilityReduceMotion = false }
+public struct EnvironmentValues { public var scenePhase: ScenePhase = .active; public var layoutDirection: LayoutDirection = .leftToRight; public var verticalSizeClass: UserInterfaceSizeClass? = nil; public var accessibilityReduceMotion = false; public subscript<K: EnvironmentKey>(_ k: K.Type) -> K.Value { get { K.defaultValue } set {} } }
+public protocol EnvironmentKey { associatedtype Value; static var defaultValue: Value { get } }
 public enum UserInterfaceSizeClass { case compact, regular }
 public enum ScenePhase { case active, inactive, background }; public enum LayoutDirection { case leftToRight, rightToLeft }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) { self.k = k }; let k: KeyPath<EnvironmentValues, T>; public var wrappedValue: T { EnvironmentValues()[keyPath: k] } }
@@ -84,3 +85,8 @@ extension View {
   public func offset(x: CGFloat = 0, y: CGFloat = 0) -> Any_ { Any_() }
 }
 public enum TextAlignment { case leading, center, trailing }
+public enum DynamicTypeSize: Int, Comparable { case xSmall, small, medium, large, xLarge, xxLarge, xxxLarge, accessibility1, accessibility2; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue } }
+extension View {
+  public func dynamicTypeSize(_ r: ClosedRange<DynamicTypeSize>) -> Any_ { Any_() }
+  @available(iOS 26, *) public func containerCornerOffset(_ e: Edge.Set, sizeToFit: Bool = false) -> Any_ { Any_() }
+}

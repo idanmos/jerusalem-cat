@@ -39,6 +39,19 @@ int main(int, char **av) {
   }
   auto step = [&](V3 p) { int b = 0; float d = 1e18f; for (int i = 0; i < steps; i++) { float x = way[i].x - p.x, z = way[i].z - p.z, e = x * x + z * z; if (e < d) d = e, b = i; } return b; };
   auto dist = [&](V3 p) { if (!steps) return hypot(p.x, p.z); V3 w = way[step(p)]; return hypot(p.x - w.x, p.z - w.z); };
+  // The app draws only the front of a face, and the browser draws both sides. What can be seen from behind, a dish or a bowl, gets its other side here: near the way.
+  { Tracer S; for (auto &w : parts) if (w.name != "leaf") for (size_t i = 0; i < w.t.size(); i += 3) S.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, 0); S.build();
+    for (auto &w : parts) {
+      if (w.name != "plain" && w.name != "metal" && w.name != "prop") continue;
+      const size_t n = w.t.size(); vector<char> bare(n / 3); vector<thread> th; const int CPUS = max(1u, thread::hardware_concurrency());
+      for (int c = 0; c < CPUS; c++) th.emplace_back([&, c] { for (size_t f = c; f < n / 3; f += CPUS) {
+        const P *t = &w.t[f * 3]; V3 m = (t[0].p + t[1].p + t[2].p) * (1 / 3.f), b = unit(t[0].n + t[1].n + t[2].n) * -1.f, o = m + b * .004f; if (dist(m) > 45) continue;
+        int out = 0; for (int k = 0; k < 14; k++) { float y = 1 - 2 * (k + .5f) / 14, r = sqrt(1 - y * y), a = k * 2.4f; V3 d = {r * cos(a), y, r * sin(a)}; if (d.y < -.25f || dot(d, b) < .2f) continue; Hit h; if (!S.walk(o, d, 5, h, [](const Hit &) { return 1; })) out++; }
+        bare[f] = out > 1; } });
+      for (auto &x : th) x.join();
+      size_t more = 0; for (size_t f = 0; f < n / 3; f++) if (bare[f]) { more++; for (int k : {0, 2, 1}) { P p = w.t[f * 3 + k]; p.n = p.n * -1.f; w.t.push_back(p); } }
+      printf("%-6s %zu faces, %zu got another side\n", w.name.c_str(), n / 3, more);
+    } }
   // on a course the camera is never close, so small things are made of fewer points: those that share a small cell become one, and faces that vanish are dropped
   if (steps) for (auto &w : parts) {
     if (w.name != "plain" && w.name != "prop" && w.name != "metal") continue;
@@ -49,7 +62,7 @@ int main(int, char **av) {
     vector<P> kept; unordered_map<string, int> faces;
     for (size_t i = 0; i < w.t.size(); i += 3) { Cell *a[3] = {of[i], of[i + 1], of[i + 2]}; if (a[0] == a[1] || a[1] == a[2] || a[0] == a[2]) continue; Cell *o[3] = {a[0], a[1], a[2]}; sort(o, o + 3);
       P t[3]; for (int k = 0; k < 3; k++) t[k] = w.t[i + k], t[k].p = a[k]->sum * (1.f / a[k]->n); V3 m = t[0].n + t[1].n + t[2].n; string id((char *)o, sizeof o); id += char(m.x * .8f + 8), id += char(m.y * .8f + 8), id += char(m.z * .8f + 8); if (faces[id]++) continue;
-      V3 f = cross(t[1].p - t[0].p, t[2].p - t[0].p); if (dot(f, f) < 1e-12f) continue; kept.insert(kept.end(), t, t + 3); }
+      V3 f = cross(t[1].p - t[0].p, t[2].p - t[0].p); if (dot(f, f) < 1e-12f) continue; if (dot(f, m) < 0) swap(t[1], t[2]); kept.insert(kept.end(), t, t + 3); }
     auto look = [&](const P &p) -> Look & { long k[9] = {lround(p.p.x * 512), lround(p.p.y * 512), lround(p.p.z * 512), lround(p.n.x * 1.4f), lround(p.n.y * 1.4f), lround(p.n.z * 1.4f), lround(sqrt(p.c.x) * 8), lround(sqrt(p.c.y) * 8), lround(sqrt(p.c.z) * 8)}; return looks[string((char *)k, sizeof k)]; };
     for (auto &p : kept) { Look &l = look(p); l.n = l.n + p.n; l.c = l.c + p.c; l.k++; } vector<Look *> own(kept.size()); for (size_t i = 0; i < kept.size(); i++) own[i] = &look(kept[i]); for (size_t i = 0; i < kept.size(); i++) kept[i].n = unit(own[i]->n), kept[i].c = own[i]->c * (1.f / own[i]->k);
     printf("%-6s %zu -> %zu triangles\n", w.name.c_str(), w.t.size() / 3, kept.size() / 3); w.t = move(kept);

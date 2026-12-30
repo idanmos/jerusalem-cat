@@ -77,7 +77,7 @@ int main(int argc, char **av) {
   auto color = [&](vec3 o, vec3 d) {
     vec3 from = o; float gone = 0; open = false;
     for (int bounce = 0; bounce < 200; bounce++) {
-      Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [](const Hit &) { return 1; });
+      Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [&](const Hit &x) { const Tri &r = tris[x.tri]; return r.leaf || dot(glm::cross(V[r.b].p - V[r.a].p, V[r.c].p - V[r.a].p), d) <= 0 ? 1 : 0; }); // the back of a face is not there, and its twin may lie in the same place
       realitykit::Values q; q.custom = look4; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
       if (!hit) { open = true; return sky(d); }
       else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * on(at); continue; }
