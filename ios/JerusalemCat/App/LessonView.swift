@@ -39,7 +39,7 @@ struct LessonView: View {
         case (.controller?, _): "gamecontroller.fill"
         case (.keyboard?, .side): hint.way == .stick ? "arrowkeys.up.filled" : "arrow.left.and.right"
         case (.keyboard?, _): "space"
-        case (nil, .side): hint.way == .tilt ? "iphone.gen3" : "hand.point.up.left.fill"
+        case (nil, .side): hint.way == .tilt ? Room.device : "hand.point.up.left.fill"
         case (nil, _): "hand.tap.fill"
         }
     }
@@ -53,7 +53,7 @@ struct LessonView: View {
         case (.glide, _): hint.way == .stick || by != nil ? "Press again in the air, and glide" : "Tap again in the air, and glide"
         case (.side, .keyboard?): hint.way == .stick ? "Up arrow to run" : "Arrows to the sides"
         case (.side, .controller?): hint.way == .stick ? "Push the stick ahead to run" : "The stick to the sides"
-        case (.side, nil): hint.way == .stick ? "Push ahead to run" : hint.way == .tilt ? "Lean the phone to the sides" : "Swipe to the sides"
+        case (.side, nil): hint.way == .stick ? "Push ahead to run" : hint.way == .tilt ? "Tilt to the sides" : "Swipe to the sides"
         }
     }
 }

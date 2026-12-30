@@ -8,6 +8,7 @@ struct GameView: View {
     var body: some View {
         GeometryReader { space in
             let aspect = Float(space.full.width / max(1, space.full.height))
+            let room = Room(size: space.full)
             ZStack {
                 RealityView { content in game.aspect = aspect; await game.start(&content) } placeholder: { LoadingScreen.dawn }
                     .ignoresSafeArea()
@@ -24,6 +25,7 @@ struct GameView: View {
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
             }
             .animation(.easeInOut(duration: 0.6), value: game.screen == .loading)
+            .environment(\.room, room).dynamicTypeSize(room.letters)
         }
         .foregroundStyle(.white)
         .background(LoadingScreen.dawn)
@@ -49,28 +51,28 @@ struct PlayView: View {
     @State private var tuning = false
     @State private var copied = false
     @Environment(\.layoutDirection) private var words
-    @Environment(\.verticalSizeClass) private var height
-    private var low: Bool { height == .compact } // the phone lies on its side
+    @Environment(\.room) private var room
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 numbers
-                if low, let run = game.hud.run { way(run) }
+                if room.low, let run = game.hud.run { way(run) }
                 Spacer()
                 if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "Tilt is on" : "Tilt").plate() } }
                 Button { game.pause() } label: { Image(systemName: "pause.fill").font(.headline).padding(12).background(.black.opacity(0.42), in: .capsule) }
             }
-            if !low, let run = game.hud.run { way(run) }
+            .besideWindowButtons()
+            if !room.low, let run = game.hud.run { way(run) }
             speed
             Spacer()
             Button { game.act() } label: {
                 Label(doing.name, systemImage: doing.sign).font(.footnote.bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
             }
-            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, 150) // on the left, above the jump
+            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, room.thumb + 46) // on the left, above the jump
             MapCredit()
         }
-        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.headline).plate().padding(.top, low ? 62 : 128).allowsHitTesting(false) } }
+        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.headline).plate().padding(.top, room.low ? 62 : 128).allowsHitTesting(false) } }
         .font(.caption).padding(.horizontal, 14).padding(.vertical, 6)
     }
 
@@ -137,12 +139,11 @@ struct PlayView: View {
 struct MenuView<First: View>: View {
     let title: LocalizedStringKey, game: Game
     @ViewBuilder let first: First
-    @Environment(\.verticalSizeClass) private var height
-    private var low: Bool { height == .compact } // the phone lies on its side
+    @Environment(\.room) private var room
 
     var body: some View {
         Group {
-            if low {
+            if room.low {
                 HStack(spacing: 26) {
                     VStack(spacing: 18) { name; steering }
                     VStack(spacing: 12) { first; again; map }
@@ -159,13 +160,12 @@ struct MenuView<First: View>: View {
 
 struct ResultView: View {
     let game: Game
-    @Environment(\.verticalSizeClass) private var height
-    private var low: Bool { height == .compact } // the phone lies on its side
+    @Environment(\.room) private var room
 
     @ViewBuilder var body: some View {
         if let r = game.result {
             Group {
-                if low { HStack(spacing: 30) { VStack(spacing: 14) { found(r) }; VStack(spacing: 12) { onward } } }
+                if room.low { HStack(spacing: 30) { VStack(spacing: 14) { found(r) }; VStack(spacing: 12) { onward } } }
                 else { VStack(spacing: 16) { found(r); onward } }
             }
             .card()
@@ -190,7 +190,8 @@ struct ResultView: View {
 
 struct SteeringPicker: View {
     let game: Game
-    private let all: [Game.Choice: (Save.Steering, LocalizedStringKey, String)] = [.stick: (.stick, "Stick", "circle.circle"), .swipe: (.swipe, "Swipes", "hand.draw.fill"), .tilt: (.tilt, "Tilt", "iphone.gen3")]
+    @Environment(\.room) private var room
+    private let all: [Game.Choice: (Save.Steering, LocalizedStringKey, String)] = [.stick: (.stick, "Stick", "circle.circle"), .swipe: (.swipe, "Swipes", "hand.draw.fill"), .tilt: (.tilt, "Tilt", Room.device)]
     var body: some View {
         HStack(spacing: 8) {
             ForEach(game.steerings, id: \.self) { c in
@@ -203,7 +204,7 @@ struct SteeringPicker: View {
                 }
             }
         }
-        .frame(maxWidth: 340)
+        .frame(maxWidth: room.line)
     }
 }
 
@@ -220,11 +221,13 @@ private struct Bar: View {
 }
 struct Big: ButtonStyle {
     var picked = false
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).ring(picked, 16).font(.headline).opacity(configuration.isPressed ? 0.7 : 1) }
+    @Environment(\.room) private var room
+    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: room.line).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).ring(picked, 16).font(.headline).opacity(configuration.isPressed ? 0.7 : 1) }
 }
 struct Plain: ButtonStyle {
     var picked = false
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).ring(picked, 16).opacity(configuration.isPressed ? 0.7 : 1) }
+    @Environment(\.room) private var room
+    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: room.line).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).ring(picked, 16).opacity(configuration.isPressed ? 0.7 : 1) }
 }
 extension GeometryProxy {
     /// the whole screen, also what lies under the island and the home bar

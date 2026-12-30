@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Claude, iPad. Dec 30, 08:15. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude, Mac. Dec 30, 08:00. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -8,13 +8,12 @@ This is the only task list. The first open item under **Next** is the next step.
 
 Idan set the order on Dec 30. Each item is a pushed step of its own.
 
-1. [ ] **iPad.** Any window size and direction, screens laid out for the big display, controls within the thumbs' reach. Today `TARGETED_DEVICE_FAMILY = 1`.
-2. [ ] **Mac.** A real macOS build of the same code, not the iPad app on a Mac. Keyboard, resizable window, full screen; no tilt and no haptics. UIKit is used in `LoadingScreen`, `Pace`, `Tilt`, `TouchPad` and `GameView`.
-3. [ ] **Apple TV.** Menus and map by focus with the Siri Remote; running and jumping with the remote and with a controller. 1080p first; mind the weaker chip and memory.
-4. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 3 Gazelle Valley, 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
-5. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
-6. [ ] **Album.**
-7. [ ] **What the browser has on a course and the app does not yet:** people on the roofs, the things the cat plays with along the way (they stand there, but do nothing), rolling apples, swinging jugs.
+1. [ ] **Mac.** A real macOS build of the same code, not the iPad app on a Mac. Keyboard, resizable window, full screen; no tilt and no haptics. UIKit is used in `LoadingScreen`, `Pace`, `Tilt`, `TouchPad` and `GameView`.
+2. [ ] **Apple TV.** Menus and map by focus with the Siri Remote; running and jumping with the remote and with a controller. 1080p first; mind the weaker chip and memory.
+3. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 3 Gazelle Valley, 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
+4. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
+5. [ ] **Album.**
+6. [ ] **What the browser has on a course and the app does not yet:** people on the roofs, the things the cat plays with along the way (they stand there, but do nothing), rolling apples, swinging jugs.
 
 **Whenever they arrive, first:** build errors and remarks from Idan's devices.
 
@@ -29,6 +28,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 - [ ] Landscape: turning the phone during a run, both ways, with a thumb on the stick and with tilt.
 - [ ] English: long words on small screens, and the layout from left to right.
 - [ ] The introduction: whether its sign is clear, and does not hide the way.
+- [ ] iPad: reach of the thumbs, size of the words, a small window, and the frame rate at its larger picture. RealityView has no setting for a lower resolution, so an old iPad may need lighter drawing.
 - [ ] The birds: the beat of the wings, the sound of a flock that takes off, and what twenty pigeons cost.
 - [ ] Keyboard and controller: a keyboard on an iPhone or iPad (or the simulator's), later on the Mac. **No controller was ever tried: Idan has none.**
 - [ ] Sound and haptics.
@@ -38,6 +38,9 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 30 | iPad: every screen asks one place how much room there is (`Room.swift`), so any window works, upright or on its side. Larger words, longer buttons, thumbs held higher at the sides, the words beside the city when the window is wide, the top row moves aside for the system's window buttons (iPadOS 26), all four directions | whole runs with an iPad's camera in both directions, drawn; the city's camera; type check. Not seen on an iPad |
+| Dec 30 | Dishes and bowls that were open from behind have both sides (`bake.cpp`), and faces that turned over when points were merged are turned back. All built places were baked again | drawn from close by |
+| Dec 30 | Pigeons: smooth backs, an arched tail, and room for each on its roof | `play … birds`, drawn |
 | Dec 30 | The white dove leads the way, shows a kitten that waits, and carries the cat back by its scarf; four flocks of five pigeons take off when the cat comes near and come home when it is quiet. Behaviour first written by Gemini (`Birds.swift`), looks by Claude: `tools/birds.mjs` bakes the browser's own dove, every feather of it, and pigeons of the same bones in three coats. 3.8 MB | `play … birds` on all 12 courses, at 60 and 24 pictures a second; six recorded runs; drawn from close by, in flight, on a roof and with the cat. Left out: the tail does not spread in a turn, and a wing has 170 feathers instead of 247 |
 | Dec 30 | A short introduction inside a course, written by Gemini, checked and joined by Claude: before the first gap time slows down and a sign shows what to do. Once for each way of steering, also when it is changed on the way, with words for a finger, for keys and for a controller | `play … lesson`: its rules, and six whole recorded runs, two for each way of steering. It ends in all of them. The sign itself was not seen: only its types were checked |
 | Dec 30 | Keyboard and game controller, written by Gemini, checked and joined by Claude. The finger and the device keep apart (`Hands`), what a press means is plain Swift (`Device`), and only `PadAndKeys` knows GameController. A disconnect pauses, touch controls hide while it is in use, menus and map work without touch, tilt gives way to the stick | `play … keys`: checks of finger, keys and stick together; type check. Not tried with a real keyboard or controller |

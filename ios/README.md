@@ -18,7 +18,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 
 | Platform | Build |
 |---|---|
-| iPhone | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=iOS Simulator' build` |
+| iPhone, iPad | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=iOS Simulator' build` |
 | iPad, Mac, Apple TV | not yet, see [TASKS.md](../TASKS.md) |
 
 ## Play it
@@ -40,7 +40,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 |---|---|---|
 | `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Birds`, `Save`, `CityView` |
 | `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `BirdBodies`, `Shapes`, `Sky`, `Look` |
-| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
+| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `Room` (how much room there is; ask it, not the size class), `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
 | `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 

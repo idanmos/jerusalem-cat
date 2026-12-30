@@ -419,28 +419,6 @@
         }
       }
     },
-    "Lean the phone to lead, touch to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הטיית הטלפון מובילה, ונגיעה קופצת"
-          }
-        }
-      }
-    },
-    "Lean the phone to the sides" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מטים את הטלפון לצדדים"
-          }
-        }
-      }
-    },
     "Light from the walls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1042,6 +1020,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הטיה פועלת"
+          }
+        }
+      }
+    },
+    "Tilt to lead, touch to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטיה מובילה, ונגיעה קופצת"
+          }
+        }
+      }
+    },
+    "Tilt to the sides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מטים לצדדים"
           }
         }
       }

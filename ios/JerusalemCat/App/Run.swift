@@ -6,7 +6,7 @@ import simd
 @MainActor
 final class Run: Stage {
     enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
-    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "The cat runs by itself: swipe to a side, up to jump"), .tilt: String(localized: "Lean the phone to lead, touch to jump")]
+    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "The cat runs by itself: swipe to a side, up to jump"), .tilt: String(localized: "Tilt to lead, touch to jump")]
 
     let root = Entity()
     let number: Int, course: Course

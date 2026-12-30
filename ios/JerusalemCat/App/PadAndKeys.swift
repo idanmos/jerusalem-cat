@@ -63,6 +63,6 @@ final class PadAndKeys {
 
     private static let keys: [GCKeyCode: Device.Key] = [
         .leftArrow: .left, .keyA: .left, .rightArrow: .right, .keyD: .right, .upArrow: .up, .keyW: .up, .downArrow: .down, .keyS: .down,
-        .spacebar: .jump, .returnOrEnter: .jump, .keypadEnter: .jump, .keyE: .act, .keyM: .act, .escape: .pause,
+        .spacebar: .jump, .returnOrEnter: .jump, .keypadEnter: .jump, .keyE: .act, .keyM: .act, .escape: .pause, .keyP: .pause, // some keyboards of an iPad have no Escape
     ]
 }

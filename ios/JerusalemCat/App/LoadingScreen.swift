@@ -6,8 +6,7 @@ struct LoadingScreen: View {
     let progress: Double
     @State private var seen = false
     @Environment(\.layoutDirection) private var words
-    @Environment(\.verticalSizeClass) private var height
-    private var low: Bool { height == .compact } // the phone lies on its side
+    @Environment(\.room) private var room
 
     var body: some View {
         ZStack {
@@ -15,7 +14,7 @@ struct LoadingScreen: View {
             FlyingCat().opacity(seen ? 1 : 0)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("Jerusalem Cat").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !low ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, low ? 26 : 86).padding(.horizontal, low ? 100 : 0) // beside the tower
+                Text("Jerusalem Cat").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
                 Spacer()
                 Text("Jerusalem is waking up").font(.headline)
                 GeometryReader { space in
@@ -25,7 +24,7 @@ struct LoadingScreen: View {
                 .frame(width: 220, height: 6)
                 .animation(.easeOut(duration: 0.25), value: progress)
             }
-            .padding(.bottom, low ? 32 : 64)
+            .padding(.bottom, room.low ? 32 : 64)
         }
         .ignoresSafeArea()
         .onAppear { withAnimation(.easeOut(duration: 0.35)) { seen = true } }

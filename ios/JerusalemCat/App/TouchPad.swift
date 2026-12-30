@@ -49,11 +49,12 @@ struct TouchPad: UIViewRepresentable {
             return v
         }
 
-        private var rest: CGPoint { CGPoint(x: bounds.maxX - safeAreaInsets.right - 96, y: bounds.maxY - safeAreaInsets.bottom - 104) }
+        private var rest: CGPoint { CGPoint(x: bounds.maxX - safeAreaInsets.right - 96, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
+        private var room: Room { Room(size: bounds.size) }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            button.center = CGPoint(x: safeAreaInsets.left + 78, y: bounds.maxY - safeAreaInsets.bottom - 92)
+            button.center = CGPoint(x: safeAreaInsets.left + 78, y: bounds.maxY - safeAreaInsets.bottom - room.thumb + 12)
             if shape != bounds.size { shape = bounds.size; carry() }
             if !jobs.values.contains(.stick) { ring.center = rest; knob.center = rest }
         }
@@ -70,10 +71,10 @@ struct TouchPad: UIViewRepresentable {
             touched()
             if mode == .swipe || mode == .tilt { if finger == nil, let t = touches.first { put(t) }; return }
             for t in touches {
-                let p = t.location(in: self), low = p.y > bounds.height * (bounds.width > bounds.height ? 0.3 : 0.5) // on a low picture the thumb rests higher
+                let p = t.location(in: self), low = p.y > bounds.height * (room.wide ? 0.3 : 0.5) // on a low picture the thumb rests higher
                 if low, p.x > bounds.width * 0.5, !jobs.values.contains(.stick) {
                     jobs[t] = .stick; home = p; ring.center = p; knob.center = p; full = false; tick.prepare()
-                } else if hypot(p.x - button.center.x, p.y - button.center.y) < 78 {
+                } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
                     jobs[t] = .jump; jump(); button.alpha = 0.6
                 } else { jobs[t] = .look }
             }

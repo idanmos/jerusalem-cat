@@ -7,23 +7,22 @@ struct MapScreen: View {
     @Environment(\.layoutDirection) private var words
     @State private var dragged = CGSize.zero
     @State private var pinched: CGFloat = 1
-    @Environment(\.verticalSizeClass) private var height
-    private var low: Bool { height == .compact } // the phone lies on its side
+    @Environment(\.room) private var room
 
     var body: some View {
         GeometryReader { space in
             ZStack {
                 pins(space.full).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
                 LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom) // so that the words above are read
-                    .frame(height: low ? 130 : 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
+                    .frame(height: room.low ? 130 : 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 12) {
-                    head
-                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: !low ? .center : words == .rightToLeft ? .leading : .trailing) }
+                    head.besideWindowButtons()
+                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing) }
                     Spacer()
-                    if !low { PlacePanel(game: game) }
+                    if !room.wide { PlacePanel(game: game) }
                     MapCredit()
                 }
-                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if low { PlacePanel(game: game).frame(maxWidth: 300) } } // on the left, and the place is seen beside it
+                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: room.big ? 400 : 300) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
@@ -130,7 +129,7 @@ private struct PlacePanel: View {
             Button(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built") { game.play(game.chosen) }
                 .buttonStyle(Big()).disabled(!game.chosen.ready).opacity(game.chosen.ready ? 1 : 0.5)
         }
-        .padding(18).frame(maxWidth: 380)
+        .padding(18).frame(maxWidth: 440)
         .background(.black.opacity(0.6), in: .rect(cornerRadius: 24))
     }
 
