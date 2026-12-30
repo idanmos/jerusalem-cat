@@ -18,6 +18,7 @@ struct TouchPad: UIViewRepresentable {
         private let reach: CGFloat = 64
         private let tick = UIImpactFeedbackGenerator(style: .soft)
         private var full = false
+        private var shape = CGSize.zero
         var mode = Mode.roam { didSet { [ring, knob, button].forEach { $0.isHidden = mode == .swipe || mode == .tilt } } }
         // strokes, as swipe.js of the web game
         private var finger: UITouch?, from = CGPoint.zero, last = Stroke.none, pressed = Date.distantPast
@@ -50,13 +51,22 @@ struct TouchPad: UIViewRepresentable {
         override func layoutSubviews() {
             super.layoutSubviews()
             button.center = CGPoint(x: safeAreaInsets.left + 78, y: bounds.maxY - safeAreaInsets.bottom - 92)
+            if shape != bounds.size { shape = bounds.size; carry() }
             if !jobs.values.contains(.stick) { ring.center = rest; knob.center = rest }
+        }
+
+        /// The phone was turned under the fingers: the same finger is at another point of the picture now, and it goes on as it was.
+        private func carry() {
+            if let finger { from = finger.location(in: self) }
+            guard let thumb = jobs.first(where: { $0.value == .stick })?.key else { return }
+            let p = thumb.location(in: self), d = CGPoint(x: knob.center.x - ring.center.x, y: knob.center.y - ring.center.y)
+            home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home; knob.center = p
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             if mode == .swipe || mode == .tilt { if finger == nil, let t = touches.first { put(t) }; return }
             for t in touches {
-                let p = t.location(in: self), low = p.y > bounds.height * 0.5
+                let p = t.location(in: self), low = p.y > bounds.height * (bounds.width > bounds.height ? 0.3 : 0.5) // on a low picture the thumb rests higher
                 if low, p.x > bounds.width * 0.5, !jobs.values.contains(.stick) {
                     jobs[t] = .stick; home = p; ring.center = p; knob.center = p; full = false; tick.prepare()
                 } else if hypot(p.x - button.center.x, p.y - button.center.y) < 78 {

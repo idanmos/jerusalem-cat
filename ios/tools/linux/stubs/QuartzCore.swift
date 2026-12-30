@@ -4,7 +4,7 @@ public struct Selector { public init(_ s: String) {} }
 public final class CADisplayLink { public init(target: Any, selector: Selector) {}; public var preferredFrameRateRange = CAFrameRateRange(minimum: 0, maximum: 0, preferred: 0); public func add(to: RunLoop, forMode: RunLoop.Mode) {}; public func invalidate() {} }
 public typealias task_vm_info_data_t = (UInt64, UInt64)
 public struct CGAffineTransform { public init(translationX: CGFloat, y: CGFloat) {}; public func scaledBy(x: CGFloat, y: CGFloat) -> CGAffineTransform { self } }
-public final class CALayer { public init() {}; public var cornerRadius: CGFloat = 0; public var contents: Any?; public var frame = CGRect.zero; public func addSublayer(_ l: CALayer) {}; public func setAffineTransform(_ t: CGAffineTransform) {}; public func add(_ a: CABasicAnimation, forKey: String?) {} }
+public final class CALayer { public init() {}; public var cornerRadius: CGFloat = 0; public var contents: Any?; public var sublayers: [CALayer]?; public var frame = CGRect.zero; public func addSublayer(_ l: CALayer) {}; public func setAffineTransform(_ t: CGAffineTransform) {}; public func add(_ a: CABasicAnimation, forKey: String?) {} }
 public final class CATransaction { public class func begin() {}; public class func commit() {}; public class func setDisableActions(_ b: Bool) {} }
 public struct CAMediaTimingFunctionName { public static let easeInEaseOut = CAMediaTimingFunctionName() }
 public final class CAMediaTimingFunction { public init(name: CAMediaTimingFunctionName) {} }

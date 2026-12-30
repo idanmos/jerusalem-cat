@@ -13,6 +13,7 @@ final class Run: Stage {
     private(set) var score: Score, phase = Phase.running
     private(set) var hud = Hud(), eye = Eye()
     var steering: Save.Steering
+    var aspect: Float { get { Float(camera.aspect) } set { camera.aspect = Double(newValue) } }
     private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]
     private let cat: Runner, pilot: Pilot, kittens: [Kit]
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()

@@ -6,20 +6,23 @@ struct MapScreen: View {
     @State private var steering = false
     @State private var dragged = CGSize.zero
     @State private var pinched: CGFloat = 1
+    @Environment(\.verticalSizeClass) private var height
+    private var low: Bool { height == .compact } // the phone lies on its side
 
     var body: some View {
         GeometryReader { space in
             ZStack {
-                pins(space.size).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
+                pins(space.full).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
                 LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom) // so that the words above are read
-                    .frame(height: 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
+                    .frame(height: low ? 130 : 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 12) {
                     head
-                    if steering { SteeringPicker(game: game) }
+                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: low ? .leading : .center) }
                     Spacer()
-                    PlacePanel(game: game)
+                    if !low { PlacePanel(game: game) }
                     MapCredit()
                 }
+                .overlay(alignment: .trailing) { if low { PlacePanel(game: game).frame(maxWidth: 300) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }

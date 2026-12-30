@@ -9,14 +9,15 @@ final class CityMap: Stage {
     private(set) var camera: CityCamera
     let hud = Hud()
     var held = false
+    var aspect: Float { get { camera.aspect } set { camera.aspect = newValue; go(to: place) } }
+    private var place: World.Site
     private var lights: [Entity] = [], time: Float = 0
 
     init(_ tools: Tools, _ save: Save, at site: World.Site, aspect: Float) throws {
         city = try JSONDecoder().decode(City.self, from: Files.data("City", "json"))
-        let at = city.at(site)
-        camera = CityCamera(at, far: 40) // from high above, down to the place
-        camera.aspect = aspect
-        camera.go(to: at, far: 24)
+        place = site
+        camera = CityCamera(city.at(site), far: aspect > 1 ? 28 : 40, aspect: aspect) // from high above, down to the place
+        camera.go(to: city.at(site))
         if var glow = tools.world.material("glow") as? CustomMaterial {
             glow.custom.value = [2.4, 1.3, 0.4, 0.55]
             let ball = MeshResource.generateSphere(radius: 1.1)
@@ -43,7 +44,7 @@ final class CityMap: Stage {
 
     func pan(_ part: V2) { camera.pan(part) }
     func zoom(_ k: Float, from: V2) { camera.zoom(k, from: from) }
-    func go(to site: World.Site) { camera.go(to: city.at(site)) }
+    func go(to site: World.Site) { place = site; camera.go(to: city.at(site)) }
 
     /// Where the pins are on the screen. The free roaming is -1
     var pins: [Int: V2] {

@@ -7,6 +7,7 @@ protocol Stage: AnyObject {
     var root: Entity { get }
     var hud: Hud { get }
     var eye: Eye { get }
+    var aspect: Float { get set }                        // the width of the picture through its height; it changes when the phone is turned
     /// a line for the middle of the screen, once
     func takeWord() -> (line: String, seconds: Float)?
     /// one picture. `lean` is how the phone is tilted, if it steers

@@ -54,6 +54,10 @@ int main(int, char **a) {
   Mesh ground; ground.name = "city.far.land";
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { V3 p = spot(i, j); Out o{}; o.p[0] = p.x; o.p[1] = p.y; o.p[2] = p.z; o.n[1] = 127; o.n[3] = 127; o.t[0] = 127; o.b[2] = -127; o.uv[0] = i / (nx - 1.f); o.uv[1] = j / (nz - 1.f); o.c[3] = byte(rim(p)); o.e[0] = 1; ground.add(o); }
   for (int j = 0; j + 1 < nz; j++) for (int i = 0; i + 1 < nx; i++) { uint32_t A = j * nx + i; for (uint32_t q : {A, A + nx + 1, A + 1, A, A + nx, A + nx + 1}) ground.i.push_back(q); }
+  { // and below it nothing but haze, far past its edges, for a screen that is wider than the city
+    float low = ground.lo.y - .2f; uint32_t at = (uint32_t)ground.v.size(); for (int k = 0; k < 4; k++) { Out o = ground.v[0]; o.p[0] = k & 1 ? 400.f : -400.f; o.p[1] = low; o.p[2] = k & 2 ? 400.f : -400.f; o.c[3] = 0; ground.add(o); }
+    for (uint32_t q : {0, 2, 1, 1, 2, 3}) ground.i.push_back(at + q);
+  }
   list.push_back(move(ground));
   // the land, dot by dot
   vector<uint8_t> px(W * (size_t)H * 3); auto srgb = [](float x) { x = min(1.f, max(0.f, x)); return x < .0031308f ? x * 12.92f : 1.055f * pow(x, 1 / 2.4f) - .055f; };

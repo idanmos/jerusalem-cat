@@ -7,9 +7,11 @@ struct GameView: View {
 
     var body: some View {
         GeometryReader { space in
+            let aspect = Float(space.full.width / max(1, space.full.height))
             ZStack {
-                RealityView { content in game.aspect = Float(space.size.width / max(1, space.size.height)); await game.start(&content) } placeholder: { LoadingScreen.dawn }
+                RealityView { content in game.aspect = aspect; await game.start(&content) } placeholder: { LoadingScreen.dawn }
                     .ignoresSafeArea()
+                    .onChange(of: aspect) { _, now in game.aspect = now }
                 switch game.screen {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
@@ -28,6 +30,7 @@ struct GameView: View {
         .environment(\.layoutDirection, .rightToLeft)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        .defersSystemGestures(on: .all) // a thumb near the edge plays, and does not close the game
         .onChange(of: phase) { _, now in if now != .active { game.rest(); game.pause() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -46,18 +49,20 @@ struct PlayView: View {
     let game: Game
     @State private var tuning = false
     @State private var copied = false
+    @Environment(\.verticalSizeClass) private var height
+    private var low: Bool { height == .compact } // the phone lies on its side
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 numbers
+                if low, let run = game.hud.run { way(run) }
                 Spacer()
                 if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "הטיה פועלת" : "הטיה").plate() } }
                 Button { game.pause() } label: { Image(systemName: "pause.fill").font(.headline).padding(12).background(.black.opacity(0.42), in: .capsule) }
             }
-            if let run = game.hud.run { way(run) }
+            if !low, let run = game.hud.run { way(run) }
             speed
-            if let word = game.word { Text(word).font(.headline).plate().frame(maxWidth: .infinity).padding(.top, 24).allowsHitTesting(false) }
             Spacer()
             Button { game.act() } label: {
                 Label(doing.name, systemImage: doing.sign).font(.footnote.bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
@@ -65,6 +70,7 @@ struct PlayView: View {
             .frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, 150) // on the left, above the jump
             MapCredit()
         }
+        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.headline).plate().padding(.top, low ? 62 : 128).allowsHitTesting(false) } }
         .font(.caption).padding(.horizontal, 14).padding(.vertical, 6)
     }
 
@@ -131,36 +137,53 @@ struct PlayView: View {
 struct MenuView<First: View>: View {
     let title: String, game: Game
     @ViewBuilder let first: First
+    @Environment(\.verticalSizeClass) private var height
+    private var low: Bool { height == .compact } // the phone lies on its side
+
     var body: some View {
-        VStack(spacing: 14) {
-            Text(title).font(.title.bold())
-            first
-            if game.screen == .paused { Button("מההתחלה") { game.again() }.buttonStyle(Plain()) }
-            if game.site != .roaming { SteeringPicker(game: game) }
-            Button("למפת העיר") { game.toMap() }.buttonStyle(Plain())
+        Group {
+            if low {
+                HStack(spacing: 26) {
+                    VStack(spacing: 18) { name; steering }
+                    VStack(spacing: 12) { first; again; map }
+                }
+            } else { VStack(spacing: 14) { name; first; again; steering; map } }
         }
         .card()
     }
+    private var name: some View { Text(title).font(.title.bold()) }
+    @ViewBuilder private var again: some View { if game.screen == .paused { Button("מההתחלה") { game.again() }.buttonStyle(Plain()) } }
+    @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } }
+    private var map: some View { Button("למפת העיר") { game.toMap() }.buttonStyle(Plain()) }
 }
 
 struct ResultView: View {
     let game: Game
+    @Environment(\.verticalSizeClass) private var height
+    private var low: Bool { height == .compact } // the phone lies on its side
+
     @ViewBuilder var body: some View {
         if let r = game.result {
-            VStack(spacing: 16) {
-                Text("השכונה מוארת").font(.title.bold())
-                HStack(spacing: 14) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").font(.title).foregroundStyle(.orange).opacity(r.score.kittens >> i & 1 > 0 ? 1 : 0.25) } }
-                HStack(spacing: 26) {
-                    number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "פנסים")
-                    number("\(r.score.poms)", "רימונים")
-                    number(clock(r.score.home ?? 0), r.best && !r.first ? "שיא חדש" : "זמן")
-                }
-                if r.score.golden { Label("רימון זהב", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
-                Button("למקום הבא") { game.onward() }.buttonStyle(Big())
-                Button("עוד פעם") { game.again() }.buttonStyle(Plain())
+            Group {
+                if low { HStack(spacing: 30) { VStack(spacing: 14) { found(r) }; VStack(spacing: 12) { onward } } }
+                else { VStack(spacing: 16) { found(r); onward } }
             }
             .card()
         }
+    }
+    @ViewBuilder private func found(_ r: Game.Result) -> some View {
+        Text("השכונה מוארת").font(.title.bold())
+        HStack(spacing: 14) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").font(.title).foregroundStyle(.orange).opacity(r.score.kittens >> i & 1 > 0 ? 1 : 0.25) } }
+        HStack(spacing: 26) {
+            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "פנסים")
+            number("\(r.score.poms)", "רימונים")
+            number(clock(r.score.home ?? 0), r.best && !r.first ? "שיא חדש" : "זמן")
+        }
+        if r.score.golden { Label("רימון זהב", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
+    }
+    @ViewBuilder private var onward: some View {
+        Button("למקום הבא") { game.onward() }.buttonStyle(Big())
+        Button("עוד פעם") { game.again() }.buttonStyle(Plain())
     }
     private func number(_ value: String, _ name: String) -> some View { VStack(spacing: 2) { Text(value).font(.title2.bold()).monospacedDigit(); Text(name).font(.footnote).opacity(0.8) } }
 }
@@ -198,6 +221,10 @@ struct Big: ButtonStyle {
 }
 struct Plain: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).opacity(configuration.isPressed ? 0.7 : 1) }
+}
+extension GeometryProxy {
+    /// the whole screen, also what lies under the island and the home bar
+    var full: CGSize { CGSize(width: size.width + safeAreaInsets.leading + safeAreaInsets.trailing, height: size.height + safeAreaInsets.top + safeAreaInsets.bottom) }
 }
 extension View {
     /// A dark plate behind words, so that they are read over the sky as well as over leaves.

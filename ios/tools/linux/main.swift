@@ -6,11 +6,11 @@ import simd
 // the map screen's camera: main <City.json> map <out folder>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     let city = try JSONDecoder().decode(City.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-    let tall: Float = 852, wide: Float = 393
+    let lying = CommandLine.arguments.contains("lying"), tall: Float = lying ? 393 : 852, wide: Float = lying ? 852 : 393
     for n in [4, 7, 1] {
         let home = city.courses.first { $0.number == n }!
-        var c = CityCamera(home.at, far: 34); c.aspect = wide / tall
-        c.go(to: home.at, far: n == 1 ? 40 : 24); for _ in 0..<240 { c.update(1 / 60, held: false) }
+        var c = CityCamera(home.at, far: 34, aspect: wide / tall)
+        c.go(to: home.at); for _ in 0..<240 { c.update(1 / 60, held: false) }
         let pins = city.courses.compactMap { p in c.seen(p.at).map { "\(p.number) \($0.x * wide) \($0.y * tall) \(Save.order.firstIndex(of: p.number)! + 1)" } }
         let paw = c.seen(city.roaming)!, e = c.position, t = c.target
         try "\(e.x) \(e.y) \(e.z) \(t.x) \(t.y) \(t.z)".write(toFile: CommandLine.arguments[3] + "/map\(n).pose", atomically: true, encoding: .utf8)
@@ -23,6 +23,25 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     }
     exit(0)
 }
+let shape = CommandLine.arguments.contains("lying") ? 852.0 / 393 : 0.46 // the phone on its side
+// steering by leaning, while the phone is turned: main x lean
+if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "lean" {
+    // from upright to the side in 0.7 s; the picture turns half way; then level, and a lean of 12 degrees to the right after 2.5 s
+    for (name, way) in [("top to the left", 1.0), ("top to the right", -1.0)] {
+        var l = Lean(), worst: Float = 0, late: Float = 0, end: Float = 0
+        for i in 0..<240 {
+            let t = Double(i) / 60, k = min(1, max(0, (t - 1) / 0.7)), lean = t > 2.5 ? min(1, (t - 2.5) / 0.3) * 12.0 : 0
+            let a = (k * 90 * way - lean) * .pi / 180, back = 35.0 * .pi / 180 // how far it is turned, counter clockwise; and held 35 degrees back from upright
+            let g = SIMD3(-sin(a) * cos(back), -cos(a) * cos(back), -sin(back))
+            l.feel(g, spin: k > 0 && k < 1 ? .pi / 2 / 0.7 : 0, at: t, hold: k < 0.5 ? .upright : way > 0 ? .topLeft : .topRight)
+            if t < 1 { worst = max(worst, abs(l.aside)) }
+            if t > 1.35, t < 2.5 { late = max(late, abs(l.aside), simd_length(l.stick)) }
+            end = l.aside
+        }
+        print(name, "still:", worst, "after the turn:", late, "leaned 12 degrees to the right:", end)
+    }
+    exit(0)
+}
 // the rules of a course against a recording of the web game: main <folder of courses> run <recordings…>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }
@@ -31,7 +50,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     for file in CommandLine.arguments[3...] {
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat), score = Score(cat.course)
-        var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: 0.46), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
+        var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: shape), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()
         for t in 0..<r.steps {
@@ -47,7 +66,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
             for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
             camera.update(1 / 60, cat, pilot)
-            if let at = camera.seen([cat.p.x, cat.p.y + 0.4, cat.p.z], aspect: 0.46) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
+            if let at = camera.seen([cat.p.x, cat.p.y + 0.4, cat.p.z], aspect: shape) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
             if cat.state != .carry, !cat.events.contains(where: { $0.name == "set" }) { jump = max(jump, hypot3(camera.position.x - eye.x, camera.position.y - eye.y, camera.position.z - eye.z)); swing = max(swing, hypot3(camera.target.x - look.x, camera.target.y - look.y, camera.target.z - look.z)) }; eye = camera.position; look = camera.target
             for e in cat.events { events.append(Mark(t, e.name)); if case .set = e { pilot.restart() } }
             cat.events.removeAll()
@@ -78,7 +97,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "thumb" {
     struct Record: Decodable { let course: Int, steps: Int, presses: [[Double]] }
     let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3]))), course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json")))
     for soft in [false, true] {
-        let cat = Runner(course), pilot = Pilot(cat); var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), slack = D3.zero, next = 0, now: [Double] = [], thumb = Thumb()
+        let cat = Runner(course), pilot = Pilot(cat); var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), slack = D3.zero, next = 0, now: [Double] = [], thumb = Thumb()
         var turns: [Float] = [], jolts: [Float] = [], sides: [Double] = [], lifts: [Double] = [], yaw: Float = 0, rate: Float = 0, v = D3.zero, eye = D3.zero, rise = 0.0
         for t in 0..<r.steps {
             if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
@@ -102,7 +121,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3])))
     let course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json"))), cat = Runner(course), pilot = Pilot(cat), score = Score(course)
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
-    var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).map { Double($0)! }, shot = 0
+    var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
     var bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"

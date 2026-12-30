@@ -24,7 +24,7 @@ final class Game {
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
-    @ObservationIgnored var aspect: Float = 0.46
+    @ObservationIgnored var aspect: Float = 0.46 { didSet { stage?.aspect = aspect } }
 
     @ObservationIgnored private var world: World?
     @ObservationIgnored private var tools: Tools?
@@ -75,13 +75,14 @@ final class Game {
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
-        case .roaming: try Roaming(tools)
+        case .roaming: try Roaming(tools, aspect: aspect)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
         }
         pace.mark("חיים", since: built)
         problems += world.takeProblems()
         problems.forEach { print("JerusalemCat:", $0) }
         stage = new
+        new.aspect = aspect // the phone may have been turned meanwhile
         scene.addChild(new.root)
         hud = new.hud
         await settle(new)
@@ -145,7 +146,8 @@ final class Game {
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
-        stage.update(dt, hands, lean: tilt.isOn ? (stage is Run ? V2(tilt.aside, 0) : tilt.stick) : nil)
+        let lean = tilt.isOn ? tilt.read() : nil
+        stage.update(dt, hands, lean: lean.map { stage is Run ? V2($0.aside, 0) : $0.stick })
         look(through: stage)
         if stage.hud != hud { hud = stage.hud }
         if let map = stage as? CityMap { let seen = map.pins; if seen != pins { pins = seen } }

@@ -9,12 +9,13 @@ struct CourseCamera {
     private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0, push = 0.0, climb = 0.0
     private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero
     private var peek = 9.0, peekSide = 1.0, peeking = 0.0, peeked = 0.0, rest = 0.0
-    private let tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side
+    var aspect: Double                           // the width of the picture through its height. It changes when the phone is turned
+    private var tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side; and the field that goes with it
 
-    /// `aspect`: the width of the picture through its height
+    private static func field(_ aspect: Double) -> Double { clamp(2 * atan(0.364 / aspect) * 180 / .pi, 46, 66) }
+
     init(_ cat: Runner, _ pilot: Pilot, aspect: Double) {
-        tall = clamp((0.85 - aspect) / 0.35)
-        wide = clamp(2 * atan(0.364 / aspect) * 180 / .pi, 46, 66)
+        (self.aspect, tall, wide) = (aspect, upright(aspect), Self.field(aspect))
         (field, distance) = (wide, lerp(9.8, 12, tall))
         (yaw, height) = (heading(cat), cat.p.y)
         update(0, cat, pilot)
@@ -30,6 +31,7 @@ struct CourseCamera {
     /// `shown`: where the cat is seen, when that is not where the rules have it
     mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot, shown: D3? = nil) {
         func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
+        tall = lerp(tall, upright(aspect), ease(7)); wide = lerp(wide, Self.field(aspect), ease(7))
         let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
         turning = lerp(turning, clamp(d * 1.9, -1.3, 1.3), ease(3.5))
         yaw += turning * dt

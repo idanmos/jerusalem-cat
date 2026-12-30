@@ -5,6 +5,8 @@ import UIKit
 struct LoadingScreen: View {
     let progress: Double
     @State private var seen = false
+    @Environment(\.verticalSizeClass) private var height
+    private var low: Bool { height == .compact } // the phone lies on its side
 
     var body: some View {
         ZStack {
@@ -12,7 +14,7 @@ struct LoadingScreen: View {
             FlyingCat().opacity(seen ? 1 : 0)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("חתול ירושלמי").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).padding(.top, 86)
+                Text("חתול ירושלמי").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: low ? .leading : .center).padding(.top, low ? 26 : 86).padding(.leading, low ? 100 : 0) // beside the tower
                 Spacer()
                 Text("ירושלים מתעוררת").font(.headline)
                 GeometryReader { space in
@@ -22,7 +24,7 @@ struct LoadingScreen: View {
                 .frame(width: 220, height: 6)
                 .animation(.easeOut(duration: 0.25), value: progress)
             }
-            .padding(.bottom, 64)
+            .padding(.bottom, low ? 32 : 64)
         }
         .ignoresSafeArea()
         .onAppear { withAnimation(.easeOut(duration: 0.35)) { seen = true } }
@@ -39,42 +41,49 @@ private struct FlyingCat: UIViewRepresentable {
     func updateUIView(_ view: Pictures, context: Context) {}
 
     final class Pictures: UIView {
-        private static let canvas = CGSize(width: 1000, height: 2167)
-        private let stage = CALayer(), sky = CALayer(), city = CALayer(), cat = CALayer()
+        private struct Part { let name, kind: String, x, y, width: CGFloat } // `y` of the city is counted from below
+        private let stage = CALayer()
+        private var lying: Bool?
 
         init() {
             super.init(frame: .zero)
             clipsToBounds = true
             isUserInteractionEnabled = false
-            for (part, name, kind, frame) in [(sky, "sky", "jpg", CGRect(x: -170, y: 0, width: 1340, height: 1500)), (city, "city", "png", CGRect(x: -40, y: 0, width: 1080, height: 0)), (cat, "cat", "png", CGRect(x: 150, y: 1110, width: 640, height: 0))] {
-                guard let url = try? Files.url("Loading/" + name, kind), let picture = UIImage(contentsOfFile: url.path)?.cgImage else { continue }
-                part.contents = picture
-                part.frame = frame
-                if frame.height == 0 { part.frame.size.height = frame.width * CGFloat(picture.height) / CGFloat(picture.width) }
-                if name == "city" { part.frame.origin.y = Pictures.canvas.height + 30 - part.frame.height }
-                stage.addSublayer(part)
-            }
             layer.addSublayer(stage)
         }
         required init?(coder: NSCoder) { fatalError() }
 
-        /// fills the screen, and on a wide one keeps the cat in the middle
+        /// A phone on its side has a picture of its own. Both fill the screen.
         override func layoutSubviews() {
             super.layoutSubviews()
-            let k = max(bounds.width / Pictures.canvas.width, bounds.height / Pictures.canvas.height), wide = bounds.width > bounds.height
+            let wide = bounds.width > bounds.height, canvas = wide ? CGSize(width: 2167, height: 1000) : CGSize(width: 1000, height: 2167)
             CATransaction.begin(); CATransaction.setDisableActions(true)
-            stage.setAffineTransform(CGAffineTransform(translationX: bounds.midX - 500 * k, y: wide ? bounds.midY - 1330 * k : bounds.maxY - Pictures.canvas.height * k).scaledBy(x: k, y: k))
+            if wide != lying { lying = wide; compose(wide, canvas) }
+            let k = max(bounds.width / canvas.width, bounds.height / canvas.height)
+            stage.setAffineTransform(CGAffineTransform(translationX: bounds.midX - canvas.width / 2 * k, y: bounds.maxY - canvas.height * k).scaledBy(x: k, y: k))
             CATransaction.commit()
         }
 
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            sway(sky, "transform.translation.x", -90, 90, 26)
-            sway(city, "transform.scale", 1, 1.05, 11)
-            sway(cat, "transform.translation.y", -24, 20, 1.9)
-            sway(cat, "transform.translation.x", -26, 30, 3.7)
-            sway(cat, "transform.rotation.z", -0.025, 0.03, 2.6)
+        private func compose(_ wide: Bool, _ canvas: CGSize) {
+            stage.sublayers = nil
+            let parts = wide
+                ? [Part(name: "sky_wide", kind: "jpg", x: -116, y: -160, width: 2400), Part(name: "city_wide", kind: "png", x: -46, y: 22, width: 2260), Part(name: "cat", kind: "png", x: 1010, y: 440, width: 560)]
+                : [Part(name: "sky", kind: "jpg", x: -170, y: 0, width: 1340), Part(name: "city", kind: "png", x: -40, y: 30, width: 1080), Part(name: "cat", kind: "png", x: 150, y: 1110, width: 640)]
+            for (i, p) in parts.enumerated() {
+                guard let url = try? Files.url("Loading/" + p.name, p.kind), let picture = UIImage(contentsOfFile: url.path)?.cgImage else { continue }
+                let part = CALayer(), high = p.width * CGFloat(picture.height) / CGFloat(picture.width)
+                part.contents = picture
+                part.frame = CGRect(x: p.x, y: i == 1 ? canvas.height + p.y - high : p.y, width: p.width, height: high)
+                stage.addSublayer(part)
+                switch i {
+                case 0: sway(part, "transform.translation.x", -90, 90, 26)
+                case 1: sway(part, "transform.scale", 1, 1.04, 11)
+                default:
+                    sway(part, "transform.translation.y", -24, 20, 1.9)
+                    sway(part, "transform.translation.x", -26, 30, 3.7)
+                    sway(part, "transform.rotation.z", -0.025, 0.03, 2.6)
+                }
+            }
         }
         private func sway(_ part: CALayer, _ what: String, _ from: Double, _ to: Double, _ seconds: Double) {
             let a = CABasicAnimation(keyPath: what)

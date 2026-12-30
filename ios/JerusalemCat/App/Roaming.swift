@@ -10,11 +10,14 @@ final class Roaming: Stage {
     private(set) var eye = Eye()
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
     private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape()
-    private var frame = 0, time: Float = 0
+    private var frame = 0, time: Float = 0, field: Float
+    var aspect: Float
+    /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
+    private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
     private var word: (line: String, seconds: Float)? = ("הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס", 5)
 
-    init(_ tools: Tools) throws {
-        self.tools = tools
+    init(_ tools: Tools, aspect: Float) throws {
+        (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place)
         things = try Things(world: tools.world, life: life)
         body = try CatBody(.hero, fur: tools.fur, world: tools.world)
@@ -45,7 +48,8 @@ final class Roaming: Stage {
         cape.update(dt, pose, gliding: walker.gliding && walker.state == .air)
         body.wear(cape)
         draw()
-        eye = Eye(position: camera.position, target: camera.target)
+        field = lerp(field, fullField, ease(7, dt))
+        eye = Eye(position: camera.position, target: camera.target, field: field)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
         for event in life.events { tools.feel.hear(event) }
     }

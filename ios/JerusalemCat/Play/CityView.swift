@@ -12,13 +12,18 @@ struct City: Decodable {
 
 /// A camera above the city. One finger moves it, two bring it closer, and it glides to where it is sent.
 struct CityCamera {
-    static let field: Float = 40, pitch: Float = 0.92, reach: ClosedRange<Float> = 4...46
+    static let field: Float = 40, pitch: Float = 0.92
     private static let low = V2(-52, -13), high = V2(31, 47)
     private(set) var target: V3, far: Float               // where it is
     private var goal: V3, goalFar: Float                  // and where it is going
-    var aspect: Float = 0.46
+    var aspect: Float { didSet { if (aspect > 1) != (oldValue > 1) { goalFar = usual } } } // the width of the picture through its height
 
-    init(_ at: V3, far: Float) { (target, goal, self.far, goalFar) = (at, at, far, far) }
+    init(_ at: V3, far: Float, aspect: Float) { (target, goal, self.far, goalFar, self.aspect) = (at, at, far, far, aspect); goalFar = usual }
+
+    private var usual: Float { aspect > 1 ? 16 : 24 }
+    private var reach: ClosedRange<Float> { 4...(aspect > 1 ? 28 : 46) } // a wide picture would see past the end of the city
+    /// on a wide picture the words stand on the left, so a place is looked at to the right of them
+    private var aside: Float { aspect > 1 ? 0.17 * 2 * half * goalFar * aspect : 0 }
 
     var position: V3 { target + V3(0, sin(Self.pitch), cos(Self.pitch)) * far }
     private var half: Float { tan(Self.field * .pi / 360) }
@@ -31,11 +36,11 @@ struct CityCamera {
     }
     /// Closer (above 1) or farther, around a point that is `from` the middle of the screen, in parts of its height
     mutating func zoom(_ k: Float, from: V2 = .zero) {
-        let to = min(max(goalFar / k, Self.reach.lowerBound), Self.reach.upperBound)
+        let to = min(max(goalFar / k, reach.lowerBound), reach.upperBound)
         pan(from * (to / goalFar - 1))
         goalFar = to
     }
-    mutating func go(to at: V3, far: Float? = nil) { goal = at; if let far { goalFar = far } }
+    mutating func go(to at: V3) { goal = at - V3(aside, 0, 0) }
 
     /// `held`: a finger is on it, so it follows at once
     mutating func update(_ dt: Float, held: Bool) {

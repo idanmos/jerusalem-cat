@@ -25,3 +25,6 @@ extension float4x4 {
     var place: V3 { [columns.3.x, columns.3.y, columns.3.z] }
     func point(_ p: V3) -> V3 { let q = self * SIMD4<Float>(p.x, p.y, p.z, 1); return [q.x, q.y, q.z] }
 }
+
+/// 1 for a picture that stands upright, 0 for one that lies on its side. `aspect` is its width through its height
+func upright(_ aspect: Double) -> Double { clamp((0.85 - aspect) / 0.35) }
