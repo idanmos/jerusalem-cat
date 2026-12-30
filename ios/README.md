@@ -94,6 +94,7 @@ node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
 node ios/tools/birds.mjs                                              # the dove and the pigeons
+python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
 

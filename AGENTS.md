@@ -8,6 +8,14 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
+## The first principle
+
+**Real physics, real streets. Realism is what matters most, down to the small details.** Idan, Dec 30: "פיזיקליות אמיתית, רחוב אמיתי, הריאליסטיות הכי הכי חשובה, זה הדבר שהכי מגניב, הירידה לפרטים הקטנים" (true physics, a true street, realism matters most of all, it is the coolest thing, going down to the small details). Weigh every choice by it:
+
+- What the cat touches behaves as the real thing would: weight, friction and bounce by its material. It answers the cat and never blocks it, so the rules of a run and their recordings stay as they are.
+- A place is checked against its sources (the map, photographs, the city's own pages) before it is built. What is not known is written down as not known, never invented.
+- A detail earns its place where the eye meets it, and its cost in frames is written beside it.
+
 ## 1. What is where
 
 - **Work only in `ios/` and in the documents above.** The app is in `ios/JerusalemCat`, its data in `ios/Data`, the tools that make the data in `ios/tools`.

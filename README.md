@@ -1,10 +1,12 @@
+![An orange cat with a red cape flies over the roofs of the Old City of Jerusalem](ios/pictures/header.jpg)
+
 # Jerusalem Cat, native
 
-An orange cat runs over the roofs, streets and gardens of today's Jerusalem, on a real map. This branch is the native game for Apple devices, in Swift and RealityKit: no browser, no outside libraries.
+An orange cat runs, leaps and glides over the roofs, streets and gardens of today's Jerusalem, on a real map. One native game for **iPhone, iPad, Mac and Apple TV**, in Swift and RealityKit: no browser, no outside libraries.
 
-![Rendering](ios/pictures/landscape.jpg)
+![A run over the roofs of Nahlaot, the city map, and the loading screen, on a phone that lies on its side](ios/pictures/landscape.jpg)
 
-*Drawn from the app's own models, shaders and cameras. It is not a screenshot from a phone.*
+*Both pictures are renders of the app's own models, not screenshots.*
 
 - Run it: [ios/README.md](ios/README.md)
 - Tasks: [TASKS.md](TASKS.md)
