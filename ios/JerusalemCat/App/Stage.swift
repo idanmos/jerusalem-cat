@@ -23,6 +23,7 @@ struct Hud: Equatable {
     var allPoms: Int?                                    // free roaming: how many there are
     var use: Antics.Kind?                                // and what the button does now, a meow if nothing
     var run: Run?
+    var hint: Lesson.Hint?                               // what the lesson shows now
     struct Run: Equatable { var hearts = 3, lanterns = 0, allLanterns = 0, worth = 1, streak = 0, warm = 0, way = 0 } // `warm` and `way` in hundredths
 }
 

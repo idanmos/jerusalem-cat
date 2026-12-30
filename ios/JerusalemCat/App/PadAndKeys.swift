@@ -6,19 +6,21 @@ import Observation
 /// First written by Gemini, checked and joined by Claude. The controller has not been tried with a real one.
 @MainActor @Observable
 final class PadAndKeys {
-    private(set) var inUse = false               // the touch controls hide, and menus show what is picked
+    /// what is in the player's hand, or nil for a finger. The touch controls hide then, and menus show what is picked.
+    private(set) var used: Device.From?
+    var inUse: Bool { used != nil }
     @ObservationIgnored let device: Device
     @ObservationIgnored private let hands: Hands
     @ObservationIgnored private let gone: () -> Void
     @ObservationIgnored private var watch: [any NSObjectProtocol] = []
     @ObservationIgnored private var engine: CHHapticEngine?
     /// the controller's own haptics, while it is what the player holds
-    var rumble: CHHapticEngine? { inUse ? engine : nil }
+    var rumble: CHHapticEngine? { used == .controller ? engine : nil }
 
     /// `gone`: what was in use is not there any more
     init(_ hands: Hands, gone: @escaping () -> Void) {
         (self.hands, self.gone, device) = (hands, gone, Device(hands))
-        device.onUse = { [weak self] in self?.inUse = true }
+        device.onUse = { [weak self] in self?.used = $0 }
         func on(_ name: Notification.Name, _ what: @escaping @MainActor (PadAndKeys) -> Void) {
             watch.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if let self { what(self) } } })
         }
@@ -30,13 +32,13 @@ final class PadAndKeys {
     }
 
     /// a finger is on the screen again
-    func touched() { hands.byDevice = false; if inUse { inUse = false } }
+    func touched() { hands.byDevice = false; device.now = nil; if used != nil { used = nil } }
     func letGo() { device.forget(.keyboard); device.forget(.controller) }
 
     private func lost(_ from: Device.From) {
         device.forget(from)
         if from == .controller { engine = nil }
-        if inUse { touched(); gone() }
+        if used == from { touched(); gone() }
         find()
     }
 

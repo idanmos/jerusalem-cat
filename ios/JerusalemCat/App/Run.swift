@@ -19,9 +19,10 @@ final class Run: Stage {
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
+    private let lesson: Lesson, taught: () -> Set<Save.Steering>
 
-    init(_ tools: Tools, _ number: Int, steering: Save.Steering, aspect: Float) throws {
-        (self.tools, self.number, self.steering) = (tools, number, steering)
+    init(_ tools: Tools, _ number: Int, steering: Save.Steering, aspect: Float, taught: @escaping () -> Set<Save.Steering>, learned: @escaping (Save.Steering) -> Void) throws {
+        (self.tools, self.number, self.steering, self.taught, lesson) = (tools, number, steering, taught, Lesson(learned: learned))
         course = try Course(Files.data("Courses/\(number)", "json"))
         (score, cat) = (Score(course), Runner(course))
         pilot = Pilot(cat)
@@ -35,7 +36,6 @@ final class Run: Stage {
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(things.root)
         tools.feel.birds(at: [])
-        word = (Run.steering[steering]!, 4.5)
         tell()
     }
 
@@ -43,7 +43,8 @@ final class Run: Stage {
     func act() { pose.meow(); tools.feel.meow() }
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
-        let dt = Double(dt)
+        var dt = Double(dt)
+        if phase == .running { teach(hands, lean); dt *= lesson.step(dt, cat, held: cat.state == .ground && (cat.blocked != nil || pilot.waiting)) } // time itself slows down
         time += dt
         switch phase {
         case .running: play(dt, hands, lean)
@@ -53,19 +54,33 @@ final class Run: Stage {
         let home = phase == .home || phase == .done
         show(dt, home: home)
         if home { arrive(dt) } else { eye = Eye(position: V3(SIMD3<Float>(camera.position)), target: V3(SIMD3<Float>(camera.target)), tilt: Float(camera.tilt), field: Float(camera.field)) }
+        lesson.saw(cat.events)
         cat.events.removeAll(); score.news.removeAll()
         tell()
     }
 
     // MARK: the rules
 
+    /// Without a phone to lean, or with keys or a controller in hand, the stick leads.
+    private func way(_ hands: Hands, _ lean: V2?) -> Save.Steering { steering == .tilt && (lean == nil || hands.byDevice) ? .stick : steering }
+
+    /// A way of steering that is new to the player begins with its lesson, also when it is changed on the way.
+    private func teach(_ hands: Hands, _ lean: V2?) {
+        let way = way(hands, lean)
+        if way != lesson.way {
+            let known = taught().contains(way)
+            if known { word = (Run.steering[way]!, 4.5) }
+            lesson.start(way, known ? [] : Lesson.Move.allCases)
+        }
+        lesson.lead(side: Double(lean?.x ?? 0), ahead: -Double(hands.stick.y))
+    }
+
     private func play(_ dt: Double, _ hands: Hands, _ lean: V2?) {
         var push: Pilot.Push?, brake = false
-        // without a phone to lean, or with keys or a controller in hand, the stick leads
-        switch steering == .tilt && (lean == nil || hands.byDevice) ? .stick : steering {
+        switch way(hands, lean) {
         case .stick: push = thumb.push(hands.stick, dt)
         case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
-        case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground
+        case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)); lesson.did(.side) } }; brake = hands.down && cat.state == .ground
         }
         let press = hands.takePress(), fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
         var left = dt, first = true
@@ -154,6 +169,7 @@ final class Run: Stage {
 
     private func tell() {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
+        now.hint = phase == .running ? lesson.now : nil
         now.run = .init(hearts: max(0, score.hearts), lanterns: score.lanterns, allLanterns: score.lanternsInAll, worth: score.worth, streak: score.flow >= 4 ? score.flow : 0,
                         warm: score.flow >= 4 ? Int(score.warm * 10) * 10 : 0, way: Int(clamp(cat.s / course.long) * 50) * 2)
         if now != hud { hud = now }

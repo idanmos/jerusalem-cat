@@ -16,7 +16,7 @@ struct GameView: View {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
                 case .map: MapScreen(game: game)
-                case .playing: TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() }.ignoresSafeArea(); PlayView(game: game)
+                case .playing: TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() }.ignoresSafeArea(); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
                 case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.take(.resume) }.buttonStyle(Big(picked: game.isPicked(.resume))) }
                 case .out: MenuView(title: "The cat needs a little rest", game: game) { Button("Once more") { game.take(.again) }.buttonStyle(Big(picked: game.isPicked(.again))) }
                 case .result: ResultView(game: game)

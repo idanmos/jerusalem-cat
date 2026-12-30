@@ -79,7 +79,7 @@ final class Game {
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
         case .roaming: try Roaming(tools, aspect: aspect)
-        case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
+        case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
         problems += world.takeProblems()

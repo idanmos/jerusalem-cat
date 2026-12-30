@@ -11,7 +11,7 @@ extension App { public static func main() {} }
 public struct WindowGroup: Scene { public init<V: View>(@ViewBuilder _ c: () -> V) {} }
 @propertyWrapper public struct State<T> { public init(wrappedValue: T) { v = wrappedValue }; let v: T; public var wrappedValue: T { get { v } nonmutating set {} }; public var projectedValue: Binding<T> { fatalError() } }
 @propertyWrapper public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) { g = get }; let g: () -> T; public var wrappedValue: T { get { g() } nonmutating set {} } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase = .active; public var layoutDirection: LayoutDirection = .leftToRight; public var verticalSizeClass: UserInterfaceSizeClass? = nil }
+public struct EnvironmentValues { public var scenePhase: ScenePhase = .active; public var layoutDirection: LayoutDirection = .leftToRight; public var verticalSizeClass: UserInterfaceSizeClass? = nil; public var accessibilityReduceMotion = false }
 public enum UserInterfaceSizeClass { case compact, regular }
 public enum ScenePhase { case active, inactive, background }; public enum LayoutDirection { case leftToRight, rightToLeft }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) { self.k = k }; let k: KeyPath<EnvironmentValues, T>; public var wrappedValue: T { EnvironmentValues()[keyPath: k] } }
@@ -33,7 +33,7 @@ public struct TitleAndIconLabelStyle {}; extension TitleAndIconLabelStyle { publ
 public struct Slider: View { public init(value: Binding<Float>, in: ClosedRange<Float>) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct LocalizedStringKey: ExpressibleByStringInterpolation { public init(_ s: String) {}; public init(stringLiteral: String) {}; public init(stringInterpolation: StringInterpolation) {}; public struct StringInterpolation: StringInterpolationProtocol { public init(literalCapacity: Int, interpolationCount: Int) {}; public mutating func appendLiteral(_ s: String) {}; public mutating func appendInterpolation(_ s: String) {}; public mutating func appendInterpolation<F: FormatStyle>(_ v: F.FormatInput, format: F) where F.FormatOutput == String {} } }
 public struct Text: View { public init(_ k: LocalizedStringKey) {}; public init(verbatim: String) {}; @_disfavoredOverload public init<S: StringProtocol>(_ s: S) {}; public func monospacedDigit() -> Text { self }; public func font(_ f: Font?) -> Text { self }; public typealias Body = Never; public var body: Never { return fatalError() } }
-public struct Font { public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat) -> Font { Font() } }
+public struct Font { public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), title3 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { Font() }; public struct Weight { public static let semibold = Weight() } }
 public protocol ShapeStyle {}; public struct Color: ShapeStyle, View { init() {}; public init(red: Double, green: Double, blue: Double) {}; public init(white: Double) {}; public static let white = Color(), black = Color(), red = Color(), orange = Color(), yellow = Color(), clear = Color(); public func opacity(_ d: Double) -> Color { self }; public typealias Body = Never; public var body: Never { return fatalError() } }
 extension ShapeStyle where Self == Color { public static var white: Color { Color() }; public static var black: Color { Color() }; public static var red: Color { Color() }; public static var orange: Color { Color() }; public static var yellow: Color { Color() } }
 public protocol Shape {}; public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat = 0) {} }; public struct Rectangle: Shape { public init() {} }; public struct Circle: Shape { public init() {} }; public struct Capsule: Shape { public init() {} }; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
@@ -75,3 +75,12 @@ extension Animation { public static func easeOut(duration: Double) -> Animation 
 @MainActor public func withAnimation<R>(_ a: Animation? = nil, _ f: () throws -> R) rethrows -> R { try f() }
 extension View { public func transition(_ t: AnyTransition) -> Any_ { Any_() } }
 extension View { public func defersSystemGestures(on: Edge.Set) -> Any_ { Any_() } }
+
+public struct Angle { public static func degrees(_ d: Double) -> Angle { Angle() } }
+extension View {
+  public func phaseAnimator<P: Equatable, C: View>(_ p: some Sequence<P>, @ViewBuilder content: @escaping (Any_, P) -> C, animation: @escaping (P) -> Animation? = { _ in nil }) -> Any_ { Any_() }
+  public func rotationEffect(_ a: Angle) -> Any_ { Any_() }
+  public func multilineTextAlignment(_ a: TextAlignment) -> Any_ { Any_() }
+  public func offset(x: CGFloat = 0, y: CGFloat = 0) -> Any_ { Any_() }
+}
+public enum TextAlignment { case leading, center, trailing }

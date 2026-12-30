@@ -11,7 +11,8 @@ final class Device {
     var playing: () -> Bool = { false }
     var strokes = false                          // the cat runs by itself, and keys are strokes
     var mirrored = false                         // Hebrew: what comes next is on the left
-    var onGo: (Go) -> Void = { _ in }, onAct: () -> Void = {}, onPause: () -> Void = {}, onUse: () -> Void = {}
+    var onGo: (Go) -> Void = { _ in }, onAct: () -> Void = {}, onPause: () -> Void = {}, onUse: (From) -> Void = { _ in }
+    var now: From?                               // the last one that was touched, until a finger is
     private let hands: Hands
     private var held: [Int: (key: Key, from: From)] = [:] // by the number of the button, so that A and the left arrow can be held together
     private var stick = V2.zero
@@ -22,7 +23,7 @@ final class Device {
     func press(_ code: Int, _ key: Key, _ from: From, _ isDown: Bool) {
         guard isDown != (held[code] != nil) else { return }
         held[code] = isDown ? (key, from) : nil
-        if isDown { use(); playing() ? inGame(key) : inMenu(key) }
+        if isDown { use(from); playing() ? inGame(key) : inMenu(key) }
         refresh()
     }
 
@@ -30,14 +31,14 @@ final class Device {
     func lean(_ raw: V2) {
         let l = hypot(raw.x, raw.y), dead: Float = 0.15, steps = strokes || !playing()
         stick = l < dead ? .zero : raw / l * min(1, (l - dead) / (1 - dead))
-        if stick != .zero { use() }
+        if stick != .zero { use(.controller) }
         for (code, key, far) in [(-1, Key.left, -raw.x), (-2, .right, raw.x), (-3, .up, -raw.y), (-4, .down, raw.y)] {
             press(code, key, .controller, steps && far > (held[code] == nil ? 0.6 : 0.35))
         }
         refresh()
     }
     /// The right stick turns the view
-    func turn(_ raw: V2) { let v = hypot(raw.x, raw.y) < 0.15 ? .zero : raw; if v != .zero { use() }; hands.turning = v }
+    func turn(_ raw: V2) { let v = hypot(raw.x, raw.y) < 0.15 ? .zero : raw; if v != .zero { use(.controller) }; hands.turning = v }
 
     /// It is gone, or the game is not in front: whatever it held is let go.
     func forget(_ from: From) {
@@ -46,7 +47,7 @@ final class Device {
         refresh()
     }
 
-    private func use() { if !hands.byDevice { hands.byDevice = true; onUse() } }
+    private func use(_ from: From) { if now != from { now = from; hands.byDevice = true; onUse(from) } }
 
     private func inGame(_ key: Key) {
         switch key {

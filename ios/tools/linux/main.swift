@@ -26,18 +26,18 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
 let shape = CommandLine.arguments.contains("lying") ? 852.0 / 393 : 0.46 // the phone on its side
 // steering by leaning, while the phone is turned: main x lean
 @MainActor func keys() { // a finger, a keyboard and a controller together
-    var bad = 0, playing = true, said: [String] = []
+    var bad = 0, playing = true, said: [String] = [], used: [Device.From] = []
     let hands = Hands(), device = Device(hands)
     func check(_ what: String, _ yes: Bool) { if !yes { bad += 1; print("BAD ", what) } }
     func key(_ k: Device.Key, _ down: Bool, _ code: Int? = nil) { device.press(code ?? k.hashValue, k, .keyboard, down) }
     device.playing = { playing }
-    device.onGo = { said.append("\($0)") }; device.onAct = { said.append("act") }; device.onPause = { said.append("pause") }; device.onUse = { said.append("use") }
+    device.onGo = { said.append("\($0)") }; device.onAct = { said.append("act") }; device.onPause = { said.append("pause") }; device.onUse = { used.append($0) }
 
     hands.finger.stick = [0, -1]
     key(.right, true, 1); check("both lead", hands.stick.x > 0.6 && hands.stick.y < -0.6)
     key(.right, true, 2); key(.right, false, 1); check("D still held", hands.stick.x > 0.6)
     key(.right, false, 2); check("the finger stays", hands.stick == [0, -1])
-    hands.finger.stick = .zero; check("used once", said == ["use"] && hands.byDevice)
+    hands.finger.stick = .zero; check("used once", used == [.keyboard] && hands.byDevice)
     key(.left, true); key(.right, true); check("both ways are none", hands.stick == .zero); key(.left, false); key(.right, false)
 
     hands.finger.jump = true; key(.jump, true); check("a press", hands.takePress() && !hands.takePress())
@@ -45,7 +45,7 @@ let shape = CommandLine.arguments.contains("lying") ? 852.0 / 393 : 0.46 // the 
     key(.jump, true); key(.jump, false); check("a short press counts", hands.takePress() && !hands.jumping)
 
     device.lean([0.1, 0.05]); check("the dead middle", hands.stick == .zero)
-    device.lean([0.2, 0]); check("starts softly", hands.stick.x > 0 && hands.stick.x < 0.08); device.lean([1, 0]); check("whole", hands.stick.x == 1); device.lean(.zero)
+    device.lean([0.2, 0]); check("starts softly", hands.stick.x > 0 && hands.stick.x < 0.08); device.lean([1, 0]); check("whole", hands.stick.x == 1); device.lean(.zero); check("now a controller", used == [.keyboard, .controller])
     device.turn([1, 0]); var turned: Float = 0; for _ in 0..<60 { turned += hands.takeDrag(1 / 60).x }
     var slow: Float = 0; for _ in 0..<30 { slow += hands.takeDrag(1 / 30).x }
     check("a held stick turns, the same at any pace", turned > 300 && abs(turned - slow) < 1); device.turn(.zero); check("and stops", hands.takeDrag(1) == .zero)
@@ -84,6 +84,52 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "lean" {
     }
     exit(0)
 }
+// the first lesson: main <folder of courses> lesson <recordings…>
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lesson" {
+    struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
+    var bad = 0, known: [Save.Steering] = []
+    func check(_ what: String, _ yes: Bool) { if !yes { bad += 1; print("BAD ", what) } }
+    func cat(_ n: Int) throws -> Runner { Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(n).json")))) }
+    let still = try cat(1); for _ in 0..<120 where still.state != .ground { still.step(1 / 60, Runner.Wish()) }
+    let lesson = Lesson { known.append($0) }
+
+    lesson.start(.swipe, [.jump]); _ = lesson.step(0.1, still, held: true); check("a cat that waits is shown a jump", lesson.now == .init(way: .swipe, move: .jump))
+    check("time slows down", abs(lesson.step(0.5, still, held: true) - 0.22) < 0.01)
+    for _ in 0..<23 { _ = lesson.step(0.1, still, held: true) }; check("not for long", lesson.now == nil)
+    for _ in 0..<10 { _ = lesson.step(0.1, still, held: true) }; check("a pause", lesson.now == nil); for _ in 0..<4 { _ = lesson.step(0.1, still, held: true) }; check("and again", lesson.now != nil)
+    lesson.did(.jump); check("learned", known == [.swipe] && lesson.now == nil && lesson.step(0.1, still, held: false) == 1)
+    lesson.start(.swipe, [.jump, .side]); lesson.did(.jump); check("one is not all", known.count == 1); lesson.did(.side); check("both are", known.count == 2)
+    lesson.start(.stick); _ = lesson.step(0.1, still, held: false); check("the stick begins with a push", lesson.now?.move == .side)
+    lesson.lead(side: 1, ahead: 0.1); check("aside is not ahead", lesson.now != nil); lesson.lead(side: 0, ahead: 0.5); check("ahead is", lesson.now == nil)
+    lesson.start(.tilt); _ = lesson.step(0.1, still, held: false); lesson.lead(side: 0.1, ahead: 1); check("a phone held straight", lesson.now?.move == .side); lesson.lead(side: -0.4, ahead: 0); check("a lean", lesson.now == nil)
+    lesson.start(.stick, []); for _ in 0..<17 { _ = lesson.step(0.1, still, held: true) }; check("one who knows is only reminded", lesson.now?.move == .jump && lesson.step(0.1, still, held: true) == 1); _ = lesson.step(0.1, still, held: false); check("until the cat goes on", lesson.now == nil)
+    check("no gap under a cat that stands", !Lesson.gap(still))
+
+    for file in CommandLine.arguments[3...] { // a whole run, with the player's own presses: the lesson has to end, and to slow only a little of it
+        let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
+        let cat = try cat(r.course), pilot = Pilot(cat), way = Save.Steering(rawValue: r.how)!
+        var next = 0, now: [Double] = [], done: Int?, hints: [String] = [], last: Lesson.Hint?, slow = 0.0
+        let lesson = Lesson { check("the same way", $0 == way); done = -1 }
+        lesson.start(way)
+        for t in 0..<r.steps {
+            if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
+            if now[5] != 0 { pilot.step(now[5]); if way == .swipe { lesson.did(.side) } }
+            if now.count > 6 { lesson.lead(side: now[6], ahead: now[7]) }
+            let pace = lesson.step(1 / 60, cat, held: cat.state == .ground && (cat.blocked != nil || pilot.waiting)); slow += (1 - pace) / 60
+            if let hint = lesson.now, hint != last { hints.append("\(hint.move) at \(t / 60) s") }; last = lesson.now
+            var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+            (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
+            cat.step(1 / 60, w); lesson.saw(cat.events)
+            for e in cat.events { if case .set = e { pilot.restart() } }
+            cat.events.removeAll()
+            if done == -1 { done = t }
+        }
+        check("the lesson ends in \(file)", done != nil)
+        print("  ", r.course, r.how, "learned after", done.map { "\($0 / 60) s of \(r.steps / 60)" } ?? "never", "hints:", hints.joined(separator: ", "))
+    }
+    print(bad == 0 ? "PASS lesson" : "FAIL lesson"); exit(bad == 0 ? 0 : 1)
+}
+
 // the rules of a course against a recording of the web game: main <folder of courses> run <recordings…>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }

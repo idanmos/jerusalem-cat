@@ -188,6 +188,17 @@
         }
       }
     },
+    "Arrows to the sides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חצים לצדדים"
+          }
+        }
+      }
+    },
     "Biblical Zoo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -419,6 +430,17 @@
         }
       }
     },
+    "Lean the phone to the sides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מטים את הטלפון לצדדים"
+          }
+        }
+      }
+    },
     "Light from the walls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -595,6 +617,17 @@
         }
       }
     },
+    "Press again in the air, and glide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד לחיצה באוויר, ומרחפים"
+          }
+        }
+      }
+    },
     "Push" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -602,6 +635,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לדחוף"
+          }
+        }
+      }
+    },
+    "Push ahead to run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דוחפים קדימה כדי לרוץ"
+          }
+        }
+      }
+    },
+    "Push the stick ahead to run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דוחפים את המוט קדימה כדי לרוץ"
           }
         }
       }
@@ -683,6 +738,28 @@
         }
       }
     },
+    "Space again in the air, and glide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד רווח באוויר, ומרחפים"
+          }
+        }
+      }
+    },
+    "Space to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רווח כדי לקפוץ"
+          }
+        }
+      }
+    },
     "Steering the cat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -749,6 +826,17 @@
         }
       }
     },
+    "Swipe to the sides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחליקים לצדדים"
+          }
+        }
+      }
+    },
     "Swipes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -760,6 +848,28 @@
         }
       }
     },
+    "Tap again in the air, and glide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד נגיעה באוויר, ומרחפים"
+          }
+        }
+      }
+    },
+    "Tap to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נוגעים כדי לקפוץ"
+          }
+        }
+      }
+    },
     "The alleys of Nahlaot, with no course and no clock" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -767,6 +877,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הסמטאות של נחלאות, בלי מסלול ובלי שעון"
+          }
+        }
+      }
+    },
+    "The arrow button jumps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כפתור החץ קופץ"
+          }
+        }
+      }
+    },
+    "The bottom button jumps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכפתור התחתון קופץ"
           }
         }
       }
@@ -870,6 +1002,17 @@
         }
       }
     },
+    "The stick to the sides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המוט לצדדים"
+          }
+        }
+      }
+    },
     "The windmill" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -921,6 +1064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "למקום הבא"
+          }
+        }
+      }
+    },
+    "Up arrow to run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חץ למעלה כדי לרוץ"
           }
         }
       }
