@@ -65,6 +65,13 @@ struct CourseCamera {
         field = wide * (1 + 0.09 * rush)
     }
 
+    /// whether something small there may be seen, itself or its shadow
+    func mayShow(_ q: D3) -> Bool {
+        let f = target - position, flat = hypot(f.x, f.z), x = q.x - position.x, z = q.z - position.z
+        let ahead = (x * f.x + z * f.z) / flat, right = abs(-x * f.z + z * f.x) / flat
+        return ahead > -3 && right < max(0, ahead) * tan(field * .pi / 360) * aspect * 1.15 + 4
+    }
+
     /// where a point is in the picture: 0 is the middle, 1 the edge. Nil behind the camera
     func seen(_ q: D3, aspect: Double) -> SIMD2<Double>? {
         let f = target - position, l = hypot3(f.x, f.y, f.z), flat = hypot(f.x, f.z), d = q - position

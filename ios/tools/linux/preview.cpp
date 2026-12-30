@@ -21,11 +21,11 @@ using Shader = void (*)(realitykit::surface_parameters);
 struct Point { float p[3]; int8_t n[4], t[4], b[4]; float uv[2]; uint8_t c[4]; float e[2]; };
 #pragma pack(pop)
 struct Vertex { vec3 p, n, t, b; vec2 uv0, uv1; vec4 c; };
-struct Material { Shader shader; string base, normal, rough, metal, glow, extra; };
+struct Material { Shader shader; string base, normal, rough, metal, glow, extra, shade; };
 static map<string, Material> MATERIALS = {
   {"city", {citySurface, "sheet"}}, {"cape", {capeSurface}},
   {"wall", {wallSurface, "block", "block_n", "", "", "", "clouds"}}, {"facade", {facadeSurface, "block", "block_n", "", "", "", "clouds"}}, {"roof", {roofSurface, "roof", "roof_n", "", "", "", "clouds"}}, {"tiles", {tileSurface, "rtile", "rtile_n", "", "", "", "clouds"}}, {"ashlar", {wallSurface, "ashlar", "block_n", "", "", "", "clouds"}}, {"plaster", {roofSurface, "plaster", "plaster_n", "", "", "", "clouds"}},
-  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"cloth", {clothSurface, "sheet"}}, {"sign", {signSurface, "sheet"}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
+  {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map", "clouds"}}, {"hill", {hillSurface, "", "", "", "", "", "clouds"}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"cloth", {clothSurface, "sheet"}}, {"sign", {signSurface, "sheet"}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
 static map<string, metal::Picture> pictures; static metal::Picture blank;
 static const metal::Picture *pic(const string &n) { auto i = pictures.find(n); return i == pictures.end() ? &blank : &i->second; }
 int main(int argc, char **av) {
@@ -79,7 +79,7 @@ int main(int argc, char **av) {
       if (!hit) { open = true; return sky(d); }
       else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * on(at); continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }
-      q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); discarded = false; m->shader({&q});
+      q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); q.shade = pic(m->shade); discarded = false; m->shader({&q});
       if (discarded) { o = at + d * on(at); continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }

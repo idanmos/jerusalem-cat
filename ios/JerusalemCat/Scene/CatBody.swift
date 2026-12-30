@@ -6,7 +6,15 @@ import RealityKit
 @MainActor
 final class CatFur {
     /// One of the parts in cat.body: the hero's skin and fur, then a light body and its eyes for each of the other coats.
-    struct Part { let source: MTLBuffer, points: Int, indices: [UInt32] }
+    struct Part {
+        let source: MTLBuffer, points: Int, indices: [UInt32]
+        /// without the triangles that no hair grows from: nose, pads, lips. What Fur.metal and furSurface leave out is not even drawn
+        var furry: [UInt32] {
+            let coat = source.contents().assumingMemoryBound(to: UInt8.self)
+            func bare(_ i: UInt32) -> Bool { coat[Int(i) * 32 + 19] < 15 } // 0.06 of 255, as in furSurface
+            return stride(from: 0, to: indices.count, by: 3).filter { !(bare(indices[$0]) && bare(indices[$0 + 1]) && bare(indices[$0 + 2])) }.flatMap { indices[$0..<$0 + 3] }
+        }
+    }
     fileprivate struct Setup { var points, first, layers, copies: UInt32; var time, lid: Float; var body: float4x4 } // as FurSetup in Fur.metal
     let parts: [Part]
     private let queue: MTLCommandQueue
@@ -93,7 +101,7 @@ final class CatBody {
         guard let cape else { return }
         cape.entity.isEnabled = !cloth.points.isEmpty
         guard cape.entity.isEnabled else { return }
-        cape.mesh.withUnsafeMutableBytes(bufferIndex: 0) { to in
+        cape.mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
             let to = to.bindMemory(to: CapePoint.self)
             for (i, p) in cloth.points.enumerated() { to[i] = CapePoint(place: (p.place.x, p.place.y, p.place.z), normal: (p.normal.x, p.normal.y, p.normal.z), uv: (p.uv.x, p.uv.y)) }
         }
@@ -121,9 +129,10 @@ final class CatBody {
     private static let everywhere = BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000])
 
     private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {
+        let indices = first > 0 ? part.furry : part.indices
         var d = LowLevelMesh.Descriptor()
         d.vertexCapacity = part.points * copies
-        d.indexCapacity = part.indices.count * copies
+        d.indexCapacity = indices.count * copies
         d.indexType = .uint32
         d.vertexAttributes = [ // as FurPoint in Fur.metal
             .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
@@ -132,8 +141,8 @@ final class CatBody {
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
         let mesh = try LowLevelMesh(descriptor: d)
         mesh.withUnsafeMutableIndices { to in
-            let to = to.bindMemory(to: UInt32.self), n = part.indices.count
-            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + part.indices[k] } }
+            let to = to.bindMemory(to: UInt32.self), n = indices.count
+            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + indices[k] } }
         }
         mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)])
         let e = Entity()

@@ -111,10 +111,11 @@ final class Run: Stage {
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for (kit, body) in zip(kittens, bodies) {
             let far = hypot(kit.item.at.x - cat.p.x, kit.item.at.z - cat.p.z)
-            body.root.isEnabled = kit.item.got || far < 70
-            guard body.root.isEnabled else { continue }
+            guard kit.item.got || far < 70 else { body.root.isEnabled = false; continue }
             kit.update(dt, hero: cat, trail: steps, view: view, home: home)
             if kit.calls { tools.feel.mew(kit.item.at, soft: far / 26) }
+            body.root.isEnabled = home || camera.mayShow(D3(kit.cat.position * CourseCat.size)) // behind the camera neither its fur nor its body costs anything
+            guard body.root.isEnabled else { continue }
             body.place(kit.cat, size: 0.5)
             moved.append((body, kit.pose))
         }

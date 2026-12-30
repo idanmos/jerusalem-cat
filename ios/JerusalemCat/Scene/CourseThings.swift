@@ -14,7 +14,7 @@ final class CourseThings {
     private var awnings: [(plat: Plat, cloth: Entity, dip: Float, speed: Float)] = []
     private var baskets: [(rope: Rope, basket: Entity, wheel: Entity, at: Double)] = []
     private var beams: [(item: Course.Item, entity: Entity)] = []
-    private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float)] = [], next = 0
+    private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float, kind: Spark?)] = [], next = 0
     private let ball = MeshResource.generateSphere(radius: 1)
     private var paints: [Spark: any Material] = [:]
 
@@ -39,7 +39,7 @@ final class CourseThings {
             return (q, e, 0, 0)
         }
         baskets = course.ropes.map { rope in let b = make("basket"), w = shapes.make("wheel"); b.addChild(w); return (rope, b, w, 0) }
-        sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1) }
+        sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1, nil) }
     }
 
     /// `home`: the seconds since the cat came home; then every lantern along the way is lit, one after the other
@@ -105,7 +105,7 @@ final class CourseThings {
         for _ in 0..<count {
             let i = next, a = Float.random(in: 0...(2 * .pi)), v = Float.random(in: 0.7...2)
             next = (next + 1) % sparks.count
-            sparks[i].entity.components[ModelComponent.self]?.materials = [paints[kind]!]
+            if sparks[i].kind != kind { sparks[i].kind = kind; sparks[i].entity.components[ModelComponent.self]?.materials = [paints[kind]!] }
             sparks[i].entity.position = V3(SIMD3<Float>(at))
             (sparks[i].v, sparks[i].life, sparks[i].long, sparks[i].size) = ([cos(a) * v, .random(in: 0.8...2.6), sin(a) * v], 0, .random(in: 0.45...0.95), .random(in: 0.08...0.17))
         }

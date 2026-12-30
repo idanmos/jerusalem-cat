@@ -5,6 +5,7 @@
 using namespace metal;
 
 constexpr sampler tiled(address::repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
+constexpr sampler soft(address::repeat, filter::linear, mip_filter::linear);          // for clouds: nothing in them is sharp, so looking along them costs nothing extra
 constexpr sampler framed(address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 constant float3 SUN = float3(-0.573, 0.454, 0.683);       // towards the sun: a winter afternoon. The same in World.swift and tools/export.js
@@ -20,6 +21,8 @@ static float noise(float2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(chance(i), chance(i + float2(1, 0)), f.x), mix(chance(i + float2(0, 1)), chance(i + float2(1, 1)), f.x), f.y);
 }
+static float cube(float x) { return x * x * x; }
+static float fifth(float x) { float q = x * x; return q * q * x; }
 static float layers(float2 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.7) * 0.15; }
 
 // What a surface is made of, before the light
@@ -41,7 +44,7 @@ static void finish(realitykit::surface_parameters p, Skin s) {
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
     float haze = (1.0 - exp(-pow(max(far - 12.0, 0.0) / 2600.0, 1.15))) * look.z;
-    float toSun = pow(max(dot(-p.geometry().view_direction(), SUN), 0.0), 5.0);
+    float toSun = fifth(max(dot(-p.geometry().view_direction(), SUN), 0.0));
     float3 light = s.color * WARM * s.back * look.x + s.glow;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
@@ -59,8 +62,8 @@ static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().c
 // weather on stone: large patches, and dark streaks where the rain runs down
 // Its clouds come from a picture (Data/clouds.png), the same noise as above worked out ahead: most of the screen is stone, and this runs for every dot of it.
 static float3 weather(realitykit::surface_parameters p, float3 c, float3 at, float upright) {
-    auto one = [&](float2 q) { return float(p.textures().custom().sample(tiled, q / 64.0).r); };
-    auto many = [&](float2 q) { return float(p.textures().custom().sample(tiled, q / 64.0).g); };
+    auto one = [&](float2 q) { return float(p.textures().custom().sample(soft, q / 64.0).r); };
+    auto many = [&](float2 q) { return float(p.textures().custom().sample(soft, q / 64.0).g); };
     float2 q = at.xz + at.y * float2(0.31, 0.17);
     float col = at.x + at.z;
     float streak = smoothstep(0.45, 0.95, one(float2(col * 2.6, at.y * 0.22))) * smoothstep(0.3, 0.75, one(float2(col * 0.35, at.y * 0.5 + 9.0)));
@@ -137,19 +140,20 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void groundSurface(realitykit::surface_parameters p) {
     float3 at = p.geometry().world_position();
     float2 q = at.xz;
+    auto clouds = [&](float2 q) { return float2(p.textures().ambient_occlusion().sample(soft, q / 64.0).rg); }; // as in weather: one layer, and three
     bool course = p.uniforms().custom_parameter().w > 0.5; // there the map's place and the light come with the points
     float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
     k += float3(0.0, 0.12, 0.10);
-    k.g += (0.5 - k.r) * 0.2 * noise(q * 0.3);
+    k.g += (0.5 - k.r) * 0.2 * clouds(q * 0.3).x;
     k /= dot(k, float3(1.0));
     float home = course ? 0.0 : smoothstep(75.0, 55.0, length(q)); // the alleys here are paved with stone
     k = mix(k, float3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
     float near = smoothstep(7.0, 1.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
-    float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, layers(q * 0.35)));
-    float3 road = float3(p.textures().emissive_color().sample(tiled, q * 0.31).rgb) * 0.62 * (0.8 + 0.35 * layers(q * 0.23));
+    float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, clouds(q * 0.35).y));
+    float3 road = float3(p.textures().emissive_color().sample(tiled, q * 0.31).rgb) * 0.62 * (0.8 + 0.35 * clouds(q * 0.23).y);
     float2 w = q * 0.42;
-    float3 slab = float3(p.textures().metallic().sample(tiled, w).rgb) * float3(1.22, 1.06, 0.86) * (0.78 + 0.36 * layers(q * 0.17 + 3.0));
+    float3 slab = float3(p.textures().metallic().sample(tiled, w).rgb) * float3(1.22, 1.06, 0.86) * (0.78 + 0.36 * clouds(q * 0.17 + 3.0).y);
     float3 grain = float3(p.textures().base_color().sample(tiled, q * 1.9).rgb);
     slab *= mix(1.0, 0.55 + dot(grain, float3(0.30)), 0.5 + 0.4 * near); // each stone is worn in its own way
     slab *= 0.86 + 0.28 * chance(floor(w * float2(10.0, 5.0)));
@@ -170,7 +174,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 // ---- the hills beyond
 [[visible]] void hillSurface(realitykit::surface_parameters p) {
     float2 q = p.geometry().world_position().xz;
-    float a = layers(q * 0.004), b = layers(q * 0.021 + 5.0), e = layers(q * 0.09);
+    auto many = [&](float2 q) { return float(p.textures().custom().sample(soft, q / 64.0).g); };
+    float a = many(q * 0.004), b = many(q * 0.021 + 5.0), e = many(q * 0.09);
     Skin s;
     s.color = mix(float3(0.40, 0.35, 0.25), float3(0.55, 0.48, 0.36), b);
     s.color = mix(s.color, float3(0.11, 0.14, 0.075), smoothstep(0.44, 0.6, a * 0.6 + b * 0.25 + e * 0.22)) * (0.75 + 0.5 * e);
@@ -210,7 +215,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
-    float through = pow(max(dot(-p.geometry().view_direction(), SUN), 0.0), 3.0);
+    float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky;
     s.rough = 0.6;
     s.smooth = true;
@@ -362,22 +367,22 @@ static Skin eye(float3 rest, float3 iris) {
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
     if (h < -0.5) { finish(p, eye(rest, c)); return; }
     const float FINE = 46.0; // hairs in a decimetre
-    float3 q = rest * FINE, cell = floor(q), f = fract(q) - 0.5;
-    float r = chance(cell);
-    float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
-    float d = length(f - jitter * 0.45);
-    if (h > 0.0) {
+    float3 q = rest * FINE, cell = floor(q);
+    if (h > 0.0) { // most dots of a layer are the air between hairs, so the cheapest question comes first
+        if (fur < 0.06) { discard_fragment(); return; }
         float along = h / (0.55 + 0.45 * chance(cell + 19.7));
-        if (fur < 0.06 || along > 1.0 || d > mix(0.68, 0.2, along)) { discard_fragment(); return; }
+        if (along > 1.0) { discard_fragment(); return; }
+        float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
+        if (length(fract(q) - 0.5 - jitter * 0.45) > mix(0.68, 0.2, along)) { discard_fragment(); return; }
     }
     float deep = mix(1.0, mix(0.42, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
-    s.color = c * (0.8 + 0.4 * r) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
+    s.color = c * (0.8 + 0.4 * chance(cell)) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
     s.back = 0.16;
     s.smooth = true;
-    float edge = pow(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())), 3.0);
+    float edge = cube(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())));
     s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips
     finish(p, s);
 }

@@ -122,7 +122,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     let course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json"))), cat = Runner(course), pilot = Pilot(cat), score = Score(course)
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
     var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
-    var bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
+    var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
         for (coat, p) in [(0, pose)] + kits.filter({ hypot($0.cat.position.x - shown.position.x, $0.cat.position.z - shown.position.z) < 14 }).map({ ([2, 4, 3][$0.number % 3], $0.pose) }) {
@@ -163,12 +163,13 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         if t > 5, cat.state != .carry, !set { leap = max(leap, simd_length(V2(seen.x - last.x, seen.z - last.z))); lift = max(lift, abs(seen.y - last.y)) }
         if cat.state == .ground, Double(seen.y) < cat.p.y + 0.15 { sunk += 1 }
         last = seen
-        for (i, k) in kits.enumerated() { let p = k.cat.position * CourseCat.size; if k.item.got, t > 5, cat.state != .carry, !set { kitLeap = max(kitLeap, simd_length(p - lastKits[i])); behind = max(behind, hypot(Double(p.x) - cat.p.x, Double(p.z) - cat.p.z)) }; lastKits[i] = p }
+        for (i, k) in kits.enumerated() { let p = k.cat.position * CourseCat.size; if k.item.got { let q = camera.seen(D3(p), aspect: shape), may = camera.mayShow(D3(p)); shownKits.0 += may ? 1 : 0; shownKits.1 += 1; if let q, abs(q.x) < 1.05, abs(q.y) < 1.05, !may { shownKits.2 += 1 } }; if k.item.got, t > 5, cat.state != .carry, !set { kitLeap = max(kitLeap, simd_length(p - lastKits[i])); behind = max(behind, hypot(Double(p.x) - cat.p.x, Double(p.z) - cat.p.z)) }; lastKits[i] = p }
         if !(seen.x + pose.skin[24].place.y + kits.reduce(0) { $0 + $1.pose.body.place.y }).isFinite { bad += 1 }
         cat.events.removeAll(); score.news.removeAll()
         if let s = times.first, s < 0 ? cape.open > 0.97 : Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
     }
     try write(camera.position, camera.target)
+    print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
     exit(0)
 }

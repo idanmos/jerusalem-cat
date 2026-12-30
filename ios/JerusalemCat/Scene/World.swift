@@ -106,7 +106,7 @@ final class World {
     }
 
     private func makeMaterials(_ look: Look) async {
-        struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", custom = "" }
+        struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", shade = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
             ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
             ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
@@ -118,8 +118,8 @@ final class World {
             ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")),
             ("prop", "propSurface", Pictures(base: "props")),
             ("leaf", "leafSurface", Pictures(base: "leaves")),
-            ("ground", "groundSurface", Pictures(base: "dirt", normal: "pave_n", roughness: "ground_light", metallic: "pave", emissive: "asph")),
-            ("hill", "hillSurface", Pictures()),
+            ("ground", "groundSurface", Pictures(base: "dirt", normal: "pave_n", roughness: "ground_light", metallic: "pave", emissive: "asph", shade: "clouds")),
+            ("hill", "hillSurface", Pictures(custom: "clouds")),
             ("plain", "plainSurface", Pictures()),
             ("metal", "metalSurface", Pictures()),
             ("glass", "glassSurface", Pictures()),
@@ -133,7 +133,7 @@ final class World {
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),
         ]
-        await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.custom] }))
+        await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
             let moves = ["leaf": "leafWind", "person": "personLimbs", "cloth": "clothWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
@@ -144,6 +144,7 @@ final class World {
             if let t = loaded[pictures.roughness] { m.roughness = .init(scale: 1, texture: t) }
             if let t = loaded[pictures.metallic] { m.metallic = .init(scale: 1, texture: t) }
             if let t = loaded[pictures.emissive] { m.emissiveColor = .init(color: .white, texture: t) }
+            if let t = loaded[pictures.shade] { m.ambientOcclusion = .init(texture: t) } // the slot is free, and the shader reads it as it likes
             if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "fur" { m.opacityThreshold = 0.42 }
