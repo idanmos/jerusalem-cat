@@ -60,15 +60,16 @@ final class CatBody {
     private let shade = Entity()
     private var cape: (mesh: LowLevelMesh, entity: Entity)?
 
-    init(_ look: Look, fur: CatFur, world: World) throws {
+    /// `far`: on a course the cat is a tenth of the screen, and half of the layers look the same
+    init(_ look: Look, fur: CatFur, world: World, far: Bool = false) throws {
         switch look {
         case .hero:
-            layers = 28
+            layers = far ? 15 : 28
             try add(fur.parts[0], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
             try addCape(world)
         case .other(let coat):
-            layers = 12
+            layers = far ? 7 : 12
             try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[2 * coat], first: 1, copies: layers, shadow: false, world)
             try add(fur.parts[2 * coat + 1], first: 0, copies: 1, shadow: false, world)

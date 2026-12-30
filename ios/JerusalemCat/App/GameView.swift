@@ -8,10 +8,10 @@ struct GameView: View {
     var body: some View {
         GeometryReader { space in
             ZStack {
-                RealityView { content in game.aspect = Float(space.size.width / max(1, space.size.height)); await game.start(&content) } placeholder: { Color.black }
+                RealityView { content in game.aspect = Float(space.size.width / max(1, space.size.height)); await game.start(&content) } placeholder: { LoadingScreen.dawn }
                     .ignoresSafeArea()
                 switch game.screen {
-                case .loading: ProgressView("ירושלים מתעוררת…").tint(.white).padding(20).background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
+                case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
                 case .map: MapScreen(game: game)
                 case .playing: TouchPad(hands: game.hands, mode: mode).ignoresSafeArea(); PlayView(game: game)
@@ -19,10 +19,12 @@ struct GameView: View {
                 case .out: MenuView(title: "החתול צריך לנוח רגע", game: game) { Button("עוד פעם") { game.again() }.buttonStyle(Big()) }
                 case .result: ResultView(game: game)
                 }
+                if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
             }
+            .animation(.easeInOut(duration: 0.6), value: game.screen == .loading)
         }
         .foregroundStyle(.white)
-        .background(.black)
+        .background(LoadingScreen.dawn)
         .environment(\.layoutDirection, .rightToLeft)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -70,14 +72,17 @@ struct PlayView: View {
         HStack(spacing: 10) {
             if let run = game.hud.run {
                 HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(.red) } }
-                Label("\(run.lanterns)/\(run.allLanterns)", systemImage: "flame.fill").foregroundStyle(.yellow)
+                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .yellow)
             }
-            Label(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", systemImage: "circle.fill").foregroundStyle(.red)
+            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", Color(red: 1, green: 0.32, blue: 0.3))
             HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").foregroundStyle(.orange).opacity(game.hud.kittens >> i & 1 > 0 ? 1 : 0.3) } }
             if game.hud.golden { Image(systemName: "crown.fill").foregroundStyle(.yellow) }
         }
-        .labelStyle(.titleAndIcon).font(.footnote.bold()).monospacedDigit().plate()
+        .font(.footnote.bold()).monospacedDigit().plate()
     }
+
+    /// a white number is read on any sky; only its sign has a colour
+    private func count(_ number: String, _ sign: String, _ color: Color) -> some View { HStack(spacing: 4) { Image(systemName: sign).foregroundStyle(color); Text(number) } }
 
     /// how much of the way is behind the cat, and the streak while it lasts
     private func way(_ run: Hud.Run) -> some View {

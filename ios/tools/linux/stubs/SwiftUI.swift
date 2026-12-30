@@ -66,3 +66,8 @@ extension View { public func contentShape<S: Shape>(_ s: S) -> Any_ { Any_() }; 
   public func shadow(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Any_ { Any_() }; public func animation<V: Equatable>(_ a: Animation?, value: V) -> Any_ { Any_() }; public func disabled(_ b: Bool) -> Any_ { Any_() }; public func accessibilityLabel(_ s: String) -> Any_ { Any_() } }
 public struct LinearGradient: ShapeStyle, View { public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {}; public typealias Body = Never; public var body: Never { fatalError() } }
 extension View { public func frame(height: CGFloat) -> Any_ { Any_() }; public func frame(maxHeight: CGFloat, alignment: Alignment) -> Any_ { Any_() } }
+public struct EmptyView: View { public init() {}; public typealias Body = Never; public var body: Never { fatalError() } }
+public struct AnyTransition { public static let opacity = AnyTransition() }
+extension Animation { public static func easeOut(duration: Double) -> Animation { Animation() }; public static func easeInOut(duration: Double) -> Animation { Animation() } }
+@MainActor public func withAnimation<R>(_ a: Animation? = nil, _ f: () throws -> R) rethrows -> R { try f() }
+extension View { public func transition(_ t: AnyTransition) -> Any_ { Any_() } }

@@ -20,9 +20,9 @@ struct Part { string name; int kind; vector<P> t; };
 struct Kind { const char *name; float albedo; int flip; };
 static const Kind KINDS[] = {{"wall", .52f, 1}, {"facade", .45f, 1}, {"roof", .55f, 0}, {"tiles", .2f, 0}, {"ashlar", .5f, 1}, {"plaster", .6f, 1}, {"leaf", .1f, 1}, {"plain", 1, 1}, {"prop", .3f, 0}, {"ground", .28f, 1}, {"hill", .3f, 1}, {"glass", .05f, 1}, {"metal", .5f, 1}, {"wood", .4f, 1}, {"bark", .3f, 1}, {"cloth", .4f, 0}, {"sign", .4f, 0}};
 #pragma pack(push, 1)
-struct Out { float p[3]; int8_t n[4], t[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // 40 bytes
+struct Out { float p[3]; int8_t n[4], t[4], b[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // 44 bytes, as World.layout in the app: they go to the GPU as they are
 #pragma pack(pop)
-static_assert(sizeof(Out) == 40);
+static_assert(sizeof(Out) == 44);
 int main(int, char **av) {
   const bool QUICK = getenv("QUICK"); // a rough light, in seconds, to look at
   ifstream f(av[1], ios::binary); vector<float> raw; f.seekg(0, ios::end); raw.resize((size_t)f.tellg() / 4); f.seekg(0); f.read((char *)raw.data(), raw.size() * 4);
@@ -97,12 +97,12 @@ int main(int, char **av) {
     if (dot(cross(t[1].p - t[0].p, t[2].p - t[0].p), t[0].n + t[1].n + t[2].n) < 0) swap(w.t[i + 1], w.t[i + 2]); // every face looks the way its points say
     V3 e = t[1].p - t[0].p, g = t[2].p - t[0].p; if (dot(cross(e, g), cross(e, g)) < 1e-14f) continue;
     float a = t[1].u - t[0].u, b = t[1].v - t[0].v, c = t[2].u - t[0].u, d = t[2].v - t[0].v, D = a * d - b * c; V3 tu = fabs(D) > 1e-12f ? (e * d - g * b) * (1 / D) : cross({0, 1, 0}, t[0].n), tv = fabs(D) > 1e-12f ? (g * a - e * c) * (1 / D) : V3{0, 1, 0};
-    string key = w.name + (far ? ".far." : ".near.") + (steps ? to_string(int(along[step(m)] / (far ? 180 : 60))) : string(1, char('0' + (m.x > 0) + 2 * (m.z > 0)))); Mesh &M = meshes[key]; M.name = key; M.kind = w.kind; auto &S = seen[key];
+    string key = w.name + (far ? ".far." : ".near.") + (steps ? to_string(int(along[step(m)] / (far ? 360 : 80))) : string(1, char('0' + (m.x > 0) + 2 * (m.z > 0)))); Mesh &M = meshes[key]; M.name = key; M.kind = w.kind; auto &S = seen[key];
     for (int k = 0; k < 3; k++) {
       P p = t[k]; if (steps) { auto near = [](float &x, float k) { x = round(x * k) / k; }; near(p.p.x, 1024), near(p.p.y, 1024), near(p.p.z, 1024), near(p.u, 2048), near(p.v, 2048); } // a millimetre is enough, and packs well
       if (bare) p.u = p.v = 0;
       V3 n = p.n, x = smooth ? V3{0, 0, 0} : tu - n * dot(n, tu); x = dot(x, x) > 1e-12f ? unit(x) : unit(fabs(n.y) < .9f ? cross({0, 1, 0}, n) : V3{1, 0, 0}); float hand = dot(cross(n, x), tv) < 0 ? -1 : 1;
-      Out o{}; o.p[0] = p.p.x; o.p[1] = p.p.y; o.p[2] = p.p.z; o.n[0] = sb(n.x); o.n[1] = sb(n.y); o.n[2] = sb(n.z); o.n[3] = hand > 0 ? 127 : -127; o.t[0] = sb(x.x); o.t[1] = sb(x.y); o.t[2] = sb(x.z);
+      Out o{}; o.p[0] = p.p.x; o.p[1] = p.p.y; o.p[2] = p.p.z; o.n[0] = sb(n.x); o.n[1] = sb(n.y); o.n[2] = sb(n.z); o.n[3] = hand > 0 ? 127 : -127; o.t[0] = sb(x.x); o.t[1] = sb(x.y); o.t[2] = sb(x.z); V3 bi = cross(n, x) * hand; o.b[0] = sb(bi.x); o.b[1] = sb(bi.y); o.b[2] = sb(bi.z);
       o.uv[0] = p.u; o.uv[1] = KINDS[w.kind].flip ? 1 - p.v : p.v; bool f = w.name == "facade"; o.c[0] = byte(sqrt(p.c.x)); o.c[1] = byte(sqrt(p.c.y)); o.c[2] = byte(sqrt(p.c.z)); o.c[3] = f ? byte(p.a[2] / 160) : 255; if (f) o.e[0] = p.a[0]; o.e[1] = p.a[1]; // of a cloth: how loose it hangs
       string id((char *)&o, sizeof o); auto it = S.find(id); if (it == S.end()) { it = S.emplace(id, (uint32_t)M.v.size()).first; M.v.push_back(o); M.lo = {min(M.lo.x, p.p.x), min(M.lo.y, p.p.y), min(M.lo.z, p.p.z)}; M.hi = {max(M.hi.x, p.p.x), max(M.hi.y, p.p.y), max(M.hi.z, p.p.z)}; }
       M.i.push_back(it->second);
@@ -120,5 +120,5 @@ int main(int, char **av) {
   for (auto *m : list) { char nm[24] = {}; strncpy(nm, m->name.c_str(), 23); uint32_t q[4] = {v, (uint32_t)m->v.size(), x, (uint32_t)m->i.size()}; put(nm, 24); put(q, 16); put(&m->lo, 12); put(&m->hi, 12); v += q[1]; x += q[3]; }
   for (auto *m : list) put(m->v.data(), m->v.size() * sizeof(Out)); for (auto *m : list) put(m->i.data(), m->i.size() * 4);
   map<string, pair<size_t, size_t>> sum; for (auto *m : list) { auto &s = sum[KINDS[m->kind].name]; s.first += m->v.size(); s.second += m->i.size() / 3; } for (auto &s : sum) printf("%-8s %7zu points %7zu triangles\n", s.first.c_str(), s.second.first, s.second.second);
-  printf("%u meshes, %u points, %u triangles, %.1f MB\n", n, v, x / 3, (v * 40. + x * 4.) / 1e6);
+  printf("%u meshes, %u points, %u triangles, %.1f MB\n", n, v, x / 3, (v * 44. + x * 4.) / 1e6);
 }

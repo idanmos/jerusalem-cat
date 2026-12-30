@@ -57,13 +57,16 @@ static float3 bumpFrom(float3 c, float strength) { float3 n = c * 2.0 - 1.0; ret
 static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().color().rgb; return c * c; } // stored as a square root
 
 // weather on stone: large patches, and dark streaks where the rain runs down
-static float3 weather(float3 c, float3 at, float upright) {
+// Its clouds come from a picture (Data/clouds.png), the same noise as above worked out ahead: most of the screen is stone, and this runs for every dot of it.
+static float3 weather(realitykit::surface_parameters p, float3 c, float3 at, float upright) {
+    auto one = [&](float2 q) { return float(p.textures().custom().sample(tiled, q / 64.0).r); };
+    auto many = [&](float2 q) { return float(p.textures().custom().sample(tiled, q / 64.0).g); };
     float2 q = at.xz + at.y * float2(0.31, 0.17);
     float col = at.x + at.z;
-    float streak = smoothstep(0.45, 0.95, noise(float2(col * 2.6, at.y * 0.22))) * smoothstep(0.3, 0.75, noise(float2(col * 0.35, at.y * 0.5 + 9.0)));
-    c *= (0.80 + 0.34 * layers(q * 0.13)) * (0.90 + 0.18 * layers(q * 0.9 + 4.0));
+    float streak = smoothstep(0.45, 0.95, one(float2(col * 2.6, at.y * 0.22))) * smoothstep(0.3, 0.75, one(float2(col * 0.35, at.y * 0.5 + 9.0)));
+    c *= (0.80 + 0.34 * many(q * 0.13)) * (0.90 + 0.18 * many(q * 0.9 + 4.0));
     c *= mix(float3(1.0), float3(0.66, 0.58, 0.50), streak * upright * 0.62);
-    return mix(c, c * float3(1.05, 0.97, 0.86), smoothstep(0.35, 0.75, layers(q * 0.31 + 20.0)));
+    return mix(c, c * float3(1.05, 0.97, 0.86), smoothstep(0.35, 0.75, many(q * 0.31 + 20.0)));
 }
 
 static Skin lit(realitykit::surface_parameters p, float3 color) {
@@ -87,7 +90,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c *= mix(1.0, 0.45 + dot(d, float3(0.36)), near * 0.6);
         n += float3(float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0, 0.0) * near * 0.45;
     }
-    Skin s = lit(p, weather(c * tint(p), at, upright));
+    Skin s = lit(p, weather(p, c * tint(p), at, upright));
     s.bump = n;
     return s;
 }
@@ -124,7 +127,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         s.bump = mix(s.bump, float3(0, 0, 1), open);
         s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(0.88, r2) * 0.7; // someone is home
     }
-    s.color = weather(c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
+    s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
     s.sky = 0.82;
     s.back = 0.10;
     finish(p, s);

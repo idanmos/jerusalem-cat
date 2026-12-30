@@ -11,6 +11,7 @@ final class Game {
     struct Result { let score: Score, first, best: Bool }
 
     private(set) var screen = Screen.loading
+    private(set) var progress = 0.0                        // of the loading, 0 to 1
     private(set) var problems: [String] = []
     private(set) var hud = Hud()
     private(set) var word: String?                        // a line in the middle of the screen, for a moment
@@ -31,6 +32,7 @@ final class Game {
     private let scene = Entity(), eye = Entity(), tilt = Tilt()
     @ObservationIgnored private var field: Float = 0
     @ObservationIgnored private var wordLeft: Float?
+    @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
     @ObservationIgnored private var updates: EventSubscription?
 
     // MARK: opening
@@ -47,12 +49,14 @@ final class Game {
             let world = World(library: library)
             self.world = world
             scene.addChild(world.root)
+            async let sky = Sky.light(), sounds = Feel(world: world.root) // these three wait together
             await world.prepare(look)
-            var troubles: [String] = []
-            if let light = await Sky.light(&troubles) { content.environment = .skybox(light) }
-            let feel = await Feel(world: world.root, problems: &troubles)
+            progress = 0.2
+            let (light, dark) = await sky, feel = await sounds
+            if let light { content.environment = .skybox(light) }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
-            problems = troubles
+            problems = dark + feel.problems
+            pace.mark("מה שמשותף", since: from)
             choose(next)
             try await open(.city)
             pace.loaded(in: Date().timeIntervalSince(from))
@@ -65,24 +69,38 @@ final class Game {
         if let stage { scene.removeChild(stage.root) }
         stage = nil
         self.site = site
-        try await world.open(site, look)
+        let from = Date(), base = progress
+        try await world.open(site, look) { progress = base + (0.95 - base) * $0 }
+        pace.mark("צורות", since: from)
+        let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
         case .roaming: try Roaming(tools)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
         }
+        pace.mark("חיים", since: built)
         problems += world.takeProblems()
         problems.forEach { print("JerusalemCat:", $0) }
         stage = new
         scene.addChild(new.root)
         hud = new.hud
+        await settle(new)
+    }
+
+    /// The first pictures of a place are slow: they pass behind the loading screen.
+    private func settle(_ stage: any Stage) async {
+        progress = 0.97
+        stage.update(1 / 600, hands, lean: nil)
+        fresh = 6
+        for _ in 0..<70 where fresh > 0 { try? await Task.sleep(for: .milliseconds(30)) }
+        progress = 1
     }
 
     // MARK: what the buttons do
 
     func play(_ site: World.Site) {
         hands.letGo(); word = nil; result = nil
-        screen = .loading
+        progress = 0; screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
     }
     private func begin() {
@@ -94,7 +112,7 @@ final class Game {
     func pause() { if screen == .playing { screen = .paused; rest() } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
-        rest(); tilt.stop(); word = nil; screen = .loading
+        rest(); tilt.stop(); word = nil; progress = 0; screen = .loading
         Task { do { try await open(.city); screen = .map } catch { screen = .failed("\(error)") } }
     }
     func steer(_ how: Save.Steering) {
@@ -121,21 +139,27 @@ final class Game {
     // MARK: a picture
 
     private func update(_ delta: Float) {
-        guard let stage, screen != .loading, screen != .paused else { return }
+        guard let stage else { return }
+        if screen == .loading { look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
+        guard screen != .paused else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
         stage.update(dt, hands, lean: tilt.isOn ? (stage is Run ? V2(tilt.aside, 0) : tilt.stick) : nil)
-        let now = stage.eye
-        if now.field != field { field = now.field; eye.components.set(PerspectiveCameraComponent(near: stage is Run ? 0.25 : 0.05, far: 12000, fieldOfViewInDegrees: field)) }
-        eye.look(at: now.target, from: now.position, relativeTo: nil)
-        world?.look(from: now.position)
-        if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
+        look(through: stage)
         if stage.hud != hud { hud = stage.hud }
         if let map = stage as? CityMap { let seen = map.pins; if seen != pins { pins = seen } }
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
+    }
+
+    private func look(through stage: any Stage) {
+        let now = stage.eye
+        if now.field != field { field = now.field; eye.components.set(PerspectiveCameraComponent(near: stage is Run ? 0.25 : 0.05, far: 12000, fieldOfViewInDegrees: field)) }
+        eye.look(at: now.target, from: now.position, relativeTo: nil)
+        world?.look(from: now.position)
+        if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
     }
 
     private func follow(_ run: Run) {

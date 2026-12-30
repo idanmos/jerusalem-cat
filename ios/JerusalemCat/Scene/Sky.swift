@@ -8,15 +8,16 @@ enum Sky {
     private static let wide = 512, high = 256
 
     @MainActor
-    static func light(_ problems: inout [String]) async -> EnvironmentResource? {
+    static func light() async -> (light: EnvironmentResource?, problems: [String]) {
+        var problems: [String] = []
         do {
             let floats = try Files.data("Sky", "floats")
             guard floats.count == wide * high * 16 else { throw Files.Missing.file("Sky.floats") }
-            do { return try await EnvironmentResource(equirectangular: picture(floats, bits: 32), withName: "Sky") } catch { problems.append("Sky, floats: \(error)") }
+            do { return (try await EnvironmentResource(equirectangular: picture(floats, bits: 32), withName: "Sky"), []) } catch { problems.append("Sky, floats: \(error)") }
             // the same sky in 8 bits: the clouds around the sun lose their strength, the rest stays
             let bytes = floats.withUnsafeBytes { Data($0.bindMemory(to: Float.self).map { UInt8(min(1, max(0, $0)) * 255) }) }
-            return try await EnvironmentResource(equirectangular: picture(bytes, bits: 8), withName: "Sky8")
-        } catch { problems.append("Sky: \(error)"); return nil }
+            return (try await EnvironmentResource(equirectangular: picture(bytes, bits: 8), withName: "Sky8"), problems)
+        } catch { return (nil, problems + ["Sky: \(error)"]) }
     }
 
     private static func picture(_ data: Data, bits: Int) throws -> CGImage {

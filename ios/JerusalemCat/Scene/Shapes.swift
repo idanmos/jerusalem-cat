@@ -9,8 +9,9 @@ final class Shapes {
 
     init(_ world: World, _ site: World.Site) throws {
         self.world = world
-        for piece in try Piece.read(Files.data(site.things.0, site.things.1)) {
-            parts[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append((try World.mesh(piece), piece.material))
+        let pack = try Pack(Files.data(site.things.0, site.things.1))
+        for piece in pack.pieces {
+            parts[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append((try World.mesh(pack, piece), piece.material))
         }
     }
     func has(_ name: String) -> Bool { parts[name] != nil }

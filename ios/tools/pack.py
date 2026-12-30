@@ -16,14 +16,14 @@ def squeeze(b): z = zlib.compressobj(9, wbits=-15); return z.compress(b) + z.flu
 def things():                                           # the format of Nahlaot.mesh (bake.cpp), with nothing worked out ahead: all of the sky, no light from walls
     import numpy as np
     L = json.load(open(raw + '/life.json')); soup = np.fromfile(raw + '/things.bin', '<f4').reshape(-1, 14)
-    point = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('t', 'i1', 4), ('uv', '<f4', 2), ('c', 'u1', 4), ('e', '<f4', 2)])
+    point = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('t', 'i1', 4), ('b', 'i1', 4), ('uv', '<f4', 2), ('c', 'u1', 4), ('e', '<f4', 2)])
     heads, points, index, v0, i0 = [], [], [], 0, 0
     for name, first, count in L['parts']:
         q = soup[first // 56:first // 56 + count]; o = np.zeros(count, point)
         o['p'] = q[:, 0:3]; o['n'][:, :3] = np.round(q[:, 3:6] * 127); o['n'][:, 3] = 127; o['uv'] = q[:, 6:8]; o['e'][:, 1] = q[:, 12]
-        across = np.cross(np.where(np.abs(q[:, 4:5]) > .9, [[1., 0, 0]], [[0, 1., 0]]), q[:, 3:6]); o['t'][:, :3] = np.round(across / np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-6) * 127)
+        across = np.cross(np.where(np.abs(q[:, 4:5]) > .9, [[1., 0, 0]], [[0, 1., 0]]), q[:, 3:6]); across = across / np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-6); o['t'][:, :3] = np.round(across * 127); o['b'][:, :3] = np.round(np.cross(q[:, 3:6], across) * 127)
         o['c'][:, :3] = np.round(np.sqrt(np.clip(q[:, 8:11], 0, 1)) * 255); o['c'][:, 3] = 255
-        one, ix = np.unique(o.view('V40').ravel(), return_inverse=True); one = one.view(point)
+        one, ix = np.unique(o.view('V44').ravel(), return_inverse=True); one = one.view(point)
         heads.append(name.encode().ljust(24, b'\0') + np.array([v0, len(one), i0, count], '<u4').tobytes() + np.array([one['p'].min(0), one['p'].max(0)], '<f4').tobytes())
         points.append(one.tobytes()); index.append(ix.ravel().astype('<u4').tobytes()); v0 += len(one); i0 += count
     whole = b'CAT1' + np.uint32(len(heads)).tobytes() + b''.join(heads + points + index)

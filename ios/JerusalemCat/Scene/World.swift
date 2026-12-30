@@ -41,18 +41,21 @@ final class World {
     }
 
     /// Opens a place. The one before it is let go first, so that the memory never holds two.
-    func open(_ site: Site, _ look: Look) async throws {
+    func open(_ site: Site, _ look: Look, progress: (Double) -> Void) async throws {
         root.removeChild(still)
         still = Entity()
         models.removeAll()
         self.site = site
         root.addChild(still)
         await dress(site)
+        progress(0.3)
         let (name, kind) = site.mesh
-        let data = try await Task.detached(priority: .userInitiated) { try Files.data(name, kind) }.value
-        for k in 0..<(try Piece.count(data)) { // one after the other: a mesh is large, and is there twice until it is handed over
-            let piece = await Task.detached(priority: .userInitiated) { Piece(data, k) }.value
-            do { try add(piece) } catch { problems.append("\(piece.name): \(error)") }
+        let pack = try await Task.detached(priority: .userInitiated) { try Pack(Files.data(name, kind)) }.value
+        var from = Date()
+        for (i, piece) in pack.pieces.enumerated() {
+            do { try add(pack, piece) } catch { problems.append("\(piece.name): \(error)") }
+            // The screen breathes now and then. Not after every piece: while RealityKit draws, each pause can cost a whole picture, and there are hundreds
+            if Date().timeIntervalSince(from) > 0.04 { progress(0.35 + 0.65 * Double(i) / Double(pack.pieces.count)); await Task.yield(); from = Date() }
         }
         apply(look)
     }
@@ -60,7 +63,7 @@ final class World {
     func apply(_ look: Look) {
         let course = site != .roaming
         sun.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
-        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 64 : 24, depthBias: 1))
+        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
         var values = look.forShaders
         values.w = course ? 1 : 0
         for (name, material) in materials { if var m = material as? CustomMaterial { m.custom.value = values; materials[name] = m } }
@@ -78,32 +81,39 @@ final class World {
     // MARK: - what things are made of
 
     private var loaded: [String: CustomMaterial.Texture] = [:]
-    private func texture(_ name: String) async -> CustomMaterial.Texture? {
-        if name.isEmpty { return nil }
-        if let t = loaded[name] { return t }
-        let raw = name.hasSuffix("_n") || name.hasPrefix("ground_") || name.hasSuffix("map") || name == "sky0" // numbers, not colours
-        do { loaded[name] = CustomMaterial.Texture(try await TextureResource(contentsOf: Files.picture(name), withName: name, options: .init(semantic: raw ? .raw : .color, mipmapsMode: .allocateAndGenerateAll))) }
-        catch { problems.append("\(name): \(error)") }
-        return loaded[name]
+    /// all of them at once, so that they wait together
+    private func fetch(_ names: Set<String>) async {
+        let results = await withTaskGroup(of: (String, Result<TextureResource, Error>).self) { group in
+            for name in names where !name.isEmpty && loaded[name] == nil { group.addTask { do { return (name, .success(try await World.picture(name))) } catch { return (name, .failure(error)) } } }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        for (name, result) in results {
+            switch result { case .success(let t): loaded[name] = CustomMaterial.Texture(t); case .failure(let e): problems.append("\(name): \(e)") }
+        }
+    }
+    private static func picture(_ name: String) async throws -> TextureResource {
+        let raw = name.hasSuffix("_n") || name.hasPrefix("ground_") || name.hasSuffix("map") || name == "sky0" || name == "clouds" // numbers, not colours
+        return try await TextureResource(contentsOf: Files.picture(name), withName: name, options: .init(semantic: raw ? .raw : .color, mipmapsMode: .allocateAndGenerateAll))
     }
 
     /// the pictures that belong to one place only
     private func dress(_ site: Site) async {
         for name in loaded.keys where name.hasPrefix("Places/") { loaded[name] = nil }
-        if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = await texture(name) { ground.custom.texture = map; materials["ground"] = ground }
-        guard let sheet = site.sheet, let picture = await texture(sheet) else { return }
+        await fetch(Set([site.map, site.sheet].compactMap { $0 }))
+        if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = loaded[name] { ground.custom.texture = map; materials["ground"] = ground }
+        guard let sheet = site.sheet, let picture = loaded[sheet] else { return }
         for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
     }
 
     private func makeMaterials(_ look: Look) async {
         struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
-            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n")),
-            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n")),
-            ("ashlar", "wallSurface", Pictures(base: "ashlar", normal: "block_n")),
-            ("roof", "roofSurface", Pictures(base: "roof", normal: "roof_n")),
-            ("plaster", "roofSurface", Pictures(base: "plaster", normal: "plaster_n")),
-            ("tiles", "tileSurface", Pictures(base: "rtile", normal: "rtile_n")),
+            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
+            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
+            ("ashlar", "wallSurface", Pictures(base: "ashlar", normal: "block_n", custom: "clouds")),
+            ("roof", "roofSurface", Pictures(base: "roof", normal: "roof_n", custom: "clouds")),
+            ("plaster", "roofSurface", Pictures(base: "plaster", normal: "plaster_n", custom: "clouds")),
+            ("tiles", "tileSurface", Pictures(base: "rtile", normal: "rtile_n", custom: "clouds")),
             ("wood", "woodSurface", Pictures(base: "wood", normal: "wood_n")),
             ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")),
             ("prop", "propSurface", Pictures(base: "props")),
@@ -123,17 +133,18 @@ final class World {
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),
         ]
+        await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
             let moves = ["leaf": "leafWind", "person": "personLimbs", "cloth": "clothWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
             do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow", "city"].contains(name) ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
-            if let t = await texture(pictures.base) { m.baseColor = .init(tint: .white, texture: t) }
-            if let t = await texture(pictures.normal) { m.normal = .init(texture: t) }
-            if let t = await texture(pictures.roughness) { m.roughness = .init(scale: 1, texture: t) }
-            if let t = await texture(pictures.metallic) { m.metallic = .init(scale: 1, texture: t) }
-            if let t = await texture(pictures.emissive) { m.emissiveColor = .init(color: .white, texture: t) }
-            if let t = await texture(pictures.custom) { m.custom.texture = t }
+            if let t = loaded[pictures.base] { m.baseColor = .init(tint: .white, texture: t) }
+            if let t = loaded[pictures.normal] { m.normal = .init(texture: t) }
+            if let t = loaded[pictures.roughness] { m.roughness = .init(scale: 1, texture: t) }
+            if let t = loaded[pictures.metallic] { m.metallic = .init(scale: 1, texture: t) }
+            if let t = loaded[pictures.emissive] { m.emissiveColor = .init(color: .white, texture: t) }
+            if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
@@ -145,28 +156,33 @@ final class World {
 
     // MARK: - shapes
 
-    static func mesh(_ piece: Piece) throws -> MeshResource {
+    /// A point as tools/bake.cpp writes it, 44 bytes. The file goes to the GPU as it is, so opening a place is hardly more than reading it.
+    private static let layout: [LowLevelMesh.Attribute] = [
+        .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .char4Normalized, offset: 12),
+        .init(semantic: .tangent, format: .char4Normalized, offset: 16), .init(semantic: .bitangent, format: .char4Normalized, offset: 20),
+        .init(semantic: .uv0, format: .float2, offset: 24), .init(semantic: .color, format: .uchar4Normalized, offset: 32), .init(semantic: .uv1, format: .float2, offset: 36),
+    ]
+
+    static func mesh(_ pack: Pack, _ piece: Pack.Piece) throws -> MeshResource {
         var d = LowLevelMesh.Descriptor()
-        d.vertexCapacity = piece.points.count
-        d.indexCapacity = piece.indices.count
+        d.vertexCapacity = piece.points.count / Pack.point
+        d.indexCapacity = piece.indices.count / 4
         d.indexType = .uint32
-        d.vertexAttributes = [
-            .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
-            .init(semantic: .tangent, format: .float3, offset: 24), .init(semantic: .bitangent, format: .float3, offset: 36),
-            .init(semantic: .uv0, format: .float2, offset: 48), .init(semantic: .uv1, format: .float2, offset: 56), .init(semantic: .color, format: .float4, offset: 64),
-        ]
-        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Piece.Point>.stride)]
+        d.vertexAttributes = layout
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: Pack.point)]
         let mesh = try LowLevelMesh(descriptor: d)
-        mesh.withUnsafeMutableBytes(bufferIndex: 0) { to in piece.points.withUnsafeBytes { to.copyMemory(from: $0) } }
-        mesh.withUnsafeMutableIndices { to in piece.indices.withUnsafeBytes { to.copyMemory(from: $0) } }
-        mesh.parts.replaceAll([.init(indexCount: piece.indices.count, topology: .triangle, bounds: BoundingBox(min: piece.low, max: piece.high))])
+        pack.data.withUnsafeBytes { all in
+            mesh.withUnsafeMutableBytes(bufferIndex: 0) { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: all[piece.points])) }
+            mesh.withUnsafeMutableIndices { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: all[piece.indices])) }
+        }
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: piece.low, max: piece.high))])
         return try MeshResource(from: mesh)
     }
 
-    private func add(_ piece: Piece) throws {
+    private func add(_ pack: Pack, _ piece: Pack.Piece) throws {
         let entity = Entity()
         entity.name = piece.name
-        entity.components.set(ModelComponent(mesh: try World.mesh(piece), materials: [material(piece.material)]))
+        entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
         entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && piece.material != "ground"))
         still.addChild(entity)
         models.append((entity, piece.material))
@@ -179,56 +195,33 @@ final class World {
     }
 }
 
-/// One mesh of the file that tools/bake.cpp writes.
-struct Piece: Sendable {
-    struct Point { // 80 bytes, as the attributes in World.add say
-        var place, normal, tangent, bitangent: (Float, Float, Float)
-        var uv0, uv1: (Float, Float)
-        var color: (Float, Float, Float, Float)
+/// The file that tools/bake.cpp writes: a list of meshes, then all of their points, then all of their indices.
+struct Pack: Sendable {
+    struct Piece: Sendable {
+        let name: String, points, indices: Range<Int>, low, high: V3    // where they lie in the file, in bytes
+        var material: String { String(name.prefix { $0 != "." }) }
+        var close: Bool { name.contains(".near.") }
     }
-    let name: String
-    let points: [Point]
-    let indices: [UInt32]
-    let low, high: V3
-    var material: String { String(name.prefix { $0 != "." }) }
-    var close: Bool { name.contains(".near.") }
+    static let point = 44
+    let data: Data, pieces: [Piece]
 
     enum Wrong: Error { case file }
 
-    static func count(_ data: Data) throws -> Int {
+    init(_ data: Data) throws {
         guard data.count > 8, data.prefix(4).elementsEqual("CAT1".utf8) else { throw Wrong.file }
-        return data.withUnsafeBytes { Int($0.loadUnaligned(fromByteOffset: 4, as: UInt32.self)) }
-    }
-    static func read(_ data: Data) throws -> [Piece] { try (0..<count(data)).map { Piece(data, $0) } }
-
-    /// The piece number `k` of a file.
-    init(_ data: Data, _ k: Int) {
-        self = data.withUnsafeBytes { raw in
+        self.data = data
+        pieces = try data.withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
-            func f32(_ at: Int) -> Float { raw.loadUnaligned(fromByteOffset: at, as: Float.self) }
-            func unit(_ at: Int) -> Float { Float(raw.loadUnaligned(fromByteOffset: at, as: Int8.self)) / 127 }
-            func part(_ at: Int) -> Float { Float(raw[at]) / 255 }
-            let count = u32(4), head = 64, first = 8 + count * head, h = 8 + k * head
-            let all = (0..<count).reduce(0) { $0 + u32(8 + $1 * head + 28) }
-            let name = String(decoding: raw[h..<h + 24].prefix { $0 != 0 }, as: UTF8.self)
-            let points = [Point](unsafeUninitializedCapacity: u32(h + 28)) { to, n in
-                n = u32(h + 28)
-                for i in 0..<n {
-                    let p = first + (u32(h + 24) + i) * 40
-                    let a = V3(unit(p + 12), unit(p + 13), unit(p + 14)), t = V3(unit(p + 16), unit(p + 17), unit(p + 18)), b = simd_cross(a, t) * unit(p + 15)
-                    (to.baseAddress! + i).initialize(to: Point(place: (f32(p), f32(p + 4), f32(p + 8)), normal: (a.x, a.y, a.z), tangent: (t.x, t.y, t.z), bitangent: (b.x, b.y, b.z),
-                                                              uv0: (f32(p + 20), f32(p + 24)), uv1: (f32(p + 32), f32(p + 36)), color: (part(p + 28), part(p + 29), part(p + 30), part(p + 31))))
-                }
+            func v3(_ at: Int) -> V3 { V3(raw.loadUnaligned(fromByteOffset: at, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 4, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 8, as: Float.self)) }
+            let heads = (0..<u32(4)).map { 8 + $0 * 64 }, points = 8 + heads.count * 64, indices = points + heads.reduce(0) { $0 + u32($1 + 28) } * Pack.point
+            return try heads.map { h in
+                let p = points + u32(h + 24) * Pack.point, i = indices + u32(h + 32) * 4
+                let piece = Piece(name: String(decoding: raw[h..<h + 24].prefix { $0 != 0 }, as: UTF8.self), points: p..<p + u32(h + 28) * Pack.point, indices: i..<i + u32(h + 36) * 4, low: v3(h + 40), high: v3(h + 52))
+                guard piece.indices.upperBound <= raw.count else { throw Wrong.file }
+                return piece
             }
-            let start = first + all * 40 + u32(h + 32) * 4
-            let indices = [UInt32](unsafeUninitializedCapacity: u32(h + 36)) { to, n in
-                n = u32(h + 36)
-                for i in 0..<n { to[i] = raw.loadUnaligned(fromByteOffset: start + i * 4, as: UInt32.self) }
-            }
-            return Piece(name: name, points: points, indices: indices, low: [f32(h + 40), f32(h + 44), f32(h + 48)], high: [f32(h + 52), f32(h + 56), f32(h + 60)])
         }
     }
-    private init(name: String, points: [Point], indices: [UInt32], low: V3, high: V3) { (self.name, self.points, self.indices, self.low, self.high) = (name, points, indices, low, high) }
 }
 
 enum Files {

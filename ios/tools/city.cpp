@@ -10,7 +10,7 @@
 #include <unordered_map>
 using namespace std;
 #pragma pack(push, 1)
-struct Out { float p[3]; int8_t n[4], t[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // as in bake.cpp
+struct Out { float p[3]; int8_t n[4], t[4], b[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // as in bake.cpp
 #pragma pack(pop)
 template <class A> static vector<A> all_of(string name) { ifstream f(name, ios::binary | ios::ate); vector<A> v((size_t)f.tellg() / sizeof(A)); f.seekg(0); f.read((char *)v.data(), v.size() * sizeof(A)); return v; }
 int main(int, char **a) {
@@ -41,7 +41,7 @@ int main(int, char **a) {
   // houses and trees, in squares of 16 units so that what is not looked at is not drawn
   vector<Out> pts(soup.size()); spread(soup.size(), [&](size_t i) {
     const P &s = soup[i]; V3 p = put(s.p), l = light(put(s.seen), unit(s.n), 48, 4, unsigned(lround(s.seen.x * 8) * 31 + lround(s.seen.y * 8) * 17 + lround(s.seen.z * 8))) * s.c; Out o{}; auto near = [](float x) { return round(x * 2048) / 2048; };
-    o.p[0] = near(p.x); o.p[1] = near(p.y); o.p[2] = near(p.z); o.n[1] = 127; o.n[3] = 127; o.t[0] = 127; // its light is in its colour, so the way it faces is no matter
+    o.p[0] = near(p.x); o.p[1] = near(p.y); o.p[2] = near(p.z); o.n[1] = 127; o.n[3] = 127; o.t[0] = 127; o.b[2] = -127; // its light is in its colour, so the way it faces is no matter
    
     o.c[0] = byte(sqrt(l.x / TOP)); o.c[1] = byte(sqrt(l.y / TOP)); o.c[2] = byte(sqrt(l.z / TOP)); o.c[3] = byte(rim(p)); pts[i] = o; });
   vector<Mesh> list; unordered_map<int, int> tiles; vector<unordered_map<string, uint32_t>> seen;
@@ -52,7 +52,7 @@ int main(int, char **a) {
     for (int k : {0, back ? 2 : 1, back ? 1 : 2}) { const Out &o = pts[i + k]; string id((const char *)&o, sizeof o); auto at = seen[t->second].find(id); if (at == seen[t->second].end()) { at = seen[t->second].emplace(id, (uint32_t)m.v.size()).first; m.add(o); } m.i.push_back(at->second); }
   }
   Mesh ground; ground.name = "city.far.land";
-  for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { V3 p = spot(i, j); Out o{}; o.p[0] = p.x; o.p[1] = p.y; o.p[2] = p.z; o.n[1] = 127; o.n[3] = 127; o.t[0] = 127; o.uv[0] = i / (nx - 1.f); o.uv[1] = j / (nz - 1.f); o.c[3] = byte(rim(p)); o.e[0] = 1; ground.add(o); }
+  for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { V3 p = spot(i, j); Out o{}; o.p[0] = p.x; o.p[1] = p.y; o.p[2] = p.z; o.n[1] = 127; o.n[3] = 127; o.t[0] = 127; o.b[2] = -127; o.uv[0] = i / (nx - 1.f); o.uv[1] = j / (nz - 1.f); o.c[3] = byte(rim(p)); o.e[0] = 1; ground.add(o); }
   for (int j = 0; j + 1 < nz; j++) for (int i = 0; i + 1 < nx; i++) { uint32_t A = j * nx + i; for (uint32_t q : {A, A + nx + 1, A + 1, A, A + nx, A + nx + 1}) ground.i.push_back(q); }
   list.push_back(move(ground));
   // the land, dot by dot

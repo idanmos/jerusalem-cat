@@ -47,9 +47,9 @@ final class CourseThings {
         let t = Float(time), step = Float(dt)
         for (i, (o, e)) in poms.enumerated() {
             let d = o.at - eye, far = hypot3(d.x, d.y, d.z)
-            e.isEnabled = !o.got && far > 2.4 && far < 78 && home == nil
+            e.isEnabled = !o.got && far > 2.4 && far < 60 && home == nil
             guard e.isEnabled else { continue }
-            let k = Float(i), grow = Float(clamp((far - 2.4) / 1.8) * clamp((78 - far) / 12))
+            let k = Float(i), grow = Float(clamp((far - 2.4) / 1.8) * clamp((60 - far) / 12))
             e.position = V3(SIMD3<Float>(o.at)) + [0, -0.24 + sin(t * 2.4 + k * 0.6) * 0.09, 0]
             e.orientation = simd_quatf(angle: t * 1.4 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
             e.scale = V3(repeating: 4.7 * max(0.01, grow))

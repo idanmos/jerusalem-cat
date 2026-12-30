@@ -27,10 +27,10 @@ final class Run: Stage {
         camera = CourseCamera(cat, pilot, aspect: Double(aspect))
         shown = CourseCat(course)
         things = try CourseThings(tools.world, number, course)
-        body = try CatBody(.hero, fur: tools.fur, world: tools.world)
+        body = try CatBody(.hero, fur: tools.fur, world: tools.world, far: true)
         let course = course
         kittens = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
-        bodies = try kittens.map { try CatBody(.other(coat: [2, 4, 3][$0.number % 3]), fur: tools.fur, world: tools.world) }
+        bodies = try kittens.map { try CatBody(.other(coat: [2, 4, 3][$0.number % 3]), fur: tools.fur, world: tools.world, far: true) }
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(things.root)
         tools.feel.birds(at: [])
@@ -152,7 +152,7 @@ final class Run: Stage {
     private func tell() {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
         now.run = .init(hearts: max(0, score.hearts), lanterns: score.lanterns, allLanterns: score.lanternsInAll, worth: score.worth, streak: score.flow >= 4 ? score.flow : 0,
-                        warm: score.flow >= 4 ? Int(score.warm * 20) * 5 : 0, way: Int(clamp(cat.s / course.long) * 100))
+                        warm: score.flow >= 4 ? Int(score.warm * 10) * 10 : 0, way: Int(clamp(cat.s / course.long) * 50) * 2)
         if now != hud { hud = now }
     }
 }

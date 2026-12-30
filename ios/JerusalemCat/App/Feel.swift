@@ -29,14 +29,21 @@ final class Feel {
         }
     }
 
-    init(world: Entity, problems: inout [String]) async {
+    private(set) var problems: [String] = []
+
+    init(world: Entity) async {
         root = world
         let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe"]
-        for name in once + ["purr", "birds", "wind", "music"] {
-            let loop = !once.contains(name)
-            do { sounds[name] = try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: loop)) }
-            catch { problems.append("\(name): \(error)") }
+        let results = await withTaskGroup(of: (String, Result<AudioFileResource, Error>).self) { group in // all at once, so that they wait together
+            for name in once + ["purr", "birds", "wind", "music"] {
+                group.addTask {
+                    do { return (name, .success(try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: !once.contains(name))))) }
+                    catch { return (name, .failure(error)) }
+                }
+            }
+            return await group.reduce(into: []) { $0.append($1) }
         }
+        for (name, result) in results { switch result { case .success(let s): sounds[name] = s; case .failure(let e): problems.append("\(name): \(e)") } }
         source.components.set(SpatialAudioComponent(gain: -6))
         world.addChild(source)
         // voices that come from other places than the hero: kittens, cats, bells, a pot that breaks
