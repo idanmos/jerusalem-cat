@@ -13,7 +13,6 @@ final class Run: Stage {
     private(set) var score: Score, phase = Phase.running
     private(set) var hud = Hud(), eye = Eye()
     var steering: Save.Steering
-    private(set) var waiting = true                          // the cat stands ready behind the title
     private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]
     private let cat: Runner, pilot: Pilot, kittens: [Kit]
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps()
@@ -35,9 +34,9 @@ final class Run: Stage {
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(things.root)
         tools.feel.birds(at: [])
+        word = (Run.steering[steering]!, 4.5)
         tell()
     }
-    func begin(_ steering: Save.Steering) { self.steering = steering; waiting = false; word = (Run.steering[steering]!, 4.5) }
 
     func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
     func act() { pose.meow(); tools.feel.meow() }
@@ -46,7 +45,7 @@ final class Run: Stage {
         let dt = Double(dt)
         time += dt
         switch phase {
-        case .running: if !waiting { play(dt, hands, lean) }
+        case .running: play(dt, hands, lean)
         case .home: ended += dt; if ended > 4.2 { phase = .done }
         case .out, .done: ended += dt
         }

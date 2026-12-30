@@ -23,6 +23,7 @@ struct Point { float p[3]; int8_t n[4], t[4]; float uv[2]; uint8_t c[4]; float e
 struct Vertex { vec3 p, n, t, b; vec2 uv0, uv1; vec4 c; };
 struct Material { Shader shader; string base, normal, rough, metal, glow, extra; };
 static map<string, Material> MATERIALS = {
+  {"city", {citySurface, "sheet"}},
   {"wall", {wallSurface, "block", "block_n"}}, {"facade", {facadeSurface, "block", "block_n"}}, {"roof", {roofSurface, "roof", "roof_n"}}, {"tiles", {tileSurface, "rtile", "rtile_n"}}, {"ashlar", {wallSurface, "ashlar", "block_n"}}, {"plaster", {roofSurface, "plaster", "plaster_n"}},
   {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"cloth", {clothSurface, "sheet"}}, {"sign", {signSurface, "sheet"}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
 static map<string, metal::Picture> pictures; static metal::Picture blank;

@@ -17,10 +17,10 @@ public enum ScenePhase { case active, inactive, background }; public enum Layout
 @MainActor @preconcurrency public protocol UIViewRepresentable: View where Body == Never { associatedtype UIViewType: UIView; func makeUIView(context: Context) -> UIViewType; func updateUIView(_ v: UIViewType, context: Context); typealias Context = UIViewRepresentableContext }
 extension UIViewRepresentable { public typealias Body = Never; public var body: Never { fatalError() } }
 public struct UIViewRepresentableContext {}
-public enum HorizontalAlignment { case leading, center, trailing }; public enum VerticalAlignment { case center }
-public struct Alignment { public static let leading = Alignment(), trailing = Alignment(), center = Alignment() }
+public enum HorizontalAlignment { case leading, center, trailing }; public enum VerticalAlignment { case center, top, bottom }
+public struct Alignment { public static let leading = Alignment(), trailing = Alignment(), center = Alignment(), top = Alignment() }
 public struct ZStack: View { public init<V: View>(@ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { fatalError() } }
-public struct HStack: View { public init<V: View>(spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { fatalError() } }
+public struct HStack: View { public init<V: View>(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { fatalError() } }
 public struct VStack: View { public init<V: View>(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { fatalError() } }
 public struct Group: View { public init<V: View>(@ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { fatalError() } }
 public struct Spacer: View { public init() {}; public typealias Body = Never; public var body: Never { fatalError() } }
@@ -32,17 +32,22 @@ public struct TitleAndIconLabelStyle {}; extension TitleAndIconLabelStyle { publ
 public struct Slider: View { public init(value: Binding<Float>, in: ClosedRange<Float>) {}; public typealias Body = Never; public var body: Never { fatalError() } }
 public struct LocalizedStringKey: ExpressibleByStringInterpolation { public init(stringLiteral: String) {}; public init(stringInterpolation: StringInterpolation) {}; public struct StringInterpolation: StringInterpolationProtocol { public init(literalCapacity: Int, interpolationCount: Int) {}; public mutating func appendLiteral(_ s: String) {}; public mutating func appendInterpolation(_ s: String) {}; public mutating func appendInterpolation<F: FormatStyle>(_ v: F.FormatInput, format: F) where F.FormatOutput == String {} } }
 public struct Text: View { public init(_ k: LocalizedStringKey) {}; @_disfavoredOverload public init<S: StringProtocol>(_ s: S) {}; public func monospacedDigit() -> Text { self }; public func font(_ f: Font?) -> Text { self }; public typealias Body = Never; public var body: Never { fatalError() } }
-public struct Font { public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat) -> Font { Font() } }
-public protocol ShapeStyle {}; public struct Color: ShapeStyle, View { init() {}; public init(red: Double, green: Double, blue: Double) {}; public static let white = Color(), black = Color(), red = Color(), orange = Color(), yellow = Color(); public func opacity(_ d: Double) -> Color { self }; public typealias Body = Never; public var body: Never { fatalError() } }
+public struct Font { public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat) -> Font { Font() } }
+public protocol ShapeStyle {}; public struct Color: ShapeStyle, View { init() {}; public init(red: Double, green: Double, blue: Double) {}; public init(white: Double) {}; public static let white = Color(), black = Color(), red = Color(), orange = Color(), yellow = Color(), clear = Color(); public func opacity(_ d: Double) -> Color { self }; public typealias Body = Never; public var body: Never { fatalError() } }
 extension ShapeStyle where Self == Color { public static var white: Color { Color() }; public static var black: Color { Color() }; public static var red: Color { Color() }; public static var orange: Color { Color() }; public static var yellow: Color { Color() } }
-public protocol Shape {}; public struct RoundedRectangle: Shape {}; public struct Capsule: Shape {}; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
+public protocol Shape {}; public struct RoundedRectangle: Shape {}; public struct Rectangle: Shape { public init() {} }; public struct Circle: Shape { public init() {} }; public struct Capsule: Shape { public init() {} }; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
+extension Shape { @MainActor public func fill<S: ShapeStyle>(_ s: S) -> Any_ { Any_() }; @MainActor public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> Any_ { Any_() } }
+extension Shape where Self == Circle { @MainActor public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> Any_ { Any_() }; public static var circle: Circle { Circle() } }
+extension Shape where Self == Rectangle { public static var rect: Rectangle { Rectangle() } }
+public enum CGLineCap { case butt, round, square }; public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, dash: [CGFloat] = []) {} }
+public struct Path: Shape { public init(_ make: (inout Path) -> Void) {}; public mutating func addLines(_ p: [CGPoint]) {} }
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat) -> RoundedRectangle { RoundedRectangle() } }
-public struct Edge { public struct Set { public static let horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }
+public struct Edge { public struct Set { public static let leading = Set(), trailing = Set(), horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }
 public enum Visibility { case hidden, visible }
 public struct BorderedButtonStyle {}
 public struct GeometryProxy { public var size: CGSize { .zero } }
 public struct GeometryReader<C: View>: View { public init(@ViewBuilder content: @escaping (GeometryProxy) -> C) {}; public typealias Body = Never; public var body: Never { fatalError() } }
-public struct ForEach<C: View>: View { public init(_ r: Range<Int>, @ViewBuilder content: @escaping (Int) -> C) {}; public typealias Body = Never; public var body: Never { fatalError() } }
+public struct ForEach<C: View>: View { public init(_ r: Range<Int>, @ViewBuilder content: @escaping (Int) -> C) {}; public init<D: RandomAccessCollection>(_ d: D, @ViewBuilder content: @escaping (D.Element) -> C) where D.Element: Identifiable {}; public typealias Body = Never; public var body: Never { fatalError() } }
 @MainActor @preconcurrency public protocol ButtonStyle { associatedtype Body: View; @ViewBuilder func makeBody(configuration: Configuration) -> Body; typealias Configuration = ButtonStyleConfiguration }
 public struct ButtonStyleConfiguration { public struct Label: View { public typealias Body = Never; public var body: Never { fatalError() } }; public let label: Label, isPressed: Bool }
 extension View { public func buttonStyle<S: ButtonStyle>(_ s: S) -> Any_ { Any_() }; public func bold() -> Any_ { Any_() }; public func clipShape<S: Shape>(_ s: S) -> Any_ { Any_() }; public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> Any_ { Any_() }; public func frame(width: CGFloat? = nil, height: CGFloat? = nil) -> Any_ { Any_() } }
@@ -50,4 +55,14 @@ extension View { public func labelStyle(_ s: TitleAndIconLabelStyle) -> Any_ { A
   public func textSelection(_ s: TextSelection_) -> Any_ { Any_() }; public func statusBarHidden(_ b: Bool = true) -> Any_ { Any_() }; public func persistentSystemOverlays(_ v: Visibility) -> Any_ { Any_() }; public func onChange<T: Equatable>(of: T, _ f: @escaping (T, T) -> Void) -> Any_ { Any_() }; public func onAppear(perform: (() -> Void)? = nil) -> Any_ { Any_() }; public func onDisappear(perform: (() -> Void)? = nil) -> Any_ { Any_() }
   public func onTapGesture(count: Int = 1, perform: @escaping () -> Void) -> Any_ { Any_() }; public func onLongPressGesture(perform: @escaping () -> Void) -> Any_ { Any_() }; public func buttonStyle(_ s: BorderedStyle_) -> Any_ { Any_() }; public func opacity(_ d: Double) -> Any_ { Any_() }; public func shadow(radius: CGFloat) -> Any_ { Any_() }; public func environment<T>(_ k: WritableKeyPath<EnvironmentValues, T>, _ v: T) -> Any_ { Any_() }
   public func frame(maxWidth: CGFloat) -> Any_ { Any_() }; public func frame(width: CGFloat, alignment: Alignment) -> Any_ { Any_() } }
-public enum TextSelection_ { case enabled }; public enum BorderedStyle_ { case bordered }
+public enum TextSelection_ { case enabled }; public enum BorderedStyle_ { case bordered, plain }
+public struct UnitPoint { public static let center = UnitPoint(), bottom = UnitPoint(), top = UnitPoint() }
+public struct Animation { public static func spring(duration: TimeInterval = 0.5, bounce: Double = 0) -> Animation { Animation() } }
+@MainActor @preconcurrency public protocol Gesture { associatedtype Value }
+public struct ChangedGesture<V>: Gesture { public typealias Value = V; public func onEnded(_ f: @escaping (V) -> Void) -> ChangedGesture<V> { self } }
+public struct DragGesture: Gesture { public struct Value { public var translation: CGSize, location, startLocation: CGPoint }; public init(minimumDistance: CGFloat = 10) {}; public func onChanged(_ f: @escaping (Value) -> Void) -> ChangedGesture<Value> { .init() } }
+public struct MagnifyGesture: Gesture { public struct Value { public var magnification: CGFloat, startLocation: CGPoint }; public init(minimumScaleDelta: CGFloat = 0.01) {}; public func onChanged(_ f: @escaping (Value) -> Void) -> ChangedGesture<Value> { .init() } }
+extension View { public func contentShape<S: Shape>(_ s: S) -> Any_ { Any_() }; public func simultaneousGesture<G: Gesture>(_ g: G) -> Any_ { Any_() }; public func position(x: CGFloat = 0, y: CGFloat = 0) -> Any_ { Any_() }; public func zIndex(_ v: Double) -> Any_ { Any_() }; public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> Any_ { Any_() }
+  public func shadow(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Any_ { Any_() }; public func animation<V: Equatable>(_ a: Animation?, value: V) -> Any_ { Any_() }; public func disabled(_ b: Bool) -> Any_ { Any_() }; public func accessibilityLabel(_ s: String) -> Any_ { Any_() } }
+public struct LinearGradient: ShapeStyle, View { public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {}; public typealias Body = Never; public var body: Never { fatalError() } }
+extension View { public func frame(height: CGFloat) -> Any_ { Any_() }; public func frame(maxHeight: CGFloat, alignment: Alignment) -> Any_ { Any_() } }

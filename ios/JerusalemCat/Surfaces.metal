@@ -245,6 +245,16 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     finish(p, s);
 }
 
+// ---- the small city of the map screen. All of its light was worked out ahead (tools/city.cpp), and it comes out of the haze at its edges
+[[visible]] void citySurface(realitykit::surface_parameters p) {
+    float4 c = float4(p.geometry().color());
+    bool land = p.geometry().uv1().x > 0.5;
+    float3 light = (land ? float3(p.textures().base_color().sample(framed, p.geometry().uv0()).rgb) : c.rgb * c.rgb) * 2.5;
+    p.surface().set_base_color(half3(0));
+    p.surface().set_metallic(half(1.0));
+    p.surface().set_emissive_color(half3(mix(HAZE, light, c.a)));
+}
+
 // ---- a soft ball of light: flames, sparks, the shine of what is looked for. custom_parameter: its colour and strength
 [[visible]] void glowSurface(realitykit::surface_parameters p) {
     float4 light = p.uniforms().custom_parameter();

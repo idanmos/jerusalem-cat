@@ -1,5 +1,5 @@
 #!/bin/sh
-# preview.sh <work folder> [number of a course] : builds the previewer and unpacks the pictures for it. Needs g++, libglm-dev and Pillow.
+# preview.sh <work folder> [number of a course, or city] : builds the previewer and unpacks the pictures for it. Needs g++, libglm-dev and Pillow.
 # A course is then drawn with PLACE=<number> and <work folder>/data for the data
 set -e
 here=$(cd "$(dirname "$0")" && pwd); app=$here/../../JerusalemCat; mkdir -p "$1/raw" "$1/h"
@@ -14,5 +14,6 @@ place = sys.argv[4] if len(sys.argv) > 4 else None
 im = Image.open(f'{sys.argv[1]}/Places/{place}.jpg').convert('RGBA') if place else Image.new('RGBA', (2, 2)); open(sys.argv[2] + '/sheet.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
-    for k in ('mesh', 'things'): open(f'{sys.argv[3]}/{place}.{k}', 'wb').write(zlib.decompress(open(f'{sys.argv[1]}/Places/{place}.{k}', 'rb').read(), -15))
+    for k in ('mesh', 'things'):
+        if os.path.exists(f'{sys.argv[1]}/Places/{place}.{k}'): open(f'{sys.argv[3]}/{place}.{k}', 'wb').write(zlib.decompress(open(f'{sys.argv[1]}/Places/{place}.{k}', 'rb').read(), -15))
 P

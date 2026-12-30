@@ -7,15 +7,17 @@ import UIKit
 /// Everything that stands still: the houses, the street, the trees, the hills, the sky and the sun. One place is open at a time.
 @MainActor
 final class World {
-    /// A place as its files are named: the free roaming in Nahlaot, or a course by its number in the web game.
+    /// A place as its files are named: the small city of the map, the free roaming in Nahlaot, or a course by its number in the web game.
     enum Site: Equatable {
-        case roaming, course(Int)
-        var mesh: (String, String) { switch self { case .roaming: ("Nahlaot", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
-        var things: (String, String) { switch self { case .roaming: ("Things", "mesh"); case .course(let n): ("Places/\(n)", "things") } }
+        case city, roaming, course(Int)
+        var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Nahlaot", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
+        var things: (String, String) { switch self { case .city, .roaming: ("Things", "mesh"); case .course(let n): ("Places/\(n)", "things") } }
+        /// a place that is not built yet has no shapes
+        var ready: Bool { (try? Files.url(mesh.0, mesh.1)) != nil }
         /// the painted map of the ground. The two Nahlaots share one
-        var map: String { switch self { case .roaming, .course(1): "ground_map"; case .course(let n): "Places/\(n)map" } }
-        /// its cloths and signs
-        var sheet: String? { if case .course(let n) = self { "Places/\(n)" } else { nil } }
+        var map: String? { switch self { case .city: nil; case .roaming, .course(1): "ground_map"; case .course(let n): "Places/\(n)map" } }
+        /// its cloths and signs, or the land of the small city
+        var sheet: String? { self == .roaming ? nil : mesh.0 }
     }
 
     let root = Entity()
@@ -85,9 +87,9 @@ final class World {
     /// the pictures that belong to one place only
     private func dress(_ site: Site) async {
         for name in loaded.keys where name.hasPrefix("Places/") { loaded[name] = nil }
-        if var ground = materials["ground"] as? CustomMaterial, let map = await texture(site.map) { ground.custom.texture = map; materials["ground"] = ground }
+        if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = await texture(name) { ground.custom.texture = map; materials["ground"] = ground }
         guard let sheet = site.sheet, let picture = await texture(sheet) else { return }
-        for name in ["cloth", "sign"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
+        for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
     }
 
     private func makeMaterials(_ look: Look) async {
@@ -115,11 +117,12 @@ final class World {
             ("cloth", "clothSurface", Pictures()),
             ("sign", "signSurface", Pictures()),
             ("glow", "glowSurface", Pictures()),
+            ("city", "citySurface", Pictures()),
         ]
         for (name, shader, pictures) in list {
             let moves = ["leaf": "leafWind", "person": "personLimbs", "cloth": "clothWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
-            do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow"].contains(name) ? .unlit : .lit) }
+            do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow", "city"].contains(name) ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
             if let t = await texture(pictures.base) { m.baseColor = .init(tint: .white, texture: t) }
             if let t = await texture(pictures.normal) { m.normal = .init(texture: t) }

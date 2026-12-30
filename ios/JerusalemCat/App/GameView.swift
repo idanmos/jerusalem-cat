@@ -13,7 +13,7 @@ struct GameView: View {
                 switch game.screen {
                 case .loading: ProgressView("ירושלים מתעוררת…").tint(.white).padding(20).background(.black.opacity(0.55), in: .rect(cornerRadius: 14))
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
-                case .title: TitleView(game: game)
+                case .map: MapScreen(game: game)
                 case .playing: TouchPad(hands: game.hands, mode: mode).ignoresSafeArea(); PlayView(game: game)
                 case .paused: MenuView(title: "הפסקה", game: game) { Button("ממשיכים") { game.resume() }.buttonStyle(Big()) }
                 case .out: MenuView(title: "החתול צריך לנוח רגע", game: game) { Button("עוד פעם") { game.again() }.buttonStyle(Big()) }
@@ -123,27 +123,6 @@ struct PlayView: View {
 
 // MARK: - the screens
 
-struct TitleView: View {
-    let game: Game
-    var body: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            Text("חתול ירושלמי").font(.system(size: 44)).bold().shadow(radius: 8)
-            Text("על הגגות של ירושלים של היום").font(.headline).shadow(radius: 6)
-            Spacer()
-            Button { game.play(.course(1)) } label: { PlaceLabel(name: "נחלאות", text: best) }.buttonStyle(Big())
-            Button { game.play(.roaming) } label: { PlaceLabel(name: "שיטוט חופשי", text: "הסמטאות של נחלאות, בלי מסלול ובלי שעון") }.buttonStyle(Plain())
-            SteeringPicker(game: game).padding(.top, 8)
-            MapCredit()
-        }
-        .padding(24)
-    }
-    private var best: String {
-        guard let p = game.save.places[1], let time = p.time else { return "שלושה גורים אבודים, והבית בסוף הדרך" }
-        return "שיא \(clock(time)) · גורים \(p.found)/3"
-    }
-}
-
 struct MenuView<First: View>: View {
     let title: String, game: Game
     @ViewBuilder let first: First
@@ -153,7 +132,7 @@ struct MenuView<First: View>: View {
             first
             if game.screen == .paused { Button("מההתחלה") { game.again() }.buttonStyle(Plain()) }
             if game.site != .roaming { SteeringPicker(game: game) }
-            Button("למסך הראשי") { game.toTitle() }.buttonStyle(Plain())
+            Button("למפת העיר") { game.toMap() }.buttonStyle(Plain())
         }
         .card()
     }
@@ -172,8 +151,8 @@ struct ResultView: View {
                     number(clock(r.score.home ?? 0), r.best && !r.first ? "שיא חדש" : "זמן")
                 }
                 if r.score.golden { Label("רימון זהב", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
-                Button("עוד פעם") { game.again() }.buttonStyle(Big())
-                Button("למסך הראשי") { game.toTitle() }.buttonStyle(Plain())
+                Button("למקום הבא") { game.onward() }.buttonStyle(Big())
+                Button("עוד פעם") { game.again() }.buttonStyle(Plain())
             }
             .card()
         }
@@ -200,26 +179,22 @@ struct SteeringPicker: View {
 
 // MARK: - small parts
 
-private func clock(_ time: Double) -> String { String(format: "%d:%02d", Int(time) / 60, Int(time) % 60) }
+func clock(_ time: Double) -> String { String(format: "%d:%02d", Int(time) / 60, Int(time) % 60) }
 
-private struct PlaceLabel: View {
-    let name, text: String
-    var body: some View { VStack(spacing: 2) { Text(name).font(.headline); Text(text).font(.footnote).opacity(0.85) } }
-}
-private struct MapCredit: View {
+struct MapCredit: View {
     var body: some View { Text("מפה: © OpenStreetMap contributors, Overture Maps Foundation").font(.system(size: 9)).opacity(0.8).frame(maxWidth: .infinity).allowsHitTesting(false) }
 }
 private struct Bar: View {
     let part: Double, color: Color
     var body: some View { GeometryReader { space in color.opacity(0.25).overlay(alignment: .leading) { color.frame(width: space.size.width * part) } }.clipShape(.capsule) }
 }
-private struct Big: ButtonStyle {
+struct Big: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).font(.headline).opacity(configuration.isPressed ? 0.7 : 1) }
 }
-private struct Plain: ButtonStyle {
+struct Plain: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).opacity(configuration.isPressed ? 0.7 : 1) }
 }
-private extension View {
+extension View {
     /// A dark plate behind words, so that they are read over the sky as well as over leaves.
     func plate() -> some View { padding(.horizontal, 9).padding(.vertical, 5).background(.black.opacity(0.42), in: .rect(cornerRadius: 9)) }
     func card() -> some View { padding(24).background(.black.opacity(0.6), in: .rect(cornerRadius: 24)).padding(20) }

@@ -7,7 +7,7 @@ import SwiftUI
 /// Holds the game together: opens a place, runs its stage, looks through its eye, and knows which screen lies over it.
 @MainActor @Observable
 final class Game {
-    enum Screen: Equatable { case loading, title, playing, paused, out, result, failed(String) }
+    enum Screen: Equatable { case loading, map, playing, paused, out, result, failed(String) }
     struct Result { let score: Score, first, best: Bool }
 
     private(set) var screen = Screen.loading
@@ -15,7 +15,9 @@ final class Game {
     private(set) var hud = Hud()
     private(set) var word: String?                        // a line in the middle of the screen, for a moment
     private(set) var result: Result?
-    private(set) var site = World.Site.course(1)
+    private(set) var site = World.Site.city
+    private(set) var chosen = World.Site.course(1)        // the place that is picked on the map
+    private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
     private(set) var save = Save.load()
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
     var look = Look() { didSet { world?.apply(look) } }
@@ -51,9 +53,10 @@ final class Game {
             let feel = await Feel(world: world.root, problems: &troubles)
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             problems = troubles
-            try await open(site)
+            choose(next)
+            try await open(.city)
             pace.loaded(in: Date().timeIntervalSince(from))
-            screen = .title
+            screen = .map
         } catch { screen = .failed("\(error)") }
     }
 
@@ -64,6 +67,7 @@ final class Game {
         self.site = site
         try await world.open(site, look)
         let new: any Stage = switch site {
+        case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
         case .roaming: try Roaming(tools)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect)
         }
@@ -78,31 +82,41 @@ final class Game {
 
     func play(_ site: World.Site) {
         hands.letGo(); word = nil; result = nil
-        if let run = stage as? Run, run.waiting, site == self.site { return begin() } // it stands ready behind the title
         screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
     }
     private func begin() {
-        if let run = stage as? Run { run.begin(save.steering); save.steering == .tilt ? tilt.start() : tilt.stop() } else { tilt.stop() }
+        stage is Run && save.steering == .tilt ? tilt.start() : tilt.stop()
         tilting = tilt.isOn
         screen = .playing
     }
     func again() { play(site) }
     func pause() { if screen == .playing { screen = .paused; rest() } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
-    /// The title lies over a course that stands ready, so another place is let go first.
-    func toTitle() {
+    func toMap() {
         rest(); tilt.stop(); word = nil; screen = .loading
-        Task { do { try await open(.course(1)); screen = .title } catch { screen = .failed("\(error)") } }
+        Task { do { try await open(.city); screen = .map } catch { screen = .failed("\(error)") } }
     }
     func steer(_ how: Save.Steering) {
         save.steering = how; keep()
-        if let run = stage as? Run, !run.waiting { run.steering = how; how == .tilt ? tilt.start() : tilt.stop() }
+        if let run = stage as? Run { run.steering = how; how == .tilt ? tilt.start() : tilt.stop() }
     }
     func lean() { tilt.toggle(); tilting = tilt.isOn }
     func act() { stage?.act() }
     func rest() { hands.letGo(); tools?.feel.rest() }
     private func keep() { do { try save.store() } catch { problems.append("Save: \(error)") } }
+
+    // MARK: the map
+
+    var city: CityMap? { stage as? CityMap }
+    /// where to go next: the first place on the way that is built and that the cat has not come home from
+    var next: World.Site {
+        let built = Save.order.filter { World.Site.course($0).ready }
+        return .course(built.first { save.places[$0]?.time == nil } ?? built.first ?? 1)
+    }
+    func choose(_ site: World.Site) { chosen = site; city?.go(to: site) }
+    /// from the result straight to the map, with the next place picked
+    func onward() { chosen = next; toMap() }
 
     // MARK: a picture
 
@@ -117,6 +131,7 @@ final class Game {
         eye.look(at: now.target, from: now.position, relativeTo: nil)
         if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
         if stage.hud != hud { hud = stage.hud }
+        if let map = stage as? CityMap { let seen = map.pins; if seen != pins { pins = seen } }
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }

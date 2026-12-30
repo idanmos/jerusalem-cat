@@ -3,6 +3,26 @@
 //   play <Nahlaot.json> shot <name> <out folder>      a scene for preview.cpp: the bones, the camera
 import Foundation
 import simd
+// the map screen's camera: main <City.json> map <out folder>
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
+    let city = try JSONDecoder().decode(City.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+    let tall: Float = 852, wide: Float = 393
+    for n in [4, 7, 1] {
+        let home = city.courses.first { $0.number == n }!
+        var c = CityCamera(home.at, far: 34); c.aspect = wide / tall
+        c.go(to: home.at, far: n == 1 ? 40 : 24); for _ in 0..<240 { c.update(1 / 60, held: false) }
+        let pins = city.courses.compactMap { p in c.seen(p.at).map { "\(p.number) \($0.x * wide) \($0.y * tall) \(Save.order.firstIndex(of: p.number)! + 1)" } }
+        let paw = c.seen(city.roaming)!, e = c.position, t = c.target
+        try "\(e.x) \(e.y) \(e.z) \(t.x) \(t.y) \(t.z)".write(toFile: CommandLine.arguments[3] + "/map\(n).pose", atomically: true, encoding: .utf8)
+        try (pins + ["-1 \(paw.x * wide) \(paw.y * tall) 0"]).joined(separator: "\n").write(toFile: CommandLine.arguments[3] + "/map\(n).pins", atomically: true, encoding: .utf8)
+        // a finger that moves 100 points takes the city along, and two fingers leave what is between them in place
+        let before = c.seen(home.at)!; c.pan(V2(100, 60) / tall); for _ in 0..<120 { c.update(1 / 60, held: true) }
+        let moved = (c.seen(home.at)! - before) * V2(wide, tall), at = c.seen(home.at)!, off = V2((at.x - 0.5) * wide / tall, at.y - 0.5)
+        c.zoom(1.5, from: off); for _ in 0..<120 { c.update(1 / 60, held: true) }
+        print("place \(n): middle \(before), a finger of 100, 60 moved it \(moved), two fingers moved it \((c.seen(home.at)! - at) * V2(wide, tall)), far \(c.far)")
+    }
+    exit(0)
+}
 // the rules of a course against a recording of the web game: main <folder of courses> run <recordings…>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }
