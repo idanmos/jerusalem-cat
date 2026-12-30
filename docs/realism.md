@@ -1,0 +1,77 @@
+# True to reality
+
+**Decided by Idan, Dec 30:** real physics, real streets, realism above all, down to the small details; everything true to reality in every respect. The rule itself is the first principle in [AGENTS.md](../AGENTS.md). Here is how it is done, what is known to be untrue today, and how things behave when the cat touches them. *Suggested* and *not known* mean what they mean in [living-things.md](living-things.md).
+
+## What stays although it is not real
+
+The cape, the glide, the pomegranates and the white dove are the game itself (our reading, told to Idan).
+
+*Not decided:* on the courses the hero is **3.3 times as large as a real cat** (`CourseCat.size`), so that it is seen well and its leaps fit the roofs. Next to a gazelle of true size it is taller than the gazelle. In the free roaming it has its real size. Changing it on the courses would change the camera and the look of every course, so it waits for Idan's word.
+
+## Known to be untrue today
+
+What the eye meets first is on top. Each line is taken off when it is mended, with the source that shows it.
+
+| Where | What | What to do |
+|---|---|---|
+| All courses | pomegranates 4.7 times, golden ones 6 times their real size | belongs to the size of the cat above |
+| All places | the same winter afternoon, the same sun | the hour, first in the free roaming |
+| All places | houses beyond about 11 m from the way have painted windows, and their shapes are plain blocks from the map | real openings further out where the camera looks; roofs with their real clutter |
+| Courses | no people, though the browser has them | [living-things.md](living-things.md), step 4 |
+| 3 Gazelle Valley | the terraces, logs and huts of the way are the game's, not the valley's own paths | compare with the valley's map; add its boardwalk, wooden hides, dams and the visitor centre with its green roof |
+| 3 Gazelle Valley | the trees are the general ones | fig trees at the north end, pines ([a visit, 2020](https://israelsgoodname.blog/2020/11/29/jerusalems-gazelle-valley)) |
+| 3 Gazelle Valley | the plants of the bank are drawn as cattail; the kind that grows there is *not known* | a photograph or the valley's own list |
+| 3 Gazelle Valley | about 80 gazelles live there, the game has 23; no tortoises, herons or kingfishers | more herds if the frames allow; a tortoise shelter |
+| 3 Gazelle Valley | water does not answer: no rings around a bird, no splash | rings in `waterSurface` around the birds and the cat |
+| 1, 5, 7 | some laundry runs from blue to red across one cloth | a fault of merging points of different colours, `bake.cpp` |
+| 5 Yemin Moshe | its gardens are brown, and in winter they are green | export and bake it again: `lush` came after it |
+| All places | signs and names of streets were never checked against the real ones | the first step of the round below |
+
+## Things with weight
+
+**The rule:** what the cat touches behaves as the real thing would, by weight, friction and bounce of its material. On a course things **answer the cat and never block it**, so the rules and the 36 recordings stay exactly as they are. In the free roaming they may also block, and be climbed.
+
+*Suggested:* a small solver of our own in `Play/`, plain Swift, for the few things near the cat, and not RealityKit's physics, because it has to run on Linux in the tests and look the same in every run. Steps of 1/120 s; a thing that rests sleeps and costs nothing; at most 24 awake.
+
+| Thing | On the courses today | Behaves |
+|---|---|---|
+| Fruit: pomegranate, orange, apple | drawn, still | rolls by the slope of the roof, falls off the edge, bounces a little (0.3 to 0.5), stops in a gutter |
+| Clay jug, flower pot | 2 to 20 on a course (`jar`), still | rocks on its foot, tips when pushed beyond it, breaks if it falls more than about 1.5 m, spills earth |
+| Hanging jug, lamp, sign | still | a pendulum that slows down within 5 to 8 s |
+| Awning, cloth | 3 to 6 on a course (`tramp`); it dips and throws the cat by the rules | the throw stays; the cloth folds under the paws and swings after |
+| Laundry | moves in the wind | parts when the cat runs through, one end can slip off its peg |
+| Wooden crate, box | 52 to 92 on a course (`crate`), part of the way | those of the way stay fast, because the rules stand on them; loose ones beside it slide and tip |
+| Plastic chair, bucket | still | light: slides, falls over, makes noise |
+| Metal tank, gas bottle | still | does not move; it rings |
+
+*Not known:* bounce and friction of each. Take them from tables of materials before writing numbers, and note the source here.
+
+Steps:
+
+1. [ ] The solver with balls and boxes. *Done when* a ball on a slope arrives when the formula says, within 2%, a box tips at the right angle, and energy never grows.
+2. [ ] Pots, fruit and chairs in the free roaming.
+3. [ ] Cloth: laundry and awnings, points on threads as in `Cape.swift`.
+4. [ ] The same on Nahlaot's course, then on the others. *Done when* all 36 recordings say "same", and a run costs less than 0.5 ms a picture more on Linux.
+5. [ ] A sound for each material, louder with the speed of the hit.
+
+## The round of details
+
+After the physics. For each place that exists, one after the other, in the order the map has them:
+
+1. [ ] Walk along its way in pictures, one every 40 m, beside photographs of the real street.
+2. [ ] Write into the table above what is untrue and what is missing, with a source.
+3. [ ] Mend the first ten lines, then go on to the next place.
+
+To look for: names of streets and their tiles, wear and stains where rain runs down, cables, pipes, boilers and antennas, laundry, dust, posters, bins, plants that grow there and flower in that month, sounds of the hour. Photographs are only looked at. They do not go into the public repository, and are not traced.
+
+## Weight
+
+| | |
+|---|---|
+| Today | 177 MB: 173 of data, 3.5 of sound *(measured)* |
+| A place | 14 to 26 MB packed *(measured)* |
+| At the end | an estimate of 500 to 700 MB with all places and the market *(told to Idan, not measured)*. The earlier aim of 300 MB is given up |
+
+- Pack the free roaming as the courses are: 35 MB become about 15 *(judgment)*.
+- Points close by need 44 bytes, far ones could do with 24. To try before the fifth place more.
+- *Suggested:* the app comes with Nahlaot, the free roaming and the map; every other place is downloaded when its pin is first touched, by Apple's own means for that. *Not known:* which of them fits iOS 18, macOS 15 and tvOS 26 alike. Read Apple's documentation first.

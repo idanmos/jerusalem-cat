@@ -1,20 +1,27 @@
 # Tasks: the native game
 
-**Working now:** Claude, 3 Gazelle Valley. Dec 30, 07:45. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Claude stopped on Dec 30 at 08:20, with everything pushed, and goes on with item 1. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
 ## Next, in this order
 
-Idan set the order on Dec 30. Each item is a pushed step of its own.
+Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
 
-1. [ ] **3 Gazelle Valley**, true to the real place: its lakes and brooks, reeds, grass, gazelles. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
-2. [ ] **Real physics for what the cat meets on a course.** Fruit that rolls and falls off the edge, jugs that swing, a cloth and an awning that give under the cat's weight, crates and pots that tip. Weight, friction and bounce by material. They answer the cat and do not block it: the recordings still say "same". People in the streets below come with it.
-3. [ ] **A round of details on the places that exist**, against the real ones: street names and signs, wear and stains where water runs, cables, laundry, dust, light. First a list here, each line with its source, what the eye meets first on top: what is missing, and what is there and is not true (wrong sizes, plants that do not grow there, signs that do not exist).
-4. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. The same *done when*.
-5. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
-6. [ ] **Album.**
-7. [ ] **Store pictures**, when the game is near release. Apple wants real screenshots there, taken on the devices or in the simulator, in both languages. `ios/tools/picture.py` draws the flying cat in any size for headers and promotion, not for the screenshots.
+1. [ ] **3 Gazelle Valley**, what is left of it. Everything is in the app and its pin opens, with rough light.
+   - [ ] Bake its light in full: `export.js` and `pack.py` for 3, without `QUICK=1` (about 3 minutes, up to 26 MB).
+   - [ ] Draw six moments of each recorded run (`view`, then the previewer) and look: gazelles from the way, birds from the side, the dam around the raised pond, reeds, the thin new grass (163,000 triangles, thin it further if it costs frames).
+   - [ ] A picture for Idan.
+2. [ ] **Free roaming in Nahlaot** as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its three open questions go to Idan before step 2.
+3. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
+4. [ ] **Real physics on the courses**: [docs/realism.md](docs/realism.md), "Things with weight", from step 4.
+5. [ ] **The round of details** on the places that exist: the same plan, "The round of details". Bake course 5 again on the way: its gardens should be green.
+6. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
+7. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles, with the models of the market.
+8. [ ] **Album**: what was found in each place, and the secrets of the free roaming.
+9. [ ] **Store pictures**: [docs/native-plan.md](docs/native-plan.md), "The store".
+
+All along: **everything that moves is alive** ([docs/living-things.md](docs/living-things.md) has the steps for each kind).
 
 **Whenever they arrive, first:** build errors and remarks from Idan's devices.
 
@@ -32,6 +39,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 - [ ] iPad: reach of the thumbs, size of the words, a small window, and the frame rate at its larger picture. RealityView has no setting for a lower resolution, so an old iPad may need lighter drawing.
 - [ ] Mac: it was never built, so the project's settings come first. Then the keys (no beep), the mouse, the wheel on the map, resizing, full screen, the icon, and that the loading picture is not upside down (`LayerView`).
 - [ ] Apple TV: it was never built. First whether a thumb on the remote steers and presses well, whether Back pauses in a run and leaves the game on the map, whether the focus stays on the button of the map, and the frame rate. The console prints the numbers at every pause.
+- [ ] Gazelle Valley: what the animals, the grass (163,000 triangles) and the water cost, and whether the gazelles' legs stay on the ground.
 - [ ] The birds: the beat of the wings, the sound of a flock that takes off, and what twenty pigeons cost.
 - [ ] Keyboard and controller: a keyboard on an iPhone or iPad (or the simulator's), and on the Mac. **No controller was ever tried: Idan has none.**
 - [ ] Sound and haptics.
@@ -41,6 +49,8 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 30 | The plans for all that Idan decided today: free roaming and the market, living things, realism and physics | written only; links checked |
+| Dec 30 | 3 Gazelle Valley in the app: four lakes and the brooks with moving water, reeds, grass and anemones in the wind, green ground, a low dam where a pond had been a pit; 23 gazelles in five herds, 12 ducks and 8 coots, the sound of hooves. One base for everything alive (`Npc.swift`). Sources in `docs/living-things.md` | `herds 3`, `lakes 3`, the three recordings "same", type check for all devices; the animals were drawn from close by, whole runs not yet since they joined. Light: a rough bake |
 | Dec 30 | Apple TV, tvOS 26, from the same target. In a run the remote belongs to the game: a thumb strokes and presses, Back pauses. On the map it belongs to the system, so that Back leaves (`GCEventViewController` at the root). By itself the cat runs alone there, and can be led from the pause. Drawn in 1080p and enlarged on a 4K screen, larger letters and pins, an icon in three layers | `play … keys`: strokes and presses of the remote; type check against stand-ins (`check.sh … tv`). **Never built in Xcode, never seen** |
 | Dec 30 | The cat of the loading screen was full of small holes: the previewer stepped over the skin where the hair is short. Mended there, and the picture was drawn again | drawn, its solid part looked at alone |
 | Dec 30 | Mac, macOS 15 and up, from the same target: a window of its own that closes with the game, full screen, keys by their place on the keyboard, the mouse turns the view, the wheel or two fingers zoom the map, larger letters, an icon in the Mac's shape. All that differs between devices is in `Machine.swift`, `HandsView`, `PadAndKeys` and `Tilt` | type check against stand-ins of the Mac's parts (`check.sh … mac`), and the keys' rules as before. **Never built in Xcode, never seen** |

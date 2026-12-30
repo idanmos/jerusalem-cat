@@ -5,7 +5,10 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | You want | It is in |
 |---|---|
 | what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
-| why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan |
+| why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md) |
+| the free roaming and the market, step by step | [docs/free-roaming.md](docs/free-roaming.md) |
+| people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
+| physics of things, what is not true to reality yet, the round of details, weight | [docs/realism.md](docs/realism.md) |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
 ## The first principle
@@ -17,6 +20,8 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 - Every new thing is checked against a real source (the map, photographs, the place's own pages) before it counts as done, and the source is noted in TASKS.md. What is not known is written down as not known, never invented.
 - The cape, the glide and the pomegranates are the game itself, and stay. Everything around them is as in Jerusalem.
 - A detail earns its place where the eye meets it, and its cost in frames is written beside it.
+
+**Everything that moves is alive.** Idan, Dec 30: every living figure, person, train or vehicle has to be an NPC. Nothing runs in a loop: it has somewhere to go, a pace and stops, and it notices the cat and answers as the real one would. All of them use one small base, `Play/Npc.swift`.
 
 ## 1. What is where
 
