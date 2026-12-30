@@ -24,7 +24,7 @@ How to read it: a link is a source. *(judgment)* is ours, not a checked fact. *(
 | Screen | upright and wide | any window size | any window size, full screen | 1080p first, seen from the sofa |
 | Aim | a steady 60 on iPhone 16, 120 on Pro if it is worth it | the same | 60 | 60 at 1080p *(judgment)* |
 
-**One multiplatform target** *(judgment)*, with the few differences in one file, `Machine.swift`, and in the hands: the pad of touches, the keys, the tilt. A Mac gets its keys from the window's events and not from GameController, so that it does not beep at them. If the target does not hold for all four, the simplest split is a second target over the same folders, and the reason is written here.
+**One multiplatform target** *(judgment)*, with the few differences in one file, `Machine.swift`, and in the hands: the pad of touches, the keys, the tilt. An Apple TV has another root (`JerusalemCatApp.swift`), because only a `GCEventViewController` there can say whose the remote is. A Mac gets its keys from the window's events and not from GameController, so that it does not beep at them. If the target does not hold for all four, the simplest split is a second target over the same folders, and the reason is written here.
 
 **One input layer.** Whatever is in the hand fills the same `Hands`: a stick, a jump, a stroke, a drag. The rules never know where it came from.
 

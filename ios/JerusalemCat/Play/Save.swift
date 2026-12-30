@@ -36,8 +36,9 @@ struct Save: Codable, Equatable {
 
     static let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("save.json")
     /// A file that cannot be read is put aside, not written over.
-    static func load(_ file: URL = file) -> Save {
-        guard let data = try? Data(contentsOf: file) else { return Save() }
+    /// `first`: how the cat is steered as long as nothing was chosen
+    static func load(_ file: URL = file, first: Steering = .stick) -> Save {
+        guard let data = try? Data(contentsOf: file) else { var new = Save(); new.steering = first; return new }
         if let save = try? JSONDecoder().decode(Save.self, from: data) { return save }
         try? data.write(to: file.appendingPathExtension("broken"))
         return Save()

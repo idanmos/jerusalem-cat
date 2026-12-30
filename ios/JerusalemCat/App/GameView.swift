@@ -3,7 +3,6 @@ import SwiftUI
 
 struct GameView: View {
     @State private var game = Game()
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         GeometryReader { space in
@@ -11,11 +10,11 @@ struct GameView: View {
             let room = Room(size: space.full)
             ZStack {
                 RealityView { content in game.aspect = aspect; await game.start(&content) } placeholder: { LoadingScreen.dawn }
-                    .ignoresSafeArea()
+                    .lighter().ignoresSafeArea()
                     .onChange(of: aspect) { _, now in game.aspect = now }
                 switch game.screen {
                 case .loading: EmptyView()
-                case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
+                case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
                 case .map: MapScreen(game: game)
                 case .playing: HandsView(game: game).ignoresSafeArea(); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
                 case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.take(.resume) }.buttonStyle(Big(picked: game.isPicked(.resume))) }
@@ -30,7 +29,10 @@ struct GameView: View {
         .font(.of(.body)).foregroundStyle(.white)
         .background(LoadingScreen.dawn)
         .alone()
-        .onChange(of: phase) { _, now in if now != .active { game.input.letGo(); game.rest(); game.pause() } }
+        .onReceive(NotificationCenter.default.publisher(for: Machine.leaves)) { _ in game.input.letGo(); game.rest(); game.pause() }
+        #if os(tvOS)
+        .onChange(of: game.screen.isTop, initial: true) { _, top in Television.bySystem(top) }
+        #endif
         .onAppear { Machine.stayAwake(true) }
         .onDisappear { Machine.stayAwake(false) }
     }
@@ -53,7 +55,7 @@ struct PlayView: View {
                 if room.low, let run = game.hud.run { way(run) }
                 Spacer()
                 if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "Tilt is on" : "Tilt").plate() } }
-                Button { game.pause() } label: { Image(systemName: "pause.fill").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) }
+                if !Machine.isTV { Button { game.pause() } label: { Image(systemName: "pause.fill").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) } }
             }
             .besideWindowButtons()
             if !room.low, let run = game.hud.run { way(run) }
@@ -62,10 +64,16 @@ struct PlayView: View {
             Button { game.act() } label: {
                 HStack {
                     Label(doing.name, systemImage: doing.sign)
-                    if game.input.used == .keyboard { Text(verbatim: "E").padding(.horizontal, 6).background(.white.opacity(0.25), in: .rect(cornerRadius: 5)) } // its key
+                    switch game.input.used { // its key
+                    case .keyboard: Text(verbatim: "E").padding(.horizontal, 6).background(.white.opacity(0.25), in: .rect(cornerRadius: 5))
+                    case .controller: Image(systemName: "x.circle.fill")
+                    case .remote: Image(systemName: "playpause.fill")
+                    case nil: EmptyView()
+                    }
                 }
                 .font(.of(.footnote).bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
             }
+            .buttonStyle(Bare()).disabled(Machine.isTV)
             .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, room.thumb + 46) // on the left, above the jump
             MapCredit()
         }
@@ -92,10 +100,10 @@ struct PlayView: View {
     /// how much of the way is behind the cat, and the streak while it lasts
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 8) {
-            Bar(part: Double(run.way) / 100, color: .white).frame(width: 120, height: 4)
+            Bar(part: Double(run.way) / 100, color: .white).frame(width: 120 * Machine.scale, height: 4 * Machine.scale)
             if run.streak > 0 {
                 Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.of(.footnote).bold()).foregroundStyle(.yellow)
-                Bar(part: Double(run.warm) / 100, color: .yellow).frame(width: 50, height: 4)
+                Bar(part: Double(run.warm) / 100, color: .yellow).frame(width: 50 * Machine.scale, height: 4 * Machine.scale)
             }
         }
         .plate().allowsHitTesting(false)
@@ -106,12 +114,16 @@ struct PlayView: View {
         VStack(alignment: .leading, spacing: 6) {
             (copied ? Text("The numbers were copied") : Text(game.pace.line)).monospacedDigit().plate()
                 .onTapGesture { Machine.copy(([game.pace.makeReport()] + game.problems).joined(separator: "\n")); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
+                #if !os(tvOS)
                 .onLongPressGesture { tuning.toggle() }
+                #endif
             if !game.problems.isEmpty { Text("Not loaded (touch the speed line to copy): \(game.problems.joined(separator: " · "))").lineLimit(4).padding(6).background(.red.opacity(0.6)) }
+            #if !os(tvOS)
             if tuning {
                 Group { slider("Sun", \.sun); slider("Light from the walls", \.walls); slider("Sky", \.sky); slider("Haze", \.haze) }
                     .padding(.horizontal, 10).background(.black.opacity(0.4), in: .rect(cornerRadius: 8))
             }
+            #endif
         }
     }
 
@@ -125,10 +137,12 @@ struct PlayView: View {
         }
     }
 
+    #if !os(tvOS)
     private func slider(_ name: LocalizedStringKey, _ value: WritableKeyPath<Look, Float>) -> some View {
         HStack { HStack(spacing: 4) { Text(name); Text(verbatim: String(format: "%.2f", game.look[keyPath: value])) }.frame(width: 150, alignment: .leading)
             Slider(value: Binding(get: { game.look[keyPath: value] }, set: { game.look[keyPath: value] = $0 }), in: 0...2.5) }
     }
+    #endif
 }
 
 // MARK: - the screens
@@ -201,6 +215,7 @@ struct SteeringPicker: View {
                         .background(game.save.steering == way ? Color.white.opacity(0.3) : Color.black.opacity(0.35), in: .rect(cornerRadius: 12))
                         .ring(game.isPicked(c), 12)
                 }
+                .buttonStyle(Bare())
             }
         }
         .frame(maxWidth: room.line)
@@ -223,6 +238,8 @@ struct Big: ButtonStyle {
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: room.line).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).ring(picked, 16).font(.of(.headline)).opacity(configuration.isPressed ? 0.7 : 1) }
 }
+/// nothing around it, on any device
+struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.7 : 1) } }
 struct Plain: ButtonStyle {
     var picked = false
     @Environment(\.room) private var room

@@ -7,8 +7,8 @@ struct Room: Equatable {
     var wide: Bool { size.width > size.height }                    // the words stand beside the picture, not under it. CityCamera asks the same of `aspect`
     var low: Bool { wide && size.height < 500 }                    // a phone on its side: everything goes in two columns
     var big: Bool { min(size.width, size.height) >= 600 }          // held farther from the eyes, and in two hands
-    var line: CGFloat { big ? 440 : 340 }                          // the longest button
-    /// How high above the bottom the thumbs rest. A large screen is held by the middle of its sides, and before a Mac there are none.
+    @MainActor var line: CGFloat { (big ? 440 : 340) * Machine.scale } // the longest button
+    /// How high above the bottom the thumbs rest. A large screen is held by the middle of its sides, and before a Mac or a television there are none.
     @MainActor var thumb: CGFloat { Machine.bare != nil ? 0 : big ? min(240, size.height * 0.2) : 104 }
     /// words grow with the screen, and still follow the player's own choice of size
     var letters: ClosedRange<DynamicTypeSize> { big ? .xxLarge ... .accessibility2 : .xSmall ... .xxLarge }

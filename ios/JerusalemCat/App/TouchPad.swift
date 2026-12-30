@@ -11,6 +11,8 @@ struct HandsView: View {
             .onChanged { g in game.hands.drag(V2(Float(g.translation.width - last.width), Float(g.translation.height - last.height))); last = g.translation }
             .onEnded { _ in last = .zero })
     }
+    #elseif os(tvOS)
+    var body: some View { Color.clear }
     #else
     var body: some View { TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() } }
     private var mode: TouchPad.Mode {
@@ -20,7 +22,7 @@ struct HandsView: View {
     #endif
 }
 
-#if !os(macOS)
+#if os(iOS)
 import UIKit
 
 /// The whole screen as one touch surface. Right thumb: a stick that appears where it lands. Left thumb: jump. Any finger above them turns the view.

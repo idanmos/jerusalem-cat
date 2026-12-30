@@ -21,12 +21,34 @@ enum Machine {
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         awake = on ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A game") : nil
     }
+    #elseif os(tvOS)
+    static let bare: Device.From? = .remote
+    static let isPad = false
+    static var pictures: Int { UIScreen.main.maximumFramesPerSecond }
+    static func copy(_ text: String) { print(text) }                             // it has nowhere to paste: Xcode shows it
+    static func stayAwake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
     #else
     static let bare: Device.From? = nil
     static let isPad = UIDevice.current.userInterfaceIdiom == .pad
     static var pictures: Int { UIScreen.main.maximumFramesPerSecond }
     static func copy(_ text: String) { UIPasteboard.general.string = text }
     static func stayAwake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+    #endif
+
+    #if os(tvOS)
+    static let isTV = true
+    #else
+    static let isTV = false
+    #endif
+    /// a television is seen from the sofa: what is drawn by hand grows as much as the words do
+    static let scale: CGFloat = isTV ? 1.6 : 1
+    /// The Siri Remote plays best where the cat runs by itself: a thumb strokes and presses.
+    static let steering: Save.Steering = isTV ? .swipe : .stick
+    /// posted when something else comes before the game
+    #if os(macOS)
+    static let leaves = NSApplication.didResignActiveNotification
+    #else
+    static let leaves = UIScene.willDeactivateNotification
     #endif
 
     static var sign: String { isPad ? "ipad" : "iphone.gen3" }
@@ -72,9 +94,25 @@ extension View {
     func alone() -> some View {
         #if os(macOS)
         buttonStyle(.plain)
+        #elseif os(tvOS)
+        persistentSystemOverlays(.hidden)
         #else
         statusBarHidden().persistentSystemOverlays(.hidden)
             .defersSystemGestures(on: .all) // a thumb near the edge plays, and does not close the game
+        #endif
+    }
+}
+
+extension View {
+    /// The game is drawn in 1080p also on a 4K television, and enlarged: four times fewer points. RealityView has no such setting of its own.
+    @ViewBuilder func lighter() -> some View {
+        #if os(tvOS)
+        let k = 1 / max(1, UIScreen.main.scale)
+        GeometryReader { space in
+            frame(width: space.size.width * k, height: space.size.height * k).scaleEffect(1 / k).frame(width: space.size.width, height: space.size.height)
+        }
+        #else
+        self
         #endif
     }
 }

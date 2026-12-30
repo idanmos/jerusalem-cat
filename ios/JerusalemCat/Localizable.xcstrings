@@ -815,6 +815,28 @@
         }
       }
     },
+    "Slide the thumb up to run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחליקים את האגודל למעלה כדי לרוץ"
+          }
+        }
+      }
+    },
+    "Press the remote to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לחיצה על השלט, וקופצים"
+          }
+        }
+      }
+    },
     "Swipes" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -55,6 +55,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     key(.left, true); check("one lane", hands.takeStrokes() == [[-1, 0]] && hands.stick == .zero); key(.left, true); check("held is not twice", hands.takeStrokes().isEmpty); key(.left, false)
     device.lean([0.9, 0]); device.lean([1, 0]); device.lean([0.5, 0]); check("a stick is one lane too", hands.takeStrokes() == [[1, 0]]); device.lean(.zero); device.lean([0.9, 0]); check("and again", hands.takeStrokes().count == 1); device.lean(.zero)
     key(.down, true); check("down", hands.down); key(.down, false); check("up again", !hands.down)
+    // the remote of a television: a thumb strokes it and presses it
+    device.lean([-0.3, 0], .remote); device.lean([-0.8, 0.1], .remote); device.lean([-1, 0], .remote); check("a stroke on the remote is one lane", hands.takeStrokes() == [[-1, 0]] && used.last == .remote)
+    device.press(-30, .jump, .remote, true); check("a press jumps, the thumb still aside", hands.takePress() && hands.jumping && hands.takeStrokes().isEmpty); device.press(-30, .jump, .remote, false); device.lean(.zero, .remote)
+    device.lean([0, 0.8], .remote); check("down on the remote", hands.down); device.forget(.remote); check("a remote that is gone holds nothing", !hands.down && !hands.jumping)
     key(.up, true); check("up jumps", hands.takePress() && hands.jumping); key(.up, false); check("and lets go", !hands.jumping)
     device.strokes = false
 

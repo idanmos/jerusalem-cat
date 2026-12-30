@@ -10,7 +10,7 @@ struct LessonView: View {
             Spacer()
             if let hint {
                 VStack(spacing: 10) {
-                    Image(systemName: sign(hint)).font(.system(size: 38, weight: .semibold))
+                    Image(systemName: sign(hint)).font(.system(size: 38 * Machine.scale, weight: .semibold))
                         .phaseAnimator(calm ? [0.0] : [-1.0, 1.0]) { sign, k in move(sign, hint, k) } animation: { _ in .easeInOut(duration: 0.55) }
                     Text(words(hint)).font(.of(.title3).bold()).multilineTextAlignment(.center)
                 }
@@ -39,6 +39,7 @@ struct LessonView: View {
         case (.controller?, _): "gamecontroller.fill"
         case (.keyboard?, .side): hint.way == .stick ? "arrowkeys.up.filled" : "arrow.left.and.right"
         case (.keyboard?, _): "space"
+        case (.remote?, _): "appletvremote.gen4.fill"
         case (nil, .side): hint.way == .tilt ? Machine.sign : "hand.point.up.left.fill"
         case (nil, _): "hand.tap.fill"
         }
@@ -48,11 +49,13 @@ struct LessonView: View {
         switch (hint.move, by) {
         case (.jump, .keyboard?): "Space to jump"
         case (.jump, .controller?): "The bottom button jumps"
+        case (.jump, .remote?): "Press the remote to jump"
         case (.jump, nil): hint.way == .stick ? "The arrow button jumps" : "Tap to jump"
         case (.glide, .keyboard?): "Space again in the air, and glide"
         case (.glide, _): hint.way == .stick || by != nil ? "Press again in the air, and glide" : "Tap again in the air, and glide"
         case (.side, .keyboard?): hint.way == .stick ? "Up arrow to run" : "Arrows to the sides"
         case (.side, .controller?): hint.way == .stick ? "Push the stick ahead to run" : "The stick to the sides"
+        case (.side, .remote?): hint.way == .stick ? "Slide the thumb up to run" : "Swipe to the sides"
         case (.side, nil): hint.way == .stick ? "Push ahead to run" : hint.way == .tilt ? "Tilt to the sides" : "Swipe to the sides"
         }
     }

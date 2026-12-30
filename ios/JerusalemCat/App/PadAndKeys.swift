@@ -42,7 +42,7 @@ final class PadAndKeys {
 
     /// a finger is on the screen again
     func touched() { hands.byDevice = Machine.bare != nil; device.now = Machine.bare; if used != Machine.bare { used = Machine.bare } }
-    func letGo() { device.forget(.keyboard); device.forget(.controller) }
+    func letGo() { device.forget(.keyboard); device.forget(.controller); device.forget(.remote) }
 
     private func lost(_ from: Device.From) {
         device.forget(from)
@@ -58,6 +58,12 @@ final class PadAndKeys {
         }
         #endif
         for controller in GCController.controllers() {
+            if controller.extendedGamepad == nil, let remote = controller.microGamepad { // of a television: the middle is where the thumb lands
+                remote.dpad.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.device.lean([x, -y], .remote) } }
+                for (i, (button, key)) in [(remote.buttonA, Device.Key.jump), (remote.buttonX, .act), (remote.buttonMenu, .pause)].enumerated() {
+                    button.pressedChangedHandler = { [weak self] _, _, down in MainActor.assumeIsolated { self?.device.press(-30 - i, key, .remote, down) } }
+                }
+            }
             guard let pad = controller.extendedGamepad else { continue }
             pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.device.lean([x, -y]) } } // up is more there, and less here
             pad.rightThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.device.turn([x, -y]) } }

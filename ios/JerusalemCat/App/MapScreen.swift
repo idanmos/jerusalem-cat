@@ -22,10 +22,14 @@ struct MapScreen: View {
                     if !room.wide { PlacePanel(game: game) }
                     MapCredit()
                 }
-                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: room.big ? 400 : 300) } } // on the left, and the place is seen beside it
+                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
+        #if os(tvOS)
+        // the only button that takes the focus is the one that goes there, and the thumb goes from place to place
+        .onMoveCommand { way in game.go(way == .up || way == (game.input.device.mirrored ? .right : .left) ? .back : .on) }
+        #endif
     }
 
     private var head: some View {
@@ -36,8 +40,8 @@ struct MapScreen: View {
             }
             .shadow(color: .black.opacity(0.7), radius: 6)
             Spacer()
-            Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) }
-                .accessibilityLabel("How the cat is steered")
+            if !Machine.isTV { Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) }
+                .buttonStyle(Bare()).accessibilityLabel("How the cat is steered") }
         }
     }
 
@@ -53,6 +57,7 @@ struct MapScreen: View {
             }
         }
         .ignoresSafeArea()
+        #if !os(tvOS)
         .simultaneousGesture(DragGesture(minimumDistance: 6)
             .onChanged { g in
                 game.city?.held = true
@@ -67,6 +72,7 @@ struct MapScreen: View {
                 pinched = g.magnification
             }
             .onEnded { _ in pinched = 1; game.city?.held = false })
+        #endif
     }
 
     /// the order of a visit, as a dotted line
@@ -84,7 +90,7 @@ struct MapScreen: View {
             Button { game.choose(site) } label: {
                 PinView(order: Save.order.firstIndex(of: number).map { $0 + 1 }, record: game.save.places[number], ready: site.ready, picked: game.chosen == site)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Bare()).disabled(Machine.isTV)
             .position(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height - 24) // its tip is on the place
             .zIndex(game.chosen == site ? 100 : Double(at.y))
         }
@@ -97,7 +103,7 @@ private struct PinView: View {
     var body: some View {
         VStack(spacing: -3) {
             mark.font(.of(.headline)).monospacedDigit().foregroundStyle(home ? .black : .white)
-                .frame(width: 40, height: 40).background(color, in: .circle)
+                .frame(width: 40 * Machine.scale, height: 40 * Machine.scale).background(color, in: .circle)
                 .overlay { Circle().strokeBorder(.white, lineWidth: picked ? 4 : 2) }
             Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11)).foregroundStyle(.white)
         }
@@ -127,9 +133,9 @@ private struct PlacePanel: View {
             Text(pin.map { LocalizedStringKey($0.hint) } ?? "The alleys of Nahlaot, with no course and no clock").font(.of(.callout))
             if let pin { facts(pin) }
             Button(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built") { game.play(game.chosen) }
-                .buttonStyle(Big()).disabled(!game.chosen.ready).opacity(game.chosen.ready ? 1 : 0.5)
+                .buttonStyle(Big()).disabled(!game.chosen.ready && !Machine.isTV).opacity(game.chosen.ready ? 1 : 0.5)
         }
-        .padding(18).frame(maxWidth: 440)
+        .padding(18).frame(maxWidth: 440 * Machine.scale)
         .background(.black.opacity(0.6), in: .rect(cornerRadius: 24))
     }
 

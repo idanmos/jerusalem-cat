@@ -14,14 +14,14 @@ struct LoadingScreen: View {
             Layers { FlyingCat() }.opacity(seen ? 1 : 0)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("Jerusalem Cat").font(.system(size: 46)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
+                Text("Jerusalem Cat").font(.system(size: 46 * Machine.scale)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
                 Spacer()
                 Text("Jerusalem is waking up").font(.of(.headline))
                 GeometryReader { space in
                     Capsule().fill(.white.opacity(0.28))
                         .overlay(alignment: .leading) { Capsule().fill(Color(red: 1, green: 0.76, blue: 0.3)).frame(width: max(6, space.size.width * progress)) }
                 }
-                .frame(width: 220, height: 6)
+                .frame(width: 220 * Machine.scale, height: 6 * Machine.scale)
                 .animation(.easeOut(duration: 0.25), value: progress)
             }
             .padding(.bottom, room.low ? 32 : 64)

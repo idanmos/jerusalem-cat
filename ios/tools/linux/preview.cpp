@@ -75,15 +75,15 @@ int main(int argc, char **av) {
   float k = tan(field * 3.14159f / 360); vector<vec3> img(W * H); vector<float> solid(W * H); // how much of a dot is not sky: written beside the picture as <out>.a
   static thread_local bool open; const bool LAYER = getenv("LAYER"); // with LAYER the sky is left out
   auto color = [&](vec3 o, vec3 d) {
-    vec3 from = o; float gone = 0; open = false;
+    vec3 from = o; float gone = 0; open = false; static thread_local vector<int> through; through.clear(); // hairs that this look went between. The skin may lie in the same place, so it does not step past them
     for (int bounce = 0; bounce < 200; bounce++) {
-      Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [&](const Hit &x) { const Tri &r = tris[x.tri]; return r.leaf || dot(glm::cross(V[r.b].p - V[r.a].p, V[r.c].p - V[r.a].p), d) <= 0 ? 1 : 0; }); // the back of a face is not there, and its twin may lie in the same place
+      Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur && find(through.begin(), through.end(), x.tri) != through.end()) return 0; return r.leaf || dot(glm::cross(V[r.b].p - V[r.a].p, V[r.c].p - V[r.a].p), d) <= 0 ? 1 : 0; }); // the back of a face is not there, and its twin may lie in the same place
       realitykit::Values q; q.custom = look4; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
       if (!hit) { open = true; return sky(d); }
       else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * on(at); continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }
       q.world = at; q.normal = n; q.base = pic(m->base); q.normalMap = pic(m->normal); q.rough = pic(m->rough); q.metal = pic(m->metal); q.glow = pic(m->glow); q.extra = pic(m->extra); q.shade = pic(m->shade); discarded = false; m->shader({&q});
-      if (discarded) { o = at + d * on(at); continue; }
+      if (discarded) { if (tris[h.tri].fur) through.push_back(h.tri); else o = at + d * on(at); continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
       float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return r.m->base.empty() || pic(r.m->base)->look(u, true).a > .42f ? 2 : 0; });

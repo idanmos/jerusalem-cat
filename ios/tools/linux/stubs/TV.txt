@@ -1,0 +1,3 @@
+public enum MoveCommandDirection { case up, down, left, right }
+extension View { public func onMoveCommand(perform: ((MoveCommandDirection) -> Void)?) -> Any_ { Any_() } }
+@MainActor public final class UIHostingController<V: View>: UIViewController { public init(rootView: V) { super.init() } }

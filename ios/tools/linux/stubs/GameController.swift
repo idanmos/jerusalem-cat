@@ -9,7 +9,8 @@ public final class GCControllerDirectionPad: GCControllerElement { public var va
 public final class GCExtendedGamepad { public let leftThumbstick = GCControllerDirectionPad(), rightThumbstick = GCControllerDirectionPad(), dpad = GCControllerDirectionPad(), buttonA = GCControllerButtonInput(), buttonB = GCControllerButtonInput(), buttonX = GCControllerButtonInput(), buttonMenu = GCControllerButtonInput() }
 public struct GCHapticsLocality { public static let `default` = GCHapticsLocality() }
 public final class GCDeviceHaptics { public func createEngine(withLocality: GCHapticsLocality) -> CHHapticEngine? { nil } }
-public final class GCController { public class func controllers() -> [GCController] { [] }; public var extendedGamepad: GCExtendedGamepad? { nil }; public var haptics: GCDeviceHaptics? { nil } }
+public final class GCController { public class func controllers() -> [GCController] { [] }; public var extendedGamepad: GCExtendedGamepad? { nil }; public var microGamepad: GCMicroGamepad? { nil }; public var haptics: GCDeviceHaptics? { nil } }
 public final class GCKeyboardInput { public var keyChangedHandler: ((GCKeyboardInput, GCControllerButtonInput, GCKeyCode, Bool) -> Void)? }
 public final class GCKeyboard { public class var coalesced: GCKeyboard? { nil }; public var keyboardInput: GCKeyboardInput? { nil } }
 extension Notification.Name { public static let GCControllerDidConnect = Notification.Name("a"), GCControllerDidDisconnect = Notification.Name("b"), GCKeyboardDidConnect = Notification.Name("c"), GCKeyboardDidDisconnect = Notification.Name("d") }
+public final class GCMicroGamepad { public let dpad = GCControllerDirectionPad(), buttonA = GCControllerButtonInput(), buttonX = GCControllerButtonInput(), buttonMenu = GCControllerButtonInput() }

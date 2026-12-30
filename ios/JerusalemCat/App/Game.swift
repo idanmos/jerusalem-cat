@@ -7,7 +7,11 @@ import SwiftUI
 /// Holds the game together: opens a place, runs its stage, looks through its eye, and knows which screen lies over it.
 @MainActor @Observable
 final class Game {
-    enum Screen: Equatable { case loading, map, playing, paused, out, result, failed(String) }
+    enum Screen: Equatable {
+        case loading, map, playing, paused, out, result, failed(String)
+        /// on a television: the remote is the system's here, and Back leaves the game
+        var isTop: Bool { switch self { case .loading, .map, .failed: true; default: false } }
+    }
     struct Result { let score: Score, first, best: Bool }
 
     private(set) var screen = Screen.loading { didSet { if screen != oldValue { picked = 0 } } }
@@ -19,7 +23,7 @@ final class Game {
     private(set) var site = World.Site.city
     private(set) var chosen = World.Site.course(1)        // the place that is picked on the map
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
-    private(set) var save = Save.load()
+    private(set) var save = Save.load(first: Machine.steering)
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
@@ -103,6 +107,7 @@ final class Game {
     // MARK: what the buttons do
 
     func play(_ site: World.Site) {
+        guard site.ready else { return }
         hands.letGo(); word = nil; result = nil
         progress = 0; screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
@@ -114,7 +119,7 @@ final class Game {
         screen = .playing
     }
     func again() { play(site) }
-    func pause() { if screen == .playing { screen = .paused; rest() } }
+    func pause() { if screen == .playing { screen = .paused; rest(); if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         rest(); tilt.stop(); word = nil; progress = 0; screen = .loading
@@ -162,10 +167,10 @@ final class Game {
         input.device.mirrored = Bundle.main.preferredLocalizations.first == "he"
         input.device.onPause = { [weak self] in self?.pause() }
         input.device.onAct = { [weak self] in self?.act() }
-        input.device.onGo = { [weak self] in self?.go($0) }
+        input.device.onGo = { [weak self] in if let self, !(Machine.isTV && self.screen == .map) { self.go($0) } } // there the system moves the focus (MapScreen)
         input.wheel = { [weak self] in if self?.screen == .map { self?.city?.zoom(exp($0), from: .zero) } }
     }
-    private func go(_ way: Device.Go) {
+    func go(_ way: Device.Go) {
         let step = way == .back ? -1 : 1
         switch (screen, way) {
         case (.map, .back), (.map, .on): // along the order of the visit, and the free roaming at its end

@@ -12,7 +12,7 @@ open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 ```
 
 1. Under Signing & Capabilities pick your team. The bundle identifier is `com.idanmoshe.jerusalemcat`.
-2. Pick the iPhone, or My Mac, and run. The scheme is already on Release: in Debug the numbers mean nothing. The simulator shows that everything opens, but its speed, heat and haptics say nothing about a phone.
+2. Pick the iPhone, My Mac or an Apple TV, and run. The scheme is already on Release: in Debug the numbers mean nothing. The simulator shows that everything opens, but its speed, heat and haptics say nothing about a phone.
 
 Update: `git pull --rebase --autostash` in the folder, and run again. From the command line:
 
@@ -20,7 +20,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 |---|---|
 | iPhone, iPad | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=iOS Simulator' build` |
 | Mac | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build` |
-| Apple TV | not yet, see [TASKS.md](../TASKS.md) |
+| Apple TV | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=tvOS Simulator' build` |
 
 ## Play it
 
@@ -29,6 +29,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 - **Tilt:** leaning the phone leads and a touch jumps. The middle is how the phone is held when it starts.
 - **Keyboard:** arrows or WASD lead, Space jumps, E or M is the button above the jump, Escape pauses. In menus and on the map: arrows, Space or Return, Escape.
 - **Mac:** the keys above. Dragging with the mouse turns the view in the free roaming, and the wheel zooms the map. Control Command F is full screen.
+- **Apple TV:** strokes on the remote to the sides, a press jumps, held in the air it glides, Back pauses, Play is the button that meows. On the map strokes go from place to place, a press goes in, and Back leaves the game.
 - **Controller** (never tried with a real one): the left stick or the cross leads, the right stick turns the view, A or B jumps, X is the button above the jump, Menu pauses. In menus A chooses and B goes back.
 - With either in hand, tilt gives way to the stick. A touch of the screen brings the touch controls back.
 - **Holding the jump in the air** is a glide, and the cape opens.
@@ -42,7 +43,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 |---|---|---|
 | `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Birds`, `Save`, `CityView` |
 | `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `BirdBodies`, `Shapes`, `Sky`, `Look` |
-| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `Room` (how much room there is; ask it, not the size class), `Machine` (all that differs between an iPhone, an iPad and a Mac; letters are `Font.of`), `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
+| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `Room` (how much room there is; ask it, not the size class), `Machine` (all that differs between an iPhone, an iPad, a Mac and an Apple TV; letters are `Font.of`), `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
 | `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 
@@ -60,7 +61,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 On Linux with Swift, from the root of the repository. This tests rules, movement and cameras; the app itself is only type-checked, against stand-ins written by hand from Apple's documentation (`tools/linux/stubs`), so Xcode can still find errors.
 
 ```sh
-sh ios/tools/linux/check.sh /tmp/check       # types, the whole app for each kind of device (or only: ios, mac), and that every text is in both languages
+sh ios/tools/linux/check.sh /tmp/check       # types, the whole app for each kind of device (or only: ios, mac, tv), and that every text is in both languages
 sh ios/tools/linux/run.sh /tmp/play          # builds the test player
 P=/tmp/play/play; R=ios/tools/linux/runs
 $P ios/Data/Courses run $R/*.json            # rules, against recordings of the browser: "same" on every line. And the save

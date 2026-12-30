@@ -96,3 +96,6 @@ extension Scene { public func defaultSize(width: CGFloat, height: CGFloat) -> so
 public struct WindowStyle_ { public static let hiddenTitleBar = WindowStyle_() }
 extension View { public func frame(minWidth: CGFloat? = nil, minHeight: CGFloat? = nil) -> Any_ { Any_() } }
 extension View { public func gesture<G: Gesture>(_ g: G) -> Any_ { Any_() } }
+extension View { public func onReceive(_ p: NotificationCenter.Publisher_, perform: @escaping (Notification) -> Void) -> Any_ { Any_() } }
+extension NotificationCenter { public struct Publisher_ {}; public func publisher(for: Notification.Name) -> Publisher_ { Publisher_() } }
+extension View { public func onChange<T: Equatable>(of: T, initial: Bool, _ f: @escaping (T, T) -> Void) -> Any_ { Any_() } }
