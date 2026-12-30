@@ -58,6 +58,7 @@ final class CatBody {
     fileprivate struct Coat { let mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
     fileprivate private(set) var coats: [Coat] = []
     private let shade = Entity()
+    private var cape: (mesh: LowLevelMesh, entity: Entity)?
 
     init(_ look: Look, fur: CatFur, world: World) throws {
         switch look {
@@ -65,6 +66,7 @@ final class CatBody {
             layers = 28
             try add(fur.parts[0], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
+            try addCape(world)
         case .other(let coat):
             layers = 12
             try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
@@ -85,6 +87,38 @@ final class CatBody {
         shade.isEnabled = high < 0.6 && abs(cat.swing) < 0.05
     }
 
+    /// The cape is a small cloth, so its points are written here and not on the GPU
+    func wear(_ cloth: Cape) {
+        guard let cape else { return }
+        cape.entity.isEnabled = !cloth.points.isEmpty
+        guard cape.entity.isEnabled else { return }
+        cape.mesh.withUnsafeMutableBytes(bufferIndex: 0) { to in
+            let to = to.bindMemory(to: CapePoint.self)
+            for (i, p) in cloth.points.enumerated() { to[i] = CapePoint(place: (p.place.x, p.place.y, p.place.z), normal: (p.normal.x, p.normal.y, p.normal.z), uv: (p.uv.x, p.uv.y)) }
+        }
+    }
+    private struct CapePoint { var place, normal: (Float, Float, Float); var uv: (Float, Float) } // 32 bytes
+    private func addCape(_ world: World) throws {
+        var d = LowLevelMesh.Descriptor()
+        d.vertexCapacity = (Cape.across + 1) * (Cape.along + 1)
+        d.indexCapacity = Cape.indices.count
+        d.indexType = .uint32
+        d.vertexAttributes = [.init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12), .init(semantic: .uv0, format: .float2, offset: 24)]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 32)]
+        let mesh = try LowLevelMesh(descriptor: d)
+        mesh.withUnsafeMutableIndices { to in Cape.indices.withUnsafeBytes { to.copyMemory(from: $0) } }
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("cape")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: true))
+        e.isEnabled = false
+        world.watch(e, material: "cape")
+        root.addChild(e)
+        cape = (mesh, e)
+    }
+    // the points are in the world itself, so the box is as large as the city
+    private static let everywhere = BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000])
+
     private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {
         var d = LowLevelMesh.Descriptor()
         d.vertexCapacity = part.points * copies
@@ -100,8 +134,7 @@ final class CatBody {
             let to = to.bindMemory(to: UInt32.self), n = part.indices.count
             for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + part.indices[k] } }
         }
-        // the points are in the world itself, so the box is as large as the place
-        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-900, -60, -900], max: [900, 90, 900]))])
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)])
         let e = Entity()
         e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("fur")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: shadow))

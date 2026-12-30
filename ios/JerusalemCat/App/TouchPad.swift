@@ -14,8 +14,8 @@ struct TouchPad: UIViewRepresentable {
         private let hands: Hands
         private var jobs: [UITouch: Job] = [:]
         private var home = CGPoint.zero
-        private let ring = Pad.disc(120, 0.16), knob = Pad.disc(54, 0.5), button = Pad.disc(86, 0.22)
-        private let reach: CGFloat = 52
+        private let ring = Pad.disc(144, 0.16), knob = Pad.disc(54, 0.5), button = Pad.disc(86, 0.22)
+        private let reach: CGFloat = 64
         private let tick = UIImpactFeedbackGenerator(style: .soft)
         private var full = false
         var mode = Mode.roam { didSet { [ring, knob, button].forEach { $0.isHidden = mode == .swipe || mode == .tilt } } }

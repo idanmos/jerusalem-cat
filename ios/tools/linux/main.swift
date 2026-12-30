@@ -73,13 +73,36 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     exit(failed ? 1 : 0)
 }
 // what is drawn of a course while a recording is played: counts what jumps, and writes scenes for preview.cpp
+// how gentle a thumb that swings from side to side looks: main <folder of courses> thumb <recording with the stick>
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "thumb" {
+    struct Record: Decodable { let course: Int, steps: Int, presses: [[Double]] }
+    let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3]))), course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json")))
+    for soft in [false, true] {
+        let cat = Runner(course), pilot = Pilot(cat); var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), slack = D3.zero, next = 0, now: [Double] = [], thumb = Thumb()
+        var turns: [Float] = [], jolts: [Float] = [], sides: [Double] = [], lifts: [Double] = [], yaw: Float = 0, rate: Float = 0, v = D3.zero, eye = D3.zero, rise = 0.0
+        for t in 0..<r.steps {
+            if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
+            let hand = V2(t / 24 % 2 == 0 ? 0.75 : -0.75, -0.65), push = soft ? thumb.push(hand, 1 / 60) : Thumb.shape(hand)
+            var w = pilot.steer(1 / 60, push: push); (w.jump, w.press) = (now[1] > 0, now[2] > 0)
+            let at = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z); cat.step(1 / 60, w); slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, 1 / 60)
+            for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .set = e { pilot.restart() } }
+            camera.update(1 / 60, cat, pilot, shown: cat.p + slack); shown.follow(cat, slack: slack, sitting: false, soft ? 1 / 60 : 10); pose.update(1 / 60, shown); cat.events.removeAll()
+            let f = V3(-pose.body.columns.2.x, 0, -pose.body.columns.2.z), y = atan2(f.x, f.z), k = (y - yaw).remainder(dividingBy: 2 * .pi) * 60, up = (camera.position.y - eye.y) * 60
+            if t > 30, cat.state == .ground { turns.append(abs(k) * 57.3); jolts.append(abs(k - rate) * 60 * 57.3); sides.append(hypot(cat.v.x - v.x, cat.v.z - v.z) * 60); lifts.append(abs(up - rise) * 60) }
+            (yaw, rate, v, eye, rise) = (y, k, cat.v, camera.position, up)
+        }
+        func most(_ a: [Float]) -> String { let s = a.sorted(); return String(format: "%.0f, at most %.0f", s[s.count * 95 / 100], s.last!) }
+        print(soft ? "now:   " : "before:", "the body turns \(most(turns)) degrees a second, its turn changes by \(most(jolts)) a second a second, the cat is pushed by \(most(sides.map { Float($0) })) m/s2, the picture's height by \(most(lifts.map { Float($0) })) m/s2")
+    }
+    exit(0)
+}
 // main <folder of courses> view <recording> <out folder> [seconds…]; the last scene is the end of the way
 if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
     let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3])))
     let course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json"))), cat = Runner(course), pilot = Pilot(cat), score = Score(course)
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
-    var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).map { Double($0)! }, shot = 0
+    var camera = CourseCamera(cat, pilot, aspect: 0.46), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).map { Double($0)! }, shot = 0
     var bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
@@ -87,6 +110,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
             o += "cat \(coat) \(p.lid)\n"
             for m in [p.body] + p.skin { for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { o += "\(c.x) \(c.y) \(c.z) \(c.w) " }; o += "\n" }
         }
+        if !cape.points.isEmpty { o += "cape \(cape.points.count) \(Cape.indices.count)\n"; for p in cape.points { o += "\(p.place.x) \(p.place.y) \(p.place.z) \(p.normal.x) \(p.normal.y) \(p.normal.z) \(p.uv.x) \(p.uv.y)\n" }; o += Cape.indices.map(String.init).joined(separator: " ") + "\n" }
         for i in course.items where !i.got && (i.kind == .pom || i.kind == .secret) && hypot(i.at.x - eye.x, i.at.z - eye.z) > 2.4 { o += "thing \(i.kind == .pom ? "pom" : "golden") \(i.at.x) \(i.at.y - 0.24) \(i.at.z) \(i.at.x) 0 \(i.kind == .pom ? 4.7 : 6)\n" }
         for (i, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() { o += "thing awning\(i) \(q.x) \(q.y) \(q.z) 0 0 1\n" }
         for l in course.ropes { let q = l.point(l.at); o += "thing basket \(q.x) \(q.y + Runner.hang + l.bob) \(q.z) \(atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z))) 0 1\n" }
@@ -106,8 +130,11 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) }; if case .set = e { pilot.restart() } }
         camera.update(1 / 60, cat, pilot, shown: cat.p + slack)
         let from = Date()
-        shown.follow(cat, slack: slack, sitting: false)
+        shown.follow(cat, slack: slack, sitting: false, 1 / 60)
+        pose.capeOpen = cape.open
         pose.update(1 / 60, shown)
+        cape.update(1 / 60, pose, gliding: shown.gliding && cat.state == .air)
+        if let q = cape.points.last { widest = max(widest, simd_length(q.place - shown.position * CourseCat.size)) }
         spent += Date().timeIntervalSince(from)
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
@@ -120,10 +147,10 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         for (i, k) in kits.enumerated() { let p = k.cat.position * CourseCat.size; if k.item.got, t > 5, cat.state != .carry, !set { kitLeap = max(kitLeap, simd_length(p - lastKits[i])); behind = max(behind, hypot(Double(p.x) - cat.p.x, Double(p.z) - cat.p.z)) }; lastKits[i] = p }
         if !(seen.x + pose.skin[24].place.y + kits.reduce(0) { $0 + $1.pose.body.place.y }).isFinite { bad += 1 }
         cat.events.removeAll(); score.news.removeAll()
-        if let s = times.first, Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
+        if let s = times.first, s < 0 ? cape.open > 0.97 : Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
     }
     try write(camera.position, camera.target)
-    print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk) | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
+    print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
     exit(0)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))

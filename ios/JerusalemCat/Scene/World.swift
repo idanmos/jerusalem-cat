@@ -23,7 +23,7 @@ final class World {
     let root = Entity()
     private var still = Entity()                 // the place that is open
     private var site = Site.roaming
-    private let sun = Entity()
+    private let sun = Entity(), sky = Entity()
     private let library: MTLLibrary
     private var materials: [String: any Material] = [:]
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
@@ -72,6 +72,9 @@ final class World {
     /// Lets something that moves share the light settings.
     func watch(_ entity: Entity, material: String) { models.append((entity, material)) }
 
+    /// The sky is around the eye, wherever in the city it is.
+    func look(from eye: V3) { sky.position = eye }
+
     // MARK: - what things are made of
 
     private var loaded: [String: CustomMaterial.Texture] = [:]
@@ -115,6 +118,7 @@ final class World {
             ("shade", "shadeSurface", Pictures()),
             ("person", "personSurface", Pictures()),
             ("cloth", "clothSurface", Pictures()),
+            ("cape", "capeSurface", Pictures()),
             ("sign", "signSurface", Pictures()),
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),
@@ -132,7 +136,7 @@ final class World {
             if let t = await texture(pictures.custom) { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "fur" { m.opacityThreshold = 0.42 }
-            if name == "leaf" || name == "sky" || name == "cloth" { m.faceCulling = .none }
+            if name == "leaf" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
             if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m
@@ -169,7 +173,6 @@ final class World {
     }
 
     private func addSky() {
-        let sky = Entity()
         sky.components.set(ModelComponent(mesh: .generateSphere(radius: 7000), materials: [material("sky")]))
         sky.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(sky)

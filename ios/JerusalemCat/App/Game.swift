@@ -129,6 +129,7 @@ final class Game {
         let now = stage.eye
         if now.field != field { field = now.field; eye.components.set(PerspectiveCameraComponent(near: stage is Run ? 0.25 : 0.05, far: 12000, fieldOfViewInDegrees: field)) }
         eye.look(at: now.target, from: now.position, relativeTo: nil)
+        world?.look(from: now.position)
         if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
         if stage.hud != hud { hud = stage.hud }
         if let map = stage as? CityMap { let seen = map.pins; if seen != pins { pins = seen } }

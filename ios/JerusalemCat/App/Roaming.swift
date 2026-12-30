@@ -9,7 +9,7 @@ final class Roaming: Stage {
     private(set) var hud = Hud()
     private(set) var eye = Eye()
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
-    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose()
+    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape()
     private var frame = 0, time: Float = 0
     private var word: (line: String, seconds: Float)? = ("הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס", 5)
 
@@ -40,7 +40,10 @@ final class Roaming: Stage {
         tell()
         camera.drag(hands.takeDrag())
         camera.update(dt, walker)
+        pose.capeOpen = cape.open
         pose.update(dt, walker, act: life.antics.act, gaze: life.gaze(from: walker.position))
+        cape.update(dt, pose, gliding: walker.gliding && walker.state == .air)
+        body.wear(cape)
         draw()
         eye = Eye(position: camera.position, target: camera.target)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)

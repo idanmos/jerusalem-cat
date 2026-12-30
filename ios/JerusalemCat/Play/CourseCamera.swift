@@ -6,7 +6,7 @@ struct CourseCamera {
     private(set) var position = D3.zero, target = D3.zero
     private(set) var tilt = 0.0                  // the horizon leans a little into a turn
     private(set) var field: Double               // the height of the picture, in degrees
-    private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0
+    private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0, push = 0.0, climb = 0.0
     private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero
     private var peek = 9.0, peekSide = 1.0, peeking = 0.0, peeked = 0.0, rest = 0.0
     private let tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side
@@ -21,7 +21,7 @@ struct CourseCamera {
     }
 
     /// a landing is felt in the picture
-    mutating func land(_ v: Double) { kick = min(0.3, v * 0.016) }
+    mutating func land(_ v: Double) { push = min(2.6, v * 0.14) }
     /// Now and then, as a glide begins, a short look at the flying cat from the side.
     mutating func glide(lane: Double) { if rest <= 0 { rest = 16; peek = 0; peekSide = lane > 0.5 ? -1 : lane < -0.5 ? 1 : -peekSide } }
 
@@ -35,7 +35,8 @@ struct CourseCamera {
         yaw += turning * dt
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
-        height = lerp(height, jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, ease(p.y < cat.ground - 1 ? 6 : 3.6))
+        let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, haste = p.y < cat.ground - 1 ? 9.0 : 6.0
+        for _ in 0..<2 { climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2; height += climb * dt / 2 } // starts and stops softly, also where the next roof is a storey higher
         distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.9 : 0) + cat.gather * 0.75 + (cat.gliding ? 0.8 : 0), ease(2))
         lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6))
         let s = sin(yaw), c = cos(yaw)
@@ -56,7 +57,7 @@ struct CourseCamera {
         }
         lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4))
         rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4))
-        kick *= exp(-dt * 9)
+        push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
         position.y -= kick
         tilt = -lean * 0.014 - turning * 0.035
         field = wide * (1 + 0.09 * rush)

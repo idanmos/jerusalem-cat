@@ -232,6 +232,21 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.smooth = true;
     finish(p, s);
 }
+// the hero's cape: red wool with a golden hem
+[[visible]] void capeSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float hem = max(smoothstep(0.90, 0.92, abs(uv.x * 2.0 - 1.0)) * (1.0 - smoothstep(0.96, 0.98, abs(uv.x * 2.0 - 1.0))), smoothstep(0.935, 0.945, uv.y) * (1.0 - smoothstep(0.972, 0.982, uv.y)));
+    float weave = 0.92 + 0.08 * sin(uv.x * 420.0) * sin(uv.y * 640.0);
+    Skin s;
+    s.color = mix(float3(0.392, 0.013, 0.019), float3(0.68, 0.39, 0.08), hem) * weave;
+    s.sky = 0.9;
+    s.back = 0.12;
+    s.rough = mix(0.82, 0.45, hem);
+    s.smooth = true;
+    float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the low sun shines through it
+    s.glow = s.color * float3(1.3, 0.9, 0.6) * (0.06 + 0.5 * through);
+    finish(p, s);
+}
 [[visible]] void clothWind(realitykit::geometry_parameters p) {
     float t = p.uniforms().time(), loose = p.geometry().uv1().y;
     float3 at = p.geometry().world_position();

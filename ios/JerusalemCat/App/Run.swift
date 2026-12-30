@@ -15,7 +15,7 @@ final class Run: Stage {
     var steering: Save.Steering
     private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]
     private let cat: Runner, pilot: Pilot, kittens: [Kit]
-    private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps()
+    private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
 
@@ -59,10 +59,9 @@ final class Run: Stage {
     // MARK: the rules
 
     private func play(_ dt: Double, _ hands: Hands, _ lean: V2?) {
-        func soft(_ v: Float) -> Double { let a = Double(abs(v)); return a < 0.12 ? 0 : pow((a - 0.12) / 0.88, 1.25) * (v < 0 ? -1 : 1) } // a small push is a small step
         var push: Pilot.Push?, brake = false
         switch steering {
-        case .stick: push = .init(side: soft(hands.stick.x), ahead: soft(-hands.stick.y))
+        case .stick: push = thumb.push(hands.stick, dt)
         case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
         case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground
         }
@@ -99,10 +98,13 @@ final class Run: Stage {
         }
         for n in score.news { hear(n) }
         if phase == .running { camera.update(dt, cat, pilot, shown: cat.p + slack) }
-        shown.follow(cat, slack: slack, sitting: home)
+        shown.follow(cat, slack: slack, sitting: home, Float(dt))
         if home { shown.face(eye.position, ease: Float(1 - exp(-dt * 5))) }
         let lost = kittens.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 9 }
+        pose.capeOpen = cape.open
         pose.update(Float(dt), shown, act: .init(glad: home || lost != nil), gaze: lost.map { V3(SIMD3<Float>($0.item.at)) / CourseCat.size })
+        cape.update(Float(dt), pose, gliding: shown.gliding && cat.state == .air)
+        body.wear(cape)
         body.place(shown)
         var moved = [(body: body, pose: pose)]
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)

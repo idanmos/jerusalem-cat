@@ -23,7 +23,7 @@ struct Point { float p[3]; int8_t n[4], t[4]; float uv[2]; uint8_t c[4]; float e
 struct Vertex { vec3 p, n, t, b; vec2 uv0, uv1; vec4 c; };
 struct Material { Shader shader; string base, normal, rough, metal, glow, extra; };
 static map<string, Material> MATERIALS = {
-  {"city", {citySurface, "sheet"}},
+  {"city", {citySurface, "sheet"}}, {"cape", {capeSurface}},
   {"wall", {wallSurface, "block", "block_n"}}, {"facade", {facadeSurface, "block", "block_n"}}, {"roof", {roofSurface, "roof", "roof_n"}}, {"tiles", {tileSurface, "rtile", "rtile_n"}}, {"ashlar", {wallSurface, "ashlar", "block_n"}}, {"plaster", {roofSurface, "plaster", "plaster_n"}},
   {"leaf", {leafSurface, "leaves"}}, {"plain", {plainSurface}}, {"prop", {propSurface, "props"}}, {"ground", {groundSurface, "dirt", "pave_n", "ground_light", "pave", "asph", "ground_map"}}, {"hill", {hillSurface}}, {"glass", {glassSurface}}, {"metal", {metalSurface}}, {"wood", {woodSurface, "wood", "wood_n"}}, {"bark", {barkSurface, "dirt", "dirt_n"}}, {"fur", {furSurface}}, {"person", {personSurface}}, {"cloth", {clothSurface, "sheet"}}, {"sign", {signSurface, "sheet"}}, {"sky", {skySurface, "", "", "", "", "sky0"}}};
 static map<string, metal::Picture> pictures; static metal::Picture blank;
@@ -51,6 +51,9 @@ int main(int argc, char **av) {
         uint32_t n = ch[2 + part * 2], in = ch[3 + part * 2]; vector<BodyPoint> bp(n); memcpy(bp.data(), p, n * 32); uint32_t *ix = (uint32_t *)(p + n * 32); vector<FurPoint> out(n * copies); FurSetup s{n, from, layers, copies, 1.3f, lid, body}; for (uint32_t i = 0; i < n * copies; i++) growFur(bp.data(), bones, s, out.data(), i);
         uint32_t first = V.size(); for (auto &o : out) V.push_back({{o.place.x, o.place.y, o.place.z}, {o.normal.x, o.normal.y, o.normal.z}, {1, 0, 0}, {0, 1, 0}, o.uv0, o.uv1, o.color}); for (uint32_t c = 0; c < copies; c++) for (uint32_t i = 0; i < in; i += 3) tris.push_back({first + c * n + ix[i], first + c * n + ix[i + 1], first + c * n + ix[i + 2], &MATERIALS.at("fur"), false, from == 1}); };
       if (!coat) { grow(0, 0, 1, 28); grow(1, 1, 28, 28); } else { grow(2 * coat, 0, 1, 12); grow(2 * coat, 1, 12, 12); grow(2 * coat + 1, 0, 1, 12); }
+    } else if (word == "cape") { // points with their normals and places on the cloth, then triangles, seen from both sides
+      uint32_t n, in, first = V.size(); scene >> n >> in; for (uint32_t i = 0; i < n; i++) { Vertex v{}; scene >> v.p.x >> v.p.y >> v.p.z >> v.n.x >> v.n.y >> v.n.z >> v.uv0.x >> v.uv0.y; v.t = {1, 0, 0}; v.b = {0, 1, 0}; V.push_back(v); } vector<uint32_t> ix(in); for (auto &i : ix) scene >> i;
+      for (uint32_t i = 0; i < in; i += 3) tris.push_back({first + ix[i], first + ix[i + 1], first + ix[i + 2], &MATERIALS.at("cape"), true, false});
     } else { // name, place, turn, tip, size; a person also has the four numbers of the pose
       string name; vec3 at; float yaw, tip, size; vec4 pose(0); scene >> name >> at.x >> at.y >> at.z >> yaw >> tip >> size; if (word == "person") scene >> pose.x >> pose.y >> pose.z >> pose.w;
       mat4 m = glm::translate(mat4(1), at) * glm::rotate(mat4(1), yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), tip, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(size));
@@ -79,7 +82,7 @@ int main(int argc, char **av) {
       if (discarded) { o = at + d * on(at); continue; }
       vec3 N = normalize(t * q.oNormal.x + b * q.oNormal.y + n * q.oNormal.z), E = -d, F0 = mix(vec3(.04f), q.oBase, q.oMetal), alb = q.oBase * (1 - q.oMetal); float nv = glm::max(dot(N, E), .02f);
       vec3 c = q.oGlow + alb * ambient(N) * q.oAO; { vec3 R = reflect(d, N); vec3 F = F0 + (glm::max(vec3(1 - q.oRough), F0) - F0) * pow(1 - nv, 5.f); vec3 s = q.oRough < .25f ? glm::min(sky(R), vec3(8)) : mix(glm::min(sky(R), vec3(2)), ambient(R), glm::clamp(q.oRough * 1.4f, 0.f, 1.f)); c += s * F * q.oAO; }
-      float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return pic("leaves")->look(u, true).a > .42f ? 2 : 0; });
+      float nl = dot(N, SUNV); if (nl > 0) { Hit s; vec3 so = at + n * .004f; bool dark = T.walk(v3(so), v3(SUNV), 160, s, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur) return 0; if (!r.leaf) return x.t < .01f && r.m->shader == furSurface ? 0 : 2; vec2 u = V[r.a].uv0 * (1 - x.u - x.v) + V[r.b].uv0 * x.u + V[r.c].uv0 * x.v; return r.m->shader == capeSurface || pic("leaves")->look(u, true).a > .42f ? 2 : 0; });
         if (!dark) { vec3 Hh = normalize(SUNV + E); float a = q.oRough * q.oRough, a2 = a * a, nh = glm::max(dot(N, Hh), 0.f), vh = glm::max(dot(E, Hh), 0.f), D = a2 / glm::max(3.14159f * pow(nh * nh * (a2 - 1) + 1, 2.f), 1e-6f), Vv = .5f / glm::max(nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2), 1e-4f); vec3 F = F0 + (1.f - F0) * pow(1 - vh, 5.f); c += sunLight * nl * (alb + glm::min(D * Vv, 12.f) * F * 3.14159f); } }
       if (n.y > .7f && m->shader != furSurface) for (auto &body : bodies) if (abs(at.y - body[3].y) < .4f) { // CatBody's shade under the belly, as shadeSurface
         vec3 to = at - vec3(body[3]), along = normalize(vec3(body[2])); float z = dot(to, along), x = length(vec2(to.x, to.z) - vec2(along.x, along.z) * z), wide = .13f * length(vec3(body[0])) * 10; c *= 1 - .55f * pow(glm::clamp(1 - length(vec2(x, z * .62f)) / wide, 0.f, 1.f), 1.6f); }

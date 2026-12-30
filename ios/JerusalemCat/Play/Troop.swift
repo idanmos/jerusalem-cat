@@ -8,16 +8,19 @@ struct CourseCat: Mover {
     let course: Course
     private(set) var position = V3.zero, velocity = V3.zero, yaw: Float = 0, state = Walker.State.ground, events: [Walker.Event] = []
     private(set) var gliding = false, sits = false, swing: Float = 0
-    private var near: [Plat] = [], ground: Float = 0, turned: Float = 0
+    private var near: [Plat] = [], ground: Float = 0, turned: Float = 0, spin: Float = 0
     let haste: Float = 1.35
     var size: Float { CourseCat.size }
 
     init(_ course: Course) { self.course = course }
 
-    /// The hero, `slack` metres from where the rules say: a sudden step of the rules is seen as a glide.
-    mutating func follow(_ cat: Runner, slack: D3, sitting: Bool) {
-        let leant = swing
+    /// The hero, `slack` metres from where the rules say: a sudden step of the rules is seen as a glide. Its body turns with some weight, a moment after the rules.
+    mutating func follow(_ cat: Runner, slack: D3, sitting: Bool, _ dt: Float) {
+        let leant = swing, was = yaw
         show(cat.p + slack, velocity: sitting || cat.state == .line || cat.state == .carry ? .zero : cat.v, yaw: cat.face, state: cat.climbing ? .climb : cat.state == .air || cat.state == .carry ? .air : .ground, ground: cat.ground)
+        let off = turn(from: was, to: yaw)
+        spin += (off * 110 - spin * 19) * min(dt, 1 / 30) // a soft spring, without overshoot
+        if dt < 1, cat.state != .line, cat.state != .carry { yaw = was + spin * dt } else { spin = 0 }
         gliding = cat.gliding || cat.state == .carry
         sits = sitting || cat.state == .line
         swing = cat.state == .line ? Float(cat.rope?.swing ?? 0) : abs(leant) < 0.01 ? 0 : leant * 0.85 // out of the basket it straightens in the air
@@ -53,6 +56,19 @@ struct CourseCat: Mover {
         var best = -1e9
         for q in near { let l = q.local(x, z); if abs(l.x) < q.halfX, abs(l.z) < q.halfZ { let t = q.top(l.x, l.z); if t < top, t > best { best = t } } }
         return best > -1e8 ? Float(best) / size : ground
+    }
+}
+
+/// The thumb on the stick. A quick thumb is followed with a little weight, and a small push is a small step.
+struct Thumb {
+    private var at = V2.zero
+    mutating func push(_ hand: V2, _ dt: Double) -> Pilot.Push {
+        at += (hand - at) * Float(1 - exp(-dt * 9))
+        return Thumb.shape(at)
+    }
+    static func shape(_ v: V2) -> Pilot.Push {
+        func soft(_ v: Float) -> Double { let a = Double(abs(v)); return a < 0.1 ? 0 : pow((a - 0.1) / 0.9, 1.5) * (v < 0 ? -1 : 1) }
+        return .init(side: soft(v.x), ahead: soft(-v.y))
     }
 }
 

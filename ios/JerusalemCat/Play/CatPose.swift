@@ -56,6 +56,8 @@ struct CatPose {
     private var ears = V2.zero, listen = V2.zero, listenIn: Float = 1
 
     var sitting: Bool { sit > 0.9 }
+    var trail: Float { tail[2].y }                        // how far the tail swings aside
+    var capeOpen: Float = 0                               // the loose end of the kerchief goes into the cape (Cape)
     mutating func meow() { call = 1.4 }
 
     /// `gaze` is what the cat looks at.
@@ -95,7 +97,7 @@ struct CatPose {
         func bend(_ bone: Int, _ x: Float, _ y: Float = 0, _ z: Float = 0) { local[bone] = float4x4(turnX: x, y: y, z: z) }
 
         // back: a gallop folds and stretches it, a turn bends it to the side
-        let arch = sin(beat) * 0.24 * fold, rise = flying ? clamp(cat.velocity.y / 4.5, -1, 1) : 0, crown = 1 - abs(rise)
+        let arch = sin(beat) * 0.2 * fold, rise = flying ? clamp(cat.velocity.y / 4.5, -1, 1) : 0, crown = 1 - abs(rise)
         // a jump: the hind legs push off long, at the top everything is gathered under the body, then the front paws reach for the ground
         func flight(_ off: Float, _ top: Float, _ down: Float) -> Float { max(0, rise) * off + crown * top + max(0, -rise) * down }
         toward(&pitch, up ? 1.32 : act.scratch ? 1.12 : flying ? lerp(flight(lerp(0.6, 0.4, run), 0.08, -0.42), 0.1 + 0.05 * sin(time * 1.7), fly) : slope, 9)
@@ -179,6 +181,7 @@ struct CatPose {
         // the kerchief on its back, which opens in the air. A blink now and then
         toward(&cape, -(clamp(speed / 5) * 0.42 + air * (cat.velocity.y < 0 ? 0.75 : 0.12)), 8)
         bend(27, cape + sin(time * 13) * 0.08 * run + sin(time * 2.6) * 0.03, 0, sin(time * 9) * 0.06 * run)
+        if capeOpen > 0 { local[27] = local[27] * float4x4(scale: V3(repeating: max(0.01, 1 - capeOpen * 1.6))) }
         blink -= dt
         if blink < 0 { blink = .random(in: 1.6...5.6) }
         lid = min(1 - 0.85 * nap, blink < 0.1 ? 0.12 : 1)
