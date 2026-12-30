@@ -1,211 +1,64 @@
-# משימות: חתול ירושלמי
+# Tasks: the native game
 
-המסמך הזה מספיק כדי להמשיך את העבודה מכל מקום. עודכן: 29.12.2026.
+**Working now:** Claude, documents in English, then Hebrew and English in the game. Dec 30, 07:00. (Rules: [AGENTS.md](AGENTS.md))
 
-- המשחק: https://idanmos.github.io/jerusalem-cat/
-- הקוד: https://github.com/idanmos/jerusalem-cat (ציבורי). כל דחיפה ל-`main` מתפרסמת באתר בתוך דקה-שתיים.
-- עותק מקביל ב-claude.ai: https://claude.ai/artifact/X3Mgdf8Q2bCdCjSs5WDcnd . הוא לא מתעדכן מהריפו. מי שממשיך מכאן מתייחס לריפו כמקור.
-- המחקר על אפליקציה, מנועים, Meshy וכלי AI: [docs/research.md](docs/research.md)
+This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
-## מתבצע עכשיו
+## Next, in this order
 
-אין עבודה חצי גמורה. הגרסה האחרונה באתר. הבא בתור:
+Idan set the order on Dec 30. Each item is a pushed step of its own.
 
-1. נתוני מהירות משיאומי 15C אמיתי (‏Mali-G52 MC2 או G57 MC2). בהפסקה יש "העתקת נתוני מהירות", בלי פרטים אישיים.
-2. ארבעה דברים בהשראת המשחק Stray, באישור עידן ובסדר הזה: ~~גוף חי לחתול~~ (בוצע); ~~שטויות של חתול~~ (בוצע); ~~ערב במחנה יהודה אחרי הגשם~~ (בוצע); ~~שיטוט חופשי בשכונה קטנה, בלי מסלול ובלי שעון~~ (בוצע). רעיונות בלבד: לא מעתיקים משם חתול, מקום, דמות, שם או צליל.
-3. בערב במחנה יהודה: שלוליות והשתקפויות בולטות יותר ממצלמת הריצה, ולראות בדפדפן את הסיכות החדשות במפה (מקומות 11 ו-12).
-4. בין לבין, סבבים של ביצועים ובאגים, שוב ושוב: פחות עבודה לאותה תמונה, בלי לפגוע באיכות (בקשה של עידן).
-5. זמן טעינה ושיא זיכרון, מסכים קטנים, מעבר חוזר בין מקומות וחזרה מנעילה.
+1. [ ] **Hebrew and English in the game.** A String Catalog, following the language of the device; the layout right in both directions; names and hints of the places too. In English the app is called Jerusalem Cat. *Done when:* no text for the player is left in the code, and both languages are laid out right on every screen.
+2. [ ] **Game controller and keyboard**, on every platform, over Apple's GameController framework. One input layer that feeds the same steering as the thumb, with the same softening. To cover: connecting and disconnecting during a run (a disconnect pauses), touch controls hidden while a controller or a keyboard is in use and back at a touch, menus, map and pause without touch, rumble where there is one, keys as in the browser game. Idan has no controller, so it goes in untested on real hardware, with the standard profile only. The keyboard on the Mac proves the layer.
+3. [ ] **iPad.** Any window size and direction, screens laid out for the big display, controls within the thumbs' reach. Today `TARGETED_DEVICE_FAMILY = 1`.
+4. [ ] **Mac.** A real macOS build of the same code, not the iPad app on a Mac. Keyboard, resizable window, full screen; no tilt and no haptics. UIKit is used in `LoadingScreen`, `Pace`, `Tilt`, `TouchPad` and `GameView`.
+5. [ ] **Apple TV.** Menus and map by focus with the Siri Remote; running and jumping with the remote and with a controller. 1080p first; mind the weaker chip and memory.
+6. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 3 Gazelle Valley, 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
+7. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
+8. [ ] **Album**, and a **short introduction** for a first run.
+9. [ ] **What the browser has on a course and the app does not yet:** the dove that carries the cat back after a fall, doves and people on the roofs, the things the cat plays with along the way (they stand there, but do nothing), rolling apples, swinging jugs.
 
-## מעבר הדיוק: בוצע בכל 11 המקומות
+**Whenever they arrive, first:** build errors and remarks from Idan's devices.
 
-עברנו על כל מקום מול מפות ומקורות של היום, בלי לשנות את הסגנון הגרפי. תמונות מהמקומות לרוב לא נפתחו, אז אפשר עוד לדייק מול תמונות אמיתיות.
+## Waiting for a device
 
-| סדר | מקום | מספר בקוד | מצב |
-|---|---|---|---|
-| 1 | רחוב יפו | 4 | ✅ בוצע |
-| 2 | מחנה יהודה | 0 | ✅ בוצע |
-| 3 | נחלאות | 1 | ✅ בוצע |
-| 4 | גן סאקר | 9 | ✅ בוצע |
-| 5 | טיילת החומות | 2 | ✅ בוצע |
-| 6 | העיר העתיקה | 7 | ✅ בוצע |
-| 7 | ימין משה | 5 | ✅ בוצע |
-| 8 | הר הצופים | 8 | ✅ בוצע |
-| 9 | עמק הצבאים | 3 | ✅ בוצע |
-| 10 | גן החיות התנ"כי | 10 | ✅ בוצע |
-| 11 | עין כרם | 6 | ✅ בוצע |
+Nothing below was seen on a device since Idan's video of Dec 30. It passed the type check and the tests on Linux, and was drawn by the previewer.
 
-מה כבר ידוע:
+- [ ] Loading time. It was 8 seconds. The new time is in the copied numbers (touch the speed line at the top of the screen).
+- [ ] Pictures a second, heat and memory. First a steady 60 with room to spare on iPhone 16 and iPhone 18 Pro Max, then see whether 120 on Pro models is worth it.
+- [ ] The softer movement, the cape, the loading screen, the white numbers.
+- [ ] The city map and the courses 7, 5 and 2.
+- [ ] Landscape: turning the phone during a run, both ways, with a thumb on the stick and with tilt.
+- [ ] Sound and haptics.
+- [ ] The packed points (`World.layout`): normals are packed into bytes. If the light looks wrong on every wall, look there first.
 
-- **בכל המקומות:** קווי המתאר של הבתים, הרחובות והעצים הממופים מהמפה, וגובה הקרקע ממפת גבהים. רוב גובהי הבתים, הצבעים והחלונות הם הערכה.
-- **רחוב יפו, לפי מקורות:** בניין ג'נרלי והאריה המכונף, הכנסייה הרוסית, העירייה ורחבת הדקלים, מגדל כלל (56 מ'). הערכה: סידור הצריחים, גובה הכנסייה, העירייה והבניינים במגרש הרוסים, פרטי הפסל והצבע הלבן של בצלאל. צבע כיפות הכנסייה סותר בין מקורות (אפור או ירוק), ונבחר אפור. המקורות: ויקיפדיה (Generali Building, Clal Center, Safra Square, Holy Trinity Cathedral) וכתבות Times of Israel מ-2013.
-- **מחנה יהודה, לפי מקורות:** בית שעון השמש (זהרי חמה) ברחוב יפו 92, והתריסים המצוירים בשוק, בערך 70 אחוז מהתריסים. הפנים שעליהם מומצאות בכוונה ואינן של אנשים אמיתיים. הערכה: צבעים, חלונות, רוחב הבית וגובה הקומות. המקורות: ויקיפדיה (Mahane Yehuda Market, Zoharei Chama Synagogue) ו-Saveur מ-2016.
-- **נחלאות, לפי מקורות:** בתים בני קומה או שתיים סביב חצר משותפת, באר סגורה במכסה באמצע החצר וכביסה תלויה. החצרות של אהל משה ומזכרת משה לפי המפה. הערכה: מראה הבארות והספסלים, המקום המדויק של הבאר, ובתים בודדים עם קומה שלישית. לא נמצאו פרטים על השערים והלוחות של אהל משה. המקורות: ויקיפדיה (Nachlaot, Mazkeret Moshe), Jerusalem Insider's Guide, Courtyard neighborhood.
-- **גן סאקר, לפי מקורות:** מתחם המשחקים מ-2021 (מגדל של 16 מ', שלוש מגלשות, גשר חבלים בגובה 9 מ', אריה מעץ בגובה 5.4 מ', רשת חבלים, אומגה והצללות). המיקום שלו ושל פעמון השלום לפי המפה. הערכה: סידור המתקנים וצורתם, ומראה הפעמון. לא נבנו: מתחם הספורט בצפון וגינת הכלבים. המקורות: Jerusalem Post (9.12.2021), ערוץ 7 באנגלית, ויקיפדיה.
-- **טיילת החומות, לפי המפה:** קווי המתאר של המצודה, החצר, המגדלים ושער ציון. לפי מקורות: חומות בגובה 12 מ' בממוצע, חורי הקליעים והלוח על שער ציון, כנסיית הדורמיציון, ובית הכנסת החורבה (24 מ'). הערכה: גובהי המצודה והשער (הותאמו למסלול הריצה), גובה הדורמיציון, סידור המגדלים והחלונות, ומיקום חורי הקליעים. המקורות: ויקיפדיה (Walls of Jerusalem, Tower of David, Zion Gate, Hurva Synagogue, Dormition Abbey), Nomadic Niko, Times of Israel (2015), Israel in Photos.
-- **העיר העתיקה, לפי המפה:** מקום המגדלים של כנסיית הגואל, כנסיית הקבר ומסגד עומר, וגובה מגדל הפעמונים של כנסיית הקבר (30 מ'). לפי מקורות: מגדל כנסיית הגואל (48 מ'), הכיפות של הכנסיות, רעפים אדומים ברובע הנוצרי וכיפות עגולות ברובע המוסלמי, וגגוני פח מעל השווקים. הערכה: גודל הכיפות וגובהן, גובה הבתים, והיחס בין רעפים לכיפות בכל רובע. לא נבנו: חזית כנסיית הקבר, שוק אפטימוס והמזרקה, והחזית האמיתית של ההוספיס האוסטרי. המקורות: ynetnews (2006), Times of Israel (2014, 2023), biblewalks (Redeemer, Muristan), ויקיפדיה (Holy Sepulchre, Austrian Hospice).
-- **ימין משה, לפי המפה:** קו המתאר של משכנות שאננים (כ-110 מ'), שהחתול רץ על הגג שלו, מזרקת האריות, תחנת הרוח וגבולות הגנים. לפי מקורות: גג עם שיני חומה, דירות בשורה עם דלת לכל אחת, עבודות הברזל, ואריות ברונזה מוזהבים של גרנוט רומפף. הערכה: הגבהים, צבעי הדלתות והברזל, מראה המרפסת, מספר האריות וסידורם, המים והעמוד. גובה הטחנה סותר בין מקורות (42 רגל, 15 מ', 18 מ'), והדגם באמצע. המקורות: ויקיפדיה (Montefiore Windmill, Yemin Moshe, Lions Fountain), Times of Israel (Mishkenot Sha'ananim), Mills Archive, ynetnews.
-- **הר הצופים, לפי המפה:** קווי המתאר של בנייני הקמפוס, מגדל המים (55 מ'), מקום הספרייה הישנה והאמפיתיאטרון, ושטחי הגינון. לפי מקורות: בית הכנסת הכט עם החלון אל העיר העתיקה, המכון לארכאולוגיה בשתי קומות, הכיפה הלבנה של הספרייה הישנה, והאמפיתיאטרון מול המדבר. הערכה: גובה וגג בית הכנסת, גובהי שאר הבניינים, מספר השורות באמפיתיאטרון ומראה המגדל. לא נבנו: מערת ניקנור ופסלי הקמפוס. המקורות: האוניברסיטה העברית (CampusTourMtScopus.pdf, אתר המכון לארכאולוגיה), ויקיפדיה (Mount Scopus).
-- **עמק הצבאים, לפי המפה:** הגדר ושעריה, האגם, הבריכות, הנחלים, השבילים, מרכז המבקרים ומגדל הולילנד. לפי מקורות: גדר נגד כלבים ותנים, אי מלאכותי עם גשר עץ, חמש בריכות ושני נחלים. הערכה: מקום האי והגשר וגודלם, מראה הגדר, גובה מבני הפארק ומקום רוב העצים. לא נבנו: שאריות מטעי התפוח והדובדבן. המקורות: ויקיפדיה (Gazelle Valley), Architizer, Jerusalem Post (2022), Times of Israel (2015), אתר משרד החוץ.
-- **גן החיות, לפי המפה:** האגם ושני האיים, השבילים, קווי המבנים, מקום תיבת נח, וקווי המתאר של הצפרייה הטרופית וצפריית הלורים. לפי מקורות: גן פסלי הפסיפס של ניקי דה סן פאל, ותיבת עץ בת שתי קומות. הערכה: מקום גן הפסלים, החיות שבו וצורתן (חמש, בעיצוב שלנו, מתוך 23 בגן האמיתי), מראה הצפריות, גבולות החצרות, גובהי המבנים ומראה התיבה. לא נבנו: הרכבת, המפל, שערי הזכוכית והתעלות. המקורות: ויקיפדיה (Jerusalem Biblical Zoo), Jerusalem Foundation, beinharimtours, touristisrael, Time Out, Worldcrunch.
-- **עין כרם, לפי המפה:** הרחובות, הבתים, קווי המתאר של שלוש הכנסיות והמעיין, וקווי הגובה של הטרסות. לפי מקורות: חמש כיפות הזהב, הפסיפס בחזית כנסיית הביקור, קיר לוחות הקרמיקה בחצר (42, המקורות חלוקים בין 42 ל-58), פסל שתי הנשים, השער והמדרגות, המסגד שמעל המעיין, טרסות וכרמים. הערכה: גבהים, צורת המגדלים, מקום השער והמדרגות, אילו מדרונות מדורגים ואיפה יש גפנים, ופרטי הפסיפס והפסל. השיפוע מתון לחצי בכוונה, כדי שאפשר יהיה לרוץ. המקורות: ויקיפדיה (Church of the Visitation, Church of Saint John the Baptist), biblewalks, seetheholyland, Times of Israel.
-- **האריות** ברחוב יפו, בגן סאקר ובימין משה מפוסלים בבלנדר, והפנים מ-Lion Head של Poly Haven (CC0). הערכה: תנוחתם, מספרם וסידורם. מקורות למזרקה: israelpublicart.com, ויקיפדיה, jerusalemfoundation.org. בגן סאקר האריה האמיתי בנוי מקרשים.
+## Done
 
-## לביצוע
-
-**סוכם:**
-
-- [ ] בין שלב לשלב, תמיד: חיפוש באגים, ביצועים וליטוש.
-- [ ] בדיקת חלקות על מכשירים אמיתיים: אייפון רגיל, אנדרואיד וטאבלט. עד עכשיו נבדקו רק הדמיות מסך, ועידן שיחק באייפון ובמחשב.
-
-**באגים ידועים:**
-
-אין כרגע. בסבב הבא מחפשים חדשים בכל המקומות.
-
-**מחכה להחלטה של עידן:**
-
-- [ ] האם טיילת החומות נעשתה קשה מדי אחרי שהקפיצה הונמכה.
-- [ ] דגם חתול ניסיוני אחד ב-Meshy: לקחת רק את צורת הגוף והפנים, ולהשאיר את השלד, הפרווה והתנועה שלנו, בערך 17 אלף משולשים. צריך חיבור ל-Meshy ותוכנית עם רישיון מסחרי.
-- [ ] אפליקציה לאייפון ולאנדרואיד. ההמלצה: לעטוף את המשחק הקיים ב-Capacitor. Unity רק אם הביצועים על אייפון רגיל לא מספיקים.
-- [ ] תמונות של המקומות, אם יש לעידן. תמונות מהרשת לרוב לא נפתחו מסביבת העבודה.
-
-**כלים ששווה לנסות** (מתוך 14 שנבדקו, עוד לא הותקנו; הפירוט, הרישיונות והקישורים ב-[docs/research.md](docs/research.md)):
-
-- [ ] MCP for Blender: חיבור קלוד ל-Blender, לשיפור מודלים קיימים. צריך מחשב עם Blender.
-- [ ] HyperFrames: טריילר מצילומי המשחק. צריך Node ו-FFmpeg.
-- [ ] TRELLIS.2: חפצים מתמונה, כמו דוכן או דוד שמש. לברר קודם את הרישיון של רכיב NVIDIA שבתהליך, שמותר למחקר ולהערכה בלבד.
-
-**פרטים שלא נבנו במקומות:** מתחם הספורט וגינת הכלבים בגן סאקר, הרכבת והמפל בגן החיות.
-
-**רעיונות שעוד לא אושרו:** אתגר יומי ושיאים אישיים, חתולים שנפתחים, מזג אוויר ולילה, עצי רחוב וספסלים, גובהי בניינים מדויקים יותר.
-
-## בוצע
-
-- [x] שיטוט חופשי בנחלאות: מקום 12 (`roam` ב-`LEVELS`). `wander.js` ממלא את הסמטאות האמיתיות מהמפה (ארגזים, עציצים, שטיחים, כריות, שלושה גורים ורימון זהב על גג), `roam.js` התנועה והמצלמה. הולכים לאן שהאגודל מצביע, קפיצה ליד קיר היא טיפוס לגג, ואצבע על המסך מסובבת את המבט. תמיד בג'ויסטיק. בלי מסלול, שעון, לבבות או סוף, ומה שנמצא נשמר מיד. על בתים עם כיפה לא מטפסים. נבדק ב-`tools/roam.js` (שחקן אקראי, 200 שניות): אפס נפילות מתחת לקרקע, אפס היתקעויות. עומס: כ-490 אלף משולשים ו-210 ציורים בפירוט מלא, 385 ו-165 במצב הקל. לא נבדק בטלפון.
-- [x] גגות הרעפים נסגרים בפסגה ברכס או בנקודה (`ridge` ב-`city.js`). קודם נשאר חריץ פתוח מתחת לחלק העליון, בכל המקומות.
-- [x] ערב במחנה יהודה אחרי הגשם: מקום 11, אותו מסלול ואותם בתים של מקום 0 (`of` ו-`night` ב-`LEVELS`). האור של 140 פנסים מחושב פעם אחת בטעינה ונצבע על תמונה של הקרקע מלמעלה (`evening.js`), והשלוליות משקפות את הפנסים מאותה תמונה. ביום אין לזה שום עלות: החומרים מקבלים שיידרים אחרים רק בערב (`nightfall` ב-`gfx.js`). נבדק: יום-ערב-יום נותן בדיוק את אותה תמונת יום, בלי זיכרון שנשאר, ובלי נפילות של השחקן האוטומטי. ברמה 5: 630 אלף משולשים ו-237 ציורים.
-- [x] שטויות של חתול (`antics.js`): כפתור עגול מעל כפתור הקפיצה (E או M במקלדת). הוא מיילל, וחתולים ועוברי אורח בסביבה עונים. ליד שטיח (בפארקים: גזע), עציץ או כרית הוא הופך לכפתור שריטות, והחתול ניגש ושורט, מפיל או ישן. רק כשהשחקן לוחץ. כל דבר נותן 5 רימונים בפעם הראשונה. נבדק ב-`tools/antics.js` בכל 11 המקומות.
-- [x] גוף חי לחתול: `gaze.js` בוחר למה להסתכל (רימון, גור, יונה, עובר אורח), והראש והאוזניים פונים לשם. ב-`cat.js` הגב מתעקל בפנייה, הזנב הוא קפיץ עם משקל, יורד בניתור, עף למעלה בנחיתה ונזקף ליד גור או חתול. אחרי ריצה החתול מתנשם. נבדק: תמונות צד לצד ותנועה בלי קפיצות של מפרק.
-- [x] סבב ביצועים שני ומצב קל אמיתי. סך הכול לתמונה, עם צללים ומים, אלפי משולשים וציורים:
-
-  | מקום ומטר | לפני הסבבים | עכשיו, פירוט מלא | רמה 5 לפני | רמה 5 עכשיו |
-  |---|---|---|---|---|
-  | עמק הצבאים 250 | 1669 / 696 | 1174 / 401 | 1292 / 558 | 680 / 278 |
-  | עמק הצבאים 600 | 1423 / 417 | 902 / 281 | 1071 / 297 | 542 / 180 |
-
-  איך: `Grove` ו-`Flock` ב-`scatter.js` (עצים, מכוניות, ציוד על הגגות, ציפורים ואבני הדריכה, כל סוג בציור אחד); `twins` ב-`gfx.js` (three.js חיפש מחדש את השיידר 55 פעם בתמונה, ועכשיו 8); הפרווה החיצונית מטילה את הצל; `DETAIL` ב-`main.js` מרכז את כל הרמות. באג שנמצא בדרך: בטלפון שזכר רמה נמוכה, הפרווה נשארה בפירוט מלא.
-- [x] פתיחה קצרה (בקשה של עידן): בהפעלה הראשונה בטלפון בוחרים הטיה, ג'ויסטיק או החלקות, מנסים רגע בתוך המשחק (`lesson.js`), והבחירה נשמרת. אותו מסך נפתח מכפתור "שליטה", ולכן ההסבר הארוך ירד ממסך ההפסקה.
-- [x] מסך ההפסקה נחתך בטלפון קטן ובטלפון לרוחב. עכשיו הכפתורים בשני טורים והכול נכנס. `tools/screens.html?s=pause` מציג כל מסך בגודל של חמישה מכשירים, בלי תלת־ממד.
-- [x] סבב ביצועים, אותה תמונה בפחות עבודה. עמק הצבאים: מ-1.47 ל-1.02 מיליון משולשים במטר 250, ומ-1.31 ל-0.73 במטר 600. מה נעשה:
-  - הרעש של הקרקע והאבן מצויר פעם אחת לתמונה קטנה (`noise` ב-`gfx.js`) במקום חישוב לכל נקודה במסך.
-  - הקרקע חתוכה ל-36 חלקים, והדשא, הסלעים, הרימונים והדמויות מצוירים רק כשהמצלמה רואה אותם (`Sight` ב-`scatter.js`).
-  - לצללים יש עותקים קלים משלהם, רק סביב החתול. צבאים, כלבים ואנשים רחוקים מצוירים בפחות נקודות (`puppets.js`).
-- [x] הטיית הטלפון, אפשרות שלישית בכפתור "שליטה" (`tilt.js`, בקשה של עידן): האמצע הוא איך שהטלפון מוחזק בתחילת הריצה ואחרי הפסקה, אצבע על המסך עוצרת, והקפיצה בכפתור. אין חיישן או אין אישור: חוזרים לג'ויסטיק. נבדק עם קריאות מדומות, ועידן ניסה באייפון ואהב. בשיאומי עוד לא נבדק.
-- [x] מעברים חלקים: 29 קירות טיפוס (3 עד 4 מ') בעשרה מקומות הוחלפו במדרגות רחבות, אבן בעיר ועץ בפארקים (`stairs` ב-`world.js`). הסולם נשאר רק בעלייה לרכבת.
-- [x] גבולות המסלול: `course.js` בונה את תוכנית הקרקע של המסלול, והחתול נעצר בה ברכות (`keep` ב-`sim.js`). קודם הגיע עד 2.5 מ' מעבר לקצה, עכשיו עד 0.3 (`tools/stray.js`).
-- [x] קפיצה מעל מכשול בקצה גג: היא נגמרה הרבה פעמים במרווח שאחריו. עכשיו הקפיצה מתארכת או מתקצרת מעט. בבדיקה של שלושה מקומות: מ-97 נפילות ל-24.
-- [x] `pace.js`: טלפון איטי מאוד ננעל על הפירוט המלא, כי זמן התמונה נחתך ב-50 אלפיות והשיפור לא נראה. עכשיו נמדד הזמן האמיתי, וטלפון חלש מתחיל קל לפי שם שבב הגרפיקה (`tools/pace.mjs`).
-- [x] הבניינים בקו האופק עומדים על הגבעות בכל 11 המקומות. הסיבה: הקרקע הרחוקה מונמכת עם המרחק, והבניינים קיבלו גובה בלי ההנמכה. לפני התיקון כ-90 אחוז מהם ריחפו, עד 120 מ'. בדיקה: `tools/far.js`.
-- [x] הכול מוכן מאחורי מסך הטעינה: בעמק הצבאים 23 שיידרים נבנו באמצע הריצה, וכל אחד מהם עוצר את התמונה לרגע. עכשיו אף אחד, בכל 11 המקומות. הסיבה: ההכנה נעשתה למסך ולא לחוצץ שבו המשחק מצויר, ולכן נבנו שיידרים אחרים. סך השיידרים ירד מכ-100 לכ-65 (`shaders`, `warm` ב-`main.js`). בדיקה: `tools/late.js`. לא נמדד בטלפון.
-- [x] קו החוף של הבריכות והאגמים (עמק הצבאים, גן החיות) עגול וחלק לפי קו המתאר שבמפה, במקום שוליים משוננים.
-- [x] זיכרון: מרקמי השלד של הדמויות משתחררים במעבר בין מקומות.
-- [x] `g/c4.json` יוצא מחדש: 148 בתים בקצות רחוב יפו קיבלו גובה משוער אחר, והרחוב עצמו לא השתנה. הייצוא של 2 ו-7 זהה בדיוק לקבצים שבריפו.
-- [x] מגרש הרוסים והעירייה מטיילת החומות ומהעיר העתיקה: נבדק בתמונה. גבעות ובתים מסתירים אותם משם, ולכן אין מה לעדכן.
-- [x] העיר העתיקה הוקלה: מ-2.08 ל-1.47 מיליון משולשים עם הצללים, ומ-820 ל-688 קריאות ציור (`tools/prof.js 7 100`). שאר המקומות הוקלו גם הם. מה נעשה: שכבות הפרווה והגורים על הגוף הקל (`cat2`), חפצי הגגות מצוירים לפי המרחק מהמצלמה (`scatter.js`), כביסה מחוץ לתמונה לא מצוירת, ותאי העיר גדולים יותר. ההשוואה בתמונות: כמעט אין הבדל.
-- [x] לחיצה רגע לפני הנחיתה היא קפיצה, גם ליד קצה הגג. לפני התיקון עד 65 אחוז מהלחיצות ליד הקצה נחשבו לדאייה, כי נבדק רק איפה החתול יהיה בעוד רבע שנייה, ולא מתי הוא נוחת. בדיקה: `tools/early.js`.
-- [x] מכשיר בלי גרפיקה תלת־ממדית, או קובץ שלא הגיע: מופיעה הודעה, והפס לא נתקע ב-43 אחוז.
-- [x] החתול לא קופץ, מטפס או מחליף נתיב לבד. מול מכשול, סולם או קיר הוא עומד ומחכה לקפיצה (`blocked`, `ladder`, `spring`, `leapt` ב-`sim.js`). שני דברים עדיין קורים לבד: העיקולים של הרחוב, והרמה קטנה ביציאה מסל הנוף (1.3 עד 1.6 מ').
-- [x] הג'ויסטיק הוא ברירת המחדל (החלטה של עידן, 29.12.2026), גם למי שכבר שיחק: ג'ויסטיק מימין (קדימה, מהירות וצדדים), כפתור קפיצה משמאל. במקלדת: חץ למעלה לריצה, רווח לקפיצה. השיעור הראשון מלמד לרוץ.
-- [x] הקושי נמדד מחדש אחרי שינוי השליטה.
-- [x] מעבר דיוק על כל 11 המקומות מול מפות ומקורות (הפירוט למעלה).
-- [x] 11 מקומות על המפה האמיתית, פתוחים לבחירה חופשית, עם מסלול מומלץ ודרגת קושי.
-- [x] מצב החלקות, לבחירה בכפתור "שליטה" במפה ובהפסקה: החתול רץ קדימה לבד. החלקה ימינה ושמאלה מחליפה מסלול, נגיעה או רווח קופצים, לחיצה שנייה או ארוכה מרחפת.
-- [x] קפיצה נמוכה וטבעית, תנועה עדינה הצידה, ריחוף של גיבור על עם גלימה אדומה והצצה קצרה מהצד.
-- [x] דמויות חיות: אנשים, חתולים, יונים, כלבים, צבאים וחיות גן החיות.
-- [x] מסך טעינה, לימוד השליטה בתוך המשחק, אלבום וגלויות, מפה עם זום.
-- [x] מוזיקה וצלילים מקוריים, מקוד.
-- [x] עמק הצבאים הוקל אחרי גמגום באייפון, ופרטי התמונה מתאימים את עצמם לקצב.
-- [x] התאמת מסכים לטלפונים ולטאבלטים, לאורך ולרוחב (בהדמיה).
-- [x] הקוד, הכלים ונתוני המפה בגיטהאב, והאתר ב-GitHub Pages.
-
-## הכללים הקבועים של עידן
-
-1. ירושלים של היום, נאמנה למציאות ככל האפשר, וגרפיקה ריאליסטית ככל האפשר.
-2. משחק קליל בסגנון Subway Surfers ומריו. החתול רץ רק קדימה, לא עושה לבד שום דבר אחר, והתגובה לשחקן מיידית. השיטוט החופשי בנחלאות הוא דרך משחק נפרדת, בלי מסלול, ושם החתול זז רק כשהשחקן מזיז אותו.
-3. תנועות עדינות, תמיד: ריצה, אוויר, ריחוף ומצלמה.
-4. ביצועים חלקים גם על אייפון רגיל, וגם על אנדרואיד וטאבלט.
-5. כל דמות או חיה היא NPC עם התנהגות משלה שמגיבה לחתול, ונמצאת רק במקום הגיוני. על גגות יש רק חתולים ויונים.
-6. בלי קצב מכשולים צפוי של ימין-שמאל.
-7. צלילים מקוריים, מודרניים, שנוצרים בקוד שלנו.
-8. שימוש חוזר ברכיבים, ארכיטקטורה טובה וקוד פשוט.
-9. החתול לא רץ על מבנים קדושים.
-10. בלי תיבות טקסט שנשארות על המסך. הטיית הטלפון היא אפשרות לבחירה בלבד. במצב ההחלקות אין כפתור קפיצה, ובמצב הג'ויסטיק יש.
-11. לעדכן ולבדוק לבד, לפרסם כל שלב גמור ל-`main`, ולהראות מדי פעם תמונות מהעבודה. לבסס המלצות על חיפוש ברשת.
-12. שם המשחק: Jerusalem Cat - חתול ירושלמי. קרדיט המפה (OpenStreetMap, Overture) חייב להישאר גלוי.
-13. הריפו ציבורי: בלי פרטים אישיים, סיסמאות או מפתחות.
-
-## איך עובדים
-
-### הרצה ובדיקה
-
-אין שלב בנייה. מתיקיית השורש:
-
-```
-python3 -m http.server 8123
-npm install --no-save playwright && npx playwright install chromium   # פעם אחת, בשביל הבדיקות
-mkdir -p shots                                                         # לשם נשמרות התמונות
-```
-
-| מתי | פקודה | מה בודקים |
+| When | What | How it was tested |
 |---|---|---|
-| לפני כל פרסום | `node tools/smoke.js` | פתיחה, ריצה, סיום, מפה ואלבום |
-| לפני כל פרסום | `node tools/check.js http://localhost:8123/ 4,0` | המקומות ברשימה עולים בלי שגיאות. עד שלושה בכל פעם |
-| שינוי במקום או בתנועה | `node tools/bot.js 8123 4` | שחקן אוטומטי מסיים את המסלול בלי נפילות. עם `STICK=1` לפני הפקודה הוא משחק בג'ויסטיק. לגן החיות כותבים `10,` עם פסיק, אחרת זה נקרא 1 ו-0 |
-| שינוי בשליטה | `node tools/first.js`, `node tools/handsoff.js 0`, `node tools/press.js 8123`, `node tools/early.js 1,4` | החתול לא עולה בלי לחיצה, וכל לחיצה נענית |
-| שינוי בתנועה או במצלמה | `node tools/spin2.js`, `node tools/resp.js`, `node tools/gentle.js 8123` | רצים קדימה, מגיבים מיד, זזים בעדינות |
-| שינוי בהטיה | `node tools/tilt.js 0` | שלוש צורות החזקה, יד רועדת, סירוב וחוסר חיישן |
-| שינוי בחומרים או באורות | `node tools/late.js 3,7` | שום שיידר לא נבנה באמצע הריצה |
-| שינוי בשליטה או במצלמה | `node tools/fuzz.js 0,4,7` | שחקן אקראי בג'ויסטיק: בלי שגיאות, עליות לבד, קפיצות מצלמה והיתקעות |
-| שינוי בשיטוט החופשי | `node tools/roam.js 200 1` | שחקן אקראי בנחלאות: לא נתקע, לא נופל מתחת לקרקע, והמצלמה לא נכנסת לקירות |
-| שינוי במסלול | `node tools/stray.js 3,7` | החתול לא יוצא מגבולות המסלול |
-| שינוי בהתאמת הפירוט | `node tools/pace.mjs` | טלפון איטי יורד עד הסוף, מצב חיסכון חוזר לפירוט המלא |
-| שינוי בגבעות או בנוף הרחוק | `node tools/far.js 4,7` | שום בניין לא תלוי באוויר |
-| שינוי גרפי | `node tools/prof.js 4 200,500` | עומס: עד 1.5 מיליון משולשים לתמונה |
-| תמונות | `node tools/look.js` | תמונה מכל נקודה במפה. השימוש כתוב בראש הקובץ |
-| שינוי במסכים | `node tools/devices.js` | טלפונים וטאבלטים. איטי |
-| שינוי במסכים, בדפדפן רגיל | `tools/screens.html?s=choose` (גם `pause`, `end`, `map`, או בלי `s`) | הכפתורים לא נחתכים ולא עולים זה על זה |
-| שינוי בפתיחה | `node tools/choose.js` | הבחירה, סירוב לחיישן, והמסך לא חוזר |
+| Dec 30 | Landscape on every screen; a turn of the phone keeps the run, the finger's hold and the tilt's middle | runs on two courses with a wide camera; a simulated turn for the tilt; type check |
+| Dec 30 | Courses 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk | six moments of recorded runs, drawn |
+| Dec 30 | Fixes after Idan's video (below) | measured on Linux; not on a phone |
+| Dec 30 | City map: 9,000 real houses, 13,400 trees, pins, the way into a place | camera test, drawn |
+| Dec 29 | The whole Nahlaot course: result, kittens, pause, three ways of steering | **built and played by Idan on an iPhone 18 Pro Max, Dec 30** |
+| Dec 29 | Rules of all 12 courses, the course camera, the save | 36 recorded runs of the browser game, the same events and score, less than a tenth of a millimetre apart |
+| Dec 29 | Free roaming in Nahlaot | **built and run by Idan, Dec 29** |
 
-**כשאי אפשר להתקין דפדפן:** `npm install --no-save jsdom @napi-rs/canvas gl@next`, ואז `NODE_PATH=tools/bench` לפני כל פקודה בטבלה. המשחק עצמו רץ ב-Node עם WebGL2 בתוכנה, בלי דפדפן ובלי שרת. הגבלות: רואים רק את ציור המשחק, בלי הכפתורים והמסכים, ואי אפשר למדוד קצב תמונות.
+### Idan's video, Dec 30: what was found and what changed
 
-### פרסום
+*"יפה ממש ממש, חסר גלימה לחתול, תזוזות מעט אגרסיביות"* ("Really, really beautiful, the cat's cape is missing, movements a little aggressive"). iPhone 18 Pro Max, Nahlaot, 31 seconds. The sound was not heard.
 
-דוחפים ל-`main`, מחכים דקה-שתיים, ומריצים `node tools/check.js https://idanmos.github.io/jerusalem-cat/ 4,0`. עידן אישר לפרסם גרסאות גמורות ובדוקות בלי לשאול בכל פעם.
+| Seen | Cause | Changed |
+|---|---|---|
+| Abrupt movement | The thumb reached the cat as it was; the browser softens it. The body turned as fast as the rules said, up to 550° a second. The camera's height started and stopped at once | `Thumb` in `Troop.swift`, a spring for the body and one for the camera's height, a soft landing. The body's turn, 95% of the time: 156 → 69° a second; at most 553 → 111. The rules did not change |
+| No cape | It had not been brought over | `Cape.swift`: the scarf opens into a cape in a glide |
+| 8 seconds of black | About 220 separate waits (26 pictures, 22 sounds, 173 meshes), and RealityKit gives each one back only with the next picture; and every point was converted from 40 to 80 bytes | Pictures, sounds and sky load together, and points (44 bytes) are copied to the GPU as they are in the file |
+| Words on black | | `LoadingScreen.swift`: the cat flies over the Old City, with a bar of what is really loaded. The place shows only after six quick pictures in a row (`Game.settle`) |
+| 54 to 60 pictures a second, single ones of 25 to 33 ms | Not measured. Suspects: noise worked out for every dot of stone, 28 layers of fur on a small cat, shadows up to 64 m, a screen redrawn with every picture | The noise is a picture (`clouds.png`), 15 layers of fur on a course, shadows up to 46 m, pomegranates up to 60 m, bars in coarse steps. Nahlaot takes 46 MB open instead of 108 |
+| The count of pomegranates was hard to read | Red on dark | White numbers; only the sign has a colour |
 
-### מבנה הקוד
+## Known, and left as it is
 
-- `main.js` מסכים, אור, מצלמה ומפת המקומות. `tour.js` סדר הסיור.
-- `world.js` רשימת המקומות (`LEVELS`) ובניית המסלול. `obstacles.js` המכשולים.
-- `city.js` העיר מהמפה. מבנים מיוחדים: `jaffa.js`, `market.js`, `nahlaot.js`, `sacher.js`, `walls.js`, `moshe.js`, `valley.js`, `karem.js`, `oldcity.js`, `scopus.js`, `zoo.js`, `windmill.js`, עם הכלים שב-`landmark.js`.
-- `wander.js` ו-`roam.js` השיטוט החופשי: המקום, והתנועה עם המצלמה.
-- `sim.js` פיזיקה, `pilot.js` הריצה האוטומטית, `swipe.js` האצבע.
-- `cat.js`, `cape.js` החתול. `life.js` מי נמצא איפה, `npc.js` ההתנהגות.
-- `gfx.js` התמונה, `pace.js` התאמת הפירוט לקצב. מאגרי ה-bloom נשארים 8 ביט, אחרת יש כתמים באייפון.
-- `sound/make.py` יוצר את `s/`. צריך numpy, scipy ו-ffmpeg.
-- `tools/blend/make.py` יוצר את הדגמים שב-`a/`, ו-`tools/lion/lion.py` את האריות (`lions.js`). צריך `pip install bpy`, ומריצים מהשורש.
-
-המספרים של המקומות בקוד, בקבצים ובשמירות לא משתנים אף פעם. רק `ORDER` ב-`tour.js` קובע את הסדר.
-
-### נתוני המפה
-
-```
-cd tools/data
-tar xzf mapdata.tar.gz                                        # נתוני OpenStreetMap ו-Overture, רישיון ODbL
-pip install numpy scipy shapely networkx pillow contourpy
-python3 export.py 4                                           # כותב את g/c4.json ואת g/gr4.webp
-```
-
-- גובה או צבע של בניין לפי שם: `stock` ו-`WHITE` ב-`export.py`.
-- בניין שמצויר ביד: קובץ כמו `jaffa.js`. קו המתאר מגיע מ-`J['own']` ב-`export.py`, מיקומים אחרים מ-`J['put']`, והחיבור ברשימה `BY_LEVEL` שב-`city.js`.
-- מקום חדש: נקודות מסלול ב-`GU` שב-`export.py`, ‏`build(b)` ב-`LEVELS`, שמיים ושמש (`SK`, `AZ`) ב-`main.js`, ותמונת פריט ב-`ui/`.
-- הורדה מחדש: `ov.py` ואחריו `merge.py`. תמונות המקור של השמיים לא כאן, והן מ-Poly Haven.
+- In 3 of 36 runs the rules move the cat a whole metre in one step beside the last house (`stop` in `Runner.collide`). The browser has it too. The rule stays the same, and the drawing smooths it (`CourseCat.ease`).
+- `tools/record.js` holds the rules of collecting as a hand-made copy (`tally`), because in the browser they are mixed into the drawing.
+- When the free roaming's cat runs, its paws still slide a little on the ground (0.15 m a second at 1.8 m a second).

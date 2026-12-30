@@ -16,7 +16,7 @@
 		CA7000000000000000000004 /* Sound */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sound; sourceTree = "<group>"; };
 		CA7000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		CA7000000000000000000006 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		CA7000000000000000000007 /* STATUS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STATUS.md; sourceTree = "<group>"; };
+		CA7000000000000000000007 /* TASKS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = TASKS.md; path = ../TASKS.md; sourceTree = "<group>"; };
 		CA7000000000000000000008 /* JerusalemCat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JerusalemCat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -43,7 +43,7 @@
 			isa = PBXGroup;
 			children = (
 				CA7000000000000000000006 /* README.md */,
-				CA7000000000000000000007 /* STATUS.md */,
+				CA7000000000000000000007 /* TASKS.md */,
 				CA7000000000000000000009 /* JerusalemCat */,
 				CA7000000000000000000003 /* Data */,
 				CA7000000000000000000004 /* Sound */,

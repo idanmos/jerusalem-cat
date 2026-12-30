@@ -1,4 +1,4 @@
-// export.js : opens a place of the web game on the bench (see TASKS.md) and writes it as raw triangles: raw.bin + raw.json,
+// export.js : opens a place of the web game on the bench (see "Making the data" in ios/README.md) and writes it as raw triangles: raw.bin + raw.json,
 // and what moves or can be touched there, each around its own zero: things.bin + life.json.
 // The houses close by get real windows, doors and sills here; in the web game those are painted by a shader.
 //   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder> [number of the course; without it, the free roaming in Nahlaot]

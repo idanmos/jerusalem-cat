@@ -1,5 +1,5 @@
-# Jerusalem Cat - חתול ירושלמי
+# Jerusalem Cat, native
 
-כל ההוראות נמצאות ב-[AGENTS.md](AGENTS.md). לקרוא אותו לפני כל עבודה, ולעבוד לפיו.
+Everything you need is in [AGENTS.md](AGENTS.md). Read it before any work and follow it.
 
 @AGENTS.md

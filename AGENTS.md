@@ -1,96 +1,58 @@
-# הוראות לכל סוכן שעובד על חתול ירושלמי
+# Instructions for every agent on this branch
 
-זה הקובץ הראשון לקרוא, לכל סוכן AI ולכל אדם. הוא אומר לאן ללכת, מה לעשות ומה לעדכן. המצב עצמו והצעד הבא כתובים רק בקובצי המצב שבטבלה. אותו קובץ בדיוק נמצא ב־`main` ובענף האייפון: מי שמשנה אותו, משנה בשניהם.
+Read this first, whoever you are: an AI agent or a person. **This branch, `claude/native-ios-game`, is the home of the native game**: its code, tasks and plan are managed here and nowhere else.
 
-## 1. לאן הולכים
+| You want | It is in |
+|---|---|
+| what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
+| why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan |
+| how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
-| מה עושים | ענף | קוראים קודם, בסדר הזה | הצעד הבא כתוב ב |
-|---|---|---|---|
-| משחק הדפדפן | `main` | [TASKS.md](TASKS.md) | TASKS.md, "מתבצע עכשיו" |
-| משחק האייפון | `claude/native-ios-game` | [ios/STATUS.md](https://github.com/idanmos/jerusalem-cat/blob/claude/native-ios-game/ios/STATUS.md), ואז [docs/native-plan.md](https://github.com/idanmos/jerusalem-cat/blob/claude/native-ios-game/docs/native-plan.md) | ios/STATUS.md, "הצעד הבא" |
+## 1. What is where
 
-- **`main` מתפרסם לבד** באתר תוך דקה־שתיים. דוחפים אליו רק דבר גמור ובדוק.
-- **האייפון:** עובדים רק בתיקייה `ios/` ובתיעוד שלו. קובצי הדפדפן בענף הזה הם עותק ישן, ולא משנים אותם שם.
-- `claude/native-ios-concept` סגור. ענפים אחרים לא בשימוש.
-- אם עידן לא אמר על איזה משחק לעבוד, שואלים אותו.
+- **Work only in `ios/` and in the documents above.** The app is in `ios/JerusalemCat`, its data in `ios/Data`, the tools that make the data in `ios/tools`.
+- **Everything else at the root** (`*.js`, `a/`, `g/`, `s/`, `f/`, `ui/`, `tools/`) is a copy of the browser game. The tools in `ios/tools` read the places, the rules and the map out of it, so it stays, and it is not changed here.
+- **The browser game lives on `main`**, with task files of its own. A push to `main` publishes the website, so nothing from this branch is pushed or merged there.
+- `claude/native-ios-concept` is closed.
 
-## 2. לפני שמתחילים
+## 2. Before you start
 
-1. `git fetch` ואז `git pull --rebase` בענף הנכון. לא מתחילים מעותק ישן.
-2. קוראים את השורה **עובד עכשיו** בראש קובץ המצב (TASKS.md או ios/STATUS.md).
-   - כתוב "אף אחד": רושמים שם סוכן, משימה ושעה, ודוחפים **לפני** העבודה.
-   - כתוב מישהו אחר: לא נוגעים באותם קבצים. אם עברו 12 שעות בלי קומיט, שואלים את עידן.
-   - אם הדחיפה נדחתה, מישהו הקדים אותך. מושכים וקוראים שוב.
-3. מתחילים מהצעד הבא שכתוב שם. לא ממציאים משימה אחרת.
+1. `git fetch`, then `git pull --rebase`. Never start from an old copy.
+2. Read **Working now** at the top of [TASKS.md](TASKS.md).
+   - "nobody": write your agent's name, the task and the hour there, and push **before** you work.
+   - Somebody else: leave their files alone. After 12 hours without a commit, ask Idan.
+   - If the push is refused, somebody was faster. Pull and read again.
+3. Take the first open item under **Next**. Do not invent another task.
 
-## 3. תוך כדי ובסוף
+## 3. While you work, and when you stop
 
-1. צעד קטן, בדיקה, קומיט, פוש. אחרי כל צעד, כדי שאפשר יהיה לעצור בכל רגע.
-2. בכל קומיט רושמים איזה סוכן עשה אותו, בשורה האחרונה. למשל `Agent: Gemini`.
-3. בסוף, **וגם כשעוצרים באמצע**, מעדכנים בקובץ המצב:
-   - מה נעשה, ואיך זה נבדק. מה שלא נבדק כתוב במפורש שלא נבדק.
-   - מה הצעד הבא, עם שמות הקבצים והבדיקה שמראה שהוא גמור.
-   - "עובד עכשיו: אף אחד".
-4. עבודה לא גמורה לא נכנסת ל־`main`. דוחפים אותה לענף, ורושמים את שמו ב־TASKS.md.
-5. אף פעם לא `push --force`, ולא מוחקים עבודה של סוכן אחר.
-6. עונים לעידן בעברית, קצר, ואומרים מה נבדק ומה לא.
+1. One small step, a test, a commit, a push. Then the next one, so that work can stop at any moment.
+2. The branch always builds. Work that does not build stays with you.
+3. Every commit is in English and names the agent that made it.
+4. With every pushed step, **also when you stop half way**, update TASKS.md: what was done, how it was tested, what was *not* tested, and what is next. When you leave, set **Working now** to "nobody".
+5. Never `push --force`, and never delete another agent's work.
+6. No pull request unless Idan asks for one.
 
-## 4. להריץ ולבדוק
+## 4. Language
 
-**דפדפן**, מתיקיית הריפו:
+- Documents, tasks, plans, comments, commit messages: **English**.
+- The game itself: **Hebrew and English**. Every text a player sees exists in both.
+- Answers to Idan: Hebrew, short, and plain about what was tested and what was not.
 
-```sh
-python3 -m http.server 8123          # ואז http://localhost:8123
-npm install --no-save playwright && npx playwright install chromium   # פעם אחת
-mkdir -p shots
-node tools/smoke.js                  # לפני כל פרסום
-node tools/check.js http://localhost:8123/ 4,0
-```
+## 5. Idan's rules
 
-הבדיקה שמתאימה לכל סוג שינוי, ומה עושים בלי דפדפן: בטבלה ב־TASKS.md, "הרצה ובדיקה".
+- Simple code at a professional level. Use again what is there already.
+- The native game has to beat the browser game in every area.
+- One game for iPhone, iPad, Mac and Apple TV, with touch, tilt, keyboard and game controller. **No Android** until Idan says so.
+- Ask before a new idea, a payment, or a big change in look or control.
+- Jerusalem of today, as true to life as can be. The cat never runs on holy buildings. Roofs have only cats and doves on them.
+- Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.
+- **The repository is public:** no personal details, passwords, keys, or pictures and videos from Idan's devices.
+- The map credit (OpenStreetMap contributors, Overture Maps Foundation) stays visible in the game.
+- Never copy a character, name, picture or sound from another game.
+- Signing, developer accounts, stores and payments are Idan's alone.
+- Only Idan can test on a device. Do not write that something works on one before Idan has said so.
 
-**אייפון, במק עם Xcode 16 ומעלה:**
+## 6. An agent without access to the repository, such as a plain chat
 
-```sh
-xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=iOS Simulator' build
-```
-
-**אייפון, בלינוקס עם Swift, בלי Xcode:** בודקים את התנועה והחוקים, לא את הציור.
-
-```sh
-sh ios/tools/linux/run.sh /tmp/play                             # בונה את שחקן הבדיקה
-/tmp/play/play ios/Data/Nahlaot.json 60 1                       # שחקן אקראי, 60 שניות
-/tmp/play/play ios/Data/Nahlaot.json roofs                      # טיפוס על כל הקירות
-sh ios/tools/linux/check.sh /tmp/check                          # בדיקת טיפוסים, לא במקום Xcode
-```
-
-**רק עידן יכול לבדוק:** משחק באייפון ובשיאומי, קצב, חום, רטט וצליל באוזניים. לא כותבים שזה עובד במכשיר לפני שהוא אמר. חתימה, חשבונות וחנויות הם שלו בלבד.
-
-## 5. הכללים של עידן
-
-הרשימה המלאה ב־TASKS.md, "הכללים הקבועים של עידן". העיקר:
-
-- קוד פשוט, ברמה מקצועית. משתמשים שוב ברכיבים קיימים.
-- האייפון חייב להיות טוב מהדפדפן בכל תחום.
-- אייפון קודם. **לא מתחילים אנדרואיד** עד שעידן אומר.
-- שואלים לפני רעיון חדש, תשלום, או שינוי גדול במראה או בשליטה.
-- **הריפו ציבורי:** בלי פרטים אישיים, סיסמאות, מפתחות, או תמונות וסרטונים מהטלפון של עידן.
-- קרדיט המפה (OpenStreetMap contributors, Overture Maps Foundation) נשאר גלוי במשחק.
-- לא מעתיקים דמות, שם, תמונה או צליל ממשחק אחר.
-
-## 6. סוכן בלי גישה לריפו, כמו צ׳אט רגיל
-
-הריפו ציבורי, ולכן צ׳אט שיכול לפתוח קישורים קורא אותו לבד. אם לא, עידן מדביק לו:
-
-1. את הקובץ הזה.
-2. את קובץ המצב של המשחק.
-3. את הקבצים שכתובים ב"הצעד הבא".
-
-הצ׳אט עובד על **צעד אחד קטן**, ומחזיר:
-
-- כל קובץ ששינה, **שלם**, עם הנתיב שלו.
-- הודעת קומיט עם שמו.
-- מה לבדוק, ומה הוא לא בדק.
-- את השורות המעודכנות לקובץ המצב.
-
-עידן נותן את התשובה לסוכן שיש לו גישה. הוא קורא אותה לפני שהוא שומר, מריץ את הבדיקות, ודוחף.
+The repository is public, so a chat that opens links can read it. If it cannot, Idan pastes this file, TASKS.md and the files that the next item names. The chat does **one small step** and gives back every changed file **whole** with its path, a commit message with its own name, what to test, what it did not test, and the new lines for TASKS.md. An agent with access reads that, runs the tests, and pushes.

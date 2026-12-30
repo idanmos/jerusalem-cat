@@ -1,34 +1,16 @@
-# Jerusalem Cat - חתול ירושלמי
+# Jerusalem Cat, native
 
-משחק ריצה בתלת ממד לדפדפן: חתול כתום רץ על הגגות, ברחובות ובגנים של ירושלים של היום, על מפה אמיתית.
+An orange cat runs over the roofs, streets and gardens of today's Jerusalem, on a real map. This branch is the native game for Apple devices, in Swift and RealityKit: no browser, no outside libraries.
 
-לשחק: https://idanmos.github.io/jerusalem-cat/
+![Rendering](ios/pictures/landscape.jpg)
 
-מה בוצע, מה מתבצע, מה נשאר ואיך ממשיכים: **[TASKS.md](TASKS.md)**
+*Drawn from the app's own models, shaders and cameras. It is not a screenshot from a phone.*
 
-## הרצה
+- Run it: [ios/README.md](ios/README.md)
+- Tasks: [TASKS.md](TASKS.md)
+- Plan: [docs/native-plan.md](docs/native-plan.md)
+- Working on it, person or AI: [AGENTS.md](AGENTS.md)
 
-אין שלב בנייה. מגישים את התיקייה ופותחים בדפדפן:
+The browser game is on [`main`](https://github.com/idanmos/jerusalem-cat) and is played at https://idanmos.github.io/jerusalem-cat/. Its files at the root of this branch are only the source that the native game's data is made from.
 
-```
-python3 -m http.server 8123
-```
-
-ואז http://localhost:8123
-
-כל הנתיבים יחסיים, ו-GitHub Pages מגיש את הריפו כמו שהוא, מתיקיית השורש של `main`.
-
-## מה יש איפה
-
-| מקום | תוכן |
-|---|---|
-| `index.html`, `*.js` | המשחק (three.js, מודולים רגילים). `main.js` מסכים ומצלמה, `world.js` השלבים, `city.js` המפה, `sim.js` ו-`pilot.js` התנועה |
-| `a/` | מודלים וטקסטורות |
-| `g/` | נתוני המפה, הקרקע והשמיים |
-| `s/`, `sound/make.py` | הצלילים, והקוד שיוצר אותם |
-| `ui/`, `f/` | תמונות ממשק וגופנים |
-| `tools/` | כלי עבודה, לא חלק מהמשחק: בלנדר (`blend/`), ייצוא מפה (`data/`, מריצים מתוכה), ובדיקות ב-Playwright (מריצים מהשורש, מול השרת בפורט 8123) |
-
-## קרדיטים
-
-נתוני מפה: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. הפירוט המלא ב-[credits.txt](credits.txt), והקרדיט למפה חייב להישאר גלוי במשחק.
+Map data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](credits.txt).

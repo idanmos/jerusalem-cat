@@ -1,57 +1,100 @@
-# חתול ירושלמי לאייפון, נייטיב
+# The app
 
-מפת העיר, המסלולים של נחלאות והעיר העתיקה, ושיטוט חופשי בסמטאות. Swift ו־RealityKit, בלי דפדפן ובלי ספריות חיצוניות. שאר המקומות בדרך.
+Swift and RealityKit, no browser and no outside libraries. A city map, courses over the roofs, and free roaming in the alleys of Nahlaot. What is done and what is next: [TASKS.md](../TASKS.md).
 
-![הדמיה](pictures/course.jpg)
+## Run it
 
-*הדמיה שחושבה מהמודלים, מהשיידרים ומהמצלמה של האפליקציה. זה לא צילום מסך מאייפון.*
-
-## הרצה
-
-צריך Xcode 16 ומעלה ואייפון עם iOS 18 ומעלה.
+Xcode 16 or later. iOS 18 or later: the virtual camera, `LowLevelMesh` and per-entity shadows need it.
 
 ```sh
-git clone --depth 1 -b claude/native-ios-game https://github.com/idanmos/jerusalem-cat.git jerusalem-cat-ios
+git clone -b claude/native-ios-game https://github.com/idanmos/jerusalem-cat.git jerusalem-cat-ios
 open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 ```
 
-1. ב־Signing & Capabilities לבחור את ה־Team שלך. אם המזהה תפוס, לשנות את ה־Bundle Identifier.
-2. לבחור את האייפון ולהריץ. גם הסימולטור עובד לבדיקה שהכול עולה, אבל הקצב, החום והרטט שלו לא אומרים כלום על אייפון. הסכמה כבר על Release, כי ב־Debug המספרים לא אומרים כלום.
+1. Under Signing & Capabilities pick your team. The bundle identifier is `com.idanmoshe.jerusalemcat`.
+2. Pick the iPhone and run. The scheme is already on Release: in Debug the numbers mean nothing. The simulator shows that everything opens, but its speed, heat and haptics say nothing about a phone.
 
-## מסלול
+Update: `git pull --rebase --autostash` in the folder, and run again. From the command line:
 
-בוחרים סיכה במפת העיר. נחלאות היא 530 מ׳ על הגגות: פנסים להדליק, שלושה גורים להביא הביתה, רימון זהב נסתר, שלושה לבבות. בוחרים היגוי במסך הפתיחה או בהפסקה:
+| Platform | Build |
+|---|---|
+| iPhone | `xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -destination 'generic/platform=iOS Simulator' build` |
+| iPad, Mac, Apple TV | not yet, see [TASKS.md](../TASKS.md) |
 
-- **ג׳ויסטיק:** אגודל ימין מוביל, החץ משמאל קופץ.
-- **החלקות:** החתול רץ לבד. החלקה לצד, למעלה קפיצה, למטה האטה או צלילה.
-- **הטיה:** הטיית הטלפון לצדדים מובילה, ונגיעה קופצת.
+## Play it
 
-להחזיק את הקפיצה באוויר זה ריחוף, והגלימה נפתחת.
+- **Stick:** the right thumb leads, the arrow on the left jumps. Near a wall in the free roaming, towards the wall, it is a climb.
+- **Swipes:** the cat runs by itself. A stroke to a side, up to jump, down to slow or to dive.
+- **Tilt:** leaning the phone leads and a touch jumps. The middle is how the phone is held when it starts.
+- **Holding the jump in the air** is a glide, and the cape opens.
+- **Free roaming:** dragging elsewhere turns the view. The button above the jump is a meow, or, beside a rug, a pot or a cushion, a scratch, a push or a nap. Three lost kittens can be found by ear.
 
-## שיטוט חופשי: שליטה
+**Speed line** at the top: a touch copies the average, the slowest hundredth, stalls, loading, memory and heat. A long touch opens the strength of the light.
 
-- **אגודל ימין:** ג׳ויסטיק, במקום שבו האגודל נוגע.
-- **החץ משמאל:** קפיצה. ליד קיר, עם הג׳ויסטיק אל הקיר, זה טיפוס עד הגג.
-- **גרירה בשאר המסך:** סיבוב המבט.
-- **הכפתור שמעל הקפיצה:** מיאו, והחתולים בסביבה עונים. ליד שטיח, עציץ או כרית הוא הופך לשריטה, דחיפה או נמנום.
-- **קפיצה נוספת באוויר, מגובה:** הצעיף נפתח כמו גלימה והחתול דואה.
-- **הטיה:** היגוי בהטיית הטלפון. האמצע הוא איך שהוא מוחזק ברגע הלחיצה.
-- **לעמוד במקום כמה שניות:** החתול מתיישב ומגרגר, וגם הטלפון.
+## How it is laid out
 
-## מה מחפשים
+| Folder | What | Files |
+|---|---|---|
+| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Save`, `CityView` |
+| `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `Shapes`, `Sky`, `Look` |
+| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `TouchPad`, `Hands`, `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
+| `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
+| `Data`, `Sound` | Made by `tools`, never by hand | |
 
-שלושה גורים אבודים (הם מייללים, ואפשר ללכת לפי הקול), 51 רימונים ורימון זהב אחד על גג.
+- **Units.** Free roaming: metres, a cat as large as life, 0 in the courtyard. Courses: the browser's own numbers, with a cat 3.3 times as large. City map: one unit is 100 m, heights half as much again. x is east, z is south.
+- **The sun's direction** is written in four places: `Look.swift`, `Surfaces.metal`, `tools/export.js`, `tools/sky.py`.
+- **One place in memory at a time.** `World.open` lets go of the last one first.
+- **A pin opens by itself** once `Data/Places/<number>.mesh` exists (`World.Site.ready`).
+- **A point** is 44 bytes and goes to the GPU as it is in the file. `World.layout` and `Out` in `tools/bake.cpp` have to agree.
+- **When something is missing**, a picture, a sound, the sky, the game goes on without it. It is listed in `problems`: a red strip, the console (`JerusalemCat:`) and the copied numbers. Only Metal, or the shapes and rules of the place itself, stop it.
+- **Wide and upright.** Every camera takes `aspect` and eases to it. Screens ask for the vertical size class (`low`).
 
-## השוואה מול הדפדפן
+## Test it without Xcode
 
-נגיעה בשורת הקצב למעלה מעתיקה את הנתונים: ממוצע, האחוז האיטי, קפיצות, טעינה, זיכרון וחום. בדפדפן אותו דבר נמצא במסך ההשהיה, ב"העתקת נתוני מהירות". לחיצה ארוכה על השורה פותחת מחוונים לשמש, לאור מהקירות, לשמיים ולאובך.
+On Linux with Swift, from the root of the repository. This tests rules, movement and cameras; the app itself is only type-checked, against stand-ins written by hand from Apple's documentation (`tools/linux/stubs`), so Xcode can still find errors.
 
-## עדכון ותקלות
+```sh
+sh ios/tools/linux/check.sh /tmp/check       # types, the whole app
+sh ios/tools/linux/run.sh /tmp/play          # builds the test player
+P=/tmp/play/play; R=ios/tools/linux/runs
+$P ios/Data/Courses run $R/*.json            # rules, against recordings of the browser: "same" on every line. And the save
+$P ios/Data/Courses view $R/1-stick.json /tmp/view 3 14 26 [lying]   # a run as it is drawn: leaps, nan, poses for the previewer. "lying": a wide picture
+$P ios/Data/Courses thumb $R/1-stick.json    # how fast the body turns and the picture rises
+$P ios/Data/City.json map /tmp/view [lying]  # fingers on the map
+$P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
+$P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
+$P ios/Data/Nahlaot.json roofs               # climbing every wall. Also: paws, life 60, shot, jump, meet
+sh ios/tools/linux/preview.sh /tmp/pv 1      # builds the previewer for course 1 (or city, or nothing for the free roaming)
+PLACE=1 /tmp/pv/preview /tmp/pv/data /tmp/pv/raw /tmp/view/run0.pose out.ppm 500 1080 4 66   # draws a pose: width, height, rays, field of view
+node ios/tools/record.js                     # new recordings, after sim.js, pilot.js or trains.js changed on main
+```
 
-לעדכון: `git pull` בתיקיית הפרויקט, ואז להריץ שוב.
+The previewer compiles the real shaders as C++ and draws with the same light. It shows shapes, colours and framing, not speed, and not how RealityKit itself behaves.
 
-אם משהו לא נטען, המשחק ממשיך בלעדיו ומופיע פס אדום. נגיעה בשורת הקצב מעתיקה גם את הרשימה שלו.
+## Making the data
 
-המצב המלא, מה נבדק ומה הלאה: [STATUS.md](STATUS.md). לסוכן AI שממשיך: [AGENTS.md](../AGENTS.md)
+It is all in the repository already. To change it, from the root:
 
-מפה: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. השמיים והטקסטורות מהמשחק בדפדפן, והמקורות שלהם ב־[TASKS.md](../TASKS.md).
+```sh
+npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules
+python3 -m http.server 8123 &                                         # the browser game, for the exporters
+node ios/tools/course.js ios/Data/Courses                             # the rules of every course
+node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
+node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
+python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
+node ios/tools/cat.mjs                                                # the cat's body
+python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
+```
+
+Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
+
+| Place | Length | Packed | Notes |
+|---|---|---|---|
+| 1 Nahlaot | 530 m | 14 MB | 46 MB open |
+| 7 Old City | 736 m | 22 MB | |
+| 5 Yemin Moshe | 634 m | 24 MB | 71 MB open |
+| 2 Ramparts Walk | 814 m | 17 MB | |
+| Free roaming | 92 m across | 35 MB, not packed | |
+| City map | the whole city | 8 MB | |
+
+Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](../credits.txt).

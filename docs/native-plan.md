@@ -1,134 +1,94 @@
-# חתול ירושלמי נייטיב: אייפון ואנדרואיד
+# The plan: one native game
 
-נכתב ב־29.12.2026, לבקשת עידן. זו תוכנית בלבד: אייפון קודם, ואנדרואיד מתחיל רק כשעידן אומר.
+Written Dec 29, 2026, rewritten in English Dec 30, when iPad, Mac, Apple TV, keyboard and controller were added. What is done and what is next is only in [TASKS.md](../TASKS.md).
 
-איך קוראים: **[מקור]** הוא קישור לתיעוד. **(הערכה)** היא שיקול דעת שלנו, לא עובדה בדוקה. **(נמדד)** נבדק אצלנו.
+How to read it: a link is a source. *(judgment)* is ours, not a checked fact. *(measured)* was measured here.
 
-## ההמלצה
+## The decision
 
-**שתי אפליקציות נייטיב, משחק אחד.** כל אחת נכתבת בשפה ובמנוע של הפלטפורמה שלה. שתיהן קוראות את אותם קובצי נתונים ועוברות את אותן בדיקות.
+**One game for Apple's devices, in one project:** iPhone, iPad, Mac, Apple TV. Swift, SwiftUI and RealityKit, with Metal of our own only where it is needed. Idan chose this over wrapping the browser game in an app (Dec 29). Android comes later and only on Idan's word: a second app in Kotlin with Filament, reading the same data and passing the same recordings.
 
-- **אייפון:** Swift, RealityKit, ו־Metal רק בנקודות החמות.
-- **אנדרואיד:** Kotlin ו־Filament, עם חומרים משלנו.
-- **משותף:** המקומות, המסלולים, הדמויות, התמונות, הצלילים, הטקסטים, מספרי התנועה ובדיקות ההשוואה.
-- **לא משותף:** ציור, היגוי, צליל, רטט ומסכים.
-- **החוקים (ריצה, קפיצה, רכבות):** נכתבים פעמיים, ואותן הקלטות בודקות את שניהם. לא Kotlin Multiplatform בשלב הזה.
+- **Shared by everything:** the places, courses, light, pictures, sounds, texts, and the recordings that prove the rules.
+- **Shared by Apple's four:** all of `Play/` and `Scene/`, and most of `App/`.
+- **Different on each:** the hands (touch, tilt, keyboard, controller, remote), haptics, the size of text and buttons, the level of detail.
 
-למה: החוקים הם החלק הקטן. היום יש 899 שורות של חוקים לעומת 1,367 של ציור ומסכים באייפון (נמדד). החלק היקר, הציור, ממילא שונה בכל פלטפורמה.
+## Apple's four platforms
 
-## מה משותף ובאיזה קובץ
+`RealityView`, its camera content, `LowLevelMesh` and `CustomMaterial` are documented for iOS and iPadOS 18, macOS 15 and tvOS 26 ([RealityView](https://developer.apple.com/documentation/realitykit/realityview), [LowLevelMesh](https://developer.apple.com/documentation/realitykit/lowlevelmesh), [CustomMaterial](https://developer.apple.com/documentation/realitykit/custommaterial)). That the interface exists does not prove that the shaders run the same on each.
 
-| מה | קובץ | מצב |
+| | iPhone | iPad | Mac | Apple TV |
+|---|---|---|---|---|
+| From | iOS 18 | iPadOS 18 | macOS 15 | tvOS 26 |
+| Steering | thumb, strokes, tilt; keyboard and controller | the same | keyboard, mouse, controller | Siri Remote, controller |
+| Haptics | yes | only in a controller | only in a controller | only in a controller |
+| Screen | upright and wide | any window size | any window size, full screen | 1080p first, seen from the sofa |
+| Aim | a steady 60 on iPhone 16, 120 on Pro if it is worth it | the same | 60 | 60 at 1080p *(judgment)* |
+
+**One multiplatform target** *(judgment)*, with the few differences behind small types: the pad of touches, the tilt, the haptics, the pictures of the loading screen. If the target does not hold for all four, the simplest split is a second target over the same folders, and the reason is written here.
+
+**One input layer.** Whatever is in the hand fills the same `Hands`: a stick, a jump, a stroke, a drag. The rules never know where it came from.
+
+## How deep into Metal
+
+| Depth | What | When |
 |---|---|---|
-| בתים, קרקע, צמחים עם אור אפוי | בינארי פשוט משלנו (`.mesh`) | ✓ עובד באייפון |
-| חוקי המסלולים | JSON (`Data/Courses`) | ✓ 12 מסלולים מיוצאים, עוד לא נקראים |
-| גוף החתול והפרווה | בינארי (`cat.body`) | ✓ |
-| תמונות | JPG ו־PNG במקור, נדחסות לכל פלטפורמה בזמן הבנייה | ◐ דחיסה עוד לא |
-| צלילים | קובצי הקלטה משותפים | ✓ |
-| מספרי תנועה (מהירות, קפיצה, כובד) | JSON | ✗ היום בתוך הקוד |
-| טקסטים בעברית | JSON | ✗ |
-| הקלטות לבדיקה: הקשות ומיקום החתול בכל רגע | JSON | ✗ הצעד הבא |
+| 1 | RealityKit alone | most of the world |
+| 2 | our own shaders, and `LowLevelMesh` filled by compute | fur, stone, leaves, people. **We are here** |
+| 3 | [`LowLevelRenderer`](https://developer.apple.com/documentation/realitykit/lowlevelrenderer), iOS 27 only: RealityKit's renderer inside our own Metal commands | only if depth 2 does not reach the speed |
+| 4 | an engine of our own | no: a lot of work for nothing a player sees *(judgment)* |
 
-**למה לא glTF לכול:** Filament קורא glTF ישירות [[Filament]](https://github.com/google/filament/blob/main/README.md), אבל RealityKit טוען USD וקובצי Reality [[Apple]](https://developer.apple.com/documentation/realitykit/lowlevelmesh.md). קובץ אחד לשניהם היה דורש ספרייה או המרה. הקובץ שלנו קצר לקריאה בשני הצדדים וכולל את האור האפוי.
+Learned on the way *(measured)*: `set_opacity` alone does not cut in an opaque material, only `discard_fragment` does. RealityKit makes a draw call for every mesh, so what lies close together and shares a material is one mesh. Work that waits for RealityKit moves on once a picture, so everything that can load together does.
 
-## פלטפורמה מול פלטפורמה
+## Against the browser
 
-| נושא | אייפון | אנדרואיד |
-|---|---|---|
-| שפה ומסכים | Swift, SwiftUI | Kotlin, Jetpack Compose |
-| מנוע ציור | RealityKit, מ־iOS 18 | Filament: ספרייה של גוגל, עם OpenGL ES 3.0, Vulkan ו־WebGPU [[מקור]](https://google.github.io/filament/dup/intro.html) |
-| שיידרים | Metal, דרך `CustomMaterial`: צבע הנקודה והזזת קודקודים [[מקור]](https://developer.apple.com/documentation/realitykit/custommaterial.md) | קובצי חומר של Filament, שמהודרים מראש [[מקור]](https://google.github.io/filament/main/materials.html) |
-| פרווה | המעבד הגרפי מגדל שכבות לתוך `LowLevelMesh` [[מקור]](https://developer.apple.com/documentation/realitykit/lowlevelmesh.md). ✓ עובד | אותה שכבה מצוירת הרבה פעמים (`instanced`), והקודקודים זזים החוצה בחומר (הערכה, לבדוק ראשון) |
-| חיתוך עלים ושערות | `discard_fragment`. בחומר אטום `set_opacity` לבדו לא חתך אצלנו (נמדד) | `masked` עם סף [[מקור]](https://google.github.io/filament/main/materials.html) |
-| אור | אפוי מראש, ושמש אחת. זוהר מובנה רק מ־iOS 27 [[מקור]](https://developer.apple.com/documentation/realitykit/bloomcomponent.md) | אותו אור אפוי. צללים, זוהר וגוון קיימים במנוע [[מקור]](https://github.com/google/filament/blob/main/README.md), ופועלים רק בטלפון חזק |
-| צליל | צליל מהמקום שלו, מובנה ב־RealityKit. ✓ | עוצמה וצדדים לפי מרחק וכיוון, בקוד שלנו (הערכה). הצליל המרחבי של אנדרואיד 13 מיועד לפסקול רב־ערוצי ותלוי ביצרן [[מקור]](https://source.android.com/docs/core/audio/spatial) |
-| רטט | Core Haptics. ✓ | רטט מוכן מאנדרואיד 11, עם בדיקת תמיכה. באנדרואיד 16 המערכת מחליפה לבד מה שחסר [[מקור]](https://developer.android.com/develop/ui/views/haptics/custom-haptic-effects) |
-| היגוי | ג׳ויסטיק, החלקה, הטיה (CoreMotion) | אותם שלושה. הטיה לפי **מד התאוצה**, כי לא בכל טלפון יש ג׳ירוסקופ |
-| שמירה | קובץ JSON באפליקציה | אותו מבנה |
-| קצב תמונות | מד בתוך המשחק, Instruments | מד בתוך המשחק, וספריית Frame Pacing לקצב אחיד [[מקור]](https://developer.android.com/games/sdk/frame-pacing). לבדוק איך היא משתלבת עם Filament |
-| גודל | לבדוק לפני החנות | עד 500 מ״ב לבסיס, ועוד חבילות [[מקור]](https://support.google.com/googleplay/android-developer/answer/9859372?hl=en) |
+The native game has to be better in every area. "Better" is written only where the code or a device shows it.
 
-## כמה עמוק יורדים ל־Metal
+| Area | Browser | Native | State |
+|---|---|---|---|
+| Smoothness | up to 60 | 57 to 60 in Idan's video, single pictures of 25 to 33 ms; lighter since | to measure |
+| Light | sun, sky, a shadow map | the same sun, with light from the walls and the sky's shade worked out ahead for every point | to look at |
+| Fur | 16 layers | 28 layers in the free roaming, 15 on a course, wind and a shine at the edges, on the GPU | to look at |
+| Houses | pictures on the walls of the map's houses | windows, doors, bars and gutters with real depth near the way | to look at |
+| Steering | stick, strokes, tilt | the same three, then keyboard and controller | to play |
+| Sound | the same sounds, from nowhere | sounds come from their place; a kitten can be found by ear | to hear |
+| Haptics | none on an iPhone | jump, landing, claws, purring | better |
+| Loading | depends on the network | everything is on the device | to measure |
+| Content | every place, evening, album | see TASKS.md | behind |
 
-| עומק | מה זה | מתי |
-|---|---|---|
-| 1 | RealityKit לבד | רוב העולם |
-| 2 | שיידרים שלנו ו־`LowLevelMesh` עם חישוב במעבד הגרפי | פרווה, אבן, עלים, אנשים. **כאן אנחנו** |
-| 3 | `LowLevelRenderer`: מנוע הציור של RealityKit בתוך פקודות Metal שלנו. חדש, רק מ־iOS 27 [[מקור]](https://developer.apple.com/documentation/realitykit/lowlevelrenderer.md) | רק אם עומק 2 לא מגיע לקצב |
-| 4 | מנוע שלם ב־Metal | לא. הרבה עבודה בלי רווח שהשחקן רואה (הערכה) |
+## Levels of detail
 
-## החוקים: פעם אחת או פעמיים
+Aims to start from *(judgment)*; measuring changes them.
 
-| דרך | בעד | נגד |
-|---|---|---|
-| **פעמיים, עם אותן הקלטות** ← ההמלצה | נייטיב בשני הצדדים, קל לנפות, אין גשר | כל שינוי נכתב פעמיים |
-| Kotlin Multiplatform | יציב מנובמבר 2023 [[מקור]](https://kotlinlang.org/docs/multiplatform/kmp-for-ios.html) | Swift מקבל אותו דרך גשר Objective-C, והייצוא הישיר ל־Swift עוד Beta [[מקור]](https://kotlinlang.org/docs/native-swift-export.html). יש איסוף זיכרון עם עצירות אפשריות [[מקור]](https://kotlinlang.org/docs/native-memory-manager.html). ונצטרך לשכתב Swift שכבר עובד |
-| Swift גם באנדרואיד | ערכה רשמית מ־Swift 6.3 [[InfoQ]](https://www.infoq.com/news/2026/04/swift-6-3-android-c-interop). הקוד ב־`Play/` לא נוגע במסך וכבר רץ בלינוקס (נמדד) | חדש, צריך גשר ל־Kotlin, ו־`simd` דורש תחליף |
-| C++ | מוכר בשתי הפלטפורמות | שפה שלישית בפרויקט, פחות פשוט |
+| | iPhone 18 Pro Max, Mac | iPhone 16, iPad | Apple TV |
+|---|---|---|---|
+| Fur of the hero, others, on a course | 15, 7 | 15, 7 | fewer, if needed |
+| Shadows of the live sun | 46 m | 46 m | shorter, if needed |
+| Size of the picture | full | full | 1080p |
 
-**איך ההקלטות עובדות:** מריצים את משחק הדפדפן עם הקשות קבועות, ושומרים איפה החתול בכל רגע. קוד ה־Swift, ואחר כך ה־Kotlin, צריכים להגיע לאותו מקום בסטייה קטנה שנקבע מראש.
+## Rules: written once for Apple, proven by recordings
 
-**מתי משנים דעה:** אם החוקים יגדלו מאוד, או אם אותו באג יתוקן שוב ושוב פעמיים. אז בודקים קודם Swift באנדרואיד, כי הקוד כבר כתוב.
+The browser game is played with fixed keys and the cat's place is kept for every moment. The Swift code gets the same keys and has to arrive at the same place. No change of a rule goes in without new recordings.
 
-## רמות לפי טלפון
+For Android later: the rules are written a second time and pass the same recordings. Kotlin Multiplatform is stable ([JetBrains](https://kotlinlang.org/docs/multiplatform/kmp-for-ios.html)), but it would mean rewriting Swift that works, and Swift reaches it over an Objective-C bridge. If the rules grow a lot, or the same bug is fixed twice again and again, first look at Swift on Android, which has an official kit since Swift 6.3 ([InfoQ](https://www.infoq.com/news/2026/04/swift-6-3-android-c-interop)): `Play/` already runs on Linux *(measured)*.
 
-המספרים הם יעד להתחלה (הערכה), ומשתנים לפי מדידה.
+## Risks
 
-| | חזק: אייפון 16 | חלש: שיאומי 15C |
-|---|---|---|
-| מסך ומעבד | A18 [[מקור]](https://support.apple.com/en-us/121029) | Mali-G52 MC2, מסך 1600×720 עד 120Hz, זיכרון 4 עד 8GB [[מקור]](https://www.mi.com/global/product/redmi-15c/specs) |
-| קצב | 60 יציב | 30 יציב |
-| רזולוציה | מלאה | 70 עד 85 אחוז |
-| שכבות פרווה | 28 לחתול, 12 לאחרים | 8 לחתול, 3 לאחרים |
-| צל | אפוי ושמש חיה | אפוי, וכתם מתחת לחתול |
-| אחרי הציור | גוון וזוהר, אם יש קצב | כלום |
-| אנשים וחתולים קרובים | 12 | 5 |
-
-- **בשיאומי 15C אין ג׳ירוסקופ ברשימת היצרן**, רק מד תאוצה ומצפן. זה עמוד הדגם שלמעלה. יש גם דגם 5G עם מעבד אחר, וצריך לוודא מה יש לילד.
-- Vulkan הוא הממשק המועדף באנדרואיד, אבל רק 85 אחוז מהמכשירים תומכים בו [[מקור]](https://developer.android.com/games/develop/vulkan/overview). משווים את שניהם על השיאומי ובוחרים את היציב.
-
-## סדר העבודה
-
-**אייפון, עכשיו:**
-
-1. הקלטות השוואה מהדפדפן, ומספרי התנועה בקובץ.
-2. ריצה במסלול, חבלים, רכבות, מצלמה, מפה ושמירה.
-3. נחלאות שלמה. כאן מודדים גודל, זיכרון וקצב לפני שממשיכים.
-4. שאר המקומות, אחד אחרי השני.
-5. הערב, אלבום, היכרות ובחירת היגוי.
-
-**אנדרואיד, רק כשעידן אומר:**
-
-1. **ניסוי קצר על השיאומי:** סמטה אחת והחתול עם פרווה. ממשיכים רק אם יש 30 יציב.
-2. קריאת הנתונים המשותפים, והחוקים ב־Kotlin מול אותן הקלטות.
-3. נחלאות, ואז שאר המקומות. הם כבר מוכנים כנתונים.
-4. צליל, רטט, מסכים ורמות לפי טלפון.
-
-## סיכונים
-
-| סיכון | מה עושים |
+| Risk | What we do |
 |---|---|
-| **גודל:** השיטוט, 92 מטר, שוקל 32 מ״ב. מסלול הוא 530 עד 917 מטר (נמדד) | לחלק לקטעים, לקצר כל נקודה, לפרט רק ליד הדרך. יעד: 25 מ״ב למקום |
-| **פרווה על טלפון חלש** | הדבר הראשון שנבדק באנדרואיד. אם אין קצב, פחות שכבות וציור שיער על העור |
-| **המראה לא זהה:** כל מנוע מחשב אור וגוון אחרת | אותן תמונות השוואה מאותן נקודות, וכיוון ידני. קרוב מאוד, לא זהה |
-| **שני הקודים מתרחקים** | אף שינוי בחוקים לא נכנס בלי הקלטה מעודכנת |
-| **Xcode לא רץ כאן** | כל גרסה נבנית אצל עידן, ולכן גרסאות קטנות |
+| **Size.** 14 to 24 MB a place *(measured)* | up to 25 MB packed for a place, 300 for the whole game |
+| **Many builds, one tester.** Xcode does not run where the agents work | small versions, a type check of the whole app, and Idan's errors come first |
+| **Four platforms drift apart** | differences only in the small types above, never in the rules |
+| **Apple TV's chip and memory** | it comes last, with a level of its own |
+| **A controller that nobody here has** | the standard profile only; the keyboard proves the same layer |
 
-## למדוד לפני שמחליטים
+## Android, when Idan says so
 
-1. **אייפון 16:** קצב, חום וזיכרון בגרסת השיטוט האחרונה. לפי זה נקבע אם נשארים בעומק 2.
-2. **מסלול נחלאות:** גודל וזיכרון אמיתיים. לפי זה נקבע איך מחלקים מקומות.
-3. **השיאומי:** הדגם המדויק, ופרווה ב־Filament עם Vulkan ועם OpenGL ES.
-4. **כמה פעמים תיקנו חוק פעמיים:** לפי זה נקבע אם לעבור לקוד משותף.
+1. A short trial on the Xiaomi 15C: one alley, and the cat with fur. Go on only with a steady 30.
+2. The shared data, and the rules in Kotlin against the same recordings.
+3. Nahlaot, then the other places, which are ready as data.
 
-## בדקנו מה שנאמר בשיחה
+[Filament](https://github.com/google/filament/blob/main/README.md) draws with OpenGL ES, Vulkan and WebGPU; its [materials](https://google.github.io/filament/main/materials.html) are compiled ahead. The [Xiaomi 15C's list](https://www.mi.com/global/product/redmi-15c/specs) has no gyroscope, so tilt there goes by the accelerometer. Vulkan is the preferred interface, but only 85% of devices have it ([Android](https://developer.android.com/games/develop/vulkan/overview)). Check versions again before starting: most pages were read in December 2026.
 
-| נאמר | נכון? |
-|---|---|
-| להתחיל בנתונים משותפים, ו־Kotlin Multiplatform רק אם החוקים גדלים | כן. ואם גדלים, קודם לבדוק Swift באנדרואיד |
-| Filament יכול להתקרב למראה של RealityKit | סביר לפי הרשימה של המנוע, עוד לא נבדק אצלנו |
-| פיזיקה ואנימציה דורשות יותר עבודה באנדרואיד | חלקית. את התנועה ואת שלד החתול כתבנו לבד גם באייפון, ולכן הפער קטן |
-| ל־Metal יש שלושה עומקים | מ־iOS 27 יש ארבעה |
-| אפשר להשתמש ב־SceneView | אפשר. הוא עוטף את Filament [[מקור]](https://github.com/sceneview/sceneview). עדיף Filament ישירות, כי אנחנו צריכים שליטה בחומרים (הערכה) |
+## Decided against
 
-רוב עמודי התיעוד נקראו ב־29.12.2026 מעותקים שמורים מהשבועות האחרונים, ושל Filament ו־Swift מאוקטובר. לפני שמתחילים אנדרואיד בודקים גרסאות שוב.
+Wrapping the browser game with Capacitor, and moving to Unity, Godot or Unreal. That research, and the one about AI tools for models, stays with the browser game on [`main`](https://github.com/idanmos/jerusalem-cat/blob/main/docs/research.md).
