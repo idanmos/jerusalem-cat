@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Claude, iPad. Dec 30, 07:30. With Gemini, through Idan: the controller and keyboard layer, and the short introduction. Nobody else writes those two. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude, the short introduction (from Gemini's code), then iPad. Dec 30, 07:00. With Gemini, through Idan: the dove that leads and carries the cat back, and the pigeons on the roofs (new `Play/Birds.swift` and `Scene/BirdBodies.swift`). Nobody else writes those. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -8,14 +8,14 @@ This is the only task list. The first open item under **Next** is the next step.
 
 Idan set the order on Dec 30. Each item is a pushed step of its own.
 
-1. [ ] *(with Gemini, through Idan: a new `App/PadAndKeys.swift` and small edits, written against 0c16fae)* **Game controller and keyboard**, on every platform, over Apple's GameController framework. One input layer that feeds the same steering as the thumb, with the same softening. To cover: connecting and disconnecting during a run (a disconnect pauses), touch controls hidden while a controller or a keyboard is in use and back at a touch, menus, map and pause without touch, rumble where there is one, keys as in the browser game. Idan has no controller, so it goes in untested on real hardware, with the standard profile only. The keyboard on the Mac proves the layer.
+1. [ ] **Short introduction** for a first run: Gemini's `Play/Lesson.swift` and `App/LessonView.swift` are here, and Claude checks and joins them.
 2. [ ] **iPad.** Any window size and direction, screens laid out for the big display, controls within the thumbs' reach. Today `TARGETED_DEVICE_FAMILY = 1`.
 3. [ ] **Mac.** A real macOS build of the same code, not the iPad app on a Mac. Keyboard, resizable window, full screen; no tilt and no haptics. UIKit is used in `LoadingScreen`, `Pace`, `Tilt`, `TouchPad` and `GameView`.
 4. [ ] **Apple TV.** Menus and map by focus with the Siri Remote; running and jumping with the remote and with a controller. 1080p first; mind the weaker chip and memory.
 5. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 3 Gazelle Valley, 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
 6. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
-7. [ ] **Album**, and a **short introduction** for a first run *(the introduction is with Gemini, through Idan: new `Play/Lesson.swift` and `App/LessonView.swift`, written against 0c16fae)*.
-8. [ ] **What the browser has on a course and the app does not yet:** the dove that carries the cat back after a fall, doves and people on the roofs, the things the cat plays with along the way (they stand there, but do nothing), rolling apples, swinging jugs.
+7. [ ] **Album.**
+8. [ ] **What the browser has on a course and the app does not yet:** the dove that carries the cat back after a fall and the pigeons on the roofs *(both with Gemini, through Idan)*, people on the roofs, the things the cat plays with along the way (they stand there, but do nothing), rolling apples, swinging jugs.
 
 **Whenever they arrive, first:** build errors and remarks from Idan's devices.
 
@@ -29,6 +29,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 - [ ] The city map and the courses 7, 5 and 2.
 - [ ] Landscape: turning the phone during a run, both ways, with a thumb on the stick and with tilt.
 - [ ] English: long words on small screens, and the layout from left to right.
+- [ ] Keyboard and controller: a keyboard on an iPhone or iPad (or the simulator's), later on the Mac. **No controller was ever tried: Idan has none.**
 - [ ] Sound and haptics.
 - [ ] The packed points (`World.layout`): normals are packed into bytes. If the light looks wrong on every wall, look there first.
 
@@ -36,6 +37,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 30 | Keyboard and game controller, written by Gemini, checked and joined by Claude. The finger and the device keep apart (`Hands`), what a press means is plain Swift (`Device`), and only `PadAndKeys` knows GameController. A disconnect pauses, touch controls hide while it is in use, menus and map work without touch, tilt gives way to the stick | `play … keys`: 25 checks of finger, keys and stick together; type check. Not tried with a real keyboard or controller |
 | Dec 30 | Gemini's review of the graphics, checked by Claude: clouds without anisotropy, also for the ground and the hills; the fur asks the cheapest question first and skips bald triangles; kittens behind the camera are not drawn; the cape's points are replaced, not edited | the same pictures before and after; no kitten in the picture was left out in 8 runs. The gain is not measured |
 | Dec 30 | Hebrew and English in the game, by the language of the device: `Localizable.xcstrings`, the app's name too. English is what the code says, Hebrew is in the catalog | `ios/tools/texts.py`: every text has both. Not yet seen on a screen |
 | Dec 30 | Documents in English, on this branch only | links checked |

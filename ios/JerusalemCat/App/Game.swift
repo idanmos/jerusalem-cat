@@ -10,7 +10,7 @@ final class Game {
     enum Screen: Equatable { case loading, map, playing, paused, out, result, failed(String) }
     struct Result { let score: Score, first, best: Bool }
 
-    private(set) var screen = Screen.loading
+    private(set) var screen = Screen.loading { didSet { if screen != oldValue { picked = 0 } } }
     private(set) var progress = 0.0                        // of the loading, 0 to 1
     private(set) var problems: [String] = []
     private(set) var hud = Hud()
@@ -24,6 +24,7 @@ final class Game {
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
+    @ObservationIgnored private(set) lazy var input = PadAndKeys(hands) { [weak self] in self?.pause() }
     @ObservationIgnored var aspect: Float = 0.46 { didSet { stage?.aspect = aspect } }
 
     @ObservationIgnored private var world: World?
@@ -39,6 +40,7 @@ final class Game {
 
     func start(_ content: inout RealityViewCameraContent) async {
         let from = Date()
+        listen()
         content.camera = .virtual
         content.add(scene)
         content.add(eye)
@@ -54,6 +56,7 @@ final class Game {
             progress = 0.2
             let (light, dark) = await sky, feel = await sounds
             if let light { content.environment = .skybox(light) }
+            feel.controller = { [input] in input.rumble }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             problems = dark + feel.problems
             pace.mark("shared", since: from)
@@ -107,6 +110,7 @@ final class Game {
     private func begin() {
         stage is Run && save.steering == .tilt ? tilt.start() : tilt.stop()
         tilting = tilt.isOn
+        input.device.strokes = stage is Run && save.steering == .swipe
         screen = .playing
     }
     func again() { play(site) }
@@ -118,12 +122,62 @@ final class Game {
     }
     func steer(_ how: Save.Steering) {
         save.steering = how; keep()
-        if let run = stage as? Run { run.steering = how; how == .tilt ? tilt.start() : tilt.stop() }
+        if let run = stage as? Run { run.steering = how; how == .tilt ? tilt.start() : tilt.stop(); input.device.strokes = how == .swipe }
     }
     func lean() { tilt.toggle(); tilting = tilt.isOn }
     func act() { stage?.act() }
     func rest() { hands.letGo(); tools?.feel.rest() }
     private func keep() { do { try save.store() } catch { problems.append("Save: \(error)") } }
+
+    // MARK: without touch
+
+    /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
+    enum Choice { case resume, again, stick, swipe, tilt, map, onward }
+    private(set) var picked = 0
+    var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
+    private var choices: [Choice] {
+        let ways = site == .roaming ? [] : steerings
+        return switch screen {
+        case .paused: [.resume, .again] + ways + [.map]
+        case .out: [.again] + ways + [.map]
+        case .result: [.onward, .again]
+        default: []
+        }
+    }
+    func isPicked(_ c: Choice) -> Bool { input.inUse && choices.indices.contains(picked) && choices[picked] == c }
+    func take(_ c: Choice) {
+        switch c {
+        case .resume: resume()
+        case .again: again()
+        case .stick: steer(.stick)
+        case .swipe: steer(.swipe)
+        case .tilt: steer(.tilt)
+        case .map: toMap()
+        case .onward: onward()
+        }
+    }
+
+    private func listen() {
+        input.device.playing = { [weak self] in self?.screen == .playing }
+        input.device.mirrored = Bundle.main.preferredLocalizations.first == "he"
+        input.device.onPause = { [weak self] in self?.pause() }
+        input.device.onAct = { [weak self] in self?.act() }
+        input.device.onGo = { [weak self] in self?.go($0) }
+    }
+    private func go(_ way: Device.Go) {
+        let step = way == .back ? -1 : 1
+        switch (screen, way) {
+        case (.map, .back), (.map, .on): // along the order of the visit, and the free roaming at its end
+            let all = Save.order.map { World.Site.course($0) } + [.roaming], at = all.firstIndex(of: chosen) ?? 0
+            choose(all[(at + step + all.count) % all.count])
+        case (.map, .choose): if chosen.ready { play(chosen) }
+        case (.paused, .leave): resume()
+        case (.out, .leave), (.result, .leave): toMap()
+        case (_, .back), (_, .on): if !choices.isEmpty { picked = (picked + step + choices.count) % choices.count }
+        case (_, .choose): if choices.indices.contains(picked) { take(choices[picked]) }
+        default: break
+        }
+    }
 
     // MARK: the map
 

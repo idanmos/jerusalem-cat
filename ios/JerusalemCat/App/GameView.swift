@@ -16,9 +16,9 @@ struct GameView: View {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.footnote).padding().background(.red.opacity(0.7)).textSelection(.enabled).padding()
                 case .map: MapScreen(game: game)
-                case .playing: TouchPad(hands: game.hands, mode: mode).ignoresSafeArea(); PlayView(game: game)
-                case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.resume() }.buttonStyle(Big()) }
-                case .out: MenuView(title: "The cat needs a little rest", game: game) { Button("Once more") { game.again() }.buttonStyle(Big()) }
+                case .playing: TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() }.ignoresSafeArea(); PlayView(game: game)
+                case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.take(.resume) }.buttonStyle(Big(picked: game.isPicked(.resume))) }
+                case .out: MenuView(title: "The cat needs a little rest", game: game) { Button("Once more") { game.take(.again) }.buttonStyle(Big(picked: game.isPicked(.again))) }
                 case .result: ResultView(game: game)
                 }
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
@@ -30,7 +30,7 @@ struct GameView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all) // a thumb near the edge plays, and does not close the game
-        .onChange(of: phase) { _, now in if now != .active { game.rest(); game.pause() } }
+        .onChange(of: phase) { _, now in if now != .active { game.input.letGo(); game.rest(); game.pause() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
@@ -152,9 +152,9 @@ struct MenuView<First: View>: View {
         .card()
     }
     private var name: some View { Text(title).font(.title.bold()) }
-    @ViewBuilder private var again: some View { if game.screen == .paused { Button("From the start") { game.again() }.buttonStyle(Plain()) } }
+    @ViewBuilder private var again: some View { if game.screen == .paused { Button("From the start") { game.take(.again) }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
     @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } }
-    private var map: some View { Button("To the city map") { game.toMap() }.buttonStyle(Plain()) }
+    private var map: some View { Button("To the city map") { game.take(.map) }.buttonStyle(Plain(picked: game.isPicked(.map))) }
 }
 
 struct ResultView: View {
@@ -182,22 +182,24 @@ struct ResultView: View {
         if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.headline).foregroundStyle(.yellow) }
     }
     @ViewBuilder private var onward: some View {
-        Button("To the next place") { game.onward() }.buttonStyle(Big())
-        Button("Once more") { game.again() }.buttonStyle(Plain())
+        Button("To the next place") { game.take(.onward) }.buttonStyle(Big(picked: game.isPicked(.onward)))
+        Button("Once more") { game.take(.again) }.buttonStyle(Plain(picked: game.isPicked(.again)))
     }
     private func number(_ value: String, _ name: LocalizedStringKey) -> some View { VStack(spacing: 2) { Text(value).font(.title2.bold()).monospacedDigit(); Text(name).font(.footnote).opacity(0.8) } }
 }
 
 struct SteeringPicker: View {
     let game: Game
-    private let all: [(Save.Steering, LocalizedStringKey, String)] = [(.stick, "Stick", "circle.circle"), (.swipe, "Swipes", "hand.draw.fill"), (.tilt, "Tilt", "iphone.gen3")]
+    private let all: [Game.Choice: (Save.Steering, LocalizedStringKey, String)] = [.stick: (.stick, "Stick", "circle.circle"), .swipe: (.swipe, "Swipes", "hand.draw.fill"), .tilt: (.tilt, "Tilt", "iphone.gen3")]
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(0..<3) { i in
-                Button { game.steer(all[i].0) } label: {
-                    VStack(spacing: 4) { Image(systemName: all[i].2).font(.headline); Text(all[i].1).font(.footnote) }
+            ForEach(game.steerings, id: \.self) { c in
+                let (way, name, sign) = all[c]!
+                Button { game.take(c) } label: {
+                    VStack(spacing: 4) { Image(systemName: sign).font(.headline); Text(name).font(.footnote) }
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .background(game.save.steering == all[i].0 ? Color.white.opacity(0.3) : Color.black.opacity(0.35), in: .rect(cornerRadius: 12))
+                        .background(game.save.steering == way ? Color.white.opacity(0.3) : Color.black.opacity(0.35), in: .rect(cornerRadius: 12))
+                        .ring(game.isPicked(c), 12)
                 }
             }
         }
@@ -217,10 +219,12 @@ private struct Bar: View {
     var body: some View { GeometryReader { space in color.opacity(0.25).overlay(alignment: .leading) { color.frame(width: space.size.width * part) } }.clipShape(.capsule) }
 }
 struct Big: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).font(.headline).opacity(configuration.isPressed ? 0.7 : 1) }
+    var picked = false
+    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).ring(picked, 16).font(.headline).opacity(configuration.isPressed ? 0.7 : 1) }
 }
 struct Plain: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).opacity(configuration.isPressed ? 0.7 : 1) }
+    var picked = false
+    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: 340).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).ring(picked, 16).opacity(configuration.isPressed ? 0.7 : 1) }
 }
 extension GeometryProxy {
     /// the whole screen, also what lies under the island and the home bar
@@ -229,5 +233,7 @@ extension GeometryProxy {
 extension View {
     /// A dark plate behind words, so that they are read over the sky as well as over leaves.
     func plate() -> some View { padding(.horizontal, 9).padding(.vertical, 5).background(.black.opacity(0.42), in: .rect(cornerRadius: 9)) }
+    /// what a key or a controller would press now
+    func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(.white, lineWidth: 3) } } }
     func card() -> some View { padding(24).background(.black.opacity(0.6), in: .rect(cornerRadius: 24)).padding(20) }
 }

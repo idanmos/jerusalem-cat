@@ -7,6 +7,6 @@ cp "$here"/stubs/*.swift "$here"/simd.swift "$w/stubs/"; cp "$here"/../../Jerusa
 sed -i 's/#selector(refresh)/Selector("")/; s/@objc //; s/data as CFData/data.bridged/; s/(data as NSData).decompressed(using: .zlib) as Data/data/' "$w"/app/*.swift
 sed -i '/var info = task_vm_info_data_t/,/^        return ok/c\        return 0' "$w/app/Pace.swift"
 r=${ROOT:-}; p=${w#"$r"}
-for m in simd Metal CoreGraphics QuartzCore UIKit CoreHaptics CoreMotion SwiftUI RealityKit; do ${SWIFTC:-swiftc} -swift-version 5 -parse-as-library -emit-module -module-name $m -I "$p/stubs" -emit-module-path "$p/stubs/$m.swiftmodule" "$p/stubs/$m.swift"; done
+for m in simd Metal CoreGraphics QuartzCore UIKit CoreHaptics GameController CoreMotion SwiftUI RealityKit; do ${SWIFTC:-swiftc} -swift-version 5 -parse-as-library -emit-module -module-name $m -I "$p/stubs" -emit-module-path "$p/stubs/$m.swiftmodule" "$p/stubs/$m.swift"; done
 ${SWIFTC:-swiftc} -swift-version 5 -typecheck -parse-as-library -I "$p/stubs" $(cd "$w" && ls app/*.swift | sed "s|^|$p/|")
 echo "the app type-checks"

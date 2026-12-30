@@ -41,7 +41,7 @@ final class Roaming: Stage {
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
         life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping)
         tell()
-        camera.drag(hands.takeDrag())
+        camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
         pose.capeOpen = cape.open
         pose.update(dt, walker, act: life.antics.act, gaze: life.gaze(from: walker.position))

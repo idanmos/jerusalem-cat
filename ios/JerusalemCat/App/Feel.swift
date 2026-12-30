@@ -10,6 +10,7 @@ final class Feel {
     private var sounds: [String: AudioFileResource] = [:]
     private var engine: CHHapticEngine?
     private var purr: CHHapticAdvancedPatternPlayer?
+    var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
     private var hum: AudioPlaybackController?
     private var purring = false
     private weak var root: Entity?
@@ -145,7 +146,7 @@ final class Feel {
     }
 
     private func tap(_ strength: Float, _ sharp: Float) {
-        guard let engine, let pattern = try? CHHapticPattern(events: [beat(strength, sharp, at: 0)], parameters: []) else { return }
+        guard let engine = controller() ?? engine, let pattern = try? CHHapticPattern(events: [beat(strength, sharp, at: 0)], parameters: []) else { return }
         try? engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
     }
 

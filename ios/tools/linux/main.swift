@@ -25,6 +25,48 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
 }
 let shape = CommandLine.arguments.contains("lying") ? 852.0 / 393 : 0.46 // the phone on its side
 // steering by leaning, while the phone is turned: main x lean
+@MainActor func keys() { // a finger, a keyboard and a controller together
+    var bad = 0, playing = true, said: [String] = []
+    let hands = Hands(), device = Device(hands)
+    func check(_ what: String, _ yes: Bool) { if !yes { bad += 1; print("BAD ", what) } }
+    func key(_ k: Device.Key, _ down: Bool, _ code: Int? = nil) { device.press(code ?? k.hashValue, k, .keyboard, down) }
+    device.playing = { playing }
+    device.onGo = { said.append("\($0)") }; device.onAct = { said.append("act") }; device.onPause = { said.append("pause") }; device.onUse = { said.append("use") }
+
+    hands.finger.stick = [0, -1]
+    key(.right, true, 1); check("both lead", hands.stick.x > 0.6 && hands.stick.y < -0.6)
+    key(.right, true, 2); key(.right, false, 1); check("D still held", hands.stick.x > 0.6)
+    key(.right, false, 2); check("the finger stays", hands.stick == [0, -1])
+    hands.finger.stick = .zero; check("used once", said == ["use"] && hands.byDevice)
+    key(.left, true); key(.right, true); check("both ways are none", hands.stick == .zero); key(.left, false); key(.right, false)
+
+    hands.finger.jump = true; key(.jump, true); check("a press", hands.takePress() && !hands.takePress())
+    key(.jump, false); check("the finger still jumps", hands.jumping); hands.finger.jump = false; check("no more", !hands.jumping)
+    key(.jump, true); key(.jump, false); check("a short press counts", hands.takePress() && !hands.jumping)
+
+    device.lean([0.1, 0.05]); check("the dead middle", hands.stick == .zero)
+    device.lean([0.2, 0]); check("starts softly", hands.stick.x > 0 && hands.stick.x < 0.08); device.lean([1, 0]); check("whole", hands.stick.x == 1); device.lean(.zero)
+    device.turn([1, 0]); var turned: Float = 0; for _ in 0..<60 { turned += hands.takeDrag(1 / 60).x }
+    var slow: Float = 0; for _ in 0..<30 { slow += hands.takeDrag(1 / 30).x }
+    check("a held stick turns, the same at any pace", turned > 300 && abs(turned - slow) < 1); device.turn(.zero); check("and stops", hands.takeDrag(1) == .zero)
+
+    device.strokes = true
+    key(.left, true); check("one lane", hands.takeStrokes() == [[-1, 0]] && hands.stick == .zero); key(.left, true); check("held is not twice", hands.takeStrokes().isEmpty); key(.left, false)
+    device.lean([0.9, 0]); device.lean([1, 0]); device.lean([0.5, 0]); check("a stick is one lane too", hands.takeStrokes() == [[1, 0]]); device.lean(.zero); device.lean([0.9, 0]); check("and again", hands.takeStrokes().count == 1); device.lean(.zero)
+    key(.down, true); check("down", hands.down); key(.down, false); check("up again", !hands.down)
+    key(.up, true); check("up jumps", hands.takePress() && hands.jumping); key(.up, false); check("and lets go", !hands.jumping)
+    device.strokes = false
+
+    device.lean([1, 0]); key(.left, true); device.forget(.controller); check("the controller is gone, the key is not", hands.stick == [-1, 0]); device.forget(.keyboard); check("nothing held", hands.stick == .zero)
+    said = []; key(.pause, true); key(.pause, false); key(.act, true); key(.act, false); check("pause and act", said == ["pause", "act"])
+    key(.right, true); playing = false; said = []
+    key(.right, false); key(.down, true); key(.down, false); key(.up, true); key(.up, false); key(.jump, true); key(.jump, false); key(.pause, true); key(.pause, false)
+    check("a menu", said == ["on", "back", "choose", "leave"] && hands.stick == .zero && !hands.takePress())
+    said = []; device.lean([0, 1]); device.lean([0, 0.9]); device.lean(.zero); check("a stick in a menu is one step", said == ["on"])
+    device.mirrored = true; said = []; key(.left, true); check("Hebrew", said == ["on"]); key(.left, false)
+    print(bad == 0 ? "PASS keys" : "FAIL keys"); exit(bad == 0 ? 0 : 1)
+}
+if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "keys" { MainActor.assumeIsolated { keys() } }
 if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "lean" {
     // from upright to the side in 0.7 s; the picture turns half way; then level, and a lean of 12 degrees to the right after 2.5 s
     for (name, way) in [("top to the left", 1.0), ("top to the right", -1.0)] {

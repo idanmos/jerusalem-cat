@@ -61,7 +61,8 @@ final class Run: Stage {
 
     private func play(_ dt: Double, _ hands: Hands, _ lean: V2?) {
         var push: Pilot.Push?, brake = false
-        switch steering {
+        // without a phone to lean, or with keys or a controller in hand, the stick leads
+        switch steering == .tilt && (lean == nil || hands.byDevice) ? .stick : steering {
         case .stick: push = thumb.push(hands.stick, dt)
         case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
         case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground

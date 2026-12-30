@@ -26,6 +26,9 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 - **Stick:** the right thumb leads, the arrow on the left jumps. Near a wall in the free roaming, towards the wall, it is a climb.
 - **Swipes:** the cat runs by itself. A stroke to a side, up to jump, down to slow or to dive.
 - **Tilt:** leaning the phone leads and a touch jumps. The middle is how the phone is held when it starts.
+- **Keyboard:** arrows or WASD lead, Space jumps, E or M is the button above the jump, Escape pauses. In menus and on the map: arrows, Space or Return, Escape.
+- **Controller** (never tried with a real one): the left stick or the cross leads, the right stick turns the view, A or B jumps, X is the button above the jump, Menu pauses. In menus A chooses and B goes back.
+- With either in hand, tilt gives way to the stick. A touch of the screen brings the touch controls back.
 - **Holding the jump in the air** is a glide, and the cape opens.
 - **Free roaming:** dragging elsewhere turns the view. The button above the jump is a meow, or, beside a rug, a pot or a cushion, a scratch, a push or a nap. Three lost kittens can be found by ear.
 
@@ -35,9 +38,9 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 
 | Folder | What | Files |
 |---|---|---|
-| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Save`, `CityView` |
+| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Save`, `CityView` |
 | `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `Shapes`, `Sky`, `Look` |
-| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `TouchPad`, `Hands`, `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
+| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
 | `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 
@@ -62,6 +65,7 @@ $P ios/Data/Courses run $R/*.json            # rules, against recordings of the 
 $P ios/Data/Courses view $R/1-stick.json /tmp/view 3 14 26 [lying]   # a run as it is drawn: leaps, nan, poses for the previewer. "lying": a wide picture
 $P ios/Data/Courses thumb $R/1-stick.json    # how fast the body turns and the picture rises
 $P ios/Data/City.json map /tmp/view [lying]  # fingers on the map
+$P ios/Data/Nahlaot.json keys                # a finger, a keyboard and a controller together
 $P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
 $P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
 $P ios/Data/Nahlaot.json roofs               # climbing every wall. Also: paws, life 60, shot, jump, meet

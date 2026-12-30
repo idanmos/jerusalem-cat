@@ -8,6 +8,7 @@ final class Tilt {
     private var lean = Lean()
 
     var isOn: Bool { motion.isDeviceMotionActive }
+    var isThere: Bool { motion.isDeviceMotionAvailable }
 
     func toggle() { isOn ? stop() : start() }
     func stop() { motion.stopDeviceMotionUpdates() }
