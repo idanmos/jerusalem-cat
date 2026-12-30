@@ -286,7 +286,7 @@ async function gather({cx, cz}) {
     for (const [g, m, k, tint, more] of list) add(k, g, new T.Matrix4().multiplyMatrices(back, m), {tint, ...more});
     for (const k of kinds) { things.push([`${k}.${name}`, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]); soup[k] = kept[k]; }
   };
-  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', course ? [.5, .03, .035] : new T.Color(S.kinds.pom.tints[0]).toArray()]);
+  const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', [.5, .03, .035]]);
   thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
   const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, near: near.length, told: [...told, ['walls', count()]], ...json}});
   const partsOf = (root, skip) => { const l = []; root.updateMatrixWorld(true); root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };

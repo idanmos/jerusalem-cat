@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** nobody. Claude stopped on Dec 30 at 08:20, with everything pushed, and goes on with item 1. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Claude stopped on Dec 30 at noon, with everything pushed, and goes on with item 1. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -13,6 +13,15 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
    - [ ] Draw six moments of each recorded run (`view`, then the previewer) and look: gazelles from the way, birds from the side, the dam around the raised pond, reeds, the thin new grass (163,000 triangles, thin it further if it costs frames).
    - [ ] A picture for Idan.
 2. [ ] **All animals, in every place, more realistic** (Idan, Dec 30: "תהפוך את הצבאים ובכלל כל החיות ליותר ריאליסטיות", "לכל חיה בכל מקום"). It comes before the free roaming. [docs/living-things.md](docs/living-things.md), "How the animals look".
+   Then **people** and **trees** (Idan, Dec 30, playing: "האנשים לא נראים אמיתיים, העצים גם לא", neither looks real). And the cape of a sitting cat: today it lies at the neck like a small crumpled scarf.
+
+   Together with it, as Idan asked on Dec 30 ("תעשה הכל ביחד", do it all together; "הכל אמור להיות הרבה יותר יפה ולא בנאלי", everything much more beautiful and not banal). The lists are Claude's suggestion:
+   - [ ] **Nahlaot to the full bar**, with pictures for Idan, and then the other places by the same measure: doors, shutters, balconies, pots, laundry, cables, signs, steps, worn edges, plants in corners, light and shade between the houses. Today there are bare walls with dark rectangles for windows, and a wide empty pavement.
+   - [ ] **Courses that wind** ("מסלול מנקודה לנקודה - לא קו ישר ובנאלי", from point to point, not a straight and banal line): up to a roof, over a gap, down a stair, through a courtyard, round a corner to a view; ways that part and meet again; a landmark seen early and reached at the end; one moment of its own in each. Made from the real roofs, stairs and courtyards. The rules stay as they are, and a changed course gets new recordings of its own.
+   - [ ] **The screens**: one design for the city map, choosing a place, menus, pause, result, loading and play, with moving transitions, in both languages and both directions. The play screen's buttons (`App/Round.swift`, `App/Drawing.swift`) are the start of it.
+   - [ ] **The app icon**: the ginger cat with the red cape, close and with character, Jerusalem behind it, clear at a small size, no words, from our own model; light, dark and tinted. Three proposals as pictures for Idan before one goes in.
+   - [ ] **The map screen at rest** draws at the full rate: CPU 122% on Idan's iPhone 18 Pro Max. Draw less often when nobody touches it.
+   - [ ] **A round of feel.** Idan's bar is the new Mario games on the Switch: their polish, never their pictures, sounds or levels. The game has: a press just before landing and just after an edge, jump height by how long one holds, squash before a jump. Check on a device, then add what is missing: weight in landing, a small answer of picture, sound and vibration to everything the cat does, something to discover round every corner.
 3. [ ] **Free roaming in Nahlaot** as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its open questions go to Idan before step 2. Part of its logic is being written by Gemini: read "Written elsewhere" there first.
 4. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
 5. [ ] **Real physics on the courses**: [docs/realism.md](docs/realism.md), "Things with weight", from step 4.
@@ -30,6 +39,7 @@ All along: **everything that moves is alive** ([docs/living-things.md](docs/livi
 
 Nothing below was seen on a device since Idan's video of Dec 30. It passed the type check and the tests on Linux, and was drawn by the previewer.
 
+- [ ] The round of Dec 30, noon: the three views and their button, the glide in the free roaming, the new buttons and what their glass costs, the smaller stick, red pomegranates, and whether music and wind are heard (they started before the scene could play them).
 - [ ] Loading time. It was 8 seconds. The new time is in the copied numbers (touch the speed line at the top of the screen).
 - [ ] Pictures a second, heat and memory. First a steady 60 with room to spare on iPhone 16 and iPhone 18 Pro Max, then see whether 120 on Pro models is worth it.
 - [ ] The softer movement, the cape, the loading screen, the white numbers.
@@ -50,6 +60,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 30 | After Idan played it on the iPhone 18 Pro Max: no task groups while loading (it had crashed there); three views in the free roaming, farther and higher by default, with a button, C and Y; the glide opens in the free roaming too when jump is held in a fall or pressed again; round buttons of glass with drawings of our own; a smaller, lower stick; the map credit on the loading screen; music and wind begin with the first picture; pomegranates in the free roaming are red (the exporter had taken their colour from the wrong place, so they were white) | `play Nahlaot.json cape`: opened from 18 of 18 roof edges, 11.6 m of flight against 5.7, never on level ground; two random minutes, the camera in no wall; `keys`; recordings of courses 1 and 11 the same; type check for the three kinds of device. Not built in Xcode, not seen on a device |
 | Dec 30 | The plans for all that Idan decided today: free roaming and the market, living things, realism and physics | written only; links checked |
 | Dec 30 | 3 Gazelle Valley in the app: four lakes and the brooks with moving water, reeds, grass and anemones in the wind, green ground, a low dam where a pond had been a pit; 23 gazelles in five herds, 12 ducks and 8 coots, the sound of hooves. One base for everything alive (`Npc.swift`). Sources in `docs/living-things.md` | `herds 3`, `lakes 3`, the three recordings "same", type check for all devices; the animals were drawn from close by, whole runs not yet since they joined. Light: a rough bake |
 | Dec 30 | Apple TV, tvOS 26, from the same target. In a run the remote belongs to the game: a thumb strokes and presses, Back pauses. On the map it belongs to the system, so that Back leaves (`GCEventViewController` at the root). By itself the cat runs alone there, and can be led from the pause. Drawn in 1080p and enlarged on a 4K screen, larger letters and pins, an icon in three layers | `play … keys`: strokes and presses of the remote; type check against stand-ins (`check.sh … tv`). **Never built in Xcode, never seen** |

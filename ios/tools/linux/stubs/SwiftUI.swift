@@ -20,7 +20,7 @@ public enum ScenePhase { case active, inactive, background }; public enum Layout
 extension UIViewRepresentable { public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct UIViewRepresentableContext {}
 public enum HorizontalAlignment { case leading, center, trailing }; public enum VerticalAlignment { case center, top, bottom }
-public struct Alignment { public static let leading = Alignment(), trailing = Alignment(), center = Alignment(), top = Alignment() }
+public struct Alignment { public static let bottomTrailing = Alignment(), leading = Alignment(), trailing = Alignment(), center = Alignment(), top = Alignment() }
 public struct ZStack: View { public init<V: View>(@ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct HStack: View { public init<V: View>(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct VStack: View { public init<V: View>(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
@@ -37,13 +37,13 @@ public struct Text: View { public init(_ k: LocalizedStringKey) {}; public init(
 public struct Font { public enum TextStyle { case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2 }; public static func system(_ s: TextStyle) -> Font { Font() };  public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), title3 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { Font() }; public struct Weight { public static let semibold = Weight(), regular = Weight() } }
 public protocol ShapeStyle {}; public struct Color: ShapeStyle, View { init() {}; public init(red: Double, green: Double, blue: Double) {}; public init(white: Double) {}; public static let white = Color(), black = Color(), red = Color(), orange = Color(), yellow = Color(), clear = Color(); public func opacity(_ d: Double) -> Color { self }; public typealias Body = Never; public var body: Never { return fatalError() } }
 extension ShapeStyle where Self == Color { public static var white: Color { Color() }; public static var black: Color { Color() }; public static var red: Color { Color() }; public static var orange: Color { Color() }; public static var yellow: Color { Color() } }
-public protocol Shape {}; public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat = 0) {} }; public struct Rectangle: Shape { public init() {} }; public struct Circle: Shape { public init() {} }; public struct Capsule: Shape { public init() {} }; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
+public protocol Shape { func path(in rect: CGRect) -> Path }; extension Shape { public func path(in rect: CGRect) -> Path { Path { _ in } } }; public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat = 0) {} }; public struct Rectangle: Shape { public init() {} }; public struct Circle: Shape { public init() {} }; public struct Capsule: Shape { public init() {} }; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
 extension Shape { @MainActor public func fill<S: ShapeStyle>(_ s: S) -> Any_ { Any_() }; @MainActor public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> Any_ { Any_() } }
 extension Shape { @MainActor public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> Any_ { Any_() } }
 extension Shape where Self == Circle { public static var circle: Circle { Circle() } }
 extension Shape where Self == Rectangle { public static var rect: Rectangle { Rectangle() } }
 public enum CGLineCap { case butt, round, square }; public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, dash: [CGFloat] = []) {} }
-public struct Path: Shape { public init(_ make: (inout Path) -> Void) {}; public mutating func addLines(_ p: [CGPoint]) {} }
+public struct Path: Shape { public init(_ make: (inout Path) -> Void) {}; public mutating func addLines(_ p: [CGPoint]) {}; public mutating func move(to: CGPoint) {}; public mutating func addCurve(to: CGPoint, control1: CGPoint, control2: CGPoint) {}; public mutating func closeSubpath() {} }
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat) -> RoundedRectangle { RoundedRectangle() } }
 public struct Edge { public struct Set { public static let leading = Set(), trailing = Set(), horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }
 public enum Visibility { case hidden, visible }
@@ -99,3 +99,15 @@ extension View { public func gesture<G: Gesture>(_ g: G) -> Any_ { Any_() } }
 extension View { public func onReceive(_ p: NotificationCenter.Publisher_, perform: @escaping (Notification) -> Void) -> Any_ { Any_() } }
 extension NotificationCenter { public struct Publisher_ {}; public func publisher(for: Notification.Name) -> Publisher_ { Publisher_() } }
 extension View { public func onChange<T: Equatable>(of: T, initial: Bool, _ f: @escaping (T, T) -> Void) -> Any_ { Any_() } }
+
+public struct FillStyle { public init(eoFill: Bool = false) {} }
+extension Shape { @MainActor public func fill<S: ShapeStyle>(_ s: S, style: FillStyle) -> Any_ { Any_() } }
+public struct Material_: ShapeStyle {}; extension ShapeStyle where Self == Material_ { public static var ultraThinMaterial: Material_ { Material_() } }
+public enum ColorScheme { case light, dark }; extension EnvironmentValues { public var colorScheme: ColorScheme { get { .light } set {} } }
+@available(iOS 26, macOS 26, tvOS 26, *) public struct Glass { public static var regular: Glass { Glass() }; public func tint(_ c: Color?) -> Glass { self } }
+extension View { @available(iOS 26, macOS 26, tvOS 26, *) public func glassEffect<S: Shape>(_ g: Glass = .regular, in: S) -> Any_ { Any_() } }
+extension AnyTransition { public static func scale(scale: CGFloat) -> AnyTransition { AnyTransition() }; public func combined(with: AnyTransition) -> AnyTransition { self } }
+extension View { public func accessibilityValue(_ k: LocalizedStringKey) -> Any_ { Any_() } }
+extension View { public func id<T: Hashable>(_ i: T) -> Any_ { Any_() } }
+@MainActor public final class UIHostingController<V: View>: UIViewController { public init(rootView: V) { super.init() }; public var safeAreaRegions = SafeAreaRegions() } // no Mac
+public struct SafeAreaRegions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue } }

@@ -69,7 +69,7 @@ final class PadAndKeys {
             pad.rightThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.device.turn([x, -y]) } }
             let buttons: [(GCControllerButtonInput, Device.Key)] = [
                 (pad.dpad.left, .left), (pad.dpad.right, .right), (pad.dpad.up, .up), (pad.dpad.down, .down),
-                (pad.buttonA, .jump), (pad.buttonB, .second), (pad.buttonX, .act), (pad.buttonMenu, .pause),
+                (pad.buttonA, .jump), (pad.buttonB, .second), (pad.buttonX, .act), (pad.buttonMenu, .pause), (pad.buttonY, .view),
             ]
             for (i, (button, key)) in buttons.enumerated() {
                 button.pressedChangedHandler = { [weak self] _, _, down in MainActor.assumeIsolated { self?.device.press(-10 - i, key, .controller, down) } }
@@ -96,12 +96,12 @@ final class PadAndKeys {
     /// by their place on the keyboard, so that they are the same in Hebrew
     private static let keys: [UInt16: Device.Key] = [
         123: .left, 0: .left, 124: .right, 2: .right, 126: .up, 13: .up, 125: .down, 1: .down,
-        49: .jump, 36: .jump, 76: .jump, 14: .act, 46: .act, 53: .pause, 35: .pause,
+        49: .jump, 36: .jump, 76: .jump, 14: .act, 46: .act, 53: .pause, 35: .pause, 8: .view,
     ]
     #else
     private static let keys: [GCKeyCode: Device.Key] = [
         .leftArrow: .left, .keyA: .left, .rightArrow: .right, .keyD: .right, .upArrow: .up, .keyW: .up, .downArrow: .down, .keyS: .down,
-        .spacebar: .jump, .returnOrEnter: .jump, .keypadEnter: .jump, .keyE: .act, .keyM: .act, .escape: .pause, .keyP: .pause, // some keyboards of an iPad have no Escape
+        .spacebar: .jump, .returnOrEnter: .jump, .keypadEnter: .jump, .keyE: .act, .keyM: .act, .escape: .pause, .keyP: .pause, .keyC: .view, // some keyboards of an iPad have no Escape
     ]
     #endif
 }

@@ -391,6 +391,35 @@ if CommandLine.arguments[2] == "jump" {
     }
     print("high \(high) m, back on the ground after \(landed) s"); exit(0)
 }
+// the cape in the free roaming: play <json> cape. Held from a roof it opens, on level ground it stays shut, and a second press opens it too
+if CommandLine.arguments[2] == "cape" {
+    struct Map: Decodable { let houses: [Place.House] }
+    let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+    /// runs, jumps at `edge` metres and holds the button; how often the cape opened, how high it stood, and how far and how long it flew
+    func fly(_ from: V3, _ way: V2, edge: Float, hold: Bool, again: Bool = false) -> (opened: Int, high: Float, far: Float, long: Float)? {
+        var cat = Walker(place: place, on: from, yaw: atan2(-way.x, -way.y)), up: V3?, t: Float = 0, opened = 0, pressed = false
+        guard abs(cat.position.y - from.y) < 0.6 else { return nil }
+        for _ in 0..<900 {
+            let p = cat.position, gone = simd_length(V2(p.x - from.x, p.z - from.z)), press = up == nil && gone > edge, second = again && !pressed && cat.state == .air && cat.velocity.y < 0
+            if press { up = p }; if second { pressed = true }
+            cat.move(1 / 60, wish: way, press: press && cat.state == .ground || second, held: hold && up != nil); if up != nil { t += 1 / 60 }
+            opened += cat.events.count { if case .glide = $0 { true } else { false } }
+            if let up, t > 0.2, cat.state != .air { return (opened, up.y - cat.position.y, simd_length(V2(cat.position.x - up.x, cat.position.z - up.z)), t) }
+        }
+        return nil
+    }
+    var good = 0, bad = 0, far: Float = 0, plain: Float = 0, long: Float = 0
+    for h in map.houses { for k in h.p.indices {
+        let a = h.p[k], b = h.p[(k + 1) % h.p.count], m = (a + b) / 2, l = simd_length(b - a); guard l > 3, simd_length(m) < Place.reach - 16 else { continue }
+        var n = V2(b.y - a.y, a.x - b.x) / l; if Place.inside(h.p, m + n * 0.05) { n = -n }
+        let at = m - n * 2.6; guard Place.inside(h.p, at) else { continue }
+        guard let r = fly([at.x, h.top + 0.1, at.y], n, edge: 2.2, hold: true), r.high > 2.5, let s = fly([at.x, h.top + 0.1, at.y], n, edge: 2.2, hold: false) else { continue }
+        if r.opened == 1, s.opened == 0 { good += 1 } else { bad += 1 }; far += r.far; plain += s.far; long += r.long
+    } }
+    let n = Float(max(1, good + bad)); print("from a roof: opened \(good), not \(bad) | held it flies \(far / n) m in \(long / n) s, not held \(plain / n) m")
+    let level = place.ground([-2, -14]), hop = fly([-2, level, -14], [0, -1], edge: 1, hold: true)!, two = fly([-2, level, -14], [0, -1], edge: 1, hold: true, again: true)!
+    print("level ground: held \(hop.opened), a second press \(two.opened) |", good > 10 && bad == 0 && hop.opened == 0 && two.opened == 1 ? "PASS" : "FAIL"); exit(0)
+}
 // pictures of what lives there: play <json> meet <folder>
 if CommandLine.arguments[2] == "meet" {
     let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), to = CommandLine.arguments[3]
@@ -492,7 +521,7 @@ if CommandLine.arguments[2] == "shot" {
         "jump": (start, 0, [0, -1], 1.72, 1.4, [230, -20]), "court": ([-1, -14], 0, [0.3, -0.5], 1.4, -1, [-60, 20]), "roof": (start, 0, [-0.7, -0.1], 3.9, 0, [-40, 60]), "climb": (start, 0, [-1, -0.1], 2.3, 0, [-70, 0]),
     ]
     let (at, yaw, wish, long, jump, look) = shots[name]!
-    var cat = Walker(place: place, at: at, yaw: yaw), pose = CatPose(), camera = FollowCamera(behind: cat), t: Float = 0
+    var cat = Walker(place: place, at: at, yaw: yaw), pose = CatPose(), camera = FollowCamera(behind: cat, FollowCamera.View(rawValue: ProcessInfo.processInfo.environment["VIEW"] ?? "") ?? .middle), t: Float = 0
     while t < long { let p = jump == 0 ? cat.wall != nil && t < 3 && cat.state == .ground : jump > 0 && abs(t - jump) < 0.009; cat.move(1 / 60, wish: wish, press: p, held: true); if t > long - 1 { camera.drag(look / 60) }; camera.update(1 / 60, cat); pose.update(1 / 60, cat); t += 1 / 60 }
     try scene(camera.position, camera.target, [(0, pose)]).write(toFile: CommandLine.arguments[4] + "/\(name).pose", atomically: true, encoding: .utf8)
     print(name, "cat", cat.position, "camera", camera.position, cat.state)

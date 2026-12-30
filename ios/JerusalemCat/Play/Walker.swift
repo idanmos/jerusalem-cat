@@ -47,6 +47,7 @@ struct Walker: Mover {
     private var asked: Float = 0           // a press waits a moment for the landing
     private(set) var crouch: Float?        // seconds until the legs push off
     private var grace: Float = 0           // and is still good a moment after the edge
+    private var soar = false               // a second press, in the air: it glides until it lands
 
     func floor(_ p: V2, below y: Float) -> Float { place.floor(p, below: y) }
 
@@ -81,15 +82,19 @@ struct Walker: Mover {
 
         grace = grounded ? 0.12 : max(0, grace - dt)
         if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.8, wall.top - position.y < Walker.tallest {
-            asked = 0; crouch = nil; state = .climb; gliding = false; velocity = .zero; events.append(.climb); return
+            asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero; events.append(.climb); return
         }
         if asked > 0, grace > 0, crouch == nil { asked = 0; crouch = grounded ? lerp(0.075, 0.03, clamp(speed / 3)) : 0 }
         if let left = crouch { // it gathers itself, then the legs push
             crouch = left - dt
             if left - dt <= 0 { crouch = nil; grace = 0; velocity.y = lerp(Walker.hop, Walker.jump, clamp(max(speed, amount * 3) / 2.4)); state = .air; events.append(.jump) }
         }
-        if press, !grounded, crouch == nil, state == .air, !gliding, position.y - place.floor([position.x, position.z], below: position.y + 0.1) > 0.7 { gliding = true; events.append(.glide) }
-        if state == .air {
+        if state != .air { soar = false; gliding = false } else {
+            // as on a course: the button held while the cat falls, or a second press in the air. A jump on level ground (1.3 m) is too low for holding to open the cape
+            let high = position.y - place.floor([position.x, position.z], below: position.y + 0.1), was = gliding
+            if press, !grounded, crouch == nil, high > 0.7 { soar = true }
+            gliding = (soar || held && (was || high > 1.5)) && velocity.y < -1.2
+            if gliding, !was { events.append(.glide) }
             velocity.y -= (velocity.y > 0 ? Walker.rise * (held ? 1 : 1.35) : Walker.fall) * dt
             if gliding { velocity.y = max(velocity.y, lerp(velocity.y, -Walker.cape, ease(8, dt))) }
             velocity.y = max(velocity.y, -16)
@@ -108,7 +113,7 @@ struct Walker: Mover {
             if floor < position.y - Walker.step { state = .air; velocity.y = 0 } else { position.y = lerp(position.y, floor, ease(18, dt)); velocity.y = 0 }
         } else if velocity.y <= 0, position.y <= floor + 0.02 {
             events.append(.land(-velocity.y))
-            position.y = floor; velocity.y = 0; state = .ground; gliding = false
+            position.y = floor; velocity.y = 0; state = .ground; gliding = false; soar = false
         }
     }
 

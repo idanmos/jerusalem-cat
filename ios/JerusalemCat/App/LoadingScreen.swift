@@ -23,6 +23,7 @@ struct LoadingScreen: View {
                 }
                 .frame(width: 220 * Machine.scale, height: 6 * Machine.scale)
                 .animation(.easeOut(duration: 0.25), value: progress)
+                MapCredit().padding(.top, 8)
             }
             .padding(.bottom, room.low ? 32 : 64)
         }

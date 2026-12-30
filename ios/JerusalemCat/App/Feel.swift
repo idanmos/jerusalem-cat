@@ -12,7 +12,7 @@ final class Feel {
     private var purr: CHHapticAdvancedPatternPlayer?
     var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
     private var hum: AudioPlaybackController?
-    private var purring = false
+    private var purring = false, begun = false
     private weak var root: Entity?
     private var singers: [Entity] = []
     private var size: Float = 1, ears = V3.zero                 // on a course all is larger than life and further away: sounds are brought as much closer to the ear
@@ -47,14 +47,20 @@ final class Feel {
         // the song and the wind are everywhere
         air.components.set(ChannelAudioComponent(gain: 0))
         world.addChild(air)
-        if let song = sounds["music"] { air.playAudio(song).gain = -21 }
-        if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
         if CHHapticEngine.capabilitiesForHardware().supportsHaptics {
             engine = try? CHHapticEngine()
             engine?.isAutoShutdownEnabled = true
             engine?.resetHandler = { [weak self] in Task { @MainActor in try? await self?.engine?.start(); self?.purr = nil } }
             try? await engine?.start()
         }
+    }
+
+    /// The song and the wind. Not before the scene is on the screen: until then there is no ear in it, and they stay silent.
+    func begin() {
+        guard !begun else { return }
+        begun = true
+        if let song = sounds["music"] { air.playAudio(song).gain = -21 }
+        if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
     }
 
     func update(_ cat: some Mover, _ pose: CatPose, purring content: Bool, eye: V3 = .zero) {

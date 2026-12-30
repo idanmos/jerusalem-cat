@@ -16,7 +16,7 @@ final class Roaming: Stage {
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
     private var word: (line: String, seconds: Float)? = (String(localized: "Go wherever you like. A jump beside a wall is a climb"), 5)
 
-    init(_ tools: Tools, aspect: Float) throws {
+    init(_ tools: Tools, view: FollowCamera.View, aspect: Float) throws {
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place)
         things = try Things(world: tools.world, life: life)
@@ -25,7 +25,7 @@ final class Roaming: Stage {
         cats = try life.cats.indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: tools.fur, world: tools.world) }
         self.life = life
         walker = Walker(place: place, on: life.start, yaw: 0)
-        camera = FollowCamera(behind: walker)
+        camera = FollowCamera(behind: walker, view)
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
         hud.allPoms = life.poms.count
@@ -83,6 +83,8 @@ final class Roaming: Stage {
             }
         }
     }
+
+    var view: FollowCamera.View { get { camera.view } set { camera.view = newValue } }
 
     /// The button: a meow, or what the thing beside the cat is good for.
     func act() {

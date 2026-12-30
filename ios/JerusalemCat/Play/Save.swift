@@ -13,6 +13,7 @@ struct Save: Codable, Equatable {
     var places: [Int: Place] = [:]
     var steering = Steering.stick
     var muted = false, taught: Set<Steering> = []
+    var view: FollowCamera.View?                 // of the free roaming; nil in older files, and until one is chosen
 
     /// The order of a visit to the city. A place keeps its number for good, and only this order changes.
     static let order = [4, 0, 1, 9, 2, 7, 5, 8, 3, 10, 6, 11]

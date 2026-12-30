@@ -54,32 +54,46 @@ struct PlayView: View {
                 numbers
                 if room.low, let run = game.hud.run { way(run) }
                 Spacer()
-                if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "Tilt is on" : "Tilt").plate() } }
-                if !Machine.isTV { Button { game.pause() } label: { Image(systemName: "pause.fill").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) } }
+                if !Machine.isTV {
+                    if game.site == .roaming {
+                        if Machine.bare == nil {
+                            Button { game.lean() } label: { Image(systemName: Machine.sign).rotationEffect(.degrees(game.tilting ? 24 : 0)) }
+                                .buttonStyle(Round(on: game.tilting)).accessibilityLabel(game.tilting ? "Tilt is on" : "Tilt")
+                        }
+                        Button { game.nextView() } label: { Image(systemName: "camera.fill") }.buttonStyle(Round()).accessibilityLabel("Change the view").accessibilityValue(view)
+                    }
+                    Button { game.pause() } label: { Image(systemName: "pawprint.fill") }.buttonStyle(Round()).accessibilityLabel("Pause")
+                }
             }
             .besideWindowButtons()
             if !room.low, let run = game.hud.run { way(run) }
             speed
             Spacer()
             Button { game.act() } label: {
-                HStack {
-                    Label(doing.name, systemImage: doing.sign)
-                    switch game.input.used { // its key
-                    case .keyboard: Text(verbatim: "E").padding(.horizontal, 6).background(.white.opacity(0.25), in: .rect(cornerRadius: 5))
-                    case .controller: Image(systemName: "x.circle.fill")
-                    case .remote: Image(systemName: "playpause.fill")
-                    case nil: EmptyView()
-                    }
-                }
-                .font(.of(.footnote).bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
+                ZStack { doing.sign.fill(.white, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                    .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
+                    .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
             }
-            .buttonStyle(Bare()).disabled(Machine.isTV)
-            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, room.thumb + 46) // on the left, above the jump
-            MapCredit()
+            .buttonStyle(Round(size: 62)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+            .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
+            .environment(\.layoutDirection, .leftToRight)
+            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading) // on the left, above the jump
+            .padding(words == .rightToLeft ? .trailing : .leading, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
         .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.headline)).plate().padding(.top, room.low ? 62 : 128).allowsHitTesting(false) } }
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
     }
+
+    /// the key of that button
+    @ViewBuilder private var key: some View {
+        switch game.input.used {
+        case .keyboard: Text(verbatim: "E").padding(.horizontal, 6).background(.black.opacity(0.5), in: .rect(cornerRadius: 5))
+        case .controller: Image(systemName: "x.circle.fill")
+        case .remote: Image(systemName: "playpause.fill")
+        case nil: EmptyView()
+        }
+    }
+    private var view: LocalizedStringKey { switch game.view { case .close: "Close"; case .middle: "In between"; case .far: "From far" } }
 
     private var numbers: some View {
         HStack(spacing: 10) {
@@ -128,12 +142,12 @@ struct PlayView: View {
     }
 
     /// What the button does now
-    private var doing: (name: LocalizedStringKey, sign: String) {
+    private var doing: (name: LocalizedStringKey, sign: Drawing) {
         switch game.hud.use {
-        case .rug: ("Scratch", "hand.raised.fill")
-        case .pot: ("Push", "hand.point.left.fill")
-        case .nap: ("Nap", "moon.zzz.fill")
-        case nil: ("Meow", "speaker.wave.2.fill")
+        case .rug: ("Scratch", .scratch)
+        case .pot: ("Push", .push)
+        case .nap: ("Nap", .nap)
+        case nil: ("Meow", .meow)
         }
     }
 
@@ -227,7 +241,14 @@ struct SteeringPicker: View {
 func clock(_ time: Double) -> String { String(format: "%d:%02d", Int(time) / 60, Int(time) % 60) }
 
 struct MapCredit: View {
-    var body: some View { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").font(.system(size: Machine.bare == nil ? 9 : 12)).opacity(0.8).frame(maxWidth: .infinity).allowsHitTesting(false) }
+    var links = false
+    var body: some View {
+        Group {
+            if links { Text("Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)").tint(.white) }
+            else { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").allowsHitTesting(false) }
+        }
+        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).opacity(0.9).frame(maxWidth: .infinity)
+    }
 }
 private struct Bar: View {
     let part: Double, color: Color

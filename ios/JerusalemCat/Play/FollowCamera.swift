@@ -1,12 +1,22 @@
 import Foundation
 import simd
 
-/// Behind the cat and low, turning after it without hurry, closer where a house is in the way.
+/// Behind the cat, turning after it without hurry, closer where a house is in the way. The player chooses from how far it looks.
 struct FollowCamera {
+    enum View: String, Codable, CaseIterable {
+        case close, middle, far
+        var next: View { switch self { case .close: .middle; case .middle: .far; case .far: .close } }
+        /// how far behind a cat that stands and one that runs, in metres
+        var back: (stands: Float, runs: Float) { switch self { case .close: (1.45, 2.05); case .middle: (2.3, 2.9); case .far: (3.6, 4.3) } }
+        /// how steeply it looks down
+        var pitch: Float { switch self { case .close: 0.2; case .middle: 0.25; case .far: 0.33 } }
+    }
+    var view: View { didSet { held = 0; settling = 1.2 } }
     private(set) var position = V3.zero
     private(set) var target = V3.zero
     private(set) var yaw: Float
-    private var pitch: Float = 0.2
+    private var pitch: Float
+    private var settling: Float = 0    // seconds in which a newly chosen view is taken up, also when the cat stands
     private var height: Float
     private var distance: Float = 1.4
     private var turning: Float = 0
@@ -14,7 +24,7 @@ struct FollowCamera {
     private var lead = V2.zero
     private var aim: Float = 0         // how far above `height` it looks: up with a jump, so that the cat stays in the picture
 
-    init(behind walker: Walker) { yaw = walker.yaw; height = walker.position.y; update(0, walker) }
+    init(behind walker: Walker, _ view: View = .middle) { self.view = view; pitch = view.pitch; distance = view.back.stands; yaw = walker.yaw; height = walker.position.y; update(0, walker) }
 
     mutating func drag(_ d: V2) {
         guard d != .zero else { return }
@@ -24,26 +34,26 @@ struct FollowCamera {
     }
 
     mutating func update(_ dt: Float, _ cat: Walker) {
-        let p = cat.position, wide: Float = cat.state == .climb ? 2.2 : lerp(1.45, 2.05, clamp(cat.speed / Walker.run)), eye = height + 0.34
+        let p = cat.position, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0), eye = height + 0.34
         let place = cat.place
         func room(_ yaw: Float) -> Float { // how far behind the cat there is air
             var t: Float = 0.2
             while t <= wide + 0.2 { if place.solid([p.x + sin(yaw) * cos(pitch) * t, eye + sin(pitch) * t, p.z + cos(yaw) * cos(pitch) * t]) { return max(0.3, t - 0.25) }; t += 0.1 }
             return wide
         }
-        held = max(0, held - dt)
+        held = max(0, held - dt); settling = max(0, settling - dt)
         var free = room(yaw), want: Float = 0
         if held <= 0 {
             let d = turn(from: yaw, to: cat.yaw)
             want = sin(d) * (abs(d) > 2.7 ? 0.2 : 1) * clamp(cat.speed / 3) * 1.7
             if free < 1 { let left = room(yaw + 0.7), right = room(yaw - 0.7); if max(left, right) > free { want = want * 0.3 + (left > right ? 1 : -1) * (1 - free) * 1.8 } }
-            pitch += ((cat.state == .climb ? -0.1 : 0.2) - pitch) * ease(0.8, dt) * clamp(cat.speed + (cat.state == .climb ? 3 : 0))
+            pitch += ((cat.state == .climb ? -0.1 : view.pitch) - pitch) * (settling > 0 ? ease(5, dt) : ease(0.8, dt) * clamp(cat.speed + (cat.state == .climb ? 3 : 0)))
         }
         turning += (want - turning) * ease(4, dt)
         yaw += turning * dt
         free = min(room(yaw), room(yaw + 0.16) + 0.3, room(yaw - 0.16) + 0.3) // it starts to come closer before the corner is there
         height += (p.y - height) * ease(cat.state == .air ? 3.5 : 8, dt)
-        distance = lerp(distance, free, ease(free < distance ? 16 : 1.8, dt))
+        distance = lerp(distance, free, ease(free < distance ? 16 : settling > 0 ? 5 : 1.8, dt))
         lead += (V2(cat.velocity.x, cat.velocity.z) * 0.09 - lead) * ease(3, dt)
         aim += ((p.y - height) * 0.6 - aim) * ease(10, dt)
         let lift = clamp((wide - distance) / wide) * 0.35 // close to a wall it looks from higher up

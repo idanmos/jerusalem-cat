@@ -20,7 +20,7 @@ struct MapScreen: View {
                     if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing) }
                     Spacer()
                     if !room.wide { PlacePanel(game: game) }
-                    MapCredit()
+                    MapCredit(links: true)
                 }
                 .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
