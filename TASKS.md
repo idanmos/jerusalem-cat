@@ -4,6 +4,15 @@
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
+## Android (branch `claude/android`, Idan's word of Dec 30)
+
+**Working now:** Claude, Dec 30, 08:15. All of it is in `android/` ([README](android/README.md)).
+
+1. [x] The Gradle project, the rules in Kotlin, the 36 recordings as a test, and a build on GitHub that gives an APK. *Tested:* the recordings, on a computer. **Not run on any device.**
+2. [ ] **The first app:** course 1 in plain boxes with Filament, stick and jump, frames per second on the screen. Gemini writes the code, Claude checks it against Filament 1.82.0 and joins it. *Done when:* GitHub builds it and Idan has run it.
+3. [ ] **On the Xiaomi 15C:** does it open, do the stick and the jump feel right, how many frames a second.
+4. [ ] **One alley and the cat with fur** on the same phone, from our own models. Go on only with a steady 30.
+
 ## Next, in this order
 
 Idan set the order on Dec 30. Each item is a pushed step of its own.

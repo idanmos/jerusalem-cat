@@ -6,6 +6,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 |---|---|
 | what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
 | why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan |
+| the Android app: how to build it and get it | [android/README.md](android/README.md) |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
 ## The first principle
@@ -21,6 +22,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 - **Work only in `ios/` and in the documents above.** The app is in `ios/JerusalemCat`, its data in `ios/Data`, the tools that make the data in `ios/tools`.
 - **Everything else at the root** (`*.js`, `a/`, `g/`, `s/`, `f/`, `ui/`, `tools/`) is a copy of the browser game. The tools in `ios/tools` read the places, the rules and the map out of it, so it stays, and it is not changed here.
 - **The browser game lives on `main`**, with task files of its own. A push to `main` publishes the website, so nothing from this branch is pushed or merged there.
+- **Android lives on `claude/android`**, in `android/`, with its own part of TASKS.md. It starts from this branch and takes its data from `ios/Data`, so `ios/` is not changed there.
 - `claude/native-ios-concept` is closed.
 
 ## 2. Before you start
@@ -51,7 +53,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 - Simple code at a professional level. Use again what is there already.
 - The native game has to beat the browser game in every area.
-- One game for iPhone, iPad, Mac and Apple TV, with touch, tilt, keyboard and game controller. **No Android** until Idan says so.
+- One game for iPhone, iPad, Mac and Apple TV, with touch, tilt, keyboard and game controller. Android is a second app, begun on Dec 30 on Idan's word.
 - Ask before a new idea, a payment, or a big change in look or control.
 - Jerusalem of today, as true to life as can be. The cat never runs on holy buildings. Roofs have only cats and doves on them.
 - Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.

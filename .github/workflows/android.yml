@@ -1,0 +1,33 @@
+name: Android
+
+on:
+  push:
+    branches: [claude/android]
+    paths: [android/**, ios/Data/Courses/**, ios/tools/linux/runs/**, .github/workflows/android.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04 # has Java 17 and the Android SDK
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - run: mv app/build/outputs/apk/debug/app-debug.apk jerusalem-cat.apk && ls -l jerusalem-cat.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: android/jerusalem-cat.apk
+          archive: false # the phone gets the APK itself, not a zip
+          if-no-files-found: error
+          retention-days: 30

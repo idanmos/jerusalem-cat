@@ -81,7 +81,9 @@ For Android later: the rules are written a second time and pass the same recordi
 | **Apple TV's chip and memory** | it comes last, with a level of its own |
 | **A controller that nobody here has** | the standard profile only; the keyboard proves the same layer |
 
-## Android, when Idan says so
+## Android
+
+Begun on Dec 30, on the branch `claude/android`: [android/README.md](../android/README.md).
 
 1. A short trial on the Xiaomi 15C: one alley, and the cat with fur. Go on only with a steady 30.
 2. The shared data, and the rules in Kotlin against the same recordings.
