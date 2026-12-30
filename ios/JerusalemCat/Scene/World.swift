@@ -86,12 +86,9 @@ final class World {
     private var loaded: [String: CustomMaterial.Texture] = [:]
     /// all of them at once, so that they wait together
     private func fetch(_ names: Set<String>) async {
-        let results = await withTaskGroup(of: (String, Result<TextureResource, Error>).self) { group in
-            for name in names where !name.isEmpty && loaded[name] == nil { group.addTask { do { return (name, .success(try await World.picture(name))) } catch { return (name, .failure(error)) } } }
-            return await group.reduce(into: []) { $0.append($1) }
-        }
-        for (name, result) in results {
-            switch result { case .success(let t): loaded[name] = CustomMaterial.Texture(t); case .failure(let e): problems.append("\(name): \(e)") }
+        let waiting = names.filter { !$0.isEmpty && loaded[$0] == nil }.map { name in (name, Task { try await World.picture(name) }) } // no task group, see Feel
+        for (name, task) in waiting {
+            do { loaded[name] = CustomMaterial.Texture(try await task.value) } catch { problems.append("\(name): \(error)") }
         }
     }
     private static func picture(_ name: String) async throws -> TextureResource {
