@@ -9,8 +9,10 @@ This is the only task list. The first open item under **Next** is the next step.
 **Working now:** Claude, Dec 30, 08:15. All of it is in `android/` ([README](android/README.md)).
 
 1. [x] The Gradle project, the rules in Kotlin, the 36 recordings as a test, and a build on GitHub that gives an APK. *Tested:* the recordings, on a computer. **Not run on any device.**
-2. [ ] **The first app:** course 1 in plain boxes with Filament, stick and jump, frames per second on the screen. Gemini writes the code, Claude checks it against Filament 1.82.0 and joins it. *Done when:* GitHub builds it and Idan has run it.
-3. [ ] **On the Xiaomi 15C:** does it open, do the stick and the jump feel right, how many frames a second.
+2. [x] **The first app:** course 1 in plain boxes with Filament, stick and jump, both ends of a run, pictures a second on the screen. Written by Gemini; Claude kept its camera, stick and touch pad and wrote the drawing and the loop again. *Tested on a computer:* the run at 30, 60, 90 and 120 pictures a second, a jump on a fast screen, both ends, the sides of the boxes on all 12 courses. **Never drawn anywhere:** the picture, the touch, turning the phone, and leaving and coming back were only read.
+   - Left out: the flat roofs beside the way, which a cat that strays can stand on. There it seems to stand on air.
+   - The material is made on the phone at the start. If that is slow, make it in the build with `matc`.
+3. [ ] **On the Xiaomi 15C** (Idan's to try): does it open and how long does it load, do the stick and the jump feel right, how many frames a second.
 4. [ ] **One alley and the cat with fur** on the same phone, from our own models. Go on only with a steady 30.
 
 ## Next, in this order

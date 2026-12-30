@@ -1,1 +1,8 @@
-<resources><string name="app_name">חתול ירושלמי</string></resources>
+<resources>
+    <string name="app_name">חתול ירושלמי</string>
+    <string name="loading">טוען…</string>
+    <string name="status">רימונים %1$d   לבבות %2$d\n%3$d תמונות בשנייה, האיטית ביותר %4$d מ״ש</string>
+    <string name="home">החתול הגיע הביתה.\nנוגעים כדי לרוץ שוב</string>
+    <string name="out">לא נשארו לבבות.\nנוגעים כדי לנסות שוב</string>
+    <string name="broken">המשחק לא הצליח להיפתח: %1$s</string>
+</resources>

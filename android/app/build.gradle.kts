@@ -28,7 +28,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets["main"].assets.srcDir(assets)
+    sourceSets["main"].assets.directories += assets.path
     testOptions.unitTests.all {
         it.systemProperty("shared", shared.path)
         it.testLogging { showStandardStreams = true; events("passed", "failed") }

@@ -1,1 +1,8 @@
-<resources><string name="app_name">Jerusalem Cat</string></resources>
+<resources>
+    <string name="app_name">Jerusalem Cat</string>
+    <string name="loading">Loading…</string>
+    <string name="status">Pomegranates %1$d   Hearts %2$d\n%3$d frames a second, the slowest %4$d ms</string>
+    <string name="home">The cat is home.\nTouch to run again</string>
+    <string name="out">No hearts are left.\nTouch to try again</string>
+    <string name="broken">The game could not start: %1$s</string>
+</resources>

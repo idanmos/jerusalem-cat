@@ -1,0 +1,77 @@
+package com.idanmoshe.jerusalemcat
+
+import com.jerusalemcat.play.Course
+import com.jerusalemcat.play.D3
+import com.jerusalemcat.play.Pilot
+import com.jerusalemcat.play.Plat
+import com.jerusalemcat.play.Runner
+import com.jerusalemcat.play.Score
+import com.jerusalemcat.play.hypot3
+import kotlin.math.hypot
+import kotlin.math.min
+
+/** Where something is seen. */
+data class Place(val p: D3, val yaw: Double) {
+    /** Between here and there. What was put somewhere else at once is not drawn on its way. */
+    fun toward(b: Place, k: Double): Place {
+        if (hypot3(b.p.x - p.x, b.p.y - p.y, b.p.z - p.z) > 1.0) return b
+        return Place(p + (b.p - p) * k, Runner.turn(yaw, b.yaw, k))
+    }
+}
+
+/** One run of a course: sixty steps a second at any rate of the screen, which shows the moment between the last two. */
+class Run(val course: Course, aspect: Double) {
+    enum class Phase { Running, Out, Home }
+
+    val score = Score(course)
+    val moving: List<Plat> = course.plats.filter { it.train != null }
+    var phase = Phase.Running; private set
+    var ended = 0.0; private set
+    private val cat = Runner(course)
+    private val pilot = Pilot(cat)
+    private val thumb = Thumb()
+    val camera = CourseCamera(cat, pilot, aspect)
+    private var left = 0.0
+    private var before = places()
+    private var now = before
+
+    /** The cat first, and then each of [moving]. */
+    var seen = now; private set
+
+    private fun places() = listOf(Place(cat.p, cat.face)) + moving.map { Place(D3(it.x, it.y, it.z), it.yaw) }
+
+    fun update(dt: Double, hands: Hands) {
+        if (phase != Phase.Running) { ended += dt; return }
+        left = min(left + dt, 4 * STEP) // a phone that cannot follow slows the game down
+        while (left >= STEP && phase == Phase.Running) {
+            left -= STEP
+            step(hands)
+            before = now
+            now = places()
+        }
+        val k = left / STEP
+        seen = before.zip(now) { a, b -> a.toward(b, k) }
+        camera.update(dt, cat, pilot, seen[0].p)
+    }
+
+    private fun step(hands: Hands) {
+        val press = hands.takePress()
+        val wish = pilot.steer(STEP, push = thumb.push(hands.stick, STEP))
+        wish.jump = hands.jumping || press
+        wish.press = press
+        val fast = if (cat.state == Runner.State.ground) hypot(cat.v.x, cat.v.z) else 0.0
+        cat.step(STEP, wish)
+        score.step(STEP, cat, wish, fast)
+        for (e in cat.events) when (e) {
+            is Runner.Event.Set -> pilot.restart()
+            is Runner.Event.Land -> camera.land(e.v)
+            is Runner.Event.Glide -> camera.glide(pilot.lane)
+            else -> {}
+        }
+        cat.events.clear()
+        score.news.clear()
+        if (score.lost) phase = Phase.Out else if (score.home != null) phase = Phase.Home
+    }
+
+    companion object { const val STEP = 1.0 / 60.0 }
+}
