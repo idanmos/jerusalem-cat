@@ -10,10 +10,12 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 ## The first principle
 
-**Real physics, real streets. Realism is what matters most, down to the small details.** Idan, Dec 30: "פיזיקליות אמיתית, רחוב אמיתי, הריאליסטיות הכי הכי חשובה, זה הדבר שהכי מגניב, הירידה לפרטים הקטנים" (true physics, a true street, realism matters most of all, it is the coolest thing, going down to the small details). Weigh every choice by it:
+**Real physics, real streets. Realism is what matters most, down to the small details.** Idan, Dec 30: "פיזיקליות אמיתית, רחוב אמיתי, הריאליסטיות הכי הכי חשובה, זה הדבר שהכי מגניב, הירידה לפרטים הקטנים" (true physics, a true street, realism matters most of all, it is the coolest thing, going down to the small details). And: "כל דבר חייב להיות נאמן למציאות, מכל בחינה" (everything has to be true to reality, in every respect). Weigh every choice by it:
 
 - What the cat touches behaves as the real thing would: weight, friction and bounce by its material. It answers the cat and never blocks it, so the rules of a run and their recordings stay as they are.
-- A place is checked against its sources (the map, photographs, the city's own pages) before it is built. What is not known is written down as not known, never invented.
+- That goes for places, sizes, materials, the light of the hour and the season, plants, animals and how they move, people, sounds, weight and motion.
+- Every new thing is checked against a real source (the map, photographs, the place's own pages) before it counts as done, and the source is noted in TASKS.md. What is not known is written down as not known, never invented.
+- The cape, the glide and the pomegranates are the game itself, and stay. Everything around them is as in Jerusalem.
 - A detail earns its place where the eye meets it, and its cost in frames is written beside it.
 
 ## 1. What is where

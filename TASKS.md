@@ -9,8 +9,8 @@ This is the only task list. The first open item under **Next** is the next step.
 Idan set the order on Dec 30. Each item is a pushed step of its own.
 
 1. [ ] **3 Gazelle Valley**, true to the real place: its lakes and brooks, reeds, grass, gazelles. *Done when:* six moments of a recorded run look right, it weighs up to 25 MB packed, and its pin opens.
-2. [ ] **Real physics for what the cat meets on a course.** Fruit that rolls and falls off the edge, jugs that swing, a cloth and an awning that give under the cat's weight, crates and pots that tip. Weight, friction and bounce by material. They answer the cat and do not block it: the recordings still say "same". People on the roofs' streets come with it.
-3. [ ] **A round of details on the places that exist**, against the real ones: street names and signs, wear and stains where water runs, cables, laundry, dust, light. First a list here of what is missing, what the eye meets first on top, each with its source.
+2. [ ] **Real physics for what the cat meets on a course.** Fruit that rolls and falls off the edge, jugs that swing, a cloth and an awning that give under the cat's weight, crates and pots that tip. Weight, friction and bounce by material. They answer the cat and do not block it: the recordings still say "same". People in the streets below come with it.
+3. [ ] **A round of details on the places that exist**, against the real ones: street names and signs, wear and stains where water runs, cables, laundry, dust, light. First a list here, each line with its source, what the eye meets first on top: what is missing, and what is there and is not true (wrong sizes, plants that do not grow there, signs that do not exist).
 4. [ ] **The other places**, one at a time with the same tool (`ios/README.md`, "Making the data"). Built: 1 Nahlaot, 7 Old City, 5 Yemin Moshe, 2 Ramparts Walk. Left: 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda, which need the light rail drawn in `CourseThings`. The same *done when*.
 5. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles.
 6. [ ] **Album.**
