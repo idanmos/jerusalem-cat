@@ -5,7 +5,8 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | You want | It is in |
 |---|---|
 | what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
-| why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan |
+| why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan of the game for Apple's devices |
+| the Android plan, step by step, with what counts as done | [docs/android-plan.md](docs/android-plan.md) |
 | the Android app: how to build it and get it | [android/README.md](android/README.md) |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
