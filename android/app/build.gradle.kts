@@ -1,8 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     id("com.android.application")
-    kotlin("android")
     kotlin("plugin.serialization")
 }
 
@@ -18,7 +15,7 @@ tasks.named("preBuild") { dependsOn(copyCourses) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"
-    compileSdk = 36
+    compileSdk = 37 // Filament 1.82 asks for it
     defaultConfig {
         applicationId = "com.idanmoshe.jerusalemcat"
         minSdk = 26
@@ -37,8 +34,6 @@ android {
         it.testLogging { showStandardStreams = true; events("passed", "failed") }
     }
 }
-
-kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

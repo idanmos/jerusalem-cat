@@ -16,7 +16,7 @@ Each build is signed with a new debug key, so remove the old app before installi
 
 ## Build it yourself
 
-Java 17 and the Android SDK (platform 36). In this folder:
+Java 17 and the Android SDK (platform 37). In this folder:
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
