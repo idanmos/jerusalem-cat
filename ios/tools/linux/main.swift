@@ -84,6 +84,30 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "lean" {
     }
     exit(0)
 }
+// the birds: main <folder of courses> birds
+if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "birds" {
+    var bad = 0; func check(_ what: String, _ yes: Bool) { if !yes { bad += 1; print("BAD ", what) } }
+    func far(_ a: D3, _ b: D3) -> Double { hypot3(a.x - b.x, a.y - b.y, a.z - b.z) }
+    for n in 0..<12 {
+        let course = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(n).json"))), birds = Birds(course, number: n), same = Birds(course, number: n)
+        check("the same birds every time, on \(n)", birds.pigeons.map(\.home) == same.pigeons.map(\.home) && birds.pigeons.map(\.coat) == same.pigeons.map(\.coat)); check("at most twenty", birds.pigeons.count <= 20)
+        check("on a roof, on \(n)", birds.pigeons.allSatisfy { b in course.plats.contains { q in let at = q.local(b.home.x, b.home.z); return abs(at.x) <= q.halfX && abs(at.z) <= q.halfZ && abs(q.y + q.slope * at.z - b.home.y) < 0.01 } })
+        print("  ", n, birds.pigeons.count, "pigeons")
+    }
+    for rate in [60.0, 24] { // at any pace
+        let dt = 1 / rate; var birds = Birds(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/1.json"))), number: 1), hero = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/1.json"))))
+        var dove = Dove(); dove.update(dt, time: 0, hero: .zero, carries: false, way: [0, 5, 0]); check("the dove is there at once", dove.p.y > 7)
+        for _ in 0..<Int(0.35 * 60) { dove.update(1 / 60, time: 0, hero: .zero, carries: true, way: [0, 5, 0]) }; check("and at the cat in a third of a second", far(dove.p, Dove.hold) < 0.5)
+        dove.update(dt, time: 0, hero: .zero, carries: false, way: [100, 0, 0]); check("it does not cross the city", dove.p.x > 90)
+        let flock = birds.pigeons.filter { $0.flock == 0 }.map(\.home), near = flock[0] + [3, 0, 0], away = D3(near.x + 60, near.y, near.z); var frights = 0, all = 0.0, t = 0.0
+        while t < 40 { birds.update(dt, time: t, hero: hero, at: t < 2 ? near : away, kitten: nil); if birds.fright != nil { frights += 1 }; if all == 0, birds.pigeons.filter({ $0.flock == 0 }).allSatisfy({ $0.state == .fly }) { all = t }
+            check("the numbers are numbers", birds.pigeons.allSatisfy { $0.p.x.isFinite && $0.p.y.isFinite }); t += dt }
+        check("one fright", frights == 1); check("all fly within half a second, not at once: \(all)", all > 0.1 && all < 0.6)
+        check("all come home and peck again", birds.pigeons.allSatisfy { $0.state == .peck && far($0.p, $0.home) < 0.9 }); hero = Runner(hero.course)
+    }
+    print(bad == 0 ? "PASS birds" : "FAIL birds"); exit(bad == 0 ? 0 : 1)
+}
+
 // the first lesson: main <folder of courses> lesson <recordings…>
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lesson" {
     struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
@@ -211,6 +235,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
     var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
+    var birds = Birds(course, number: r.course), frights: [String] = []
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
         for (coat, p) in [(0, pose)] + kits.filter({ hypot($0.cat.position.x - shown.position.x, $0.cat.position.z - shown.position.z) < 14 }).map({ ([2, 4, 3][$0.number % 3], $0.pose) }) {
@@ -221,6 +246,14 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         for i in course.items where !i.got && (i.kind == .pom || i.kind == .secret) && hypot(i.at.x - eye.x, i.at.z - eye.z) > 2.4 { o += "thing \(i.kind == .pom ? "pom" : "golden") \(i.at.x) \(i.at.y - 0.24) \(i.at.z) \(i.at.x) 0 \(i.kind == .pom ? 4.7 : 6)\n" }
         for (i, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() { o += "thing awning\(i) \(q.x) \(q.y) \(q.z) 0 0 1\n" }
         for l in course.ropes { let q = l.point(l.at); o += "thing basket \(q.x) \(q.y + Runner.hang + l.bob) \(q.z) \(atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z))) 0 1\n" }
+        func bird(_ name: String, _ m: float4x4) { o += "bird \(name) "; for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { o += "\(c.x) \(c.y) \(c.z) \(c.w) " }; o += "\n" }
+        func bird(_ l: Birds.Look, _ flying: [String], _ standing: [String]) {
+            for n in l.wing == nil ? standing : flying { bird(n, l.body) }
+            if let legs = l.legs { bird("legs", legs) }
+            if let wing = l.wing { bird(wing, l.body); bird(wing, l.body * float4x4(diagonal: [-1, 1, 1, 1])) }
+        }
+        bird(birds.dove.look, ["dove", birds.dove.carries ? "dove.reach" : "dove.tucked"], [])
+        for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly", "fly.\(p.coat)"], ["stand", "stand.\(p.coat)"]) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }
     for t in 0..<r.steps {
@@ -245,6 +278,8 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         spent += Date().timeIntervalSince(from)
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
+        birds.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + slack, kitten: kits.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
+        if birds.fright != nil { frights.append(String(format: "%.1f", Double(t) / 60)) }
         // the body as it is seen: its middle, in the world
         let seen = pose.body.point(pose.skin[1].point([0, 2.2, 0.2])), set = cat.events.contains { $0.name == "set" }
         if t > 5, cat.state != .carry, !set, simd_length(V2(seen.x - last.x, seen.z - last.z)) > 0.3 { print("  a long step, the rules went \(hypot3(cat.p.x - at.x, cat.p.y - at.y, cat.p.z - at.z)) m, swing \(shown.swing), at \(Double(t) / 60) s: \(cat.state), slack \(slack), \(cat.events.map(\.name))") }
@@ -257,6 +292,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         if let s = times.first, s < 0 ? cape.open > 0.97 : Double(t) / 60 >= s { times.removeFirst(); try write(camera.position, camera.target) }
     }
     try write(camera.position, camera.target)
+    print("flocks took fright at", frights.joined(separator: ", "), "s; carried back", cat.falls, "times")
     print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
     exit(0)

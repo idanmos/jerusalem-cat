@@ -38,8 +38,8 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 
 | Folder | What | Files |
 |---|---|---|
-| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Save`, `CityView` |
-| `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `Shapes`, `Sky`, `Look` |
+| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Birds`, `Save`, `CityView` |
+| `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `BirdBodies`, `Shapes`, `Sky`, `Look` |
 | `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
 | `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
 | `Data`, `Sound` | Made by `tools`, never by hand | |
@@ -66,6 +66,7 @@ $P ios/Data/Courses view $R/1-stick.json /tmp/view 3 14 26 [lying]   # a run as 
 $P ios/Data/Courses thumb $R/1-stick.json    # how fast the body turns and the picture rises
 $P ios/Data/City.json map /tmp/view [lying]  # fingers on the map
 $P ios/Data/Nahlaot.json keys                # a finger, a keyboard and a controller together
+$P ios/Data/Courses birds                    # the dove and the pigeons
 $P ios/Data/Courses lesson <recordings>     # the introduction, over whole runs
 $P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
 $P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
@@ -89,6 +90,7 @@ node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
+node ios/tools/birds.mjs                                              # the dove and the pigeons
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
 

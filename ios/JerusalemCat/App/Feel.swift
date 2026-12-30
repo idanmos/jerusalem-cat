@@ -108,6 +108,7 @@ final class Feel {
         }
     }
     func mew(_ p: D3, soft: Double) { play("mew", -3 - soft * 14, at: V3(SIMD3<Float>(p))) }
+    func flutter(_ p: D3) { play("cape", -9, at: V3(SIMD3<Float>(p))) } // wings that start all at once
     func arrive(_ p: D3) { play("chord", -2, at: V3(SIMD3<Float>(p))); beatTwice(); Task { try? await Task.sleep(for: .seconds(0.9)); meow() } }
     func sad() { play("meow", -8); tap(0.8, 0.1) }
 

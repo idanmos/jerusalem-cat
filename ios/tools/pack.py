@@ -59,5 +59,5 @@ pic = lambda src, name, **k: Image.open(src).convert(k.pop('mode', 'RGB')).save(
 pic(out + '/ground_light.ppm', 'ground_light.png'); os.remove(out + '/ground_light.ppm')
 for name in ['block', 'rtile', 'roof', 'asph', 'pave', 'dirt', 'plaster', 'ashlar', 'wood', 'props']: pic(f'{repo}/a/{name}.webp', name + '.jpg', quality=90)
 for name in ['block_n', 'rtile_n', 'pave_n', 'dirt_n', 'plaster_n', 'wood_n', 'roof_n']: pic(f'{repo}/a/{name}.webp', name + '.png')
-pic(f'{repo}/a/leaves.webp', 'leaves.png', mode='RGBA')
+pic(f'{repo}/a/leaves.webp', 'leaves.png', mode='RGBA'); pic(f'{repo}/ui/feathers.webp', 'feathers.png', mode='RGBA', optimize=True)
 pic(f'{repo}/g/gr1.webp', 'ground_map.png')

@@ -229,6 +229,18 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     p.geometry().set_world_position_offset(sway * 0.05 * gust + float3(flutter, flutter * 0.6, -flutter) * 0.012 * gust);
 }
 
+// ---- feathers: white on their sheet, coloured by the points. The low sun shines through the wings
+[[visible]] void featherSurface(realitykit::surface_parameters p) {
+    half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
+    if (c.a < CUT) discard_fragment();
+    Skin s = lit(p, float3(c.rgb) * tint(p));
+    float through = max(dot(-p.geometry().normal(), SUN), 0.0);
+    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky;
+    s.rough = 0.8;
+    s.smooth = true;
+    finish(p, s);
+}
+
 // ---- cloth and signs: their pictures are on one sheet of the place. uv1.y is how far a point of a cloth is from where it hangs
 [[visible]] void clothSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0();

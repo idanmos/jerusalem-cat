@@ -72,6 +72,10 @@ final class World {
 
     func material(_ name: String) -> any Material { materials[name] ?? SimpleMaterial(color: .lightGray, isMetallic: false) }
 
+    /// The birds are the same on every course, and stay in memory.
+    private var flock: Shapes?
+    func birds() throws -> Shapes { if let flock { return flock }; let made = try Shapes(self, file: "Places/birds", "things"); flock = made; return made }
+
     /// Lets something that moves share the light settings.
     func watch(_ entity: Entity, material: String) { models.append((entity, material)) }
 
@@ -118,6 +122,7 @@ final class World {
             ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")),
             ("prop", "propSurface", Pictures(base: "props")),
             ("leaf", "leafSurface", Pictures(base: "leaves")),
+            ("feather", "featherSurface", Pictures(base: "feathers")),
             ("ground", "groundSurface", Pictures(base: "dirt", normal: "pave_n", roughness: "ground_light", metallic: "pave", emissive: "asph", shade: "clouds")),
             ("hill", "hillSurface", Pictures(custom: "clouds")),
             ("plain", "plainSurface", Pictures()),
@@ -147,8 +152,8 @@ final class World {
             if let t = loaded[pictures.shade] { m.ambientOcclusion = .init(texture: t) } // the slot is free, and the shader reads it as it likes
             if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
-            if name == "leaf" || name == "fur" { m.opacityThreshold = 0.42 }
-            if name == "leaf" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
+            if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
+            if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
             if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m

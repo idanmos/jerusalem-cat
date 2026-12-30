@@ -4,22 +4,21 @@ import RealityKit
 /// The shapes of the things of a place, each around its own zero. One shape may stand in many places.
 @MainActor
 final class Shapes {
-    private var parts: [String: [(mesh: MeshResource, material: String)]] = [:]
-    private let world: World
+    private(set) var models: [String: [ModelComponent]] = [:]
 
-    init(_ world: World, _ site: World.Site) throws {
-        self.world = world
-        let pack = try Pack(Files.data(site.things.0, site.things.1))
+    convenience init(_ world: World, _ site: World.Site) throws { try self.init(world, file: site.things.0, site.things.1) }
+    init(_ world: World, file: String, _ kind: String) throws {
+        let pack = try Pack(Files.data(file, kind))
         for piece in pack.pieces {
-            parts[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append((try World.mesh(pack, piece), piece.material))
+            models[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append(ModelComponent(mesh: try World.mesh(pack, piece), materials: [world.material(piece.material)]))
         }
     }
-    func has(_ name: String) -> Bool { parts[name] != nil }
+    func has(_ name: String) -> Bool { models[name] != nil }
     func make(_ name: String) -> Entity {
         let e = Entity()
-        for part in parts[name] ?? [] {
+        for model in models[name] ?? [] {
             let m = Entity()
-            m.components.set(ModelComponent(mesh: part.mesh, materials: [world.material(part.material)]))
+            m.components.set(model)
             m.components.set(DynamicLightShadowComponent(castsShadow: true))
             e.addChild(m)
         }

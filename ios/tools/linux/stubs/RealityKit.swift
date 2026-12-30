@@ -7,7 +7,7 @@ public protocol Component {}
 public protocol Material {}
 public protocol Resource {}
 public struct BoundingBox { public init(min: SIMD3<Float>, max: SIMD3<Float>) {} }
-@MainActor @preconcurrency open class Entity { public init() {}; public var name = ""; public var children: [Entity] = []; public var isEnabled = true; public var position = SIMD3<Float>.zero, scale = SIMD3<Float>.one; public var orientation = simd_quatf(angle: 0, axis: [0, 1, 0]); public var components = ComponentSet(); public func addChild(_ e: Entity, preservingWorldTransform: Bool = false) {}; public func removeChild(_ e: Entity, preservingWorldTransform: Bool = false) {}
+@MainActor @preconcurrency open class Entity { public var transform = Transform(); public init() {}; public var name = ""; public var children: [Entity] = []; public var isEnabled = true; public var position = SIMD3<Float>.zero, scale = SIMD3<Float>.one; public var orientation = simd_quatf(angle: 0, axis: [0, 1, 0]); public var components = ComponentSet(); public func addChild(_ e: Entity, preservingWorldTransform: Bool = false) {}; public func removeChild(_ e: Entity, preservingWorldTransform: Bool = false) {}
   public func look(at: SIMD3<Float>, from: SIMD3<Float>, upVector: SIMD3<Float> = [0, 1, 0], relativeTo: Entity?) {}; @discardableResult public func playAudio(_ r: AudioResource) -> AudioPlaybackController { fatalError() }
   @MainActor public struct ComponentSet { public mutating func set<C: Component>(_ c: C) {}; public subscript<C: Component>(_ t: C.Type) -> C? { get { nil } set {} } } }
 public struct ModelComponent: Component { public var materials: [any Material]; public init(mesh: MeshResource, materials: [any Material]) { self.materials = materials } }
@@ -46,3 +46,5 @@ public struct RealityViewEnvironment { public static func skybox(_ r: Environmen
 public struct RealityView: View { public init<P: View>(make: @MainActor @escaping (inout RealityViewCameraContent) async -> Void, update: (@MainActor (inout RealityViewCameraContent) -> Void)? = nil, @ViewBuilder placeholder: () -> P) {}; public var body: Never { return fatalError() } }
 public struct SimpleMaterial: Material { public init(color: UIColor, roughness: Float = 0.5, isMetallic: Bool) {} }
 extension NSData { public enum CompressionAlgorithm { case lzfse, lz4, lzma, zlib }; public func decompressed(using: CompressionAlgorithm) throws -> NSData { self } }
+
+public struct Transform { public var matrix = matrix_identity_float4x4; public init() {} }
