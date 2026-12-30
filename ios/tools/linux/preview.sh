@@ -12,6 +12,8 @@ for f in glob.glob(sys.argv[1] + '/*.jpg') + glob.glob(sys.argv[1] + '/*.png'):
     im = Image.open(f).convert('RGBA'); open(sys.argv[2] + '/' + os.path.splitext(os.path.basename(f))[0] + '.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
 place = sys.argv[4] if len(sys.argv) > 4 else None
 im = Image.open(f'{sys.argv[1]}/Places/{place}.jpg').convert('RGBA') if place else Image.new('RGBA', (2, 2)); open(sys.argv[2] + '/sheet.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
+if place and os.path.exists(f'{sys.argv[1]}/Places/{place}map.png'):
+    im = Image.open(f'{sys.argv[1]}/Places/{place}map.png').convert('RGBA'); open(sys.argv[2] + '/ground_map.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
     for k in ('mesh', 'things'):

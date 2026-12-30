@@ -42,13 +42,16 @@ int main(int, char **av) {
   // on a course the camera is never close, so small things are made of fewer points: those that share a small cell become one, and faces that vanish are dropped
   if (steps) for (auto &w : parts) {
     if (w.name != "plain" && w.name != "prop" && w.name != "metal") continue;
+    struct Look { V3 n{0, 0, 0}, c{0, 0, 0}; int k = 0; }; unordered_map<string, Look> looks; // and points of a cell that look the same way share one normal and one colour
     struct Cell { V3 sum{0, 0, 0}; int n = 0; }; unordered_map<string, Cell> cells; vector<Cell *> of(w.t.size());
-    for (size_t i = 0; i < w.t.size(); i++) { V3 p = w.t[i].p, s = way[step(p)]; float d = hypot(p.x - s.x, p.z - s.z) + max(0.f, s.y - p.y - 1) * 2, c = d < 6 ? .025f : d < 14 ? .06f : d < 45 ? .12f : .3f;
+    for (size_t i = 0; i < w.t.size(); i++) { V3 p = w.t[i].p, s = way[step(p)]; float d = hypot(p.x - s.x, p.z - s.z) + max(0.f, s.y - p.y - 1) * 2, c = d < 6 ? .03f : d < 14 ? .07f : d < 45 ? .14f : .3f;
       long k[4] = {lround(p.x / c), lround(p.y / c), lround(p.z / c), lround(c * 1000)}; Cell &e = cells[string((char *)k, sizeof k)]; e.sum = e.sum + p; e.n++; of[i] = &e; }
     vector<P> kept; unordered_map<string, int> faces;
     for (size_t i = 0; i < w.t.size(); i += 3) { Cell *a[3] = {of[i], of[i + 1], of[i + 2]}; if (a[0] == a[1] || a[1] == a[2] || a[0] == a[2]) continue; Cell *o[3] = {a[0], a[1], a[2]}; sort(o, o + 3);
       P t[3]; for (int k = 0; k < 3; k++) t[k] = w.t[i + k], t[k].p = a[k]->sum * (1.f / a[k]->n); V3 m = t[0].n + t[1].n + t[2].n; string id((char *)o, sizeof o); id += char(m.x * .8f + 8), id += char(m.y * .8f + 8), id += char(m.z * .8f + 8); if (faces[id]++) continue;
       V3 f = cross(t[1].p - t[0].p, t[2].p - t[0].p); if (dot(f, f) < 1e-12f) continue; kept.insert(kept.end(), t, t + 3); }
+    auto look = [&](const P &p) -> Look & { long k[9] = {lround(p.p.x * 512), lround(p.p.y * 512), lround(p.p.z * 512), lround(p.n.x * 1.4f), lround(p.n.y * 1.4f), lround(p.n.z * 1.4f), lround(sqrt(p.c.x) * 8), lround(sqrt(p.c.y) * 8), lround(sqrt(p.c.z) * 8)}; return looks[string((char *)k, sizeof k)]; };
+    for (auto &p : kept) { Look &l = look(p); l.n = l.n + p.n; l.c = l.c + p.c; l.k++; } vector<Look *> own(kept.size()); for (size_t i = 0; i < kept.size(); i++) own[i] = &look(kept[i]); for (size_t i = 0; i < kept.size(); i++) kept[i].n = unit(own[i]->n), kept[i].c = own[i]->c * (1.f / own[i]->k);
     printf("%-6s %zu -> %zu triangles\n", w.name.c_str(), w.t.size() / 3, kept.size() / 3); w.t = move(kept);
   }
   // large faces close by are cut, so that the light can change along them. An edge is cut by its length alone, so neighbours agree
@@ -88,7 +91,8 @@ int main(int, char **av) {
   struct Mesh { string name; int kind; vector<Out> v; vector<uint32_t> i; V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}; };
   map<string, Mesh> meshes; map<string, unordered_map<string, uint32_t>> seen;
   auto byte = [](float x) { return (uint8_t)lround(255 * min(1.f, max(0.f, x))); }; auto sb = [](float x) { return (int8_t)lround(127 * min(1.f, max(-1.f, x))); };
-  for (auto &w : parts) for (size_t i = 0; i < w.t.size(); i += 3) {
+  // what has no picture of bumps needs no direction for it, and what has no picture at all no place on it: so more points are equal
+  for (auto &w : parts) { const bool bare = w.name == "plain" || w.name == "metal" || w.name == "glass" || w.name == "hill", smooth = bare || w.name == "prop" || w.name == "leaf" || w.name == "cloth" || w.name == "sign"; for (size_t i = 0; i < w.t.size(); i += 3) {
     const P *t = &w.t[i]; V3 m = (t[0].p + t[1].p + t[2].p) * (1 / 3.f); bool far = dist(m) > R.shade;
     if (dot(cross(t[1].p - t[0].p, t[2].p - t[0].p), t[0].n + t[1].n + t[2].n) < 0) swap(w.t[i + 1], w.t[i + 2]); // every face looks the way its points say
     V3 e = t[1].p - t[0].p, g = t[2].p - t[0].p; if (dot(cross(e, g), cross(e, g)) < 1e-14f) continue;
@@ -96,13 +100,14 @@ int main(int, char **av) {
     string key = w.name + (far ? ".far." : ".near.") + (steps ? to_string(int(along[step(m)] / (far ? 180 : 60))) : string(1, char('0' + (m.x > 0) + 2 * (m.z > 0)))); Mesh &M = meshes[key]; M.name = key; M.kind = w.kind; auto &S = seen[key];
     for (int k = 0; k < 3; k++) {
       P p = t[k]; if (steps) { auto near = [](float &x, float k) { x = round(x * k) / k; }; near(p.p.x, 1024), near(p.p.y, 1024), near(p.p.z, 1024), near(p.u, 2048), near(p.v, 2048); } // a millimetre is enough, and packs well
-      V3 n = p.n, x = tu - n * dot(n, tu); x = dot(x, x) > 1e-12f ? unit(x) : unit(fabs(n.y) < .9f ? cross({0, 1, 0}, n) : V3{1, 0, 0}); float hand = dot(cross(n, x), tv) < 0 ? -1 : 1;
+      if (bare) p.u = p.v = 0;
+      V3 n = p.n, x = smooth ? V3{0, 0, 0} : tu - n * dot(n, tu); x = dot(x, x) > 1e-12f ? unit(x) : unit(fabs(n.y) < .9f ? cross({0, 1, 0}, n) : V3{1, 0, 0}); float hand = dot(cross(n, x), tv) < 0 ? -1 : 1;
       Out o{}; o.p[0] = p.p.x; o.p[1] = p.p.y; o.p[2] = p.p.z; o.n[0] = sb(n.x); o.n[1] = sb(n.y); o.n[2] = sb(n.z); o.n[3] = hand > 0 ? 127 : -127; o.t[0] = sb(x.x); o.t[1] = sb(x.y); o.t[2] = sb(x.z);
       o.uv[0] = p.u; o.uv[1] = KINDS[w.kind].flip ? 1 - p.v : p.v; bool f = w.name == "facade"; o.c[0] = byte(sqrt(p.c.x)); o.c[1] = byte(sqrt(p.c.y)); o.c[2] = byte(sqrt(p.c.z)); o.c[3] = f ? byte(p.a[2] / 160) : 255; if (f) o.e[0] = p.a[0]; o.e[1] = p.a[1]; // of a cloth: how loose it hangs
       string id((char *)&o, sizeof o); auto it = S.find(id); if (it == S.end()) { it = S.emplace(id, (uint32_t)M.v.size()).first; M.v.push_back(o); M.lo = {min(M.lo.x, p.p.x), min(M.lo.y, p.p.y), min(M.lo.z, p.p.z)}; M.hi = {max(M.hi.x, p.p.x), max(M.hi.y, p.p.y), max(M.hi.z, p.p.z)}; }
       M.i.push_back(it->second);
     }
-  }
+  } }
   vector<Mesh *> list; for (auto &m : meshes) list.push_back(&m.second);
   const int CPUS = max(1u, thread::hardware_concurrency()); auto spread = [&](size_t n, auto work) { vector<thread> th; for (int c = 0; c < CPUS; c++) th.emplace_back([&, c] { for (size_t i = c; i < n; i += CPUS) work(i); }); for (auto &t : th) t.join(); };
   for (auto *m : list) { if (m->kind == 1 || m->kind == 10) continue; spread(m->v.size(), [&](size_t i) { Out &o = m->v[i]; V3 p{o.p[0], o.p[1], o.p[2]}; float far = dist(p); if (far > R.some) return; float s; V3 b; light(p, unit(V3{o.n[0] / 127.f, o.n[1] / 127.f, o.n[2] / 127.f}), QUICK ? 24 : far < R.good ? 128 : 32, i * 7 + 1, s, b); if (m->kind == 6) s = max(s, .35f); o.c[3] = byte(s); o.e[0] = (b.x * .3f + b.y * .59f + b.z * .11f); }); }

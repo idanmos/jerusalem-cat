@@ -1,6 +1,6 @@
 # pack.py <raw folder> <app data folder> : raw.json -> the light, the meshes, the pictures and the place's own file;
 # life.json and things.bin -> what lives in the place. ONLY=life leaves the place as it is
-#   pack.py <raw folder> <app data folder> <number> : a course, into Places/<number>.mesh, .things and .jpg
+#   pack.py <raw folder> <app data folder> <number> : a course, into Places/<number>.mesh, .things, .jpg and map.png
 import json, os, subprocess, sys, zlib
 from PIL import Image
 raw, out, course = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None
@@ -46,7 +46,9 @@ if course:                                              # the pictures of its cl
     packed = squeeze(open(raw + '/Course.mesh', 'rb').read()); open(f'{out}/Places/{course}.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
     sheet = Image.new('RGB', (2048, 2048), (128, 120, 110))
     for i, p in enumerate(d['sheet']): sheet.paste(Image.open(io.BytesIO(base64.b64decode(p.split(',')[1]))).convert('RGB').resize((512, 256), Image.LANCZOS), (i % 4 * 512, i // 4 * 256))
-    sheet.save(f'{out}/Places/{course}.jpg', quality=88); sys.exit()
+    sheet.save(f'{out}/Places/{course}.jpg', quality=88)
+    if course != '1': Image.open(f"{repo}/g/gr{d['map']}.webp").convert('RGB').save(f'{out}/Places/{course}map.png', optimize=True) # the painted map of its ground. Nahlaot shares that of the free roaming
+    sys.exit()
 R = lambda v: round(v, 3)
 P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
