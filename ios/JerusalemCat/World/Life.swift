@@ -40,7 +40,7 @@ struct Life {
         let lying: [(Loose.Kind, V2)] = [(.football, [-1.5, -9]), (.orange, [-5.5, 7.9]), (.orange, [-5.1, 8.5]), (.orange, [-6.1, 7.6]), (.orange, [-4.7, 7.7]), (.orange, [-5.7, 7.2])]
         let dress = Loose.roamingDressing(place) // what hangs and what tips, first in the roaming (TASKS Next 5)
         loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) },
-                      things: dress.things, hanging: dress.hanging, cloths: dress.cloths)
+                      things: dress.things, hanging: dress.hanging, cloths: dress.lines.flatMap(\.washing), lines: dress.lines)
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
@@ -132,6 +132,7 @@ struct Life {
     /// The cat goes around the legs of people and around other cats, not through them:
     /// the whole body keeps out, nose first (Walker.keepOut), not only its middle.
     private func makeWay(_ hero: inout Walker) {
-        hero.keepOut(of: people.filter(\.isOut).map { ($0.position, Float(0.24)) } + cats.map { ($0.walker.position, Float(0.18)) })
+        hero.keepOut(of: people.filter(\.isOut).map { ($0.position, Float(0.24)) } + cats.map { ($0.walker.position, Float(0.18)) }
+                         + loose.lines.flatMap { [$0.from, $0.to] }.map { ($0 - [0, Loose.Line.high, 0], Float(0.03)) })
     }
 }

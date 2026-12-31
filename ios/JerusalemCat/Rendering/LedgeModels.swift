@@ -95,6 +95,30 @@ enum LedgeModels {
             case .roof: break
             }
         }
+        return try entity(batches)
+    }
+
+    /// Iron posts, two ropes and a wooden peg wherever a piece of washing is held.
+    static func washing(_ loose: Loose) throws -> Entity {
+        var batches = [Finish: Batch]()
+        let up = V3(0, 1, 0)
+        for line in loose.lines {
+            let along = simd_normalize(line.to - line.from), side = line.side
+            for top in [line.from, line.to] {
+                batches[.iron, default: Batch()].box(top - up * (Loose.Line.high / 2 + 0.05), along * 0.02, up * (Loose.Line.high / 2 + 0.05), side * 0.02)
+                batches[.iron, default: Batch()].box(top, along * 0.015, up * 0.015, side * (Loose.Line.apart + 0.05))
+            }
+            for sign: Float in [-1, 1] {
+                batches[.canvas, default: Batch()].box((line.from + line.to) / 2 + side * sign * Loose.Line.apart, along * (simd_length(line.to - line.from) / 2), up * 0.004, side * 0.004)
+            }
+            for cloth in loose.cloths where cloth.kind == .laundry {
+                for k in [0, cloth.across / 2, cloth.across] { batches[.oak, default: Batch()].box(cloth.home[k], along * 0.006, up * 0.032, side * 0.012) }
+            }
+        }
+        return try entity(batches)
+    }
+
+    private static func entity(_ batches: [Finish: Batch]) throws -> Entity {
         let root = Entity()
         for finish in Finish.allCases {
             guard let batch = batches[finish] else { continue }

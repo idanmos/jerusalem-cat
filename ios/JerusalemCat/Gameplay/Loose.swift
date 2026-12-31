@@ -32,13 +32,14 @@ struct Loose {
     private(set) var things: [Thing] = []                        // what tips and slides: pots, jugs, crates, buckets
     private(set) var hanging: [Hanging] = []                     // what swings on a cord or a hook
     private(set) var cloths: [Cloth] = []                        // laundry and awnings, point by point
+    private(set) var lines: [Line] = []                          // what the laundry hangs from
     private(set) var hits: [Hit] = []                            // what can be heard in this picture
     private(set) var knocks: [Knock] = []                        // the same, for the things above, by their material
     private static let step: Float = 1.0 / 120, rub: Float = 0.6 // friction of a skin or leather on stone
     private var left: Float = 0, time: Float = 0
 
-    init(_ balls: [Ball], things: [Thing] = [], hanging: [Hanging] = [], cloths: [Cloth] = []) {
-        self.balls = balls; self.things = things; self.hanging = hanging; self.cloths = cloths
+    init(_ balls: [Ball], things: [Thing] = [], hanging: [Hanging] = [], cloths: [Cloth] = [], lines: [Line] = []) {
+        self.balls = balls; self.things = things; self.hanging = hanging; self.cloths = cloths; self.lines = lines
     }
 
     /// `feet`: where people stand, and how they move.
@@ -248,17 +249,42 @@ extension Loose {
         mutating func brush(_ velocity: V3) { speed += V2(velocity.x, velocity.z) / length; asleep = false }
     }
 
+    /// A drying line: two iron posts with a rope on each side of them. `from` and `to` are the tops of the posts.
+    struct Line {
+        static let high: Float = 1.6, apart: Float = 0.2
+        let from, to: V3
+        var side: V3 { simd_normalize(V3(from.z - to.z, 0, to.x - from.x)) }
+        /// The washing of a home, piece by piece along both ropes.
+        var washing: [Cloth] {
+            let long = simd_length(to - from), along = (to - from) / long, cream = V3(0.80, 0.74, 0.60)
+            let front: [(wide: Float, drop: Float, colour: V3, trim: V3?)] = [
+                (0.52, 0.95, cream, [0.50, 0.10, 0.06]), (0.48, 0.64, [0.20, 0.32, 0.50], nil),
+                (0.52, 0.90, [0.62, 0.36, 0.10], cream), (0.36, 0.52, cream, [0.08, 0.30, 0.28])]
+            let back: [(wide: Float, drop: Float, colour: V3, trim: V3?)] = [(1.15, 1.12, [0.50, 0.56, 0.50], cream), (0.6, 0.78, [0.48, 0.18, 0.11], nil)]
+            return [(front, Float(1)), (back, -1)].flatMap { row, sign -> [Cloth] in
+                let gap = (long - row.reduce(0) { $0 + $1.wide }) / Float(row.count + 1)
+                var at = gap
+                return row.map { piece in
+                    let a = from + side * sign * Line.apart + along * at, b = a + along * piece.wide
+                    at += piece.wide + gap
+                    return Cloth(.laundry, from: a, to: b, drop: piece.drop, colour: piece.colour, trim: piece.trim)
+                }
+            }
+        }
+    }
+
     /// Laundry on its pegs, or an awning on its frame: points on threads, as the cape is made.
     /// The cat parts it by running through; a hard enough pull slips one end off its peg.
     struct Cloth {
         enum Kind: String, CaseIterable {
             case laundry, awning
-            var across: Int { self == .laundry ? 8 : 10 }
-            var down: Int { self == .laundry ? 6 : 5 }
+            var across: Int { self == .laundry ? 12 : 10 }
+            var down: Int { self == .laundry ? 9 : 5 }
             var weight: Float { self == .laundry ? 0.35 : 1.4 }   // kg, wet cotton against canvas
             var pegs: Bool { self == .laundry }                   // an awning is sewn to its frame
         }
         let kind: Kind, home: [V3], colour: V3, across: Int, down: Int
+        var trim: V3?                                             // woven bands near both ends
         fileprivate(set) var points: [V3], slipped = false
         fileprivate var was: [V3], pinned: [Bool], still: Float = 1
         fileprivate let pinned0: [Bool]
@@ -266,11 +292,15 @@ extension Loose {
         var middle: V3 { points[points.count / 2] }
         var reach: Float { simd_length(home[home.count - 1] - home[0]) / 2 }
         /// `topLeft` to `topRight` is the line it hangs from; it falls `drop` metres below it.
-        init(_ kind: Kind, from a: V3, to b: V3, drop: Float, colour: V3 = [0.85, 0.83, 0.78]) {
-            self.kind = kind; self.colour = colour; across = kind.across; down = kind.down
+        init(_ kind: Kind, from a: V3, to b: V3, drop: Float, colour: V3 = [0.85, 0.83, 0.78], trim: V3? = nil) {
+            self.kind = kind; self.colour = colour; self.trim = trim; across = kind.across; down = kind.down
+            let side = simd_normalize(V3(a.z - b.z, 0, b.x - a.x))
             let n = kind.across + 1
             home = (0...kind.down).flatMap { j in (0...kind.across).map { i in
-                simd_mix(a, b, V3(repeating: Float(i) / Float(kind.across))) + [0, -drop * Float(j) / Float(kind.down), 0]
+                // cotton sags between its pegs and falls in folds
+                let u = Float(i) / Float(kind.across), v = Float(j) / Float(kind.down)
+                let sag = 0.03 * abs(sin(2 * .pi * u)) * (1 - 0.6 * v), fold: Float = j == 0 ? 0 : 0.035 * (0.3 + 0.7 * v) * sin(5 * .pi * u + drop * 9)
+                return simd_mix(a, b, V3(repeating: u)) + side * fold + [0, -sag - drop * v, 0]
             } }
             points = home; was = home
             pinned = home.indices.map { k in k < n && (!kind.pegs || k == 0 || k == kind.across || k == kind.across / 2) }
@@ -314,7 +344,7 @@ extension Loose {
         if t.hot > 0 { t.hot -= h }
         if t.asleep { return }
         let floor = place.floor([t.at.x, t.at.z], below: t.at.y + 0.05)
-        if t.at.y > floor + 0.02 {   // in the air: off a roof, off a stand
+        if t.at.y > floor + 0.02 || t.velocity.y != 0 {   // in the air: off a roof, off a stand
             if t.velocity.y == 0 { t.fellFrom = t.at.y }
             t.velocity.y -= g * h; t.at += t.velocity * h; t.angle = min(t.angle + t.turning * h, 1.5)
             if t.at.y <= floor {
@@ -356,8 +386,9 @@ extension Loose {
                 if abs(t.turning) < 0.25 { t.turning = 0 }
             }
             if t.angle > 1.35 { t.fallen = true; t.spilt = t.kind.material == .clay || t.kind == .bucket; t.angle = 1.35; t.turning = -t.turning * t.kind.bounce; knocks.append(Knock(material: t.kind.material, at: t.at, speed: abs(t.turning) + 1, broke: false)) }
-        } else if t.angle < 1.35 {
+        } else if t.turning != 0 || t.angle < 1.35 {
             t.turning += g * h * 2; t.angle = min(1.35, t.angle + t.turning * h)
+            if t.angle == 1.35 { t.turning = 0 }
         }
         let quiet = simd_length(V2(t.velocity.x, t.velocity.z)) < 0.03 && abs(t.turning) < 0.05
         t.still = quiet ? t.still + h : 0

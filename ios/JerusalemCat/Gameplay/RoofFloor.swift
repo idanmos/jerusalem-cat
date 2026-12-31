@@ -109,12 +109,12 @@ extension RoofFloor {
 
 extension Loose {
     /// The same, first in the free roaming, round the court where the football and the oranges lie:
-    /// a pot and a crate by the wall, a bucket, a jug hanging by the court, washing across the alley.
+    /// a pot and a crate by the wall, a bucket, a jug hanging by the court, washing on two lines by the walls.
     /// Life adds these to the balls it already makes; Things draws them from the same shapes file.
-    static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], cloths: [Cloth]) {
+    static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], lines: [Line]) {
         func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
-        var things: [Thing] = [], hanging: [Hanging] = [], cloths: [Cloth] = []
-        if let p = ground([-4.1, 6.6]) { things.append(.init(.pot, p, yaw: 0.7)) }
+        var things: [Thing] = [], hanging: [Hanging] = [], lines: [Line] = []
+        if let p = ground([-6.15, 2.2]) { things.append(.init(.pot, p, yaw: 0.7)) }
         if let p = ground([-6.6, 8.9]) { things.append(.init(.crate, p, yaw: 0.3)) }
         if let p = ground([-3.4, -8.1]) { things.append(.init(.bucket, p)) }
         if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
@@ -122,12 +122,9 @@ extension Loose {
         if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
         if let p = ground([-2.6, -7.6], 1.35) { hanging.append(.init(.jug, anchor: p, length: 0.55)) }
         if let p = ground([0.6, -11.4], 1.5) { hanging.append(.init(.lamp, anchor: p, length: 0.45)) }
-        if let a = ground([-6.3, 9.6], 1.25), let b = ground([-4.5, 9.9], 1.25) {
-            cloths.append(.init(.laundry, from: a, to: b, drop: 0.75, colour: [0.85, 0.83, 0.78]))
+        for (a, b) in [(V2(-5.55, -5.3), V2(-4.2, -3.4)), (V2(-6.3, 9.9), V2(-3.9, 10.2))] {
+            if let a = ground(a, Line.high), let b = ground(b, Line.high) { lines.append(.init(from: a, to: b)) }
         }
-        if let a = ground([-3.2, -6.4], 1.3), let b = ground([-1.4, -6.1], 1.3) {
-            cloths.append(.init(.laundry, from: a, to: b, drop: 0.7, colour: [0.55, 0.65, 0.8]))
-        }
-        return (things, hanging, cloths)
+        return (things, hanging, lines)
     }
 }

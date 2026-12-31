@@ -9,7 +9,7 @@ final class Things {
     private var poms: [Entity] = [], pots: [Entity?] = []
     private let people: PeopleBodies
     private var golden = Entity(), balls: [Entity] = [], looseThings: [Entity] = [], looseHanging: [Entity] = [], spills: [Entity] = []
-    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int)] = []
+    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int, written: Bool)] = []
     private let world: World
 
     init(world: World, life: Life) throws {
@@ -31,7 +31,8 @@ final class Things {
         looseThings = life.loose.things.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
         looseHanging = life.loose.hanging.map { let e = round.make("hanging-" + $0.kind.rawValue); root.addChild(e); return e }
         spills = life.loose.things.map { let e = round.make($0.kind == .bucket ? "spill-water" : "spill-earth"); e.isEnabled = false; root.addChild(e); return e }
-        for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i)) } }
+        for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i, false)) } }
+        root.addChild(try LedgeModels.washing(life.loose))
         root.addChild(people.root)
     }
 
@@ -67,7 +68,11 @@ final class Things {
             e.isEnabled = simd_length(shown.at - near) < 40
             if e.isEnabled { e.position = shown.at; e.orientation = shown.turned }
         }
-        for made in clothMeshes { writeCloth(made.mesh, made.entity, life.loose.cloths[made.cloth], near: near) }
+        for i in clothMeshes.indices {
+            let made = clothMeshes[i], cloth = life.loose.cloths[made.cloth]
+            made.entity.isEnabled = simd_length(cloth.middle - near) < 40
+            if made.entity.isEnabled, cloth.awake || !made.written { writeCloth(made.mesh, cloth); clothMeshes[i].written = !cloth.awake }
+        }
         people.show(life.people.map(\.figure), from: near)
     }
 
@@ -75,8 +80,8 @@ final class Things {
     private struct ClothPoint { var place, normal: (Float, Float, Float); var uv, uv1: (Float, Float); var colour: (Float, Float, Float, Float); var pad: (Float, Float) }
     private func clothMesh(_ cloth: Loose.Cloth) throws -> (LowLevelMesh, Entity) {
         var d = LowLevelMesh.Descriptor()
-        d.vertexCapacity = cloth.points.count
-        d.indexCapacity = cloth.indices.count * 2
+        d.vertexCapacity = cloth.down * 2 * (cloth.across + 1)   // every row of threads has its own colour, with a clean edge
+        d.indexCapacity = cloth.indices.count
         d.indexType = .uint32
         d.vertexAttributes = [
             .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
@@ -85,31 +90,33 @@ final class Things {
         ]
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<ClothPoint>.stride)]
         let mesh = try LowLevelMesh(descriptor: d)
-        var both: [UInt32] = cloth.indices
-        for k in stride(from: 0, to: cloth.indices.count, by: 3) { both += [cloth.indices[k], cloth.indices[k + 2], cloth.indices[k + 1]] }
-        mesh.withUnsafeMutableIndices { to in both.withUnsafeBytes { to.copyMemory(from: $0) } }
+        let n = UInt32(cloth.across + 1)
+        let rows = (0..<UInt32(cloth.down)).flatMap { j in (0..<n - 1).flatMap { i in
+            let a = j * 2 * n + i, b = a + n; return [a, b, a + 1, a + 1, b, b + 1]
+        } }
+        mesh.withUnsafeMutableIndices { to in rows.withUnsafeBytes { to.copyMemory(from: $0) } }
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-60, -10, -60], max: [60, 30, 60]))])
         let e = Entity()
-        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("plain")]))
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("cloth")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: true))
         root.addChild(e)
         return (mesh, e)
     }
-    private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near: V3) {
-        entity.isEnabled = simd_length(cloth.middle - near) < 40
-        guard entity.isEnabled else { return }
-        let n = cloth.across + 1, tint = V3(sqrt(cloth.colour.x), sqrt(cloth.colour.y), sqrt(cloth.colour.z))
+    private func writeCloth(_ mesh: LowLevelMesh, _ cloth: Loose.Cloth) {
+        let n = cloth.across + 1
         mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
             let to = to.bindMemory(to: ClothPoint.self)
-            for k in cloth.points.indices {
-                let i = k % n, j = k / n
-                let a = cloth.points[j * n + min(i + 1, cloth.across)] - cloth.points[j * n + max(i - 1, 0)]
-                let b = cloth.points[min(j + 1, cloth.down) * n + i] - cloth.points[max(j - 1, 0) * n + i]
-                let p = cloth.points[k], normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
-                let shade: Float = i % 2 == 0 ? 1 : 0.88
-                to[k] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
-                                   uv: (Float(i) / Float(cloth.across), Float(j) / Float(cloth.down)), uv1: (0.12, 0),
-                                   colour: (tint.x * shade, tint.y * shade, tint.z * shade, 1), pad: (0, 0))
+            for strip in 0..<cloth.down {
+                let colour = cloth.trim.map { [1, 2, cloth.down - 3, cloth.down - 2].contains(strip) ? $0 : cloth.colour } ?? cloth.colour
+                for edge in 0...1 { for i in 0..<n {
+                    let j = strip + edge, k = j * n + i, v = Float(j) / Float(cloth.down)
+                    let a = cloth.points[j * n + min(i + 1, cloth.across)] - cloth.points[j * n + max(i - 1, 0)]
+                    let b = cloth.points[min(j + 1, cloth.down) * n + i] - cloth.points[max(j - 1, 0) * n + i]
+                    let p = cloth.points[k], normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
+                    to[(strip * 2 + edge) * n + i] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
+                                                                uv: (Float(i) / Float(cloth.across), v), uv1: (0.12, 0.2 * v), // the hem stirs in the wind
+                                                                colour: (sqrt(colour.x), sqrt(colour.y), sqrt(colour.z), 1), pad: (0, 0))
+                } }
             }
         }
     }
