@@ -28,7 +28,7 @@ Rules for every kind:
 
 | Kind | Files | Today | Still lacks |
 |---|---|---|---|
-| Mountain gazelle | `Herds.swift`, `WildBodies.swift`, `tools/gazelles.mjs`, `gazelleLimbs` and `gazelleSurface` in `Surfaces.metal` | grazes, watches, wanders, flees with its herd; five herds: mothers with young, males alone, a lone male; runs in the evening by itself; leaps fall as things fall. Test: `herds 3` | males that chase each other, a mother that calls her young, drinking at the brook, lying down |
+| Mountain gazelle | `Herds.swift`, `WildBodies.swift`, `tools/gazelles.py` (on `tools/sculpt.py`), `gazelleLimbs` and `gazelleSurface` in `Surfaces.metal` | grazes, watches, wanders, flees with its herd; five herds: mothers with young, males alone, a lone male; runs in the evening by itself; leaps fall as things fall. Test: `herds 3` | males that chase each other, a mother that calls her young, drinking at the brook, lying down |
 | Ferruginous duck, coot | `WaterBirds.swift`, `tools/waterbirds.mjs` | swims, rests, dives, runs over the water from the cat. Test: `lakes 3` | rings and splashes on the water, preening, ducks that keep together as a pair |
 | Pigeon | `Birds.swift`, `tools/birds.mjs` | pecks, takes off with its flock, comes home when it is quiet. Not on `Npc.swift` yet. Test: `birds` | sees people and other cats too, flies between roofs and squares, drinks, sits on cables |
 | White dove | `Birds.swift` | leads the way, shows a kitten, carries the cat back. It belongs to the game | nothing planned |
@@ -42,7 +42,9 @@ Rules for every kind:
 
 **Decided by Idan, Dec 30:** every animal, in every place, more realistic. One after the other, each a push of its own with a close picture to Idan: 1. gazelle, 2. ducks and coots, 3. pigeons, 4. street cats.
 
-What is wrong with the gazelle now (`tools/gazelles.mjs`, the browser's model): body, neck and legs are separate tubes with seams at the shoulder and the thigh, the fur is streaked, the face is flat.
+**The way it is made:** `tools/sculpt.py` melts a handful of bones and muscles into one skin and gives each point the two bones that carry it. An animal is then one page of numbers (`tools/gazelles.py`), and the next ones use the same tool.
+
+1. [x] **Gazelle** (Dec 31): one skin over 22 bones, 13,000 to 15,000 faces, 0.7 MB for the three of them. Loins that bend in a gallop, elbow and hock and fetlock of their own, a coat painted by its place on the body: flank band, white rump, the two stripes of the face. Drawn from the side, front, back and close to the face. *Not done:* held beside photographs, since no picture source could be opened from here; the proportions are from written descriptions. Cost on a device not known: before it was 5,000 faces each.
 
 Wanted, for each:
 
