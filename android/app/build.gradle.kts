@@ -132,7 +132,42 @@ fun matc(): File {
         check(untar.waitFor() == 0 && exe.isFile) { "matc could not be taken from $url: $said" }
         exe.setExecutable(true)
     }
-    return exe
+    if ("win" in os || "mac" in os) return exe
+    // Filament 1.82's Linux matc wants GLIBC_2.43 (its libm symbols), and the
+    // GitHub ubuntu-24.04 runner has glibc 2.39, so matc will not even start
+    // there: "version `GLIBC_2.43' not found". That is what made every Android
+    // workflow run fail from the first matc push (runs #6-#15). The workflow
+    // file cannot be changed from here (see above), so when matc does not run
+    // as it stands, the build takes one pinned newer glibc (Debian's libc6
+    // 2.44, checked by sha256) into the build folder and runs matc through
+    // that glibc's own loader. Nothing is installed on the machine.
+    val probe = ProcessBuilder(exe.path, "--help").redirectErrorStream(true).start()
+    probe.inputStream.readBytes()
+    if (probe.waitFor() == 0) return exe
+    val wrapped = into.resolve("matc-wrapped")
+    if (wrapped.canExecute()) return wrapped
+    val glibc = into.resolve("glibc")
+    val lib = glibc.resolve("usr/lib/x86_64-linux-gnu")
+    val loader = lib.resolve("ld-linux-x86-64.so.2")
+    if (!loader.isFile) {
+        glibc.mkdirs()
+        val deb = into.resolve("libc6_2.44-7_amd64.deb")
+        val url = "https://ftp.debian.org/debian/pool/main/g/glibc/libc6_2.44-7_amd64.deb"
+        println("matc does not run on this glibc; taking a newer one from $url")
+        java.net.URI(url).toURL().openStream().use { input -> deb.outputStream().use { input.copyTo(it) } }
+        val sha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(deb.readBytes()).joinToString("") { "%02x".format(it) }
+        check(sha == "cc840db481ca03b3f9f124e099248c39ffc77355b81fffc194f9a8333badc0a0") {
+            "the glibc taken from $url is not the pinned one (sha256 $sha)"
+        }
+        val unpack = ProcessBuilder("dpkg-deb", "-x", deb.path, glibc.path)
+            .redirectErrorStream(true).start()
+        val said = unpack.inputStream.readBytes().decodeToString()
+        check(unpack.waitFor() == 0 && loader.isFile) { "glibc could not be unpacked: $said" }
+    }
+    wrapped.writeText("#!/bin/sh\nexec \"${loader.path}\" --library-path \"${lib.path}\" \"${exe.path}\" \"\$@\"\n")
+    wrapped.setExecutable(true)
+    return wrapped
 }
 
 val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat") }.map { source ->

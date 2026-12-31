@@ -18,6 +18,7 @@ material {
     variantFilter : [ skinning, ssr, stereo ]
 }
 fragment {
+#define FINISH_CONSTANTS_ONLY
 #include "finish.glsl"
 
 void material(inout MaterialInputs material) {

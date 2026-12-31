@@ -106,7 +106,7 @@ fragment {
         float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
         float2 q = o.xy / max(0.35, -o.z);
         float r = length(q);
-        float a = atan2(q.y, q.x);
+        float a = atan(q.y, q.x);
         float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 +
                       chance(float2(floor(a * 57.0), 2.0)) * 0.5;
         float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);

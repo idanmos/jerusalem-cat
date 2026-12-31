@@ -65,6 +65,7 @@ vec3 bumpFrom(vec3 c, float strength) {
     return vec3(n.xy * strength, max(n.z, 0.2));
 }
 
+#ifndef FINISH_CONSTANTS_ONLY
 // Everything ends here: the haze, the emission, the roughness. prepareMaterial() is
 // called in here, after the normal is set and before the rest, as Filament asks; a
 // material that calls finish() must not call it again.
@@ -89,3 +90,4 @@ void finish(inout MaterialInputs material, Skin s, vec4 look) {
     material.ambientOcclusion = clamp(s.sky * look.y, 0.0, 1.0);
     material.reflectance = 0.5;  // set_specular(0.5) in the Metal
 }
+#endif
