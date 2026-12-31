@@ -10,7 +10,7 @@ struct GameView: View {
             let aspect = Float(space.full.width / max(1, space.full.height))
             let room = Room(size: space.full)
             ZStack {
-                RealityView { content in game.aspect = aspect; await game.start(&content) } placeholder: { LoadingScreen.dawn }
+                RealityView { content in game.aspect = aspect; await game.start(&content) } update: { content in game.light(&content) } placeholder: { LoadingScreen.dawn }
                     .lighter().ignoresSafeArea()
                     .onChange(of: aspect) { _, now in game.aspect = now }
                 if game.screen.isMenu { Color.night.opacity(0.45).ignoresSafeArea().transition(.opacity) }

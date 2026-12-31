@@ -24,7 +24,7 @@ async function gather({cx, cz}) {
     const n = names.get(m);
     if (course && n === 'win') return 'glass';
     if (n) return {block: 'ashlar', ashlar: 'ashlar', flag: 'ashlar', rock: 'ashlar', plaster: 'plaster', leaf: 'leaf', plain: 'plain', paint: 'plain', clay: 'plain', linen: 'plain', fruit2: 'plain', wood: 'wood', bronze: 'metal', rail: 'metal', gold: 'metal', prop: 'prop', bark: 'bark', ground: 'ground', hill: 'hill'}[n];
-    const key = m.customProgramCacheKey?.() || '', pic = (m.map?.image?.src || '').split('/').pop();
+    const key = (m.customProgramCacheKey?.() || '').replace(/dark$/, ''), pic = (m.map?.image?.src || '').split('/').pop();
     return key === 'facade' ? 'facade' : key === 'ground' ? 'ground' : pic === 'roof.webp' ? 'roof' : pic === 'rtile.webp' ? 'tiles' : key === 'plain0' ? 'plain' : course && key === 'cloth1' ? 'cloth' : null;
   };
   // A course keeps no list of its houses, so they are read back from their painted walls: six points a wall, each wall going on where the last one ended
@@ -64,7 +64,7 @@ async function gather({cx, cz}) {
   const v = new T.Vector3, n = new T.Vector3, N3 = new T.Matrix3, I = new T.Matrix4;
   // copies a geometry, triangle by triangle
   const [gx, gz, gw] = L.D.ground;
-  const add = (kind, g, m, {tint = [1, 1, 1], far = 1e9, skip, tile, hangs} = {}) => {
+  const add = (kind, g, m, {tint = [1, 1, 1], far = 1e9, skip, tile, hangs, shine = 0} = {}) => {
     const {position: P, normal: N, uv: U, color: C, wa: A} = g.attributes, ix = g.index?.array, count = ix ? ix.length : P.count, q = soup[kind];
     N3.getNormalMatrix(m);
     for (let i = 0; i < count; i += 3) {
@@ -79,7 +79,7 @@ async function gather({cx, cz}) {
         if (tile !== undefined) { a = (tile % 4 + .01 + .98 * a) / 4; b = (floor(tile / 4) + .99 - .98 * b) / 8; } // its own picture is one of 4 by 8 on one sheet
         if (course && kind === 'ground') { a = (v.x - gx) / gw; b = 1 - (v.z - gz) / gw; } // its place on the painted map
         const green = course && kind === 'ground' ? lush : loose; // how green it is, 0 to 1, or -1: only the gardens on the map are
-        t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : green, A ? A.getZ(j) : 0]);
+        t.push([v.x, v.y, v.z, n.x, n.y, n.z, a, b, (C ? C.getX(j) : 1) * tint[0], (C ? C.getY(j) : 1) * tint[1], (C ? C.getZ(j) : 1) * tint[2], A ? A.getX(j) : 0, A ? A.getY(j) : shine || green, A ? A.getZ(j) : 0]);
       }
       if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; (kind === 'plaster' ? [1.02, 1.1, 1.26] : [1.08, 1.01, .9]).forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .85 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
       const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
@@ -121,6 +121,10 @@ async function gather({cx, cz}) {
       if (d > (k.plain ? WOODS + 20 : SMALL) || name === 'ac' && Math.abs(e[14]) < .5 && e[13] > 8) return; // in Mahane Yehuda the web game hangs twenty coolers in the sky
       for (const [g, m] of d < FULL ? full : d < LIGHT || !k.plain ? light : k.plain) { const mat = typeof m === 'string' ? M[m] : m; add(kindOf(mat), g, at.fromArray(e), {tint: [c.r, c.g, c.b]}); }
     });
+  }
+  if (course && W.evening) { // the bulbs of the evening, as small balls that shine by themselves
+    const ball = new T.SphereGeometry(.075, 6, 4), m = new T.Matrix4, c = new T.Color;
+    W.g.traverse((o) => { if (o.isInstancedMesh && o.geometry.parameters?.radius === .055) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); o.getColorAt(i, c); add('plain', ball, m, {tint: [c.r / 3.2, c.g / 3.2, c.b / 3.2], shine: 1}); } });
   }
   told.push(['small things', count()]);
   for (const o of S.groves) o.at.forEach((e, i) => {
@@ -364,7 +368,7 @@ async function gather({cx, cz}) {
     awnings.forEach((f, i) => thing('awning' + i, [[f.c.m.geometry, I, 'cloth', [1, 1, 1], {tile: tileOf(f.c.m.material)}]], new T.Matrix4().makeTranslation(-f.p.x, -f.p.y, -f.p.z)));
     for (const f of cars) { const n = L.trains.indexOf(f.car.train); f.m.updateMatrixWorld(true); thing(`car${n}.${f.car.train.cars.indexOf(f.car)}`, partsOf(f.m), f.m.matrixWorld.clone().invert()); } // with all that rides on its roof
     const {LEVELS} = await import('./world.js');
-    return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
+    return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, lamps: W.evening?.lamps.map((o) => [o.x, o.y, o.z, o.power].map((v) => +v.toFixed(2))), way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
   }
   const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
   const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]).concat(stands.filter(([x, , z]) => hypot(x - cx, z - cz) < 75));

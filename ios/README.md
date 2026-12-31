@@ -122,6 +122,7 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | 4 Jaffa Street | 890 m | 21 MB | 67 MB open; seven trains of the light rail, people beside the rails |
 | 0 Mahane Yehuda | 658 m | 19 MB | 63 MB open; one train |
 | 10 Biblical Zoo | 916 m | 47 MB | 127 MB open; 43 animals in their yards, visitors on the paths |
+| 11 Evening in Mahane Yehuda | 658 m | 20 MB | 64 MB open; its light comes from 140 lamps, not from the sun |
 | Free roaming | 92 m across | 13 MB | 40 MB open |
 | City map | the whole city | 8 MB | |
 

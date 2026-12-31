@@ -73,8 +73,8 @@ int main(int argc, char **av) {
   }
   Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
   // the light
-  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; vec4 look4(1, 1, 1, place ? 1 : 0);
-  auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); skySurface({&q}); return d.y < 0 ? mix(q.oGlow, vec3(.153f, .117f, .065f), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
+  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; const bool EVENING = place && string(place) == "11"; if (EVENING) sunLight = vec3(.48f, .68f, 1.f) * 1.655f * .075f; vec4 look4(EVENING ? 3.4f : 1.f, 1, 1, EVENING ? 2 : place ? 1 : 0);
+  auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); q.custom = look4; skySurface({&q}); return d.y < 0 ? mix(q.oGlow, EVENING ? vec3(.004f, .004f, .005f) : vec3(.153f, .117f, .065f), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
   vec3 sh[9] = {}; auto basis = [](vec3 n, float *b) { b[0] = .282095f; b[1] = .488603f * n.y; b[2] = .488603f * n.z; b[3] = .488603f * n.x; b[4] = 1.092548f * n.x * n.y; b[5] = 1.092548f * n.y * n.z; b[6] = .315392f * (3 * n.z * n.z - 1); b[7] = 1.092548f * n.x * n.z; b[8] = .546274f * (n.x * n.x - n.y * n.y); };
   auto on = [](vec3 p) { return 4e-6f + 1.5e-6f * (abs(p.x) + abs(p.y) + abs(p.z)); }; // far from zero a number is less exact, and the next look must start behind this face
   const int N = 20000; for (int i = 0; i < N; i++) { float y = 1 - 2 * (i + .5f) / N, r = sqrt(1 - y * y), a = i * 2.399963f; vec3 d(r * cos(a), y, r * sin(a)); vec3 c = glm::min(sky(d), vec3(6)); float b[9]; basis(d, b); for (int k = 0; k < 9; k++) sh[k] += c * b[k] * (12.56637f / N); }

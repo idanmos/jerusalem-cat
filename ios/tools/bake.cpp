@@ -86,8 +86,11 @@ int main(int, char **av) {
   vector<V3> normal;
   for (auto &w : parts) { if (w.name == "leaf" || w.name == "hill" || w.name == "grass") continue; for (size_t i = 0; i < w.t.size(); i += 3) { if (dist(w.t[i].p) > R.meets) continue; T.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, (int)normal.size()); normal.push_back(unit(cross(w.t[i + 1].p - w.t[i].p, w.t[i + 2].p - w.t[i].p))); face.push_back({w.kind, w.t[i].c * KINDS[w.kind].albedo}); } }
   T.build(); printf("%zu triangles meet the light\n", face.size());
-  const V3 SUN{1.655f, 1.12f, .60f}, SKY{.42f, .47f, .55f}; // the same strengths as in the web game
+  struct Lamp { V3 p; float power; }; vector<Lamp> lamps; if (const char *f = getenv("LAMPS")) { ifstream l(f); Lamp a; while (l >> a.p.x >> a.p.y >> a.p.z >> a.power) lamps.push_back(a); printf("%zu lamps\n", lamps.size()); }
+  const float DAY = lamps.empty() ? 1 : 0; const V3 SUN = V3{1.655f, 1.12f, .60f} * DAY, SKY = V3{.42f, .47f, .55f} * (lamps.empty() ? 1.f : .03f); // the same strengths as in the web game
   auto all = [](const Hit &) { return 1; }; auto first = [](const Hit &) { return 2; };
+  // what the lamps of an evening give to a place; `sharp`: with the shadows of what stands between
+  auto lit = [&](V3 p, V3 n, bool sharp) { float all_ = 0; for (auto &l : lamps) { V3 d = l.p - p; float q = dot(d, d); if (q > 150) continue; float r = sqrt(q), c = dot(n, d) / max(r, .01f); if (c <= 0) continue; float e = l.power * 7 * c / (q + .35f) * (1 - q / 150); if (e < .004f) continue; Hit s; if (sharp && T.walk(p + n * .02f, d * (1 / r), r - .16f, s, first)) continue; all_ += e; } return all_; };
   auto light = [&](V3 p, V3 n, int rays, unsigned seed, float &sky, V3 &back) {
     mt19937 g(seed); uniform_real_distribution<float> R(0, 1);
     V3 t = unit(fabs(n.y) < .9f ? cross(n, {0, 1, 0}) : cross(n, {1, 0, 0})), b = cross(n, t); sky = 0; back = {0, 0, 0}; V3 o = p + n * .012f; float turn = R(g);
@@ -95,10 +98,12 @@ int main(int, char **av) {
       float a = 6.28318f * (i * .618034f + turn), r = sqrt((i + .5f) / rays), z = sqrt(max(0.f, 1 - r * r)); V3 d = t * (r * cos(a)) + b * (r * sin(a)) + n * z; Hit h;
       if (!T.walk(o, d, 90, h, all)) { sky += d.y > -.05f ? 1 : 0; continue; }
       V3 m = normal[h.tri]; if (dot(m, d) > 0) m = m * -1; V3 e = o + d * h.t + m * .01f; float c = dot(m, sun); Hit s; V3 E = SKY * .45f;
-      if (c > 0 && !T.walk(e, sun, 120, s, first)) E = E + SUN * c;
+      if (DAY > 0 && c > 0 && !T.walk(e, sun, 120, s, first)) E = E + SUN * c;
+      if (!lamps.empty()) E = E + V3{1.f, .8f, .55f} * (min(2.f, lit(e, m, false)) * .55f);
       back = back + E * face[h.tri].second;
     }
     sky /= rays; back = back * (1.f / rays);
+    if (!lamps.empty()) { float e = lit(p, n, true); back = back + V3{e, e, e} * .42f; }
   };
   // join equal points, one mesh for each kind, ring (close, far) and quarter
   struct Mesh { string name; int kind; vector<Out> v; vector<uint32_t> i; V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}; };

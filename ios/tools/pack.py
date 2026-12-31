@@ -41,6 +41,7 @@ if d.get('herds') or d.get('ponds'): json.dump({'herds': d['herds'], 'ponds': d[
 if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
+if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lamps'])); os.environ['LAMPS'] = raw + '/lamps.txt' # an evening: no sun, but these
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
 if not course:                                          # its shapes packed, like those of a course; its light on the ground as it is
     os.replace(raw + '/ground_light.ppm', out + '/ground_light.ppm'); packed = squeeze(open(raw + '/Nahlaot.mesh', 'rb').read()); open(out + '/Places/roaming.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')

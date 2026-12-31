@@ -26,6 +26,9 @@ final class Game {
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
     private(set) var save = Save.load(first: Machine.steering)
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
+    private(set) var evening = false                      // the light around changes with it
+    @ObservationIgnored private var skies: (day: EnvironmentResource?, evening: EnvironmentResource?)
+    func light(_ content: inout RealityViewCameraContent) { if let sky = evening ? skies.evening : skies.day { content.environment = .skybox(sky) } }
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
@@ -60,7 +63,7 @@ final class Game {
             await world.prepare(look)
             progress = 0.2
             let (light, dark) = await sky, feel = await sounds
-            if let light { content.environment = .skybox(light) }
+            if let light { content.environment = .skybox(light); skies.day = light }
             feel.controller = { [input] in input.rumble }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             problems = dark + feel.problems
@@ -77,6 +80,9 @@ final class Game {
         if let stage { scene.removeChild(stage.root) }
         stage = nil
         self.site = site
+        look.night = site.night
+        if site.night, skies.evening == nil { skies.evening = await Sky.light(evening: true).light }
+        evening = site.night
         let from = Date(), base = progress
         try await world.open(site, look) { progress = base + (0.95 - base) * $0 }
         pace.mark("shapes", since: from)

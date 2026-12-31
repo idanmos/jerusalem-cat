@@ -37,7 +37,9 @@ struct Skin {
     bool smooth = false; // no picture of bumps
 };
 
-// custom_parameter: x light from the walls, y sky, z haze
+// custom_parameter: x light from the walls, y sky, z haze, w 0 a place to roam in, 1 a course, 2 a course in the evening
+constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
+static float day(realitykit::surface_parameters p) { return p.uniforms().custom_parameter().w > 1.5 ? 0.0 : 1.0; }
 static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
@@ -47,7 +49,7 @@ static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float3 light = s.color * WARM * s.back * look.x + s.glow;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
-    out.set_emissive_color(half3(light * (1.0 - haze) + (HAZE + GLOW * toSun * 0.16) * haze));
+    out.set_emissive_color(half3(light * (1.0 - haze) + (look.w > 1.5 ? DUSK : HAZE + GLOW * toSun * 0.16) * haze));
     if (!s.smooth) out.set_normal(normalize(s.bump));
     out.set_roughness(half(s.rough));
     out.set_metallic(half(s.metal));
@@ -128,7 +130,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c = mix(c, inside, open);
         s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
-        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(0.88, r2) * 0.7; // someone is home
+        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.52, 0.88, day(p)), r2) * 0.7; // someone is home
     }
     s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
     s.sky = 0.82;
@@ -191,7 +193,11 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 }
 
 // ---- small things
-[[visible]] void plainSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62; finish(p, s); }
+[[visible]] void plainSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
+    s.glow = s.color * p.geometry().uv1().y * (1.0 - day(p)) * float3(5.0, 3.6, 2.2); // a lamp
+    finish(p, s);
+}
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
 [[visible]] void plumageSurface(realitykit::surface_parameters p) {
     float2 q = p.geometry().uv0(), how = p.geometry().uv1();
@@ -207,7 +213,11 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     finish(p, s);
 }
 [[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
-[[visible]] void glassSurface(realitykit::surface_parameters p) { Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06; finish(p, s); }
+[[visible]] void glassSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
+    s.glow = float3(1.0, 0.60, 0.27) * (1.0 - day(p)) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
+    finish(p, s);
+}
 // the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks
 [[visible]] void waterSurface(realitykit::surface_parameters p) {
     float2 q = p.geometry().world_position().xz;
@@ -223,7 +233,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void grassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
-    s.glow = s.color * float3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky;
+    s.glow = s.color * float3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky * day(p);
     s.rough = 0.8;
     s.smooth = true;
     finish(p, s);
@@ -262,7 +272,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
-    s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky;
+    s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);
     s.rough = 0.86;
     s.smooth = true;
     finish(p, s);
@@ -281,7 +291,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = max(dot(-p.geometry().normal(), SUN), 0.0);
-    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky;
+    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky * day(p);
     s.rough = 0.8;
     s.smooth = true;
     finish(p, s);
@@ -294,7 +304,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float2 w = uv * float2(4.0, 8.0) * 120.0;
     Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
     float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the sun shines through it
-    s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky;
+    s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky * day(p);
     s.smooth = true;
     finish(p, s);
 }
@@ -630,6 +640,15 @@ static float patches(float2 p) {
     float2 uv = float2(fract(0.5968 + turn / 6.2831853), (90.0 - max(up, -2.0)) / 93.516);
     float3 c = pow(float3(p.textures().emissive_color().sample(framed, uv, level(0.0)).rgb), float3(2.2));
     c = min(c / max(1.0 - c, float3(0.03)), float3(14.0)) * 1.5;
+    if (day(p) < 0.5) { // the same clouds after sunset, a last light low in the west, and stars between them
+        float cloud = saturate(dot(c, float3(0.2)) * 0.8), west = atan2(sin(turn), cos(turn));
+        float2 q = float2(turn * 57.3, up) * 1.7;
+        float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+        c = mix(float3(0.040, 0.055, 0.110), float3(0.013, 0.022, 0.054), smoothstep(2.0, 48.0, up)) + float3(0.030, 0.034, 0.046) * cloud * cloud
+          + float3(0.16, 0.062, 0.026) * exp(-max(up, 0.0) * 0.16) * exp(-west * west * 0.8) + star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55;
+        p.surface().set_emissive_color(half3(mix(c, DUSK, smoothstep(4.0, 0.2, up) * 0.6)));
+        return;
+    }
     p.surface().set_emissive_color(half3(mix(c, HAZE, smoothstep(5.0, 0.4, up) * 0.75)));
 }
 

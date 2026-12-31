@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Claude, since Dec 31 at 02:00: the animals of item 2 first, then the screens and the icon. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Claude stopped on Dec 31 in the morning, with everything pushed. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -32,8 +32,8 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
 4. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
 5. [ ] **Real physics on the courses**: [docs/realism.md](docs/realism.md), "Things with weight", from step 4. Round things roll since Dec 31; next are what hangs and what tips.
 6. [ ] **The round of details** on the places that exist: the same plan, "The round of details". Bake course 5 again on the way: its gardens should be green.
-7. [ ] **The other places**. Done Dec 31: 9, 6 and 8, drawn at six moments and open on the map; 8 is too heavy (50 MB). Then 4 and 0 with the light rail (`car<train>.<car>` in their things). Then 10 with its 43 animals. Next: 11, the evening, which needs a light of its own. The trains still lack doors that open and people inside. The dogs of Sacher Park are missing too. One at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
-8. [ ] **The evening in Mahane Yehuda** (11): lamps and puddles, with the models of the market.
+7. [ ] **The other places**. Done Dec 31: 9, 6 and 8, drawn at six moments and open on the map; 8 is too heavy (50 MB). Then 4 and 0 with the light rail (`car<train>.<car>` in their things). Then 10 with its 43 animals. Then 11, the evening. **All twelve courses open now.** Still open here: make 8 and 10 lighter. The trains still lack doors that open and people inside. The dogs of Sacher Park are missing too. One at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
+8. [ ] **The evening in Mahane Yehuda** (11): open since Dec 31. 140 lamps in place of the sun, bulbs, lit windows, a night sky with stars, a thin moon. Missing: puddles that mirror the lamps, light that falls on the cat from a lamp it passes, bars with people.
 9. [ ] **Album**: what was found in each place, and the secrets of the free roaming.
 10. [ ] **Store pictures**: [docs/native-plan.md](docs/native-plan.md), "The store".
 
@@ -57,6 +57,15 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 - [ ] Mac: it was never built, so the project's settings come first. Then the keys (no beep), the mouse, the wheel on the map, resizing, full screen, the icon, and that the loading picture is not upside down (`LayerView`).
 - [ ] Apple TV: it was never built. First whether a thumb on the remote steers and presses well, whether Back pauses in a run and leaves the game on the map, whether the focus stays on the button of the map, and the frame rate. The console prints the numbers at every pause.
 - [ ] Gazelle Valley: what the animals, the grass (163,000 triangles) and the water cost, and whether the gazelles' legs stay on the ground.
+- [ ] **The night of Dec 31, all of it.** Nothing was built in Xcode, and Metal itself never compiled the new surfaces (they ran in the previewer, as C++). In this order:
+  - it builds, and `Localizable.xcstrings` stays unchanged after a build;
+  - every place opens from the map. The heaviest are 8 Mount Scopus (133 MB open) and 10 the zoo (127 MB): memory and pictures a second there, on the iPhone 16 too;
+  - people, trees and animals from close by: gazelles, ducks, pigeons, and in the zoo the elephants, giraffes, zebras, rhinos and flamingos. Do feet slide?
+  - the new screens and buttons in Hebrew and in English, upright and on the side;
+  - the winding courses of Nahlaot, the Old City and Yemin Moshe: is the way always clear?
+  - balls and oranges on the roofs and in the free roaming;
+  - the light rail: does the cat stand still on a moving car?
+  - the evening (11): is it too dark on a real screen, does the light around change when one goes from a day place to it and back, and does its sky show no seam?
 - [ ] The birds: the beat of the wings, the sound of a flock that takes off, and what twenty pigeons cost.
 - [ ] Keyboard and controller: a keyboard on an iPhone or iPad (or the simulator's), and on the Mac. **No controller was ever tried: Idan has none.**
 - [ ] Sound and haptics.
@@ -66,6 +75,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 31 | 11 The evening in Mahane Yehuda: the lamps of the browser's evening become light worked out ahead, with shadows and one bounce (`lamps.txt`, `bake.cpp`), their bulbs shine by themselves, windows are lit, the sky is the same clouds after sunset. `Site.night` and `Look.night` switch it. The last course of the browser game is open | all 36 recordings the same, type check for the three systems, a recorded run with nothing broken, 5 people walked ten minutes, six moments drawn |
 | Dec 30 | After Idan played it on the iPhone 18 Pro Max: no task groups while loading (it had crashed there); three views in the free roaming, farther and higher by default, with a button, C and Y; the glide opens in the free roaming too when jump is held in a fall or pressed again; round buttons of glass with drawings of our own; a smaller, lower stick; the map credit on the loading screen; music and wind begin with the first picture; pomegranates in the free roaming are red (the exporter had taken their colour from the wrong place, so they were white) | `play Nahlaot.json cape`: opened from 18 of 18 roof edges, 11.6 m of flight against 5.7, never on level ground; two random minutes, the camera in no wall; `keys`; recordings of courses 1 and 11 the same; type check for the three kinds of device. Not built in Xcode, not seen on a device |
 | Dec 30 | The plans for all that Idan decided today: free roaming and the market, living things, realism and physics | written only; links checked |
 | Dec 30 | 3 Gazelle Valley in the app: four lakes and the brooks with moving water, reeds, grass and anemones in the wind, green ground, a low dam where a pond had been a pit; 23 gazelles in five herds, 12 ducks and 8 coots, the sound of hooves. One base for everything alive (`Npc.swift`). Sources in `docs/living-things.md` | `herds 3`, `lakes 3`, the three recordings "same", type check for all devices; the animals were drawn from close by, whole runs not yet since they joined. Light: a rough bake |

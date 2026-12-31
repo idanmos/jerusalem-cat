@@ -11,6 +11,7 @@ final class World {
         case city, roaming, course(Int)
         var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Places/roaming", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
         var things: (String, String) { switch self { case .city, .roaming: ("Things", "mesh"); case .course(let n): ("Places/\(n)", "things") } }
+        var night: Bool { self == .course(11) }
         /// a place that is not built yet has no shapes
         var ready: Bool { (try? Files.url(mesh.0, mesh.1)) != nil }
         /// the painted map of the ground. The two Nahlaots share one
@@ -61,10 +62,10 @@ final class World {
 
     func apply(_ look: Look) {
         let course = site != .roaming
-        sun.components.set(DirectionalLightComponent(color: DirectionalLightComponent.Color(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
+        sun.components.set(DirectionalLightComponent(color: look.night ? .init(red: 0.72, green: 0.84, blue: 1, alpha: 1) : .init(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
         var values = look.forShaders
-        values.w = course ? 1 : 0
+        values.w = !course ? 0 : look.night ? 2 : 1
         for (name, material) in materials { if var m = material as? CustomMaterial { m.custom.value = values; materials[name] = m } }
         for m in models { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
