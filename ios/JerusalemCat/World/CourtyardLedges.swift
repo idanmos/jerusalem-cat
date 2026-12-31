@@ -35,7 +35,7 @@ struct CourtyardLedges {
     static func center(_ t: Top) -> V3 { point(t.along, t.offset, t.height) }
 
     let tops = [
-        Top(.bench,     0.78, 0.37, 0.84, 1.34, 0.46),
+        Top(.bench,     0.78, 0.37, 0.84, 1.34, 0.52),
         Top(.sill,      2.00, 1.34, 0.82, 0.92, 0.16),
         Top(.canopy,    3.20, 2.38, 1.12, 1.26, 0.10),
         Top(.condenser, 4.48, 3.42, 0.84, 1.00, 0.58),
@@ -60,7 +60,7 @@ struct CourtyardLedges {
         let local = Self.local(here)
         let current = tops.first { $0.covers(local) && abs($0.height - start.y) < 0.06 }
         var best: Place.Landing?
-        var score: Float = -1
+        var score = -Float.infinity
         for top in tops {
             let goal = Self.center(top)
             let rise = goal.y - start.y

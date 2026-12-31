@@ -51,8 +51,9 @@ enum LedgeModels {
             }
             switch top.kind {
             case .bench:
+                let baseHeight = h - 0.10
                 for i in 0..<4 {
-                    part(i == 1 ? .limestone : .sand, (Float(i)-1.5)*w/4, -0.28, d/2, w/4-0.008, 0.38, d-0.09)
+                    part(i == 1 ? .limestone : .sand, (Float(i)-1.5)*w/4, -0.10-baseHeight/2, d/2, w/4-0.008, baseHeight, d-0.09)
                 }
                 part(.limestone,0,-0.055,d/2,w,0.11,d)
                 part(.sand,0,-0.10,d-0.008,w-0.025,0.015,0.016)

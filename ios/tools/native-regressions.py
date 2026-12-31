@@ -201,6 +201,17 @@ class Contracts(unittest.TestCase):
             return (s[1],-.72 if s[0]=="roof" else s[3]/2,s[2])
         for s in stops[:-1]:
             self.assertGreater(min(s[3:5]),.60)
+        g = data["ground"]
+        _,u,y,depth,width,h = stops[0]
+        for side in [-1,0,1]:
+            for edge in [0,depth]:
+                x,z = point(u+side*width/2,edge)
+                x,z = (x-g["x"])/g.get("step",1),(z-g["z"])/g.get("step",1)
+                i,j = int(x),int(z)
+                ground = sum(g["h"][(j+b)*g["n"]+i+a]*abs(x-i-1+a)*abs(z-j-1+b)
+                             for a in (0,1) for b in (0,1))
+                self.assertLessEqual(y-h,ground)
+                self.assertLess(y-ground,.5)
         # Sample both directions, including the actual roof parapet.
         pairs = list(zip(stops,stops[1:]))
         for left,right in pairs+[(b,a) for a,b in pairs]:

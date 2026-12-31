@@ -63,7 +63,7 @@ This is the only task list. The first open item under **Next** is the next step.
 ### Courtyard facade prototype - ChatGPT (OpenAI), 31 December 2026
 
 - Added eight supports on the west elevation of the existing kitten house. Sources: ios/Data/Nahlaot.json footprint (8.1,6) to (6.4,-21.1), roof 7.821 and rim 0.395, ios/Data/Life.json kitten 1. The architecture added to this elevation is fictional, not verified by on-site photography. 7 static material batches, no measured GPU time. Follow camera, collision and visible surfaces share the layout. The existing direct climb remains available.
-- 16 Python checks passed including 1,616 center trajectory samples against data, plus audit, fixture validation and Swift delimiter checks. Mac Swift round trip at 20/30/60/120 Hz added but not executed. Neither Xcode nor device validation available here. Next: handoff documentation and the native verification gate.
+- 16 Python checks passed including 1,616 center trajectory samples against data, plus audit, fixture validation and Swift delimiter checks. Mac Swift round trip at 20/30/60/120 Hz added but not executed. Neither Xcode nor device validation available here. Follow-up to 50c6534: six ground samples exposed up to 8 mm of daylight beneath the drawn bench base. Extended the plinth to match the collision depth, added a ground-contact assertion, and allowed a centered tap to turn back from the roof. Re-ran all 16 checks, fixture and source audit. Mac and device results pending. Next: handoff documentation and the native verification gate.
 
 ## Next, in this order
 
