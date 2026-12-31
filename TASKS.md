@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel (Muse by Meta), Dec 31: architecture round (docs/architecture.md) - Core/Gameplay/World/Rendering/DesignSystem/Features/Services; camera behind-and-above always, no side peek; then Next 1-10. Batched pushes per milestone (Idan, Dec 31). (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), Dec 31: everything on iPhone, no stop until finished - joystick/HUD/camera feel, video fixes, then Next 1-10. Batched milestone pushes only, no small commits, no per-file calls (Idan, Dec 31). Urgent build fixes Dec 31: duplicate LessonView.swift removed (b576668), CourseCamera comment that swallowed ease(3.5) restored, stick ring/knob readable with knob inside the ring and base following the thumb, banner wraps below the bars. Texts 147 pass; no swiftc/Xcode/device here. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 

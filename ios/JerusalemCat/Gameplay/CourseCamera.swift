@@ -33,7 +33,8 @@ struct CourseCamera {
         func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         tall = lerp(tall, upright(aspect), ease(7)); wide = lerp(wide, Self.field(aspect), ease(7))
         let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
-        turning = lerp(turning, clamp(d * 1.6, -0.85, 0.85) // capped: the view swings round gently, never to a side profile, ease(3.5))
+        // capped at 0.85 rad/s: the view swings round gently, never to a side profile (Idan, Dec 31)
+        turning = lerp(turning, clamp(d * 1.6, -0.85, 0.85), ease(3.5))
         yaw += turning * dt
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4

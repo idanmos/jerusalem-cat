@@ -38,10 +38,10 @@ struct TouchPad: UIViewRepresentable {
         private let hands: Hands
         private var jobs: [UITouch: Job] = [:]
         private var home = CGPoint.zero
-        private let ring = Pad.disc(112, 0.08), knob = Pad.disc(44, 0.45)
+        private let ring = Pad.disc(112, 0.16), knob = Pad.disc(44, 0.88) // read over sky and stone alike; a ghost stick was half the annoyance
         private let leap = UIHostingController(rootView: Leap())
         private var button: UIView { leap.view }
-        private let reach: CGFloat = CGFloat(Stick.reach), shown: CGFloat = 0.6 // the thumb goes as far as it needs, and the picture of the stick is smaller than that
+        private let reach: CGFloat = CGFloat(Stick.reach), shown: CGFloat = 0.47 // knob travel: at full push its edge just meets the ring (56 - 22 = 34 = 72 * 0.47)
         private let tick = UIImpactFeedbackGenerator(style: .soft)
         private var full = false
         private var shape = CGSize.zero
@@ -72,7 +72,7 @@ struct TouchPad: UIViewRepresentable {
             v.backgroundColor = UIColor(red: 247 / 255, green: 244 / 255, blue: 234 / 255, alpha: alpha) // glazed, as the other buttons in play
             v.layer.cornerRadius = size / 2
             v.layer.borderWidth = 1.5
-            v.layer.borderColor = UIColor(red: 24 / 255, green: 62 / 255, blue: 140 / 255, alpha: 0.5).cgColor
+            v.layer.borderColor = UIColor(red: 24 / 255, green: 62 / 255, blue: 140 / 255, alpha: 0.85).cgColor
             v.isUserInteractionEnabled = false
             return v
         }
@@ -124,7 +124,7 @@ struct TouchPad: UIViewRepresentable {
                     var d = CGPoint(x: p.x - home.x, y: p.y - home.y)
                     let l = hypot(d.x, d.y)
                     if l > reach { d.x *= reach / l; d.y *= reach / l }
-                    if l > reach * 1.3 { home = CGPoint(x: p.x - d.x * 1.3, y: p.y - d.y * 1.3); ring.center = home } // anchored where the thumb landed; the base only comes along past the edge, capped
+                    if l > reach { home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home } // past the edge the base follows, so the thumb stays at the rim and the way never jumps
                     if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
                     knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
                     hands.finger.stick = Stick.shaped(V2(Float(d.x / reach), Float(d.y / reach)))
