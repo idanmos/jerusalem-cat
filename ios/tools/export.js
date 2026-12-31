@@ -126,6 +126,21 @@ async function gather({cx, cz}) {
   if (course && W.evening) { // the bulbs of the evening, as small balls that shine by themselves
     const ball = new T.SphereGeometry(.075, 6, 4), m = new T.Matrix4, c = new T.Color;
     W.g.traverse((o) => { if (o.isInstancedMesh && o.geometry.parameters?.radius === .055) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); o.getColorAt(i, c); add('plain', ball, m, {tint: [c.r / 3.2, c.g / 3.2, c.b / 3.2], shine: 1}); } });
+    // puddles under the lamps: the market after rain. A still mirror cannot be baked for every eye, so each
+    // puddle is a dark ellipse on the stones with the lamp's warm light lying in it, longer than it is wide,
+    // as a reflection stretches towards whoever looks. It shines only at night (plainSurface), so the day
+    // course, which shares this geometry's making, never sees it: it is only made for the evening.
+    const disc = new T.CircleGeometry(1, 18).rotateX(-PI / 2); let seed = 11; const r = () => { seed = seed * 1664525 + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
+    for (const lamp of W.evening.lamps) {
+      if (off(lamp.x, lamp.z) > 40 || r() < .35) continue;
+      const y = G.at(lamp.x, lamp.z), wide = .8 + r() * 1.1, turn = r() * PI;
+      const at = new T.Matrix4().compose(new T.Vector3(lamp.x + (r() - .5) * 1.6, y + .02, lamp.z + (r() - .5) * 1.6),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn), new T.Vector3(wide * 1.9, 1, wide));
+      add('plain', disc, at, {tint: [.30, .20, .10], shine: .20});
+      const core = new T.Matrix4().compose(new T.Vector3(lamp.x, y + .025, lamp.z),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn), new T.Vector3(wide * .8, 1, wide * .42));
+      add('plain', disc, core, {tint: [.55, .36, .16], shine: .34});
+    }
   }
   told.push(['small things', count()]);
   // A grove is trees by the hundred, and most of them are never close to the cat: the whole tree near the way,
@@ -231,7 +246,7 @@ async function gather({cx, cz}) {
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const PAINT = [[.12, .22, .27], [.10, .19, .15], [.25, .17, .10], [.33, .31, .27], [.09, .17, .24]], STONE = [[.93, .82, .64], [.87, .76, .55], [.96, .88, .74], [.83, .70, .48], [.90, .78, .61], [.78, .67, .47]];
   let windows = 0, doors = 0;
-  const sills = [], stands = [], roll = {pots: 0, climbers: 0, boxes: 0, coolers: 0, gas: 0, benches: 0}; // what is put on the ground beside the walls: [x, y, z, radius, and its height if a cat can stand on it]
+  const sills = [], stands = [], roll = {pots: 0, climbers: 0, boxes: 0, coolers: 0, gas: 0, benches: 0, laundry: 0, crates: 0, tiles: 0}; // what is put on the ground beside the walls: [x, y, z, radius, and its height if a cat can stand on it]
   // Leaves and flowers at (u, y, d) of a wall: `V` leads from there to the world. They spread over a ball, or up a wall.
   const green = (V, n, r, spot, size, kind, bloom) => {
     for (let i = 0; i < n; i++) {
@@ -259,6 +274,11 @@ async function gather({cx, cz}) {
       box('plain', R + .24, R + .42, b + 1.55, b + 1.67, 0, .012, [.80, .80, .78]); box('plain', R + .252, R + .408, b + 1.562, b + 1.658, .012, .015, [.03, .12, .42]);  // the blue plate of the number
       box('metal', mid - .02, mid + .02, t + .30, t + .34, 0, .16, [.05, .05, .05]); box('metal', mid - .075, mid + .075, t + .27, t + .29, .09, .24, [.05, .05, .05]); box('plain', mid - .055, mid + .055, t + .09, t + .27, .11, .22, [.95, .78, .50]); // a lamp
       if (r() < .75 && !covered(l - .5, b + .4)) pot(V, land, l - .46, .25, .75 + .35 * r(), r); if (r() < .5 && !covered(R + .5, b + .4)) pot(V, land, R + .46, .25, .65 + .4 * r(), r); if (r() < .3 && !covered(l - 1, b + .4)) pot(V, land, l - .9, .22, .55 + .2 * r(), r);
+      if (r() < .45) { // a glazed tile beside the door, of our own pattern: white, a blue border, a turquoise middle
+        roll.tiles++; const u = l - .34, y = b + 1.42;
+        box('plain', u, u + .2, y, y + .2, 0, .014, [.88, .87, .82]); box('plain', u + .025, u + .175, y + .025, y + .175, .014, .018, [.05, .16, .45]); box('plain', u + .06, u + .14, y + .06, y + .14, .018, .021, [.10, .45, .48]);
+      }
+      box('plain', l + .06, R - .06, g + .005, g + .025, .36, .78, [.30, .24, .17]); // the mat, worn where feet land
       return;
     }
     if (r() < .24) { // a box of flowers under the window
@@ -269,6 +289,14 @@ async function gather({cx, cz}) {
       const a = mid + wx + .06, e = min(a + .74, u0 + cw + .3), y = b - .15; roll.coolers++;
       box('metal', a, e, y, y + .52, .07, .35, [.62, .61, .57]); box('metal', a + .05, a + .50, y + .05, y + .47, .35, .356, [.10, .10, .10]); for (let i = 0; i < 6; i++) box('metal', a + .05, a + .50, y + .075 + i * .07, y + .095 + i * .07, .356, .362, [.55, .54, .50]);
       for (const s of [.08, .6]) box('metal', a + s, a + s + .03, y - .03, y, 0, .34, [.30, .30, .30]); box('plaster', e - .1, e - .04, y0 - .2, y + .1, 0, .05, pale, .5);
+    } else if (f && r() < .30) { // washing on a line under the window, as the courtyards have always had it
+      roll.laundry++; const y = b - .06, w = min(wx + .34, cw / 2 - .06), cloth = [[.92, .90, .84], [.62, .72, .80], [.85, .68, .42], [.94, .92, .88], [.70, .34, .26], [.55, .62, .52]];
+      for (const s of [-1, 1]) box('metal', mid + s * w - .012, mid + s * w + .012, y - .02, y + .02, 0, .34, [.30, .30, .30]);
+      box('metal', mid - w, mid + w, y + .005, y + .02, .315, .33, [.55, .54, .50]);
+      let u = mid - w + .04;
+      while (u < mid + w - .3) { const cw2 = .34 + .3 * r(), h = .42 + .38 * r(), c = cloth[floor(r() * cloth.length)];
+        box('plain', u, u + cw2, y - h, y, .305, .325, c); box('plain', u, u + cw2, y - .05, y, .325, .34, c.map((q) => q * .92)); // folded over the line
+        u += cw2 + .07 + .1 * r(); }
     }
   };
   // what stands or climbs between the windows: a climber, gas for the kitchen, a stone bench, the cabinet of the electricity
@@ -288,6 +316,15 @@ async function gather({cx, cz}) {
     } else if (what < .44) { roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2, .42]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
     else if (what < .58) { box('metal', u - .28, u + .28, g + .55, g + 1.35, 0, .2, [.50, .49, .44]); box('metal', u - .005, u + .005, g + .58, g + 1.32, .2, .204, [.15, .15, .14]); box('metal', u + .05, u + .08, g + .9, g + 1.0, .2, .22, [.1, .1, .1]); box('metal', u - .02, u + .02, g + 1.35, lo + fh - .2, .0, .03, [.12, .12, .12]); }
     else if (what < .80) { pot(V, land, u, .26, .8 + .4 * r(), r); if (r() < .6) pot(V, land, u + .48, .24, .6 + .3 * r(), r); }
+    else { // crates left by the wall, one on another, with bottles in the top one
+      roll.crates++; const n = 1 + floor(r() * 3), wood = [.52, .38, .22];
+      for (let i = 0; i < n; i++) { const y = g + i * .34, sway = (r() - .5) * .05;
+        box('wood', u - .26 + sway, u + .26 + sway, y, y + .05, .04, .46, wood, .7); box('wood', u - .26 + sway, u + .26 + sway, y + .29, y + .34, .04, .46, wood, .7);
+        for (const s of [-.26, -.09, .09, .22]) box('wood', u + s + sway, u + s + .045 + sway, y, y + .34, .42, .46, wood.map((q) => q * .9), .7);
+        for (const s of [-1, 1]) box('wood', u + s * .26 - .02 + sway, u + s * .26 + .02 + sway, y, y + .34, .04, .46, wood.map((q) => q * .85), .7); }
+      for (let i = 0; i < 5; i++) box('glass', u - .18 + i * .09, u - .13 + i * .09, g + n * .34, g + n * .34 + .17, .16, .21, [.08, .16, .10]);
+      const p = V(u, g, .25); stands.push([p[0], p[1], p[2], .3, n * .34 + .17]);
+    }
   };
   near.forEach((h, id) => {
     const r = rnd(id * 977 + round(h.cx * 10)), tone = STONE[floor(r() * 6)].map((q) => q * (.86 + .16 * r())), arched = r() < .42, paint = PAINT[floor(r() * PAINT.length)], pale = tone.map((q) => min(1, q * 1.06 + .03));
@@ -349,6 +386,11 @@ async function gather({cx, cz}) {
         else if (k[3] < .36 && !fine) fill('wood', D, paint.map((q) => q * 1.3), .7);
         else if (k[3] < .36) { fill('wood', D - .02, paint, .7); for (const s of [-1, 1]) { const u = s < 0 ? l + .02 : mid + .01, w = wx - .03; box('wood', u, u + .05, b, spring, D, D + .035, paint.map((q) => q * 1.7), .7); box('wood', u + w - .05, u + w, b, spring, D, D + .035, paint.map((q) => q * 1.7), .7); for (let y = b + .04; y < spring - .04; y += .075) face('wood', [[u + .05, y, D + .034], [u + w - .05, y, D + .034], [u + w - .05, y + .07, D + .004], [u + .05, y + .07, D + .004]], paint.map((q) => q * 1.5), .7); } }
         else { fill('glass', D, [.02, .025, .03], 1); const c = k[4] < .6 ? [.72, .70, .64] : paint.map((q) => q * 1.6); for (const [p, q] of [[l, l + .05], [mid - .025, mid + .025], [R - .05, R]]) box('wood', p, q, b, spring + (p === mid - .025 ? bow : 0), D, D + .04, c, .7); for (const y of [b, spring - .05]) box('wood', l, R, y, y + .05, D, D + .04, c, .7);
+          if (fine && k[1] < .55) { // a curtain, drawn to one side or across the top, with its folds
+            const side = k[1] < .3 ? 0 : 1, a = side ? mid - .02 : l + .04, e = side ? R - .04 : mid + .02, cream = [.90, .86, .76];
+            box('plain', a, e, b + .03, spring - .02, D + .012, D + .03, cream);
+            for (let u = a + .05; u < e - .03; u += .09) box('plain', u, u + .028, b + .03, spring - .02, D + .03, D + .04, cream.map((q) => q * .82));
+          }
           if (k[4] > .55 && fine) { for (let u = l + .07; u < R; u += .125) box('metal', u - .008, u + .008, b, spring + (bow ? bow * Math.sqrt(max(0, 1 - ((u - mid) / wx) ** 2)) : 0), -.06, -.044, [.05, .05, .05]); for (const y of [b + .12, my, spring - .08]) box('metal', l, R, y - .01, y + .01, -.062, -.05, [.05, .05, .05]); } }
       }
       if (fine && h.para) box('plaster', -.06, len + .06, top - .03, top + .09, -.24, .09, pale, .5); // the stones that close the wall on top
