@@ -115,10 +115,11 @@ extension Loose {
         func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
         var things: [Thing] = [], hanging: [Hanging] = [], lines: [Line] = []
         if let p = ground([-6.15, 2.2]) { things.append(.init(.pot, p, yaw: 0.7)) }
-        if let p = ground([-6.6, 8.9]) { things.append(.init(.crate, p, yaw: 0.3)) }
+        if let p = ground([-6.6, 7.7]) { things.append(.init(.crate, p, yaw: 0.3)) }
         if let p = ground([-3.4, -8.1]) { things.append(.init(.bucket, p)) }
         if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
         if let p = ground([-5.6, 7.4]) { things.append(.init(.chair, p, yaw: -0.6)) }
+        if let p = ground([-4.74, -14.32]) { things.append(.init(.chair, p, yaw: 1.57)) }
         if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
         for (kind, by, up, length) in [(Hanging.Kind.jug, V2(-5, -10), Float(1.35), Float(0.55)), (.lamp, V2(-4.7, -11.4), 2.3, 0.45)] {
             guard let wall = place.wall(near: by), let p = ground(wall + simd_normalize(by - wall) * 0.42, up) else { continue }

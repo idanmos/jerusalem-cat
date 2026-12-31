@@ -188,8 +188,8 @@ extension Loose {
         enum Kind: String, CaseIterable {
             case pot, jug, crate, bucket, chair, tank
             var material: Material { self == .crate ? .wood : self == .bucket || self == .chair ? .plastic : self == .tank ? .metal : .clay }
-            var half: V2 { self == .crate ? [0.21, 0.16] : self == .bucket ? [0.15, 0.15] : self == .jug ? [0.11, 0.11] : self == .chair ? [0.22, 0.22] : self == .tank ? [0.28, 0.28] : [0.15, 0.15] } // half its foot
-            var height: Float { self == .crate ? 0.32 : self == .bucket ? 0.3 : self == .jug ? 0.46 : self == .chair ? 0.8 : self == .tank ? 0.9 : 0.3 }
+            var half: V2 { self == .crate ? [0.21, 0.16] : self == .bucket ? [0.15, 0.15] : self == .jug ? [0.085, 0.085] : self == .chair ? [0.22, 0.22] : self == .tank ? [0.28, 0.28] : [0.15, 0.15] } // half its foot
+            var height: Float { self == .crate ? 0.32 : self == .bucket ? 0.3 : self == .jug ? 0.31 : self == .chair ? 0.8 : self == .tank ? 0.9 : 0.3 }
             var mass: Float { self == .crate ? 3 : self == .bucket ? 0.6 : self == .jug ? 2.2 : self == .chair ? 2.5 : self == .tank ? 40 : 4 }  // with earth, with oranges, empty, full of water
             var grip: (still: Float, sliding: Float) { // on dry stone
                 switch self { case .crate: (0.45, 0.32); case .bucket: (0.35, 0.25); case .pot, .jug: (0.55, 0.42); case .chair: (0.35, 0.25); case .tank: (0.6, 0.5) }
@@ -198,6 +198,17 @@ extension Loose {
             var fixed: Bool { self == .tank }   // a full water tank does not move; it only answers with a knock
             var breaks: Float { material == .clay ? 5.4 : .infinity }                     // a fall of about 1.5 m
             var middle: Float { height * (self == .jug ? 0.42 : 0.48) }                   // where its weight sits
+            /// The shape of tools/loose.py in short: its foot, and how high it is widest. It lies on these two.
+            var outline: (foot: V2, wide: V2, up: Float, round: Bool) {
+                switch self {
+                case .pot: ([0.106, 0.106], [0.174, 0.174], 0.29, true)
+                case .jug: ([0.05, 0.05], [0.086, 0.086], 0.115, true)
+                case .bucket: ([0.111, 0.111], [0.158, 0.158], 0.29, true)
+                case .crate: ([0.21, 0.16], [0.21, 0.16], 0.318, false)
+                case .chair: ([0.256, 0.242], [0.276, 0.288], 0.8, false)
+                case .tank: ([0.292, 0.292], [0.292, 0.292], 0.9, true)
+                }
+            }
         }
         let kind: Kind, home: V3
         var at: V3, yaw: Float, velocity = V3.zero
@@ -216,13 +227,14 @@ extension Loose {
         var reach: Float { max(kind.half.x, kind.half.y) }
         /// How far it must lean before its weight is over the edge of its foot and it cannot come back.
         var overEdge: Float { atan(reach / kind.middle) }
-        /// Where and how it is drawn: it turns about the edge of its foot, not about its middle.
+        /// Where and how it is drawn: it turns about the edge of its foot, the way it was pushed, and what has fallen lies on its side on the ground.
         var shown: (at: V3, turned: simd_quatf) {
-            let axis = V3(-lean.y, 0, lean.x), q = simd_quatf(angle: -angle, axis: axis)
-            let edge = at + V3(lean.x, 0, lean.y) * reach, back = V3(-lean.x, 0, -lean.y) * reach
-            let u = V3(q.vector.x, q.vector.y, q.vector.z)
-            let turned = back + simd_cross(u, simd_cross(u, back) + back * q.vector.w) * 2
-            return (edge + turned, simd_quatf(angle: yaw, axis: [0, 1, 0]) * q)
+            let c = cos(yaw), s = sin(yaw), o = kind.outline, far = min(angle / 1.35, 1)
+            var way = V2(lean.x * c - lean.y * s, lean.x * s + lean.y * c)   // the push, as the thing itself feels it
+            if !o.round { way = simd_normalize(way + ((abs(way.x) > abs(way.y) ? [way.x < 0 ? -1 : 1, 0] : [0, way.y < 0 ? -1 : 1]) - way) * far) }   // a box comes to lie on a side, not on a corner
+            let foot = o.round ? o.foot.x : abs(way.x) * o.foot.x + abs(way.y) * o.foot.y, wide = o.round ? o.wide.x : abs(way.x) * o.wide.x + abs(way.y) * o.wide.y
+            let tip = far * atan2(o.up, wide - foot), lift = max(foot * sin(tip), wide * sin(tip) - o.up * cos(tip)), out = V3(way.x * c + way.y * s, 0, way.y * c - way.x * s)
+            return (at + out * (foot * (1 - cos(tip))) + [0, lift, 0], simd_quatf(angle: -tip, axis: [-out.z, 0, out.x]) * simd_quatf(angle: yaw, axis: [0, 1, 0]))
         }
         mutating func shove(_ speed: Float, toward dir: V2) { // for the tests, and a paw from the side
             lean = dir; turning += speed / max(kind.middle, 0.05) * 0.55; asleep = false; still = 0
@@ -245,7 +257,7 @@ extension Loose {
         init(_ kind: Kind, anchor: V3, length: Float, yaw: Float = 0) { (self.kind, self.anchor, self.length, self.yaw) = (kind, anchor, length, yaw) }
         var bob: V3 { anchor + [sin(swing.x) * cos(swing.y), -cos(swing.x) * cos(swing.y), sin(swing.y)] * length }
         var shown: (at: V3, turned: simd_quatf) {
-            (bob, simd_quatf(angle: yaw, axis: [0, 1, 0]) * simd_quatf(angle: swing.y, axis: [1, 0, 0]) * simd_quatf(angle: -swing.x, axis: [0, 0, 1]))
+            (bob, simd_quatf(angle: swing.x, axis: [0, 0, 1]) * simd_quatf(angle: -swing.y, axis: [1, 0, 0]) * simd_quatf(angle: yaw, axis: [0, 1, 0]))   // its cord always ends at the anchor
         }
         mutating func brush(_ velocity: V3) { speed += V2(velocity.x, velocity.z) / length; asleep = false }
     }

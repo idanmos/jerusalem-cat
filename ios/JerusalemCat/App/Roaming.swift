@@ -33,7 +33,7 @@ final class Roaming: Stage {
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
         let ledges = CourtyardLedges()
         place.ledges = ledges
-        let facade = try LedgeModels.make(ledges)
+        let facade = try LedgeModels.make(tools.world)
         things = try Things(world: tools.world, life: life)
         body = try CatBody(.hero, fur: tools.fur, world: tools.world)
         kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }

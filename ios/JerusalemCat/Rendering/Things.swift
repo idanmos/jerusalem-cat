@@ -30,7 +30,7 @@ final class Things {
         // what tips, what hangs and the washing, first in the roaming; a missing shape draws nothing, as on a course
         looseThings = life.loose.things.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
         looseHanging = life.loose.hanging.map { let e = round.make("hanging-" + $0.kind.rawValue); root.addChild(e); return e }
-        spills = life.loose.things.map { let e = round.make($0.kind == .bucket ? "spill-water" : "spill-earth"); e.isEnabled = false; root.addChild(e); return e }
+        spills = life.loose.things.map { let e = round.make($0.kind == .bucket || $0.kind == .jug ? "spill-water" : "spill-earth"); e.isEnabled = false; root.addChild(e); return e }
         for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i, false)) } }
         root.addChild(try LedgeModels.washing(life.loose))
         root.addChild(people.root)
@@ -61,7 +61,7 @@ final class Things {
         }
         for (e, thing) in zip(spills, life.loose.things) {   // what spilt stays where it fell, until somebody tidies
             e.isEnabled = thing.spilt && (thing.asleep || thing.broken) && simd_length(thing.at - near) < 40
-            if e.isEnabled { e.position = thing.at + V3(thing.lean.x, 0, thing.lean.y) * thing.reach * 1.5 + [0, 0.006, 0]; e.orientation = simd_quatf(angle: thing.yaw, axis: [0, 1, 0]) }
+            if e.isEnabled { e.position = thing.at + V3(thing.lean.x, 0, thing.lean.y) * (thing.broken ? 0 : thing.kind.height + 0.08) + [0, 0.006, 0]; e.orientation = simd_quatf(angle: thing.yaw, axis: [0, 1, 0]) }
         }
         for (e, hung) in zip(looseHanging, life.loose.hanging) {
             let shown = hung.shown

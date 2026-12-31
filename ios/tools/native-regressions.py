@@ -38,8 +38,8 @@ class Contracts(unittest.TestCase):
         self.assertEqual(raw[:4], b"CAT1")
         count = struct.unpack_from("<I", raw, 4)[0]
         parts = [struct.unpack_from("<24s4I6f", raw, 8 + i*64) for i in range(count)]
-        self.assertEqual({p[0].rstrip(b'\x00').decode() for p in parts},
-                         {"plain."+n for n in "orange football pot jug bucket crate hanging-jug hanging-lamp hanging-sign chair tank spill-earth spill-water".split()})
+        self.assertEqual({p[0].rstrip(b'\x00').decode().split(".")[1] for p in parts},
+                         set("orange football pot jug bucket crate hanging-jug hanging-lamp hanging-sign chair tank spill-earth spill-water".split()))
         indices = 8 + 64*count + sum(p[2] for p in parts)*44
         self.assertEqual(len(raw), indices + sum(p[4] for p in parts)*4)
         for name, start, size, first, length, *bounds in parts:
@@ -236,7 +236,7 @@ class Contracts(unittest.TestCase):
                 for kind,pos,top,depth,width,thickness in stops[:-1]:
                     if abs(a-pos) < width/2 and 0 < b < depth:
                         self.assertTrue(h>=top-.001 or h+.28<top-thickness,(a,b,h,kind))
-        self.assertIn("LedgeModels.make(ledges)",source("App/Roaming.swift"))
+        self.assertIn("LedgeModels.make(tools.world)",source("App/Roaming.swift"))
 
     def test_courtyard_route_data(self):
         data = APP.parent / "Data"

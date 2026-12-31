@@ -67,7 +67,7 @@ struct CourtyardLedges {
         case .bench: point(t.along, t.depth - 0.033, t.height - 0.3)
         case .sill, .canopy: point(t.along, t.depth + 0.014, t.height - 0.09)
         case .condenser: point(t.along - 0.3, t.depth + 0.03, t.height - 0.32) // on the side one comes from
-        case .roof: point(t.along, inside ? -0.235 : 0.012, 8.03)
+        case .roof: point(t.along, inside ? -0.252 : 0.012, 8.03)
         }
     }
 

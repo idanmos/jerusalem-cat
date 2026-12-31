@@ -112,6 +112,10 @@ npm install --no-save playwright && npx playwright install chromium   # once; or
 python3 -m http.server 8123 &                                         # the browser game, for the exporters
 node ios/tools/course.js ios/Data/Courses                             # the rules of every course
 python3 ios/tools/loose.py                                          # what rolls, tips and hangs -> Data/Places/loose.things
+python3 ios/tools/mend.py ios/Data                                  # repairs of roaming.mesh, --check only looks. The order on that mesh: mend, cut, then what is added
+python3 ios/tools/cut.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # takes out two old models of the web game
+python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
+python3 ios/tools/check-models.py                                   # holds both packs to what was measured and to the rules
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
 node ios/tools/walks.js ios/Data/Courses                              # the ways on foot beside every course, for the people on them
@@ -128,7 +132,7 @@ python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flyi
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
 
-Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
+Needs numpy, Pillow, scipy, scikit-image, fast-simplification and a C++ compiler. None of them is in the app. A course takes a minute or two.
 
 | Place | Length | Packed | Notes |
 |---|---|---|---|
