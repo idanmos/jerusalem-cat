@@ -1,8 +1,8 @@
-"""The app's icon, in every size that Xcode wants. Idan chose on Dec 31: a glide by day, and a leap at sunset where the phone is dark.
+"""The app's icon, in every size that Xcode wants. Idan chose on Dec 31: one leap over Jerusalem, by day, and at sunset where the phone is dark.
 
     python3 tools/icon.py [picture to look at.jpg]
 
-The cat is our own model, drawn once by the previewer (`pictures/icon_cat*.png`); sky and city are drawn here.
+The cat is our own model in one pose, drawn by the previewer under a midday sun and under the game's own (`pictures/icon_cat_*.png`); sky and city are drawn here.
 """
 import glob, random, sys
 from pathlib import Path
@@ -14,7 +14,7 @@ TV = ASSETS / 'App Icon & Top Shelf Image.brandassets'
 N = 1024
 
 
-DAY = [(36, 120, 196), (120, 196, 236), (255, 232, 190)]
+DAY = [(30, 112, 200), (112, 192, 240), (214, 236, 244)]
 EVENING = [(38, 28, 84), (214, 84, 60), (255, 190, 92)]
 
 
@@ -69,19 +69,20 @@ def city(w, h, base, color, seed, scale, tower=None, dome=None, lit=None):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def cat(w, h, width, x, y, turn=7, picture='icon_cat', sun=(-10, 14), light=(255, 244, 214)):
+def cat(w, h, width, x, y, picture, light, bright=1.06):
     """The cat alone on nothing, with a light edge towards the sun and a soft shadow."""
-    c = Image.open(HERE / f'pictures/{picture}.png')
-    c = c.resize((width, c.height * width // c.width), Image.LANCZOS).rotate(turn, Image.BICUBIC, expand=True)
+    c = Image.open(HERE / f'pictures/icon_cat_{picture}.png')
+    c = c.resize((width, c.height * width // c.width), Image.LANCZOS)
     rgb = c.convert('RGB')
-    for how, k in ((ImageEnhance.Brightness, 1.06), (ImageEnhance.Color, 1.18), (ImageEnhance.Contrast, 1.1)): rgb = how(rgb).enhance(k)
+    for how, k in ((ImageEnhance.Brightness, bright), (ImageEnhance.Color, 1.18), (ImageEnhance.Contrast, 1.1)): rgb = how(rgb).enhance(k)
     full = Image.new('RGBA', (w, h))
     full.paste(Image.merge('RGBA', (*rgb.split(), c.getchannel('A'))), (int(x - c.width / 2), int(y - c.height / 2)))
     m = full.getchannel('A')
     out = Image.new('RGBA', (w, h), (10, 8, 30, 0))
-    out.putalpha(ImageChops.offset(m, 0, 22).filter(ImageFilter.GaussianBlur(26)).point(lambda v: v * 120 // 255))
+    down = Image.new('L', (w, h)); down.paste(m, (0, 22))
+    out.putalpha(down.filter(ImageFilter.GaussianBlur(26)).point(lambda v: v * 120 // 255))
     out.alpha_composite(full)
-    edge = ImageChops.subtract(m, ImageChops.offset(m, *sun).filter(ImageFilter.GaussianBlur(5))).filter(ImageFilter.GaussianBlur(1.6))
+    edge = ImageChops.subtract(m, ImageChops.offset(m, 14, -10).filter(ImageFilter.GaussianBlur(5))).filter(ImageFilter.GaussianBlur(1.6))
     rim = Image.new('RGBA', (w, h), (*light, 0))
     rim.putalpha(ImageChops.multiply(edge, m).point(lambda v: int(v * .7)))
     out.alpha_composite(rim)
@@ -96,25 +97,34 @@ def rounded(im, k, radius):
     return out
 
 
-def roofs(w, h, far, near, tower, dome):
-    im = city(w, h, far, (226, 196, 150), 7, .7, tower=tower)
-    im.alpha_composite(city(w, h, near, (196, 148, 98), 5, 1, dome=dome))
+def roofs(w, h, far, near, day, tower=(180, .62), dome=(850, .8)):
+    a, b, lit = ((232, 208, 168), (201, 160, 112), None) if day else ((176, 78, 72), (84, 34, 62), (255, 205, 110))
+    im = city(w, h, far, a, 4, .62, tower=tower)
+    im.alpha_composite(city(w, h, near, b, 11, .95, dome=dome, lit=lit))
     return im
 
 
+def heaven(w, h, day, x, y, r):
+    """The sky with the sun behind the cat."""
+    im = sky(w, h, (x, y, r * 1.12), DAY if day else EVENING, (255, 250, 225) if day else (255, 214, 120), 190 if day else 150)
+    color = (255, 246, 206) if day else (255, 222, 140)
+    disc = Image.new('RGBA', (w, h), (*color, 0))
+    ImageDraw.Draw(disc).ellipse((x - r, y - r, x + r, y + r), fill=(*color, 255))
+    im.alpha_composite(disc.filter(ImageFilter.GaussianBlur(3)))
+    return im
+
+
+def picture(day):
+    im = heaven(N, N, day, 560, 530, 268)
+    im.alpha_composite(roofs(N, N, 930, 985, day))
+    im.alpha_composite(cat(N, N, 1000, 540, 690, *leap(day)))
+    return im.convert('RGB')
+
+
+leap = lambda day: ('day', (255, 252, 236), 1.16) if day else ('sunset', (255, 220, 150))
+
 # iPhone, iPad: the system rounds the corners itself, and takes the evening one where it is dark. Tinted: greys that the system colors
-im = sky(N, N, (800, 175, 150))
-im.alpha_composite(roofs(N, N, 880, 985, (880, .72), (180, .8)))
-im.alpha_composite(cat(N, N, 1090, 440, 520))
-icon = im.convert('RGB')
-im = sky(N, N, (560, 530, 300), EVENING, (255, 214, 120), 150)
-moon = Image.new('RGBA', (N, N), (255, 222, 140, 0))
-ImageDraw.Draw(moon).ellipse((292, 262, 828, 798), fill=(255, 222, 140, 255))
-im.alpha_composite(moon.filter(ImageFilter.GaussianBlur(3)))
-im.alpha_composite(city(N, N, 930, (176, 78, 72), 4, .62, tower=(180, .62)))
-im.alpha_composite(city(N, N, 985, (84, 34, 62), 11, .95, dome=(850, .8), lit=(255, 205, 110)))
-im.alpha_composite(cat(N, N, 1000, 540, 690, 0, 'icon_cat_evening', (14, -10), (255, 220, 150)))
-evening = im.convert('RGB')
+icon, evening = picture(True), picture(False)
 grey = ImageEnhance.Contrast(evening.convert('L')).enhance(1.15).convert('RGB')
 for name, one in (('icon', icon), ('dark', evening), ('tinted', grey)): one.save(ASSETS / f'AppIcon.appiconset/{name}.png', optimize=True)
 
@@ -130,7 +140,7 @@ for k in (16, 32, 64, 128, 256, 512, 1024):
 
 # Apple TV: three layers that move apart under the thumb, so the cat keeps away from the edges
 W, H = 1280, 768
-layers = {'Back': sky(W, H, (1030, 150, 125)).convert('RGB'), 'Middle': roofs(W, H, 670, 750, (1090, .6), (210, .7)), 'Front': cat(W, H, 880, 620, 370)}
+layers = {'Back': heaven(W, H, True, 660, 330, 215).convert('RGB'), 'Middle': roofs(W, H, 700, 750, True, (250, .7), (1060, .75)), 'Front': cat(W, H, 520, 650, 400, *leap(True))}
 for name, layer in layers.items():
     for stack, sizes in (('App Icon', (400, 800)), ('App Icon - App Store', (1280,))):
         for scale, w in enumerate(sizes, 1):
