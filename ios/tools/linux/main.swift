@@ -323,7 +323,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
             if let wing = l.wing { bird(wing, l.body); bird(wing, l.body * float4x4(diagonal: [-1, 1, 1, 1])) }
         }
         bird(birds.dove.look, ["dove", birds.dove.carries ? "dove.reach" : "dove.tucked"], [])
-        for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly", "fly.\(p.coat)"], ["stand", "stand.\(p.coat)"]) }
+        for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly.\(p.coat)"], ["stand.\(p.coat)"]) }
         if let l = living { o += wildLines(l.0, l.1, near: eye) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }

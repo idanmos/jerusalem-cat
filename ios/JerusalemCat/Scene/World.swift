@@ -72,8 +72,8 @@ final class World {
     func material(_ name: String) -> any Material { materials[name] ?? SimpleMaterial(color: .lightGray, isMetallic: false) }
 
     /// The birds are the same on every course, and stay in memory.
-    private var flock: Shapes?
-    func birds() throws -> Shapes { if let flock { return flock }; let made = try Shapes(self, file: "Places/birds", "things"); flock = made; return made }
+    private var flock: (dove: Shapes, pigeons: Shapes)?
+    func birds() throws -> (dove: Shapes, pigeons: Shapes) { if let flock { return flock }; let made = (dove: try Shapes(self, file: "Places/birds", "things"), pigeons: try Shapes(self, file: "Places/pigeons", "things")); flock = made; return made }
 
     /// Lets something that moves share the light settings.
     func watch(_ entity: Entity, material: String) { models.append((entity, material)) }

@@ -17,6 +17,6 @@ if place and os.path.exists(f'{sys.argv[1]}/Places/{place}map.png'):
 open(sys.argv[2] + '/people.things', 'wb').write(zlib.decompress(open(sys.argv[1] + '/Places/people.things', 'rb').read(), -15))
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
-    for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'gazelles.things', 'waterbirds.things'):
+    for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'pigeons.things', 'gazelles.things', 'waterbirds.things'):
         if os.path.exists(f'{sys.argv[1]}/Places/{f}'): open(f'{sys.argv[3]}/{f}', 'wb').write(zlib.decompress(open(f'{sys.argv[1]}/Places/{f}', 'rb').read(), -15))
 P

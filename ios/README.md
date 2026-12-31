@@ -69,7 +69,8 @@ $P ios/Data/Courses view $R/1-stick.json /tmp/view 3 14 26 [lying]   # a run as 
 $P ios/Data/Courses thumb $R/1-stick.json    # how fast the body turns and the picture rises
 $P ios/Data/City.json map /tmp/view [lying]  # fingers on the map
 $P ios/Data/Nahlaot.json keys                # a finger, a keyboard and a controller together
-$P ios/Data/Courses birds                    # the dove and the pigeons
+$P ios/Data/Courses birds                    # the white dove
+python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
 $P ios/Data/Courses lesson <recordings>     # the introduction, over whole runs
 $P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
 $P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
@@ -93,7 +94,8 @@ node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
-node ios/tools/birds.mjs                                              # the dove and the pigeons
+node ios/tools/birds.mjs                                              # the white dove
+python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
 python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
 python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
 python3 ios/tools/people.py                                           # eight people of Nahlaot
