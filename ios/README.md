@@ -93,6 +93,7 @@ node ios/tools/course.js ios/Data/Courses                             # the rule
 python3 ios/tools/loose.py                                          # the football and the oranges that roll -> Data/Places/loose.things
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
+node ios/tools/walks.js ios/Data/Courses                              # the real footpaths beside the courses in parks, for the people on them
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
@@ -114,6 +115,9 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | 5 Yemin Moshe | 764 m | 31 MB | 88 MB open. Its own line, `tools/winding.js` |
 | 2 Ramparts Walk | 814 m | 35 MB | 102 MB open, a third of it trees |
 | 3 Gazelle Valley | 905 m | 29 MB | 82 MB open |
+| 9 Sacher Park | 817 m | 39 MB | 105 MB open; people on its paths |
+| 6 Ein Karem | 804 m | 39 MB | 105 MB open |
+| 8 Mount Scopus | 752 m | 50 MB | 133 MB open, over half of it trees: the heaviest, lighten it first; people on its paths |
 | Free roaming | 92 m across | 13 MB | 40 MB open |
 | City map | the whole city | 8 MB | |
 

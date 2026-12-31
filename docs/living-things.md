@@ -88,3 +88,7 @@ Each is a commit and a push of its own.
 4. [ ] **People** with a home, a destination and a memory, in the free roaming, then on the courses that have streets.
 5. [ ] **Vehicles** where the real streets have them.
 6. [ ] **The light rail**, drawn and alive, with the courses 4 and 0.
+
+## People in the parks (Dec 31)
+
+`Play/Passers.swift`: up to 16 people on the real footpaths beside courses 3, 8 and 9 (`Data/Courses/<n>walks.json`, made by `tools/walks.js` from the map). They go on from path to path, keep to the right and at arm's length, and stop to look and wave when the cat runs by. The bodies are the eight of Nahlaot (`Scene/PeopleBodies.swift`, shared with the free roaming). Check: `play Courses walks 9`. The streets below the roofs of the other courses are still empty: their pavements are not in the data as paths.

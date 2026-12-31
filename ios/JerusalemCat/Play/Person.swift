@@ -22,6 +22,7 @@ struct Person {
     private var aim: V2?, looked: Float = 0 // where the way leads now; looked up three times a second
 
     var isOut: Bool { state != .home }
+    var figure: Figure { Figure(position: position, yaw: yaw, size: size, stride: stride, speed: speed, wave: wave, head: head, isOut: isOut) }
     var canTalk: Bool { (state == .walk || state == .stand) && chatty <= 0 }
 
     init(at p: V2, place: Place, size: Float, met: Int = 0) {

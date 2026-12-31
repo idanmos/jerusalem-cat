@@ -20,6 +20,7 @@ final class Run: Stage {
     private var loose: Loose, balls: [Entity] = []
     private let roofs: RoofFloor
     private var wild: (herds: Herds, lakes: WaterBirds, bodies: WildBodies)?
+    private var passers: (all: Passers, bodies: PeopleBodies)? // people on the paths of a park
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
@@ -45,6 +46,10 @@ final class Run: Stage {
         if let life = try? JSONDecoder().decode(Wild.self, from: Files.data("Courses/\(number)life", "json")) {
             let herds = Herds(life, course), lakes = WaterBirds(life), bodies = try WildBodies(herds, lakes, tools.world)
             wild = (herds, lakes, bodies); root.addChild(bodies.root)
+        }
+        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 16) {
+            let bodies = try PeopleBodies(tools.world, count: all.figures.count)
+            passers = (all, bodies); root.addChild(bodies.root)
         }
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(flock.root)
@@ -166,6 +171,10 @@ final class Run: Stage {
             wild!.bodies.show(wild!.herds, wild!.lakes, from: camera.position) { home || camera.mayShow($0) }
             if let at = wild!.herds.start { tools.feel.hooves(at) }
             if let at = wild!.lakes.fright { tools.feel.flutter(at) }
+        }
+        if passers != nil {
+            passers!.all.update(Float(dt), time: Float(time), cat: V3(SIMD3<Float>(cat.p)))
+            passers!.bodies.show(passers!.all.figures, from: V3(SIMD3<Float>(camera.position)), reach: 75) { home || camera.mayShow(D3(SIMD3<Double>($0))) }
         }
         things.update(dt, time: time, near: camera.position, hero: cat, home: home ? ended : nil)
         tools.feel.update(shown, pose, purring: home && ended > 1.5 || pose.sitting && cat.state != .line, eye: eye.position)

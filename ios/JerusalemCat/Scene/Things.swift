@@ -6,7 +6,8 @@ import RealityKit
 final class Things {
     let root = Entity()
     private let shapes: Shapes
-    private var poms: [Entity] = [], pots: [Entity?] = [], people: [(entity: Entity, models: [Entity], material: CustomMaterial)] = [] // of each a full body and a light one for the far end of the street
+    private var poms: [Entity] = [], pots: [Entity?] = []
+    private let people: PeopleBodies
     private var golden = Entity(), balls: [Entity] = []
 
     init(world: World, life: Life) throws {
@@ -22,14 +23,8 @@ final class Things {
         }
         let round = try Shapes(world, file: "Places/loose", "things")
         balls = life.loose.balls.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
-        let bodies = try Shapes(world, file: "Places/people", "things")
-        for i in life.people.indices {
-            let e = Entity(), models = ["body", "far"].flatMap { bodies.make("\($0)\(i % 8)").children.map { $0 } }
-            models.forEach { e.addChild($0) }
-            root.addChild(e)
-            guard models.count == 2, let material = world.material("person") as? CustomMaterial else { continue }
-            people.append((e, models, material))
-        }
+        people = try PeopleBodies(world, count: life.people.count)
+        root.addChild(people.root)
     }
 
     func show(_ life: Life, time: Float, near: V3) {
@@ -50,16 +45,6 @@ final class Things {
             pot.orientation = simd_quatf(angle: p.tip, axis: [1, 0, 0])
         }
         for (i, ball) in life.loose.balls.enumerated() { balls[i].position = ball.at; balls[i].orientation = ball.turned }
-        for i in people.indices {
-            let p = life.people[i], away = simd_length(p.position - near), seen = p.isOut && away < 60, far = away > (people[i].models[1].isEnabled ? 12 : 13) ? 1 : 0
-            people[i].entity.isEnabled = seen
-            guard seen else { continue }
-            for k in 0...1 where people[i].models[k].isEnabled != (k == far) { people[i].models[k].isEnabled = k == far }
-            people[i].entity.position = p.position
-            people[i].entity.orientation = simd_quatf(angle: p.yaw, axis: [0, 1, 0])
-            people[i].entity.scale = V3(repeating: p.size)
-            people[i].material.custom.value = [p.stride, min(1, p.speed / 1.25), p.wave, p.head]
-            people[i].models[far].components[ModelComponent.self]?.materials = [people[i].material]
-        }
+        people.show(life.people.map(\.figure), from: near)
     }
 }

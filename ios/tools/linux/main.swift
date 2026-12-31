@@ -296,6 +296,25 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lakes" {
     let ok = dives.count > 4 && fled > 0 && fast > 3 && fast < 6 && dry == 0
     print(ok ? "PASS" : "FAIL"); exit(ok ? 0 : 1)
 }
+// main <folder of courses> walks <number> : ten minutes of the people on the paths of a park, with a cat that comes by twice
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "walks" {
+    let args = CommandLine.arguments
+    var tight = 0, all = Passers(try Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])walks.json")), count: 16)!, bad = 0, jump: Float = 0, off: Float = 0, far = [Float](repeating: 0, count: 16), waved = Set<Int>(), close: Float = 9, spent = 0.0
+    for t in 0..<60 * 600 {
+        let was = all.figures, s = Float(t) / 60, cat = was[0].position + V3(s > 100 && s < 110 || s > 300 && s < 310 ? 6 : 70, 5, 0), from = Date()
+        all.update(1 / 60, time: s, cat: cat); spent += Date().timeIntervalSince(from)
+        for (i, f) in all.figures.enumerated() {
+            let d = simd_length(f.position - was[i].position); far[i] += d; jump = max(jump, d)
+            if !f.position.x.isFinite || !f.yaw.isFinite { bad += 1 }
+            if f.wave > 0.8 { waved.insert(i) }
+            off = max(off, all.paths.map { p in p.points.map { simd_length($0 - f.position) }.min()! }.min()!)
+            if t % 60 == 0 { for o in all.figures[(i + 1)...] { let l = simd_length(o.position - f.position); close = min(close, l); if l < 0.4 { tight += 1 } } }
+        }
+    }
+    let walked = far.prefix(all.figures.count)
+    print("\(all.figures.count) people on \(all.paths.count) paths, walked \(Int(walked.min()!)) to \(Int(walked.max()!)) m in ten minutes, the longest step \(jump) m a picture, furthest from a point of a path \(off) m, the closest two \(close) m (nearer than 0.4 m in \(tight) looks), waved \(waved.count), nan \(bad), \(spent / 36000 * 1e6) us a picture")
+    exit(bad == 0 && jump < 0.12 && off < 2.4 ? 0 : 1)
+}
 // main <folder of courses> view <recording> <out folder> [seconds…]; the last scene is the end of the way
 if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     struct Record: Decodable { let course: Int, how: String, steps: Int, presses: [[Double]] }
@@ -306,6 +325,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
+    var passers = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)walks.json"))).flatMap { Passers($0, count: 16) }
     let roofs = RoofFloor(course); var loose = RoofFloor.things(course, number: r.course), fell = 0, knocks = 0, slowest = 0.0, pushed = [Double]()
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
@@ -326,6 +346,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         bird(birds.dove.look, ["dove", birds.dove.carries ? "dove.reach" : "dove.tucked"], [])
         for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly.\(p.coat)"], ["stand.\(p.coat)"]) }
         for b in loose.balls where hypot(Double(b.at.x * CourseCat.size) - eye.x, Double(b.at.z * CourseCat.size) - eye.z) < 60 { bird(b.kind.rawValue, float4x4(b.turned, at: b.at * CourseCat.size) * float4x4(scale: V3(repeating: CourseCat.size))) }
+        for (i, p) in (passers?.figures ?? []).enumerated() where hypot(Double(p.position.x) - eye.x, Double(p.position.z) - eye.z) < 75 { o += "person body\(i % 8) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
         if let l = living { o += wildLines(l.0, l.1, near: eye) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }
@@ -355,6 +376,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
         birds.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + slack, kitten: kits.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
+        passers?.update(1 / 60, time: Float(t) / 60, cat: V3(SIMD3<Float>(cat.p)))
         if living != nil { let s = Senses(dt: 1 / 60, time: Double(t) / 60, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 3); living!.0.update(s, course); living!.1.update(s, course); if living!.0.start != nil { stampedes.append(String(format: "%.1f", Double(t) / 60)) } }
         if birds.fright != nil { frights.append(String(format: "%.1f", Double(t) / 60)) }
         // the body as it is seen: its middle, in the world
