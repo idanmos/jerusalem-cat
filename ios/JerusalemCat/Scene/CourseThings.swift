@@ -16,6 +16,12 @@ final class CourseThings {
     private var cars: [(plat: Plat, body: Entity)] = []     // of the light rail
     private var beams: [(item: Course.Item, entity: Entity)] = []
     private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float, kind: Spark?)] = [], next = 0
+    // what hangs and what tips beside the way (RoofFloor.dressing), in the cat's own measure
+    private var dressing: Loose
+    private let roofs: RoofFloor
+    private var looseThings: [Entity] = [], looseHanging: [Entity] = []
+    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int)] = []
+    private var awningCloths: [Int] = []   // the cloth of each awning plat, in the same order
     private let ball = MeshResource.generateSphere(radius: 1)
     private var paints: [Spark: any Material] = [:]
 
@@ -40,6 +46,15 @@ final class CourseThings {
             return (q, e, 0, 0)
         }
         baskets = course.ropes.map { rope in let b = make("basket"), w = shapes.make("wheel"); b.addChild(w); return (rope, b, w, 0) }
+        dressing = RoofFloor.dressing(course, number: number)
+        roofs = RoofFloor(course)
+        let looseShapes = try Shapes(world, file: "Places/loose", "things")
+        looseThings = dressing.things.map { let e = looseShapes.make($0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
+        looseHanging = dressing.hanging.map { let e = looseShapes.make("hanging-" + $0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
+        awningCloths = dressing.cloths.indices.filter { dressing.cloths[$0].kind == .awning }
+        for i in dressing.cloths.indices {
+            if let made = try? clothMesh(dressing.cloths[i]) { clothMeshes.append((made.0, made.1, i)) }
+        }
         cars = course.trains.enumerated().flatMap { n, train in train.cars.enumerated().map { ($1, make("car\(n).\($0)")) } }
         sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1, nil) }
     }
@@ -84,14 +99,36 @@ final class CourseThings {
             l.flame.scale = V3(0.09, 0.16 * flicker, 0.09) * lit
             l.halo.position = at; l.halo.scale = V3(repeating: 0.85 * flicker * lit)
         }
-        // an awning is a spring: the cat's landing pushes it down
+        // an awning is cloth on its frame: the cat's landing pushes it down and it swings after.
+        // The throw itself is the rules', unchanged. Where the cloth could not be made, the baked
+        // awning dips as a spring, as before.
         for i in awnings.indices {
-            if hero.events.contains(where: { if case .bounce(let q) = $0 { q === awnings[i].plat } else { false } }) { awnings[i].speed = 9 }
-            if hero.on === awnings[i].plat { awnings[i].speed += 26 * step }
-            awnings[i].speed += (-awnings[i].dip * 170 - awnings[i].speed * 9) * step
-            awnings[i].dip += awnings[i].speed * step
-            awnings[i].cloth.scale = [1, 1 + awnings[i].dip * 7, 1]
+            let landed = hero.events.contains(where: { if case .bounce(let q) = $0 { q === awnings[i].plat } else { false } })
+            if i < awningCloths.count, clothMeshes.contains(where: { $0.cloth == awningCloths[i] }) {
+                awnings[i].cloth.isEnabled = false
+                if landed { dressing.stirCloth(awningCloths[i], [0, -2.4, 0]) }
+                if hero.on === awnings[i].plat { dressing.stirCloth(awningCloths[i], [0, -0.35, 0]) }
+            } else {
+                if landed { awnings[i].speed = 9 }
+                if hero.on === awnings[i].plat { awnings[i].speed += 26 * step }
+                awnings[i].speed += (-awnings[i].dip * 170 - awnings[i].speed * 9) * step
+                awnings[i].dip += awnings[i].speed * step
+                awnings[i].cloth.scale = [1, 1 + awnings[i].dip * 7, 1]
+            }
         }
+        // what hangs and what tips answers the cat and never blocks it
+        dressing.update(step, roofs, hero: Cat(hero))
+        for (e, thing) in zip(looseThings, dressing.things) {
+            let shown = thing.shown, at = shown.at * CourseCat.size
+            e.isEnabled = !thing.broken && hypot(at.x - Float(eye.x), at.z - Float(eye.z)) < 70
+            if e.isEnabled { e.position = at; e.orientation = shown.turned }
+        }
+        for (e, hung) in zip(looseHanging, dressing.hanging) {
+            let shown = hung.shown, at = shown.at * CourseCat.size
+            e.isEnabled = hypot(at.x - Float(eye.x), at.z - Float(eye.z)) < 70
+            if e.isEnabled { e.position = at; e.orientation = shown.turned }
+        }
+        for made in clothMeshes { writeCloth(made.mesh, made.entity, dressing.cloths[made.cloth], near: eye) }
         for i in baskets.indices {
             let b = baskets[i], l = b.rope, on = hero.state == .line && hero.rope === l, q = l.point(l.at), way = atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z))
             b.basket.position = V3(SIMD3<Float>(D3(q.x, q.y + Runner.hang + l.bob, q.z)))
@@ -117,6 +154,61 @@ final class CourseThings {
             if sparks[i].kind != kind { sparks[i].kind = kind; sparks[i].entity.components[ModelComponent.self]?.materials = [paints[kind]!] }
             sparks[i].entity.position = V3(SIMD3<Float>(at))
             (sparks[i].v, sparks[i].life, sparks[i].long, sparks[i].size) = ([cos(a) * v, .random(in: 0.8...2.6), sin(a) * v], 0, .random(in: 0.45...0.95), .random(in: 0.08...0.17))
+        }
+    }
+
+    /// The hero in the cat's own measure, for the loose things.
+    private struct Cat: Mover {
+        var position: V3, velocity: V3, yaw: Float
+        var state = Walker.State.ground, events: [Walker.Event] = []
+        init(_ hero: Runner) {
+            position = V3(SIMD3<Float>(hero.p)) / CourseCat.size
+            velocity = V3(SIMD3<Float>(hero.v)) / CourseCat.size
+            yaw = Float(hero.face)
+        }
+        func floor(_ p: V2, below y: Float) -> Float { 0 }
+    }
+
+    // MARK: cloth, point by point, as the cape is made
+
+    private struct ClothPoint { var place, normal: (Float, Float, Float); var uv, uv1: (Float, Float); var colour: (Float, Float, Float, Float); var pad: (Float, Float) }
+    private func clothMesh(_ cloth: Loose.Cloth) throws -> (LowLevelMesh, Entity) {
+        var d = LowLevelMesh.Descriptor()
+        d.vertexCapacity = cloth.points.count
+        d.indexCapacity = cloth.indices.count * 2   // both sides: plain cloth is not drawn from behind
+        d.indexType = .uint32
+        d.vertexAttributes = [
+            .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
+            .init(semantic: .uv0, format: .float2, offset: 24), .init(semantic: .uv1, format: .float2, offset: 32),
+            .init(semantic: .color, format: .float4, offset: 48),
+        ]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
+        let mesh = try LowLevelMesh(descriptor: d)
+        let both = cloth.indices + stride(from: 0, to: cloth.indices.count, by: 3).flatMap { [cloth.indices[$0], cloth.indices[$0 + 2], cloth.indices[$0 + 1]] }
+        mesh.withUnsafeMutableIndices { to in both.withUnsafeBytes { to.copyMemory(from: $0) } }
+        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000]))])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("plain")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: true))
+        root.addChild(e)
+        return (mesh, e)
+    }
+    private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near eye: D3) {
+        let middle = cloth.middle * CourseCat.size
+        entity.isEnabled = hypot(middle.x - Float(eye.x), middle.z - Float(eye.z)) < 70
+        guard entity.isEnabled else { return }
+        let n = cloth.across + 1, tint = V3(sqrt(cloth.colour.x), sqrt(cloth.colour.y), sqrt(cloth.colour.z))
+        mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
+            let to = to.bindMemory(to: ClothPoint.self)
+            for k in cloth.points.indices {
+                let i = k % n, j = k / n
+                let a = cloth.points[j * n + min(i + 1, cloth.across)] - cloth.points[j * n + max(i - 1, 0)]
+                let b = cloth.points[min(j + 1, cloth.down) * n + i] - cloth.points[max(j - 1, 0) * n + i]
+                let p = cloth.points[k] * CourseCat.size, normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
+                to[k] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
+                                   uv: (Float(i) / Float(cloth.across), Float(j) / Float(cloth.down)), uv1: (0.12, 0),
+                                   colour: (tint.x, tint.y, tint.z, 1), pad: (0, 0))
+            }
         }
     }
 

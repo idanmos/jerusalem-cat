@@ -16,6 +16,7 @@ struct Save: Codable, Equatable {
     var view: FollowCamera.View?                 // of the free roaming; nil in older files, and until one is chosen
 
     var known: [Int]?                            // how often each of the neighbours in the free roaming has met the cat; nil in older files
+    var album: Album.Roaming?                    // what the free roaming found, and its small secrets; nil in older files
 
     /// The order of a visit to the city. A place keeps its number for good, and only this order changes.
     static let order = [4, 0, 1, 9, 2, 7, 5, 8, 3, 10, 6, 11]
@@ -33,6 +34,37 @@ struct Save: Codable, Equatable {
         p.lanterns = max(p.lanterns, score.lanterns); p.poms = max(p.poms, score.poms)
         places[place] = p
         return (old == nil, old.map { time < $0 } ?? true)
+    }
+
+    // MARK: the album
+
+    /// A small secret of the free roaming is found. Answers whether it was the first time,
+    /// so a word can be shown once and never again.
+    mutating func found(_ secret: String) -> Bool {
+        var roaming = album ?? Album.Roaming()
+        let first = roaming.secrets.insert(secret).inserted
+        album = roaming
+        return first
+    }
+    func has(_ secret: String) -> Bool { album?.secrets.contains(secret) ?? false }
+    var secretsFound: Int { Album.secrets.filter { has($0.id) }.count }
+
+    /// The cat stands in a secret's corner: keeps every one it finds there, and answers
+    /// the ones that are new. Call it as the cat wanders, or on a pause.
+    mutating func foundNear(_ at: V3) -> [Album.Secret] { Album.nearby(at).filter { found($0.id) } }
+
+    /// What a visit to the free roaming brought, kept with what earlier visits brought:
+    /// kittens and corners by their bits, pomegranates by the most in one visit. Answers
+    /// the deed secrets that this visit finished, each of them once.
+    /// `spots` is one bit for each corner that was used; pass 0 until the roaming says.
+    mutating func keepRoaming(kittens: Int, golden: Bool, poms: Int, spots: Int = 0, known: [Int] = []) -> [Album.Secret] {
+        var roaming = album ?? Album.Roaming()
+        roaming.kittens |= kittens
+        roaming.golden = roaming.golden || golden
+        roaming.poms = max(roaming.poms, poms)
+        roaming.spots |= spots
+        album = roaming
+        return Album.earned(roaming, known: known).filter { found($0.id) }
     }
 
     // MARK: the file

@@ -35,22 +35,22 @@ What the eye meets first is on top. Each line is taken off when it is mended, wi
 | Thing | On the courses today | Behaves |
 |---|---|---|
 | Fruit: pomegranate, orange, apple | since Dec 31 a few oranges and footballs on every third roof roll (`Loose.swift`, `RoofFloor.swift`), kept in by the low walls; what is in crates is still | rolls by the slope of the roof, falls off the edge, bounces a little (0.3 to 0.5), stops in a gutter |
-| Clay jug, flower pot | 2 to 20 on a course (`jar`), still | rocks on its foot, tips when pushed beyond it, breaks if it falls more than about 1.5 m, spills earth |
-| Hanging jug, lamp, sign | still | a pendulum that slows down within 5 to 8 s |
-| Awning, cloth | 3 to 6 on a course (`tramp`); it dips and throws the cat by the rules | the throw stays; the cloth folds under the paws and swings after |
-| Laundry | moves in the wind | parts when the cat runs through, one end can slip off its peg |
-| Wooden crate, box | 52 to 92 on a course (`crate`), part of the way | those of the way stay fast, because the rules stand on them; loose ones beside it slide and tip |
+| Clay jug, flower pot | since Jan 1 a pot or jug beside the way on some roofs, and in the roaming (`Loose.Thing`); the `jar` zones of the rules are unchanged | rocks on its foot, tips when its middle passes the edge, breaks if it falls more than about 1.5 m; spilt earth is known but not drawn yet |
+| Hanging jug, lamp, sign | since Jan 1 beside the lane on some roofs, and in the roaming (`Loose.Hanging`) | a pendulum, period `2 pi sqrt(L/g)`, quiet again within about 5 to 8 s |
+| Awning, cloth | 3 to 6 on a course (`tramp`); since Jan 1 drawn as cloth on its frame, the throw stays by the rules | the cloth dips under the paws and swings after |
+| Laundry | since Jan 1 a line across the way on some roofs, and in the roaming (`Loose.Cloth`); the baked washing still moves in the wind | parts when the cat runs through, one end can slip off its peg on a hard tear |
+| Wooden crate, box | 52 to 92 on a course (`crate`), part of the way; since Jan 1 a loose crate beside the way on some roofs, and in the roaming | those of the way stay fast, because the rules stand on them; loose ones beside it slide and tip by their friction |
 | Plastic chair, bucket | still | light: slides, falls over, makes noise |
 | Metal tank, gas bottle | still | does not move; it rings |
 
-*Not known:* bounce and friction of each. Take them from tables of materials before writing numbers, and note the source here.
+Friction on dry stone is from the usual tables ([Engineering ToolBox](https://www.engineeringtoolbox.com/amp/friction-coefficients-d_778.html): wood on stone 0.2-0.4, wood on concrete 0.62, wood on brick 0.6): a crate is 0.45 still, 0.32 sliding. Clay (0.55/0.42) and plastic (0.35/0.25) have no table entry and are judged between those; bounce is judged by eye. *Not known:* the true bounce and friction of clay and plastic on Jerusalem stone.
 
 Steps:
 
 1. [ ] The solver with balls and boxes. *Done when* a ball on a slope arrives when the formula says, within 2%, a box tips at the right angle, and energy never grows.
-2. [ ] Pots, fruit and chairs in the free roaming.
-3. [ ] Cloth: laundry and awnings, points on threads as in `Cape.swift`.
-4. [ ] The same on Nahlaot's course, then on the others. *Done when* all 36 recordings say "same", and a run costs less than 0.5 ms a picture more on Linux.
+2. [ ] Pots, fruit and chairs in the free roaming. Pots, a crate, a bucket, hanging jugs and laundry are made and placed (`Loose.roamingDressing`); Life and Things still have to take and draw them, and chairs are not made.
+3. [x] Cloth: laundry and awnings, points on threads as in `Cape.swift` (`Loose.Cloth`, drawn in `CourseThings`).
+4. [ ] The same on Nahlaot's course, then on the others. Placed on every course beside the way (`RoofFloor.dressing`). *Done when* all 36 recordings say "same", and a run costs less than 0.5 ms a picture more on Linux.
 5. [ ] A sound for each material, louder with the speed of the hit.
 
 ## The round of details
