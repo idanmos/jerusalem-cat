@@ -2,7 +2,7 @@
 
 The native game for Android: Kotlin, drawn by [Filament](https://github.com/google/filament). It reads the same courses as the iPhone game and passes the same recorded runs. The phone to aim at is a weak one, the Xiaomi Redmi 15C. What is done and what is next: **Android** in [TASKS.md](../TASKS.md).
 
-Now it is a trial: course 1, Nahlaot, in plain boxes, and behind volume up the real shapes of the place in one grey material. It is there to feel the stick and the jump and to measure the frames, not to look at.
+Now it is a trial: course 1, Nahlaot, in plain boxes, and behind volume up the real place with its baked light, surfaces and pictures, the cat with fur in layers, saving, sound and vibration. The boxes are still what it opens with, so the first test on the Xiaomi measures the same thing as before: the stick, the jump and the frames. Nothing here has run on a phone yet (Dec 31).
 
 ## Play it
 
@@ -10,7 +10,7 @@ Now it is a trial: course 1, Nahlaot, in plain boxes, and behind volume up the r
 - Orange is the cat, red cubes are all there is to collect, grey and brown boxes on the roofs are what it bumps into.
 - At the top: pomegranates, hearts, the pictures drawn in the last second, and the longest wait between two of them in milliseconds.
 - After the house, or without hearts, a touch starts again.
-- Volume up switches between the plain boxes and the real place, and starts the run again; the line at the top says which of the two is on. The boxes are what it opens with. The real place is grey all over for now - no textures, no baked light yet - and the cat, what moves and the pomegranates stay boxes in both. The first switch to the real place takes a moment: its shapes are read then, and only then.
+- Volume up switches between the plain boxes and the real place, and starts the run again; the line at the top says which of the two is on. The boxes are what it opens with. In the real place the surfaces and pictures are bound where they are ready, the cat has fur (volume down walks 6/8/10/12 layers), and the things of the course stand in their real shapes where the pack has them. The first switch to the real place takes a moment: its shapes are read then, and only then.
 
 ## Get the APK
 
