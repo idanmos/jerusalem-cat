@@ -6,14 +6,17 @@
 const {chromium} = require('playwright'), fs = require('fs'), path = require('path');
 const out = process.argv[2] || 'ios/build', COURSE = process.argv[3] ? +process.argv[3] : null;
 
-async function gather({cx, cz}) {
+async function gather({cx, cz, joined, path, bounds}) {
   const T = await import('./three.js'), {M} = await import('./gfx.js'), {lighter} = await import('./scatter.js'), {inside, polyIn} = await import('./city.js');
   const W = __game.W, L = W.L, G = L.ground, {hypot, max, min, floor, round, abs, PI, sin, cos} = Math;
   const lerp = (a, b, t) => a + (b - a) * t, course = !L.streets;
-  // How far from the way each thing is still taken. The way is the course, or the middle of the place where the cat roams freely
-  const {NEAR, FINE, MID, FULL, LIGHT, SMALL, WOODS, TOWN, FAR} = course ? {NEAR: 11, FINE: 6, MID: 110, FULL: 7, LIGHT: 45, SMALL: 45, WOODS: 110, TOWN: 260, FAR: 1500} : {NEAR: 54, FINE: 40, MID: 200, FULL: 24, LIGHT: 60, SMALL: 70, WOODS: 150, TOWN: 400, FAR: 1500};
+  // How far from the way each thing is still taken. The way is the course, or the middle of the place where the cat roams freely.
+  // `joined` is the market gathered to join the free roaming: a course's kinds (cloth, signs), a roaming place's distances.
+  const {NEAR, FINE, MID, FULL, LIGHT, SMALL, WOODS, TOWN, FAR} = joined ? {NEAR: 58, FINE: 44, MID: 120, FULL: 24, LIGHT: 60, SMALL: 70, WOODS: 120, TOWN: 170, FAR: 400}
+    : course ? {NEAR: 11, FINE: 6, MID: 110, FULL: 7, LIGHT: 45, SMALL: 45, WOODS: 110, TOWN: 260, FAR: 1500} : {NEAR: 54, FINE: 40, MID: 200, FULL: 24, LIGHT: 60, SMALL: 70, WOODS: 150, TOWN: 400, FAR: 1500};
   const way = [];
-  if (course) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
+  if (path) for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]); }
+  else if (course && !joined) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
   else way.push([cx, cz]);
   const off = (x, z, y = 1e9) => { let d = 1e9; for (const p of way) { const e = (p[0] - x) ** 2 + (p[1] - z) ** 2 + max(0, (p[2] ?? -1e9) - y - 1) ** 2 * 4; if (e < d) d = e; } return Math.sqrt(d); }; // what lies deep under the way counts as further off
   const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', ...course ? ['cloth', 'sign', 'water', 'grass'] : []];
@@ -105,6 +108,7 @@ async function gather({cx, cz}) {
       if (course && o.geometry.type === 'PlaneGeometry' && o.material.map?.image?.toDataURL) { add('sign', o.geometry, o.matrixWorld, {tile: tileOf(o.material)}); return; }
       if (!kind || names.get(o.material) === 'gold' && root === W.g) return;
       if (kind === 'cloth') { const [, c] = cloths.find((q) => q[0] === o); add(kind, o.geometry, o.matrixWorld, {tile: tileOf(o.material), hangs: c === 'hangs'}); return; }
+      if ((joined || bounds) && kind === 'ground' || joined && kind === 'hill') return; // one ground for the joined place, made where the two are joined
       const reach = kind === 'hill' ? 6000 : kind === 'ground' ? 700 : root === W.back && kind === 'metal' ? 4500 : far;
       const skip = kind === 'facade' && root === W.g ? (x, z, t) => t[0][12] > .6 && ofNear(x, z) : kind === 'ground' ? course ? null : (x, z) => max(abs(x - cx), abs(z - cz)) < 63 : null;
       add(kind, o.geometry, o.matrixWorld, {far: reach, skip});
@@ -240,7 +244,19 @@ async function gather({cx, cz}) {
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) heights.push(+G.at(cx - n0 + i, cz - n0 + j).toFixed(3));
   const H = (i, j) => heights[min(size - 1, max(0, j)) * size + min(size - 1, max(0, i))];
   const point = (i, j) => { const a = H(i - 1, j) - H(i + 1, j), b = H(i, j - 1) - H(i, j + 1), l = hypot(a, 2, b); return [cx - n0 + i, H(i, j), cz - n0 + j, a / l, 2 / l, b / l, 0, 0, 1, 1, 1, 0, 0, 0]; };
-  if (!course) for (let j = 0; j < size - 1; j++) for (let i = 0; i < size - 1; i++) { const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)]; soup.ground.push(...a, ...b, ...c, ...a, ...c, ...d); }
+  if (!course && !joined && !bounds) for (let j = 0; j < size - 1; j++) for (let i = 0; i < size - 1; i++) { const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)]; soup.ground.push(...a, ...b, ...c, ...a, ...c, ...d); }
+  // a joined place: one rectangle of ground over both places and the streets between, heights each metre
+  // for the cat's feet, triangles each two metres for the eye. The painted map and the baked light of
+  // Nahlaot keep their numbers; beyond them the shader falls back to plain sky light.
+  let groundRect = null;
+  if (bounds && !joined) {
+    const [x0, x1, z0, z1] = [floor(bounds[0]) - 8, Math.ceil(bounds[1]) + 8, floor(bounds[2]) - 8, Math.ceil(bounds[3]) + 8], n = x1 - x0 + 1, m = z1 - z0 + 1, h = [];
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) h.push(+G.at(x0 + i, z0 + j).toFixed(3));
+    groundRect = {x: x0, z: z0, n, m, h};
+    const at = (i, j) => { const a = h[j * n + max(0, i - 1)] - h[j * n + min(n - 1, i + 1)], b = h[max(0, j - 1) * n + i] - h[min(m - 1, j + 1) * n + i], l = hypot(a, 2, b);
+      return [x0 + i, h[j * n + i], z0 + j, a / l, 2 / l, b / l, 0, 0, 1, 1, 1, 0, 0, 0]; };
+    for (let j = 0; j < m - 2; j += 2) for (let i = 0; i < n - 2; i += 2) { const [a, b, c, d] = [at(i, j), at(i, j + 2), at(i + 2, j + 2), at(i + 2, j)]; soup.ground.push(...a, ...b, ...c, ...a, ...c, ...d); }
+  }
 
   // ---- walls with real openings
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -411,6 +427,20 @@ async function gather({cx, cz}) {
   thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
   const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, dressed: roll, near: near.length, told: [...told, ['walls', count()]], ...json}});
   const partsOf = (root, skip) => { const l = []; root.updateMatrixWorld(true); root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };
+  if (joined) { // the market, to join the free roaming: its shapes, and what the cat bumps into, stands on and walks along
+    const inReach = (x, z, far = 58) => hypot(x - cx, z - cz) < far;
+    const houses = near.map((h) => ({p: h.p, y: h.y, para: h.para, tris: []}));
+    const boxes = L.plats.filter((p) => inReach(p.x, p.z) && p.kind !== 'earth').map((p) => ({
+      p: [[-p.hx, -p.hz], [p.hx, -p.hz], [p.hx, p.hz], [-p.hx, p.hz]].map(([u, v]) => [p.x + u * p.c + v * p.s, p.z - u * p.s + v * p.c]), y: p.y, para: 0, tris: []}));
+    const solids = L.fx.filter((f) => f.t === 'solid' && inReach(f.x, f.z)).map((f) => [f.x, f.y, f.z, f.r]).concat(stands.filter(([x, , z]) => inReach(x, z)));
+    const streets = [];
+    for (const [, a] of L.D.names || []) for (let i = 0; i < a.length - 2; i += 2) {
+      const [x0, z0, x1, z1] = a.slice(i, i + 4).map((v) => v / 10), n = max(1, round(hypot(x1 - x0, z1 - z0) / 3));
+      for (let k = 0; k < n; k++) { const x = lerp(x0, x1, k / n), z = lerp(z0, z1, k / n); if (inReach(x, z, 56) && !near.some((h) => hypot(h.cx - x, h.cz - z) < h.r + 1 && inside(h.p, x, z))) streets.push([x, z, G.at(x, z)]); }
+    }
+    return pack({joined: true, centre: [cx, cz], houses, boxes, solids, streets, doors: sills.filter(([x, z]) => inReach(x, z, 56)),
+      ground: {x: cx - n0, z: cz - n0, n: size, m: size, h: heights}, sheet: sheet.map((c) => c.toDataURL('image/png'))});
+  }
   if (course) {
     for (const f of ropes.slice(0, 1)) { f.b.rotation.set(0, 0, 0); thing('basket', partsOf(f.b, f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); f.wh.rotation.set(0, 0, 0); thing('wheel', partsOf(f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); }
     awnings.forEach((f, i) => thing('awning' + i, [[f.c.m.geometry, I, 'cloth', [1, 1, 1], {tile: tileOf(f.c.m.material)}]], new T.Matrix4().makeTranslation(-f.p.x, -f.p.y, -f.p.z)));
@@ -418,9 +448,15 @@ async function gather({cx, cz}) {
     const {LEVELS} = await import('./world.js');
     return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, lamps: W.evening?.lamps.map((o) => [o.x, o.y, o.z, o.power].map((v) => +v.toFixed(2))), way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
   }
-  const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
-  const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]).concat(stands.filter(([x, , z]) => hypot(x - cx, z - cz) < 75));
-  const boxes = L.boxes.filter((b) => hypot(b.cx - cx, b.cz - cz) < 75).map((b) => ({p: b.p, y: b.y, para: 0, tris: []}));
+  const inBounds = (x, z, grow = 0) => !bounds || x > bounds[0] - grow && x < bounds[1] + grow && z > bounds[2] - grow && z < bounds[3] + grow;
+  const houses = L.houses.filter((h) => bounds ? inBounds(h.cx, h.cz, 4) : hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
+  if (bounds) { // every other house inside the bounds too, read back from its painted walls, so the cat bumps into it and can climb it
+    const seen = new Set(houses.map((h) => { const c = [0, 1].map((k) => h.p.reduce((s, q) => s + q[k], 0) / h.p.length); return round(c[0]) + ',' + round(c[1]); }));
+    for (const h of housesOf(W.g)) if (inBounds(h.cx, h.cz, 4) && !seen.has(round(h.cx) + ',' + round(h.cz))) houses.push({p: h.p, y: h.y, para: h.para, tris: []});
+  }
+  const solids = L.fx.filter((f) => f.t === 'solid' && (bounds ? inBounds(f.x, f.z) : hypot(f.x - cx, f.z - cz) < 75)).map((f) => [f.x, f.y, f.z, f.r])
+    .concat(stands.filter(([x, , z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 75));
+  const boxes = L.boxes.filter((b) => bounds ? inBounds(b.cx, b.cz) : hypot(b.cx - cx, b.cz - cz) < 75).map((b) => ({p: b.p, y: b.y, para: 0, tris: []}));
   // ---- what lives in it. Every thing is made of parts, one for each material, and stands around its own zero
   const REACH = 43;
   const inReach = (x, z, far = REACH) => hypot(x - cx, z - cz) < far, rock = L.fx.filter((f) => f.t === 'solid');
@@ -448,7 +484,10 @@ async function gather({cx, cz}) {
   const golden = roofs.filter((q) => kittens.every((o) => away(o, q.at) > 6)).at(-1).at;
   const people = Array.from({length: 8}, () => ({size: +(.92 + any() * .12).toFixed(3)})); // their shapes: tools/people.py
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
-  return {...pack({centre: [cx, cz], way: [[cx, cz]], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, doors: sills.filter(([x, z]) => hypot(x - cx, z - cz) < 50), streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
+  return {...pack({centre: [cx, cz], cy: G.at(cx, cz), way: path || [[cx, cz]], bounds: bounds || undefined,
+    ground: groundRect || {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids,
+    doors: sills.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 50),
+    streets: L.streets.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
 }
 
 // Its trees are grown by trees.py. The web game asks for a tree by its kind and puts it into its bins of triangles: here both know ours, with a normal at every point.
@@ -466,6 +505,48 @@ async function plant(trees) {
   };
 }
 
+// The way from Nahlaot to the market, along the real streets: north out of the courtyards,
+// over Agrippas Street, and in by Etz Hayim Street to the fruit lanes and Mahane Yehuda Street.
+// Both places stand in the city's own metres (x east, z south), so joining them is no translation:
+// it is one rectangle the cat may walk, with the market's own shapes inside its part of it.
+const SEAM = [[100, 232], [97, 196], [97, 160], [88, 146], [77, 132], [76, 114], [52, 105], [29, 100], [25, 72], [19, 34], [-8, 25], [-26, 24], [-27, -16], [-14, -42]];
+const BOUNDS = [-58, 150, -58, 280];   // west, east, north, south: the market, the seam, and Nahlaot
+const MARKET = [-64, 64, -74, 96];     // inside this, the market's shapes stand; outside, Nahlaot's
+
+function join(nahlaot, market) {
+  const soupOf = (r) => Object.fromEntries(r.soup.map(([k, d]) => [k, new Float32Array(Buffer.from(d, 'base64').buffer)]));
+  const a = soupOf(nahlaot), b = soupOf(market), kinds = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+  const inside = (x, z) => x > MARKET[0] && x < MARKET[1] && z > MARKET[2] && z < MARKET[3];
+  const soup = kinds.map((k) => {
+    const kept = [];
+    for (const [src, mine] of [[a[k], false], [b[k], true]]) {
+      if (!src) continue;
+      for (let i = 0; i < src.length; i += 42) {
+        const x = (src[i] + src[i + 14] + src[i + 28]) / 3, z = (src[i + 2] + src[i + 16] + src[i + 30]) / 3;
+        if (inside(x, z) === mine) kept.push(src.subarray(i, i + 42));
+      }
+    }
+    const all = new Float32Array(kept.reduce((n, q) => n + q.length, 0)); let at = 0;
+    for (const q of kept) { all.set(q, at); at += q.length; }
+    return [k, Buffer.from(all.buffer).toString('base64')];
+  });
+  const centre = (h) => [0, 1].map((k) => h.p.reduce((s, q) => s + q[k], 0) / h.p.length);
+  const inMarket = (x, z) => inside(x, z);
+  const houses = nahlaot.json.houses.filter((h) => !inMarket(...centre(h)))
+    .concat(market.json.houses.filter((h) => inMarket(...centre(h))));
+  const boxes = nahlaot.json.boxes.concat(market.json.boxes.filter((h) => inMarket(...centre(h))));
+  const solids = nahlaot.json.solids.filter(([x, , z]) => !inMarket(x, z)).concat(market.json.solids.filter(([x, , z]) => inMarket(x, z)));
+  const doors = nahlaot.json.doors.filter(([x, z]) => !inMarket(x, z)).concat(market.json.doors.filter(([x, z]) => inMarket(x, z)));
+  const streets = nahlaot.json.streets.concat(market.json.streets);
+  for (let i = 1; i < SEAM.length; i++) { // the seam itself, for whoever walks on foot
+    const [p, q] = [SEAM[i - 1], SEAM[i]], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3);
+    for (let k = 0; k < n; k++) streets.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, 0]);
+  }
+  return {things: nahlaot.things, life: nahlaot.life, soup,
+    json: {...nahlaot.json, houses, boxes, solids, doors, streets, sheet: market.json.sheet,
+      dressed: nahlaot.json.dressed, near: nahlaot.json.near + market.json.near}};
+}
+
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 64, height: 64}});
   p.on('pageerror', (e) => console.log('ERR', e.stack || e));
@@ -477,7 +558,19 @@ async function plant(trees) {
   if (COURSE !== null) await p.evaluate(require('./winding.js')); // the free roaming stands on the real houses alone
   await p.evaluate(plant, JSON.parse(fs.readFileSync(file, 'utf8')));
   await p.evaluate(() => { window.__game.begin(window.__place); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === window.__place, null, {timeout: 60000});
-  const r = await p.evaluate(gather, {cx: 100, cz: 232});
+  let r = await p.evaluate(gather, COURSE === null
+    ? {cx: 100, cz: 232, path: SEAM, bounds: BOUNDS}   // Nahlaot, and the streets north to the market
+    : {cx: 100, cz: 232});
+  if (COURSE === null) {
+    // The market itself, gathered from its own place and joined in the same frame of numbers:
+    // both places stand in the real city's metres, Agrippas Street between them at z of about 100.
+    // Inside the market's rectangle its own shapes stand (stalls, halls, signs); outside it, Nahlaot's.
+    await p.evaluate(() => { window.__game.begin(0); });
+    await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === 0, null, {timeout: 60000});
+    const m = await p.evaluate(gather, {cx: 0, cz: 0, joined: true});
+    r = join(r, m);
+    console.log('joined: Nahlaot and the market, bounds', BOUNDS.join(' '), 'houses', r.json.houses.length, 'streets', r.json.streets.length, 'doors', r.json.doors.length);
+  }
   fs.mkdirSync(out, {recursive: true});
   const parts = [], bufs = []; let off = 0;
   for (const [k, d] of r.soup) { const q = Buffer.from(d, 'base64'); parts.push([k, off, q.length / 56]); off += q.length; bufs.push(q); console.log(k.padEnd(8), q.length / 56 / 3 | 0, 'triangles'); }

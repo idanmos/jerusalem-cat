@@ -6,11 +6,12 @@ from PIL import Image
 raw, out, course = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None
 here = os.path.dirname(os.path.abspath(__file__)); repo = os.path.join(here, '..', '..')
 os.makedirs(out, exist_ok=True)
-d = json.load(open(raw + '/raw.json')); way = d['way'] if course else []
+d = json.load(open(raw + '/raw.json')); way = d['way'] if course or d.get('bounds') else []   # a joined roaming place: the seam is its way
 if course: cx = cy = cz = 0                              # a course keeps the numbers of the web game, as its rules do
 else: g = d['ground']; cx, cz = d['centre']; n = g['n']; cy = d.get('cy', g['h'][n // 2 * n + n // 2])
 with open(raw + '/raw.parts', 'w') as f:
-    f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n{len(way)}\n"); f.writelines(' '.join(map(str, p)) + '\n' for p in way); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
+    f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n{len(way)}\n")
+    f.writelines(' '.join(map(str, p if len(p) > 2 else [*p, cy])) + '\n' for p in way); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
 
 def squeeze(b): z = zlib.compressobj(9, wbits=-15); return z.compress(b) + z.flush() # as NSData.decompressed(using: .zlib) reads it
 def things():                                           # the format of Nahlaot.mesh (bake.cpp), with nothing worked out ahead: all of the sky, no light from walls
@@ -42,8 +43,8 @@ if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
 if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lamps'])); os.environ['LAMPS'] = raw + '/lamps.txt' # an evening: no sun, but these
-if d.get('bounds'): # a place the cat roams in, joined to another: bake its light as far as the cat may go
-    import math; os.environ['REACH'] = str(max(math.hypot(x - cx, z - cz) for x in d['bounds'][:2] for z in d['bounds'][2:]))
+if d.get('bounds'): # a place the cat roams in, joined to another: its way is the seam, and its light
+    os.environ['ROAM'] = '1'; os.environ['REACH'] = '95'   # is worked out that far from the way, as in Nahlaot alone
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
 if not course:                                          # its shapes packed, like those of a course; its light on the ground as it is
     os.replace(raw + '/ground_light.ppm', out + '/ground_light.ppm'); packed = squeeze(open(raw + '/Nahlaot.mesh', 'rb').read()); open(out + '/Places/roaming.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
