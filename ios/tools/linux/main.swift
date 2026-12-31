@@ -477,7 +477,7 @@ if CommandLine.arguments[2] == "cape" {
         let a = h.p[k], b = h.p[(k + 1) % h.p.count], m = (a + b) / 2, l = simd_length(b - a); guard l > 3, simd_length(m) < Place.reach - 16 else { continue }
         var n = V2(b.y - a.y, a.x - b.x) / l; if Place.inside(h.p, m + n * 0.05) { n = -n }
         let at = m - n * 2.6; guard Place.inside(h.p, at) else { continue }
-        guard let r = fly([at.x, h.top + 0.1, at.y], n, edge: 2.2, hold: true), r.high > 2.5, let s = fly([at.x, h.top + 0.1, at.y], n, edge: 2.2, hold: false) else { continue }
+        guard let r = fly([at.x, h.top + 0.1, at.y], n, edge: 1.9, hold: true), r.high > 2.5, let s = fly([at.x, h.top + 0.1, at.y], n, edge: 1.9, hold: false) else { continue }
         if r.opened == 1, s.opened == 0 { good += 1 } else { bad += 1 }; far += r.far; plain += s.far; long += r.long
     } }
     let n = Float(max(1, good + bad)); print("from a roof: opened \(good), not \(bad) | held it flies \(far / n) m in \(long / n) s, not held \(plain / n) m")
@@ -540,6 +540,35 @@ if CommandLine.arguments[2] == "life" {
     exit(0)
 }
 // up on every bench and off again: play <json> bench <folder>
+if CommandLine.arguments[2] == "solid" { // walks and jumps against everything from sixteen sides: how deep does the body go in
+    var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, over: [String: Int] = [:]
+    for (at, name) in place.bumps where simd_length(at) < 40 {
+        for side in 0..<16 {
+            let a = Float(side) * .pi / 8, from = at + V2(sin(a), cos(a)) * 1.6
+            guard place.open(from, wide: 0.35) else { continue }
+            runs += 1
+            var cat = Walker(place: place, at: from, yaw: a), way = -V2(sin(a), cos(a))
+            for i in 0..<240 {
+                if i == 120 { way = [way.y, -way.x] }            // then along it, and turning on the spot
+                if i == 180 { way = -way }
+                cat.move(1 / 60, wish: way * (side % 3 == 0 ? 0.6 : 1), press: side % 4 == 3 && i % 50 == 20, held: false)
+                guard cat.state != .climb else { continue }
+                let ahead = V3(-sin(cat.yaw), 0, -cos(cat.yaw))
+                for (k, along) in [Float(0.29), 0.2, 0, -0.2, -0.28].enumerated() {
+                    let deep = place.depth(cat.position + ahead * along + V3(0, 0.26, 0))
+                    if deep > 0.05 { over[name, default: 0] += k == 0 ? 1 : 0 }
+                    if deep > worst[name]?.deep ?? 0 { worst[name] = (deep, along, at) }
+                }
+            }
+            let a0 = cat.position
+            for _ in 0..<60 { cat.move(1 / 60, wish: V2(sin(a), cos(a)), press: false, held: false) }
+            if simd_length(cat.position - a0) < 0.25 { stuck += 1 }
+        }
+    }
+    print(runs, "walks,", stuck, "could not walk away again")
+    for (name, w) in worst.sorted(by: { $0.key < $1.key }) { print(name, "deepest", w.deep, "m at", w.middle, "m along the body, near", w.at, "| pictures with the nose over 5 cm in:", over[name] ?? 0) }
+    exit(0)
+}
 if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }
     let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }

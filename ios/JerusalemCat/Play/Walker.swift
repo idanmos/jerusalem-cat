@@ -106,6 +106,8 @@ struct Walker: Mover {
 
         position += velocity * dt
         wall = place.push(&position, radius: Walker.radius, step: Walker.step)
+        let ends = keepOut()                                        // it stops when its nose is there, not its middle
+        wall = wall ?? ends
         if let n = wall?.normal { let into = velocity.x * n.x + velocity.z * n.y; if into < 0 { velocity.x -= n.x * into; velocity.z -= n.y * into } }
 
         let floor = place.floor([position.x, position.z], below: position.y + Walker.step)
@@ -117,6 +119,19 @@ struct Walker: Mover {
         }
     }
 
+    /// The whole length of the body stays out of things: the head before the middle and the hind legs behind it.
+    private mutating func keepOut() -> Place.Wall? {
+        var hit: Place.Wall?
+        for (along, wide) in [(Float(-0.2), Float(0.09)), (0.21, 0.09)] {   // the head last, since it is what one looks at
+            let end = position + V3(-sin(yaw), 0, -cos(yaw)) * along
+            var free = end
+            if let wall = place.push(&free, radius: wide, step: Walker.step), along > 0 { hit = wall }
+            position.x += free.x - end.x; position.z += free.z - end.z
+        }
+        _ = place.push(&position, radius: Walker.radius, step: Walker.step) // and never the middle, however narrow it is
+        return hit
+    }
+
     // up a wall, paw over paw. Pulling away or another press lets go of it
     private mutating func climb(_ dt: Float, amount: Float, way: V2, press: Bool) {
         guard let wall else { state = .air; return }
@@ -126,6 +141,10 @@ struct Walker: Mover {
             velocity = [n.x * 2.6, 3.6, n.y * 2.6]; state = .air; self.wall = nil; events.append(.jump); return
         }
         velocity = [0, Walker.climbing, 0]
+        if position.y < wall.top - 0.4 { // upright it is closer to the wall than on four legs
+            position.x -= n.x * dt * 2; position.z -= n.y * dt * 2
+            _ = place.push(&position, radius: Walker.radius, step: Walker.step)
+        }
         position.y += Walker.climbing * dt
         if position.y > wall.top - 0.12 { position.y = wall.top - 0.12; velocity = [-n.x * 2, 3, -n.y * 2]; state = .air; self.wall = nil; events.append(.top) }
     }

@@ -60,6 +60,20 @@ final class Place {
         return around(q).contains { houses[$0].full > p.y && Place.inside(houses[$0].p, q) }
     }
 
+    /// How deep a point is inside a house or a thing in the street; 0 outside. For the tests.
+    func depth(_ p: V3) -> Float {
+        let q = V2(p.x, p.z)
+        var deep: Float = 0
+        for i in around(q) where houses[i].full > p.y && houses[i].top > p.y && Place.inside(houses[i].p, q) { deep = max(deep, Place.nearest(houses[i].p, q).distance) }
+        for s in solids where p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) }
+        return deep
+    }
+    /// Where a body can walk against something: around every thing in the street, and along the walls of the houses.
+    var bumps: [(at: V2, name: String)] {
+        solids.map { (V2($0[0], $0[2]), $0.count > 4 ? "bench" : "thing") }
+            + houses.flatMap { h in h.p.indices.flatMap { i in let a = h.p[i], b = h.p[(i + 1) % h.p.count]; return [(a, "corner"), ((a + b) / 2, "wall")] } }
+    }
+
     /// Is there room to stand for a body this wide?
     func open(_ p: V2, wide r: Float) -> Bool {
         let y = ground(p) + 0.35
