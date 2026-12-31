@@ -303,7 +303,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0);
-    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky * day(p);
+    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.04 + 0.18 * through) * s.sky * day(p); // less wash: the white dove was a blob against the sky
     s.rough = 0.8;
     s.smooth = true;
     finish(p, s);
@@ -389,6 +389,12 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
         v = spinX(v - hip, sin(a) * 0.42 * st) + hip;
     }
     if (l < 5.5) v = spinY(v, sin(ph) * 0.07 * st); // the shoulders turn against the legs
+    if (l < 5.5 && place > 0.0) { // the trunk is alive too: it rolls and sways with the step, and breathes at rest
+        float3 hip = float3(0.0, 0.9, 0.0) * place;
+        v = spinZ(v - hip, sin(ph) * 0.045 * st) + hip;
+        v.x += place * 0.02 * sin(ph) * st;
+        v.y += place * 0.008 * sin(t * 1.6 + ph) * (1.0 - st);
+    }
     v.y -= place * 0.03 * st * abs(sin(ph));
     return v;
 }
