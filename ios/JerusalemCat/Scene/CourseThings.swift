@@ -27,6 +27,8 @@ final class CourseThings {
 
     init(_ world: World, _ number: Int, _ course: Course) throws {
         (self.course, self.world) = (course, world)
+        dressing = RoofFloor.dressing(course, number: number)
+        roofs = RoofFloor(course)
         let shapes = try Shapes(world, .course(number))
         func make(_ name: String) -> Entity { let e = shapes.make(name); root.addChild(e); return e }
         paints = [.pom: glow([1.6, 0.32, 0.2], 0.9), .flame: glow([2.6, 1.25, 0.35], 1), .heart: glow([2.2, 0.35, 0.5], 1)]
@@ -46,8 +48,6 @@ final class CourseThings {
             return (q, e, 0, 0)
         }
         baskets = course.ropes.map { rope in let b = make("basket"), w = shapes.make("wheel"); b.addChild(w); return (rope, b, w, 0) }
-        dressing = RoofFloor.dressing(course, number: number)
-        roofs = RoofFloor(course)
         let looseShapes = try Shapes(world, file: "Places/loose", "things")
         looseThings = dressing.things.map { let e = looseShapes.make($0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
         looseHanging = dressing.hanging.map { let e = looseShapes.make("hanging-" + $0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
