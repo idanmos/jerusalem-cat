@@ -106,7 +106,7 @@ struct CatPose {
         func flight(_ off: Float, _ top: Float, _ down: Float) -> Float { max(0, rise) * off + crown * top + max(0, -rise) * down }
         toward(&pitch, up ? 1.32 : act.stretch ? -0.62 : act.loaf ? 0.16 : act.scratch ? 1.12 : flying ? lerp(flight(lerp(0.6, 0.4, run), 0.08, -0.42), 0.1 + 0.05 * sin(time * 1.7), fly) : slope, 9)
         toward(&side, clamp(turned * 0.075, -0.42, 0.42) * (1 - sit), 7); toward(&side, 1.35, 9 * nap)
-        let sitUp = sit * 0.7
+        let upright = sit * (1 - nap) * 0.2, sitUp = sit * 0.7 + upright // so steep that the rump rests on the ground
         bend(0, pitch + sitUp - arch * 0.55 - 0.05 * sit, -side * 0.45 - act.twist * 0.5, sin(beat) * 0.035 * walk * (1 - gallop))
         bend(1, arch + sit * 0.1 + stretch * 0.26 + air * lerp(flight(0.12, -0.2, 0.1), 0.08, fly), side * 0.55 + act.twist)
         bend(2, arch * 0.75 - sit * 0.17 + stretch * 0.1 - air * 0.06, side * 0.6 + act.twist * 0.7, -sin(beat) * 0.03 * walk * (1 - gallop))
@@ -124,14 +124,14 @@ struct CatPose {
                 // gliding, it flies like a hero: one paw stretched ahead, the other held to the chest
                 let heroU: Float = leg.left ? 0.2 : 1.5, heroF: Float = leg.left ? -1.6 : -0.4, heroP: Float = leg.left ? -0.9 : -0.3
                 u += air * lerp(flight(0.85, 1.05, 0.95), heroU, fly); f += air * lerp(flight(-1.0, -1.45, -0.2), heroF, fly); p += air * lerp(flight(-0.5, -0.6, 0.3), heroP, fly)
-                u = lerp(u, 1.5 + 0.62 * pull, climb) - sit * 0.6; f = lerp(f, -0.35 - 0.5 * max(0, -pull), climb) + sit * 0.06; p = lerp(p, 0.35, climb) - sit * 0.06
+                u = lerp(u, 1.5 + 0.62 * pull, climb) - sit * 0.6 - upright; f = lerp(f, -0.35 - 0.5 * max(0, -pull), climb) + sit * 0.06; p = lerp(p, 0.35, climb) - sit * 0.06
                 p -= up ? 0 : pitch * 0.25
                 u = lerp(u, 1.25, nap); f = lerp(f, -2.1, nap); p = lerp(p, 1.1, nap)
                 if leg.left { u = lerp(u, 1.35, paw); f = lerp(f, -0.5, paw); p = lerp(p, 0.5, paw) }
                 var aside: Float = 0
                 if leg.left { // the paw at the mouth, then over the ear
                     let high = wipe * 0.3 + rub * 0.22
-                    u = lerp(u, 1.02 + high + lick * 0.04, wash); f = lerp(f, 1.35 + high * 0.3, wash); p = lerp(p, -0.9, wash); aside = wash * -0.2
+                    u = lerp(u, 1.02 - upright + high + lick * 0.04, wash); f = lerp(f, 1.35 + high * 0.3, wash); p = lerp(p, -0.9, wash); aside = wash * -0.2
                 }
                 u = lerp(u, 1.3, stretch); f = lerp(f, 0.06, stretch); p = lerp(p, 0.1, stretch)
                 u = lerp(u, -0.85, loaf); f = lerp(f, 1.95, loaf); p = lerp(p, 0.15, loaf)
@@ -142,7 +142,7 @@ struct CatPose {
                 var f: Float = -fl * 0.85 + c * 0.1 * swing
                 var p: Float = fl * 0.75 - c * 0.15 * swing
                 u += air * lerp(flight(-0.95, 0.55, 0.75), leg.left ? -1.15 : -1.3, fly); f += air * lerp(flight(0.45, -1.35, -0.75), 0.3, fly); p += air * lerp(flight(-0.6, 1.05, 0.6), -0.45, fly)
-                u = lerp(u, 0.35 + 0.5 * pull, climb) + sit * 0.42; f = lerp(f, -0.5 - 0.25 * pull, climb) - sit * 1.62; p = lerp(p, 0.35, climb) + sit * 1.72
+                u = lerp(u, 0.35 + 0.5 * pull, climb) + sit * 0.42 - upright; f = lerp(f, -0.5 - 0.25 * pull, climb) - sit * 1.62; p = lerp(p, 0.35, climb) + sit * 1.72
                 var t: Float = -sit * 1.12 - 0.35 * max(0, -c) * swing + 0.2 * lift * swing
                 u = lerp(lerp(u, -0.62, rear), 1.3, nap); f = lerp(lerp(f, -0.62, rear), -2.05, nap); p = lerp(lerp(p, 0.5, rear), 1.95, nap); t = lerp(lerp(t, -0.35, rear), -1.2, nap)
                 u = lerp(u, 0.5 , stretch); f = lerp(f, 0, stretch); p = lerp(p, 0, stretch); t = lerp(t, 0, stretch)
@@ -195,7 +195,7 @@ struct CatPose {
             sway[i] += (pull - drag) * dt
             tail[i] = simd_clamp(tail[i] + sway[i] * dt, V2(-1.4, -0.9), V2(1.1, 0.9))
             before = tail[i].y * 0.55
-            bend(19 + i, tail[i].x, tail[i].y + sit * 0.45 + loaf * (i > 1 ? 0.4 : 0.1))
+            bend(19 + i, tail[i].x - (i == 0 ? upright : 0), tail[i].y + sit * 0.45 + loaf * (i > 1 ? 0.4 : 0.1))
         }
 
         // the kerchief on its back, which opens in the air. A blink now and then
@@ -244,7 +244,7 @@ struct CatPose {
             if let p = leg.planted, simd_length(V2(p.x, p.z) - flat) > 0.13 { leg.planted = hold ? [lerp(p.x, sole.x, 0.35), level, lerp(p.z, sole.z, 0.35)] : nil } // too far to hold: it gives way
             var goal = sole
             if let p = leg.planted { goal = simd_mix(sole, p, V3(repeating: leg.give)) }
-            let laid = max(stretch, leg.front ? loaf : 0) // lying and stretching, the paws are laid on the ground
+            let laid = max(stretch, leg.front ? loaf : 0, leg.front && leg.left ? sit * (1 - max(wash, paw)) : sit) // sitting, lying and stretching, the paws are laid on the ground
             if laid > 0.05 { goal.y = lerp(goal.y, level, laid) }
             if footing { goal.y = max(goal.y, level) } // and a lifted paw does not pass through a step
             let shift = back.point(goal) - back.point(sole)

@@ -54,7 +54,7 @@ final class Place {
     /// body on the plank and pick the direction closest to the approach.
     func furnitureLanding(from start: V3, approach: V2, deliberate: Bool, speed: Float = 0, touchdown: Float? = nil) -> Landing? {
         let here = V2(start.x, start.z)
-        let reach: Float = deliberate ? 0.94 + speed * 0.11 : 0.82 // at a run it leaps from further away
+        let reach: Float = deliberate ? 1.24 + speed * 0.08 : 0.82 // at a run it leaps from further away
         var best: Landing?
         var nearest: Float = touchdown == nil ? reach + 0.001 : 0.245
         func consider(_ center: V2, top: Float, axis: V2, width: Float, clearance: Float = 0) {
@@ -130,6 +130,22 @@ final class Place {
                abs(walkingFloor(row - side, below: top + 0.04) - top) > 0.045 { return false }
         }
         return true
+    }
+
+    /// Where a cat that stops gathers itself: the nearest place, and the way it faces there, with its paws and its rump on the top.
+    /// Nil if it is well as it stands, or if the top is too small for all of it.
+    func rest(from here: V2, top: Float, facing: V2) -> (at: V2, facing: V2)? {
+        // 7 cm more than the body itself: the rounds reach so far past what is drawn
+        func carries(_ p: V2, _ way: V2) -> Bool {
+            let side = V2(-way.y, way.x) * 0.05
+            return [0.17, -0.21].allSatisfy { along in [side, -side].allSatisfy { abs(walkingFloor(p + way * along + $0, below: top + 0.04) - top) < 0.045 } }
+        }
+        if carries(here, facing) { return nil }
+        for far in stride(from: Float(0.04), through: 0.36, by: 0.04) { for k in 0..<16 {
+            let way = V2(sin(Float(k) * .pi / 8), cos(Float(k) * .pi / 8))
+            if carries(here + way * far, way) { return (here + way * far, way) }
+        } }
+        return nil
     }
 
     private var props: [Loose.Thing] = []
@@ -229,7 +245,7 @@ final class Place {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
-        for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
+        for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[3] > 0.12 /* a post at the edge ends there, it carries nobody */, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }

@@ -65,6 +65,7 @@ struct Walker: Mover {
     private var mountInput: V2?
     private var holdingSeat = false
     private var landingBrake: Float = 0
+    private var rest: (at: V2, facing: V2)?, looked = false // where it gathers itself after it stopped
     var mounting: Bool { activeHop != nil }
     private var tree: Place.Tree?          // the tree it climbs, or sits in
     private var descending = false         // down a trunk backwards, as cats do
@@ -174,7 +175,7 @@ struct Walker: Mover {
             } else { mountInput = nil }
             let direction = atan2(-target.facing.x, -target.facing.y)
             let duration: Float = target.crest == nil
-                ? 0.14 + 0.17 * (rise + target.clearance) + 0.08 * simd_length(target.goal - position)
+                ? 0.14 + 0.17 * (rise + target.clearance) + lerp(0.15, 0.08, clamp(speed / 4)) * simd_length(target.goal - position) // no run-up, a slower leap
                 : 0.35 + 0.14 * abs(rise) + 0.06 * simd_length(target.goal - position)
             activeHop = Hop(start: position, goal: target.goal, compact: target.compact, clearance: target.clearance,
                             crest: target.crest, duration: duration,
@@ -187,9 +188,19 @@ struct Walker: Mover {
         let grounded = state == .ground
         let pace = Walker.run * (landingBrake > 0 ? 0 : amount) * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
         let grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
-        velocity.x += (way.x * pace - velocity.x) * grip
-        velocity.z += (way.y * pace - velocity.z) * grip
-        if speed > 0.12 { let want = turn(from: yaw, to: atan2(-velocity.x, -velocity.z)); yaw += clamp(want * ease(grounded ? Stick.turn : 5, dt), -(grounded ? Stick.turnCap : 5) * dt, (grounded ? Stick.turnCap : 5) * dt) } // capped: the body swings round, it never snaps
+        // Stopped on a bench or a wall, it steps back until nothing of it is past the edge.
+        let here = V2(position.x, position.z)
+        if !grounded || amount > 0.05 || asked > 0 || crouch != nil || tree != nil { rest = nil; looked = false }
+        else if !looked, speed < 0.3 { looked = true; if position.y > place.ground(here) + 0.14 { rest = place.rest(from: here, top: position.y, facing: V2(-sin(yaw), -cos(yaw))) } }
+        var aimed = way * pace
+        if let rest {
+            let d = rest.at - here, l = simd_length(d)
+            aimed = d / max(l, 0.001) * min(0.6, l * 6)
+            yaw += clamp(turn(from: yaw, to: atan2(-rest.facing.x, -rest.facing.y)) * ease(6, dt), -4 * dt, 4 * dt)
+        }
+        velocity.x += (aimed.x - velocity.x) * grip
+        velocity.z += (aimed.y - velocity.z) * grip
+        if rest == nil, speed > 0.12 { let want = turn(from: yaw, to: atan2(-velocity.x, -velocity.z)); yaw += clamp(want * ease(grounded ? Stick.turn : 5, dt), -(grounded ? Stick.turnCap : 5) * dt, (grounded ? Stick.turnCap : 5) * dt) } // capped: the body swings round, it never snaps
 
         grace = grounded ? Stick.coyote : max(0, grace - dt)
         // up a tree: a press facing a trunk that would carry it, with its claws as on a wall;
@@ -298,7 +309,7 @@ struct Walker: Mover {
         // chest hit movable furniture before the next low-frame-rate update.
         let side = V2(-way.y, way.x) * 0.055
         let inset = way * 0.09
-        let count = deliberate ? 5 + Int(speed * 0.62) : 3 // at a run it leaps from further away
+        let count = deliberate ? 7 + Int((speed * 0.5).rounded()) : 3 // 1.2 m from where it stands, 1.6 m at a run
         for i in 0..<count {
             let p = here + way * (0.16 + Float(i) * 0.18)
             let top = floor(p, below: ceiling)
@@ -365,6 +376,7 @@ struct Walker: Mover {
             activeHop = nil; state = .ground; velocity = .zero; asked = 0
             // A held approach is one action. Release, turn or jump to leave.
             holdingSeat = h.compact && mountInput != nil
+            looked = h.compact // it was set in the middle
             landingBrake = h.compact ? 0 : 0.18
             if !settling { events.append(.land(0.8)) }
         }
