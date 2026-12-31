@@ -53,6 +53,15 @@ enum Machine {
 
     static var sign: String { isPad ? "ipad" : "iphone.gen3" }
 
+    /// A wish for pictures in the simulator: CATPOS (x,y,z,yaw;...), CATHOUR, NOHUD. Always nil on a device.
+    static func asked(_ name: String) -> String? {
+        #if targetEnvironment(simulator)
+        ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
+
     /// Such as iPhone17,3 or Mac16,1, and its system
     static var name: String {
         #if os(macOS)

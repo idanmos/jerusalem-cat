@@ -17,6 +17,7 @@ final class Roaming: Stage {
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
     private var word: (line: String, seconds: Float)?
+    private var tour: [[Float]] = [], stop = 0, stay: Float = 0 // pictures of many spots in one visit, in the simulator only
 
     init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
         returned = returnedBefore
@@ -33,7 +34,9 @@ final class Roaming: Stage {
         kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }
         cats = try life.cats.indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: tools.fur, world: tools.world) }
         self.life = life
-        walker = Walker(place: place, on: life.start, yaw: 0)
+        tour = Machine.asked("CATPOS")?.split(separator: ";").map { $0.split(separator: ",").compactMap { Float($0) } }.filter { $0.count == 4 } ?? []
+        walker = tour.first.map { Walker(place: place, on: [$0[0], $0[1], $0[2]], yaw: $0[3]) } ?? Walker(place: place, on: life.start, yaw: 0)
+        if let hour = Machine.asked("CATHOUR").flatMap(Float.init) { tools.world.stay(atHour: hour) }
         camera = FollowCamera(behind: walker, view)
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
@@ -60,6 +63,7 @@ final class Roaming: Stage {
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
         time += dt
+        if tour.count > 1 { travel(dt) }
         let thumb = hands.stick == .zero ? lean ?? .zero : hands.stick
         let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
@@ -88,6 +92,14 @@ final class Roaming: Stage {
         eye = Eye(position: camera.position, target: camera.target, field: field)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
         for event in life.events { tools.feel.hear(event) }
+    }
+
+    private func travel(_ dt: Float) {
+        stay -= dt
+        guard stay <= 0, stop < tour.count else { return }
+        let s = tour[stop]; stay = 3
+        walker = Walker(place: walker.place, on: [s[0], s[1], s[2]], yaw: s[3]); camera = FollowCamera(behind: walker, view)
+        print("TOUR", stop); fflush(stdout); stop += 1
     }
 
     /// Lights the tile of the next step, until the kitten was brought home once. Gives back where that step is.

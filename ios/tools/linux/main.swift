@@ -446,6 +446,12 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     exit(0)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+// scenarios in files of their own beside this one
+let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera]
+if CommandLine.arguments.count > 2, let scenario = scenarios[CommandLine.arguments[2]] {
+    let passed = try scenario(place, CommandLine.arguments[1])
+    print(passed ? "PASS" : "FAIL", CommandLine.arguments[2]); exit(passed ? 0 : 1)
+}
 if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")
     let facade = CourtyardLedges()

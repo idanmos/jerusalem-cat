@@ -18,7 +18,7 @@ struct GameView: View {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
                 case .map: MapScreen(game: game).transition(.opacity)
-                case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game).transition(.opacity); LessonView(hint: game.hud.hint, by: game.input.used).transition(.opacity)
+                case .playing: if Machine.asked("NOHUD") == nil { HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game).transition(.opacity); LessonView(hint: game.hud.hint, by: game.input.used).transition(.opacity) }
                 case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
                 case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
                 case .result: ResultView(game: game).appears()

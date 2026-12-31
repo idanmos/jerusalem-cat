@@ -94,6 +94,7 @@ final class Game {
             content.audioListener = eye
             pace.loaded(in: Date().timeIntervalSince(from))
             screen = .map
+            if Machine.asked("CATPOS") != nil { play(.roaming) }
         } catch { screen = .failed("\(error)") }
     }
 
