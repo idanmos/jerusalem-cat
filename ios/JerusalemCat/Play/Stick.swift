@@ -7,7 +7,7 @@ import Foundation
 enum Stick {
     static let dead: Float = 0.08        // of the radius: below this, still
     static let curve: Float = 1.35       // push^curve: half push is 0.39 of full
-    static let reach: Float = 64         // points of thumb travel, full deflection
+    static let reach: Float = 72         // points of thumb travel, full deflection
     static let accel: Float = 7.5        // ground, asking: 90% in 0.31 s
     static let brake: Float = 11         // ground, letting go: 90% stopped in 0.21 s
     static let air: Float = 3.5          // in the air the way bends, it does not snap

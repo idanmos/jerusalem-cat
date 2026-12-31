@@ -80,8 +80,8 @@ struct PlayView: View {
             .buttonStyle(Round(size: 62)).disabled(Machine.isTV).accessibilityLabel(doing.name)
             .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
             .environment(\.layoutDirection, .leftToRight)
-            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading) // on the left, above the jump
-            .padding(words == .rightToLeft ? .trailing : .leading, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
+            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .leading : .trailing) // on the right, above the jump
+            .padding(words == .rightToLeft ? .leading : .trailing, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
         .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.title3).bold()).ceramicCard(side: 16).padding(.top, room.low ? 104 : 150).allowsHitTesting(false) } } // below the bars, never over them
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)

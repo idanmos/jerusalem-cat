@@ -25,7 +25,7 @@ struct HandsView: View {
 #if os(iOS)
 import UIKit
 
-/// The whole screen as one touch surface. Right thumb: a stick that appears where it lands. Left thumb: jump. Any finger above them turns the view.
+/// The whole screen as one touch surface. Left thumb: a stick that appears where it lands. Right thumb: jump. Any finger above them turns the view.
 /// Where the cat is led by strokes, short strokes go left, right, up and down, and a touch jumps. Where the phone is tilted, every touch jumps.
 struct TouchPad: UIViewRepresentable {
     enum Mode { case roam, stick, swipe, tilt }
@@ -84,12 +84,12 @@ struct TouchPad: UIViewRepresentable {
             }
         }
 
-        private var rest: CGPoint { CGPoint(x: bounds.maxX - safeAreaInsets.right - 84, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
+        private var rest: CGPoint { CGPoint(x: safeAreaInsets.left + 84, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
         private var room: Room { Room(size: bounds.size) }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            button.center = CGPoint(x: safeAreaInsets.left + 74, y: bounds.maxY - safeAreaInsets.bottom - room.thumb)
+            button.center = CGPoint(x: bounds.maxX - safeAreaInsets.right - 74, y: bounds.maxY - safeAreaInsets.bottom - room.thumb)
             if shape != bounds.size { shape = bounds.size; carry() }
             if !jobs.values.contains(.stick) { ring.center = rest; knob.center = rest }
         }
@@ -107,7 +107,7 @@ struct TouchPad: UIViewRepresentable {
             if mode == .swipe || mode == .tilt { if finger == nil, let t = touches.first { put(t) }; return }
             for t in touches {
                 let p = t.location(in: self), low = p.y > bounds.height * (room.wide ? 0.3 : 0.5) // on a low picture the thumb rests higher
-                if low, p.x > bounds.width * 0.5, !jobs.values.contains(.stick) {
+                if low, p.x < bounds.width * 0.5, !jobs.values.contains(.stick) {
                     jobs[t] = .stick; home = p; ring.center = p; knob.center = p; full = false; tick.prepare()
                 } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
                     jobs[t] = .jump; jump(); press(true)
@@ -124,7 +124,7 @@ struct TouchPad: UIViewRepresentable {
                     var d = CGPoint(x: p.x - home.x, y: p.y - home.y)
                     let l = hypot(d.x, d.y)
                     if l > reach { d.x *= reach / l; d.y *= reach / l }
-                    if l > reach { home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home } // the ring follows the thumb, so the edge is always under it
+                    if l > reach * 1.3 { home = CGPoint(x: p.x - d.x * 1.3, y: p.y - d.y * 1.3); ring.center = home } // anchored where the thumb landed; the base only comes along past the edge, capped
                     if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
                     knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
                     hands.finger.stick = Stick.shaped(V2(Float(d.x / reach), Float(d.y / reach)))
