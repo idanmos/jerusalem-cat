@@ -6,7 +6,7 @@ import simd
 @MainActor
 enum LedgeModels {
     private enum Finish: CaseIterable {
-        case limestone, sand, oak, iron, enamel, teal, canvas
+        case limestone, sand, oak, iron, enamel, teal, canvas, cobalt, glaze
         var rgb: V3 {
             switch self {
             case .limestone: [0.86, 0.77, 0.60]
@@ -16,6 +16,8 @@ enum LedgeModels {
             case .enamel: [0.77, 0.76, 0.68]
             case .teal: [0.12, 0.40, 0.40]
             case .canvas: [0.95, 0.85, 0.66]
+            case .cobalt: [0.09, 0.24, 0.55]
+            case .glaze: [0.97, 0.96, 0.92]
             }
         }
     }
@@ -32,6 +34,12 @@ enum LedgeModels {
             quad(p+x,y,z); quad(p-x,z,y)
             quad(p+y,z,x); quad(p-y,x,z)
             quad(p+z,x,y); quad(p-z,y,x)
+        }
+        mutating func oval(_ p: V3, _ a: V3, _ b: V3) {
+            let i = UInt32(vertices.count), round: UInt32 = 20
+            vertices.append(p)
+            for k in 0..<round { let t = Float(k) / Float(round) * 2 * .pi; vertices.append(p + a * cos(t) + b * sin(t)); indices += [i, i + 1 + k, i + 1 + (k + 1) % round] }
+            normals += Array(repeating: simd_normalize(simd_cross(a, b)), count: Int(round) + 1)
         }
     }
 
@@ -80,22 +88,38 @@ enum LedgeModels {
                 }
             case .condenser:
                 part(.enamel,0,-h/2,d/2,w,h,d)
-                part(.iron,-0.15,-0.29,d+0.008,0.49,0.49,0.016)
+                part(.iron,0.15,-0.29,d+0.008,0.49,0.49,0.016)
                 for i in 0..<16 {
                     let angle = Float(i) * .pi / 8
-                    part(.enamel,-0.15+0.21*cos(angle),-0.29+0.21*sin(angle),d+0.023,
+                    part(.enamel,0.15+0.21*cos(angle),-0.29+0.21*sin(angle),d+0.023,
                          0.017,0.086,0.016,roll: angle)
                 }
                 for i in -4...4 {
-                    part(.sand,-0.15,-0.29+Float(i)*0.045,d+0.034,0.46,0.01,0.01)
-                    part(.iron,0.30,-0.32+Float(i)*0.033,d+0.004,0.22,0.012,0.008)
+                    part(.sand,0.15,-0.29+Float(i)*0.045,d+0.034,0.46,0.01,0.01)
+                    part(.iron,-0.30,-0.32+Float(i)*0.033,d+0.004,0.22,0.012,0.008)
                 }
-                part(.teal,0.30,-0.095,d+0.006,0.22,0.05,0.012)
+                part(.teal,-0.30,-0.095,d+0.006,0.22,0.05,0.012)
                 for sign: Float in [-1,1] { part(.iron,sign*0.33,-h-0.025,d/2,0.05,0.05,d) }
             case .roof: break
             }
         }
+        // A glazed tile with a paw on every step, painted like the ceramic signs of the city.
+        for top in facade.tops {
+            for side: Float in top.kind == .roof ? [1, -1] : [1] {
+                let p = CourtyardLedges.tile(top, inside: side < 0), x = along * -side * 0.085, y = up * 0.085, z = inward * -side * 0.006
+                batches[.glaze, default: Batch()].box(p, x, y, z)
+                batches[.cobalt, default: Batch()].quad(p + z * 1.5, x * 0.9, y * 0.9)
+                for (u, v, w, h) in [(-0.51, 0.08, 0.16, 0.21), (-0.2, 0.42, 0.16, 0.23), (0.2, 0.42, 0.16, 0.23), (0.51, 0.08, 0.16, 0.21), (0, -0.32, 0.39, 0.3)] as [(Float, Float, Float, Float)] {
+                    batches[.glaze, default: Batch()].oval(p + z * 2 + x * u + y * v, x * w, y * h)
+                }
+            }
+        }
         return try entity(batches)
+    }
+
+    /// The light round the tile of the next step.
+    static func glow() -> Entity {
+        ModelEntity(mesh: .generatePlane(width: 0.23, height: 0.23, cornerRadius: 0.03), materials: [UnlitMaterial(color: .init(red: 1, green: 0.76, blue: 0.36, alpha: 1))])
     }
 
     /// Iron posts, two ropes and a wooden peg wherever a piece of washing is held.

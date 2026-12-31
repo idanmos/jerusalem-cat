@@ -263,7 +263,15 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.smooth = true;
     finish(p, s);
 }
+// Leaves and branches between the eye and the cat open up, so that no crown ever hides it. `reach`: how far from the eye
+static bool opens(realitykit::surface_parameters p, float reach) {
+    float3 seen = (p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz;
+    float far = length(seen), aside = length(seen.xy) / max(-seen.z, 0.01);
+    float stays = smoothstep(0.7, 1.2, far) * max(smoothstep(reach - 0.5, reach, far), smoothstep(0.25, 0.5, aside));
+    return chance(floor(p.geometry().screen_position().xy)) >= stays;
+}
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
+    if (opens(p, 1.4)) discard_fragment();
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
@@ -282,7 +290,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 // ---- leaves: they let the low sun through, and the wind moves them
 [[visible]] void leafSurface(realitykit::surface_parameters p) {
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
-    if (c.a < CUT) discard_fragment();
+    if (c.a < CUT || opens(p, 2.4)) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), sunDirOf(p.uniforms().custom_parameter())), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);

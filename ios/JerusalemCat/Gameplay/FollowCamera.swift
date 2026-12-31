@@ -22,6 +22,7 @@ struct FollowCamera {
     private var turning: Float = 0
     private var held: Float = 0        // after a finger has turned it, it waits a moment
     private var lead = V2.zero
+    private var ahead = V3.zero, step: Float = 0, down = false // on the steps up the wall it also shows the next one
     private var aim: Float = 0         // how far above `height` it looks: up with a jump, so that the cat stays in the picture
 
     init(behind walker: Walker, _ view: View = .middle) { self.view = view; pitch = view.pitch; distance = view.back.stands; yaw = walker.yaw; height = walker.position.y; update(0, walker) }
@@ -34,8 +35,13 @@ struct FollowCamera {
     }
 
     mutating func update(_ dt: Float, _ cat: Walker) {
-        let p = cat.position, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0), eye = height + 0.34
         let place = cat.place
+        let ledge = place.ledges?.surface(V2(cat.position.x, cat.position.z))
+        let onFacade = ledge.map { abs($0.height - cat.position.y) < 0.10 } ?? false
+        if onFacade, let ledge, ledge.height != step { down = ledge.height < step; step = ledge.height }
+        let next = onFacade ? place.ledges?.next(from: cat.position, down: down).map { CourtyardLedges.center($0) - cat.position } : nil
+        ahead += ((next ?? .zero) * 0.45 - ahead) * ease(2.5, dt)
+        let p = cat.position + ahead, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : onFacade ? max(3.7, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0), eye = height + 0.34 + ahead.y
         func room(_ yaw: Float) -> Float { // how far behind the cat there is air, houses and things and trunks alike
             var t: Float = 0.15
             while t <= wide + 0.2 { if place.blocked([p.x + sin(yaw) * cos(pitch) * t, eye + sin(pitch) * t, p.z + cos(yaw) * cos(pitch) * t]) { return max(0.28, t - 0.22) }; t += 0.07 }
@@ -43,8 +49,6 @@ struct FollowCamera {
         }
         held = max(0, held - dt); settling = max(0, settling - dt)
         var free = room(yaw), want: Float = 0
-        let ledge = place.ledges?.surface(V2(p.x, p.z))
-        let onFacade = ledge.map { abs($0.height - p.y) < 0.10 } ?? false
         if held <= 0 && onFacade {
             // From the alley, the upper and lower neighbors stay in view.
             // A manual drag always takes priority.
@@ -60,10 +64,10 @@ struct FollowCamera {
         turning += (want - turning) * ease(4, dt)
         yaw += turning * dt
         free = min(room(yaw), room(yaw + 0.16) + 0.3, room(yaw - 0.16) + 0.3) // it starts to come closer before the corner is there
-        height += (p.y - height) * ease(cat.state == .air ? 3.5 : 8, dt)
+        height += (cat.position.y - height) * ease(cat.state == .air ? 3.5 : 8, dt)
         distance = free < distance ? free : lerp(distance, free, ease(settling > 0 ? 5 : 1.8, dt)) // in at once, out gently: never a picture inside a wall
         lead += (V2(cat.velocity.x, cat.velocity.z) * 0.09 - lead) * ease(3, dt)
-        aim += ((p.y - height) * 0.6 - aim) * ease(10, dt)
+        aim += ((cat.position.y - height) * 0.6 - aim) * ease(10, dt)
         func put(_ d: Float) -> V3 {
             let lift = clamp((wide - d) / wide) * 0.35 // close to a wall it looks from higher up
             var q = V3(p.x + sin(yaw) * cos(pitch) * d, eye + sin(pitch) * d + lift, p.z + cos(yaw) * cos(pitch) * d)
@@ -72,7 +76,7 @@ struct FollowCamera {
         }
         position = put(distance)
         while place.blocked(position), distance > 0.14 { distance -= 0.05; position = put(distance) } // the lift and the ground can still push it in
-        if place.blocked(position) { position = [p.x, p.y + 0.42, p.z] } // over the cat's head, where there is always air
-        target = [p.x + lead.x - sin(yaw) * 0.35, height + 0.27 + aim, p.z + lead.y - cos(yaw) * 0.35]
+        if place.blocked(position) { position = cat.position + [0, 0.42, 0] } // over the cat's head, where there is always air
+        target = [p.x + lead.x - sin(yaw) * 0.35, height + 0.27 + aim + ahead.y, p.z + lead.y - cos(yaw) * 0.35]
     }
 }

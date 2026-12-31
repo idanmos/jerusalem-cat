@@ -53,6 +53,24 @@ struct CourtyardLedges {
         return tops.first { $0.kind != .roof && $0.covers(q) }
     }
 
+    /// The step the next jump leads to: the bench from the yard, and on the way down from the roof its parapet.
+    func next(from p: V3, down: Bool) -> Top? {
+        let q = Self.local(V2(p.x, p.z)), roof = tops[tops.count - 1]
+        func near(_ t: Top) -> Bool { simd_length(q - V2(t.along, t.offset)) < 13 }
+        if p.y > roof.height - 0.1 { return down && near(roof) ? roof : nil }
+        if let i = tops.firstIndex(where: { $0.covers(q) && abs($0.height - p.y) < 0.1 }) { return down ? (i > 0 ? tops[i - 1] : nil) : tops[i + 1] }
+        return !down && p.y < 0.3 && near(tops[0]) ? tops[0] : nil
+    }
+    /// The middle of the glazed tile on the front of a step. The parapet has one on either side.
+    static func tile(_ t: Top, inside: Bool = false) -> V3 {
+        switch t.kind {
+        case .bench: point(t.along, t.depth - 0.033, t.height - 0.3)
+        case .sill, .canopy: point(t.along, t.depth + 0.014, t.height - 0.09)
+        case .condenser: point(t.along - 0.3, t.depth + 0.03, t.height - 0.32) // on the side one comes from
+        case .roof: point(t.along, inside ? -0.235 : 0.012, 8.03)
+        }
+    }
+
     /// Resolve by distance, support and player intent. No automatic chain.
     func landing(from start: V3, aim: V2, press: Bool, standing: Bool, place: Place) -> Place.Landing? {
         guard start.x > 4, start.x < 10, start.z > -6, start.z < 8 else { return nil }

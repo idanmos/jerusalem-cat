@@ -11,6 +11,7 @@ final class Roaming: Stage {
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
     private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(), leisure = Leisure()
     private var frame = 0, time: Float = 0, field: Float
+    private let glow = LedgeModels.glow(), returned: Bool
     private let lampLight = Entity()   // one real light at dusk, carried with the cat like the evening course's
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
@@ -18,6 +19,7 @@ final class Roaming: Stage {
     private var word: (line: String, seconds: Float)?
 
     init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
+        returned = returnedBefore
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
         let ledges = CourtyardLedges()
@@ -36,6 +38,7 @@ final class Roaming: Stage {
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
         root.addChild(facade)
+        root.addChild(glow)
         hud.allPoms = life.poms.count
         lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.72, blue: 0.42, alpha: 1), intensity: 0, attenuationRadius: 11))
         root.addChild(lampLight)
@@ -68,9 +71,10 @@ final class Roaming: Stage {
         tell()
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
+        let next = showNext()
         if let i = life.rooftopKitten {
             hud.courtyard = life.courtyard.cue(from: walker.position, yaw: camera.yaw,
-                                               roof: life.kittens[i].walker.position, start: life.start)
+                                               roof: life.kittens[i].walker.position, start: life.start, via: next)
         }
         pose.capeOpen = cape.open
         let rest = leisure.update(dt, walker)
@@ -84,6 +88,20 @@ final class Roaming: Stage {
         eye = Eye(position: camera.position, target: camera.target, field: field)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
         for event in life.events { tools.feel.hear(event) }
+    }
+
+    /// Lights the tile of the next step, until the kitten was brought home once. Gives back where that step is.
+    private func showNext() -> V3? {
+        let phase = life.courtyard.phase, down = phase == .returning
+        let next = returned || phase == .home ? nil : walker.place.ledges?.next(from: walker.position, down: down)
+        glow.isEnabled = next != nil
+        guard let next else { return nil }
+        let inside = down && next.kind == .roof, out = CourtyardLedges.out * (inside ? -1 : 1), beat = 0.5 + 0.5 * sin(time * 3)
+        glow.position = CourtyardLedges.tile(next, inside: inside)
+        glow.orientation = simd_quatf(angle: atan2(out.x, out.y), axis: [0, 1, 0])
+        glow.scale = V3(repeating: 1 + 0.12 * beat)
+        glow.components.set(OpacityComponent(opacity: 0.35 + 0.6 * beat))
+        return CourtyardLedges.center(next)
     }
 
     /// All that is seen of the cats and the things. Cats far away are moved only every third picture.

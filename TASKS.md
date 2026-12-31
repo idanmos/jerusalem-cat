@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** nobody. See [current handoff](docs/CONTINUE.md). Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude (Opus 5.6), Dec 31: solid body, first minute, kitten home, clean up. Local on one Mac, not pushed. See [current handoff](docs/CONTINUE.md). Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 

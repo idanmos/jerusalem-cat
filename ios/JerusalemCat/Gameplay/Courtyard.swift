@@ -52,11 +52,12 @@ struct Courtyard {
         return true
     }
 
-    func cue(from p: V3, yaw: Float, roof: V3, start: V3) -> Cue? {
+    /// `via` is the next step on the way there, if there is one: the arrow points to it and not through a wall.
+    func cue(from p: V3, yaw: Float, roof: V3, start: V3, via: V3? = nil) -> Cue? {
         guard reveal > 0, phase == .looking || phase == .returning else { return nil }
-        let d = (phase == .looking ? roof : start) - p
-        let side = d.x * cos(yaw) - d.z * sin(yaw)
-        let forward = -d.x * sin(yaw) - d.z * cos(yaw)
+        let goal = phase == .looking ? roof : start, d = goal - p, way = (via ?? goal) - p
+        let side = way.x * cos(yaw) - way.z * sin(yaw)
+        let forward = -way.x * sin(yaw) - way.z * cos(yaw)
         let sector = side * side + forward * forward < 0.16 ? -1 :
             (Int((atan2(side, forward) * 4 / Float.pi).rounded()) + 8) % 8
         return Cue(sector: sector, level: d.y > 1.5 ? 1 : (d.y < -1.5 ? -1 : 0), returning: phase == .returning)
