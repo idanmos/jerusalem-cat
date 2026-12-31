@@ -8,7 +8,7 @@ This is the only task list. The first open item under **Next** is the next step.
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
 
-0. [ ] **Short onboarding only** (Idan, Dec 31, playing): the tutorial explanations in play ("push forward to run" and one more) become a short onboarding only at the start; keep only the joystick explanation, remove the rest - they annoy during play. Lane A / round of feel.
+0. [x] **Short onboarding only** (done Dec 31: LessonView shows only the stick word at the start; verified in code, device feel is Idan's) (Idan, Dec 31, playing): the tutorial explanations in play ("push forward to run" and one more) become a short onboarding only at the start; keep only the joystick explanation, remove the rest - they annoy during play. Lane A / round of feel.
 
 1. [ ] **3 Gazelle Valley**, what is left of it. Everything is in the app and its pin opens, with rough light.
    - [x] Its light is baked in full (Dec 31, 26.4 MB).
@@ -26,9 +26,9 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
    - [ ] **The screens**: one design for the city map, choosing a place, menus, pause, result, loading and play, with moving transitions, in both languages and both directions.
      - [x] Written (Dec 31, `App/Style.swift` holds all of it): night, lit stone, lantern yellow and the red of the cape; menus are the arched window of an old house with a lantern in its top; pins are small arches; one red button on each screen says what comes next; paw prints light up while a place loads; the result comes one thing after the other. Type-checked for all three systems, sketched, not seen on a screen.
      - [ ] See it on the iPhone, upright and on its side, in both languages; then iPad, Mac, Apple TV.
-     - [ ] The map at rest draws less (122% of a processor on the iPhone 18 Pro Max).
+     - [x] The map at rest draws less (done Dec 31: CityCamera.settled + Game resting stops stage/eye/pins until a touch; CPU on device not re-measured).
    - [x] **The app icon**: Idan chose on Dec 31 the leap at sunset for a dark phone, and the very same pose by day for a light one. `tools/icon.py` draws every size. On the Mac and on Apple TV the day one alone. Not seen in Xcode yet.
-   - [ ] **The map screen at rest** draws at the full rate: CPU 122% on Idan's iPhone 18 Pro Max. Draw less often when nobody touches it.
+   - [x] **The map screen at rest** (same as above: settled camera rests; device CPU not re-measured).
    - [ ] **A round of feel.** Idan's bar is the new Mario games on the Switch: their polish, never their pictures, sounds or levels. The game has: a press just before landing and just after an edge, jump height by how long one holds, squash before a jump. Check on a device, then add what is missing: weight in landing, a small answer of picture, sound and vibration to everything the cat does, something to discover round every corner.
 **The night of Jan 1, side by side** (Idan: "תמשיך לבצע את הכל במקביל על מנת שנסיים"). One helper to a lane, each on its own worktree and branch `night/<lane>`, joined by the leading session after the type check, the 36 recordings and the lane's own test. Nobody but the lane named touches its files; `Localizable.xcstrings`, `TASKS.md` and the Xcode project belong to the leading session, which gets the texts as a list.
 
@@ -55,7 +55,7 @@ The round of feel comes last, by the leading session, since it touches B, C and 
 6. [ ] **The round of details** on the places that exist: the same plan, "The round of details". Bake course 5 again on the way: its gardens should be green.
 7. [ ] **The other places**. Done Dec 31: 9, 6 and 8, drawn at six moments and open on the map; 8 is too heavy (50 MB). Then 4 and 0 with the light rail (`car<train>.<car>` in their things). Then 10 with its 43 animals. Then 11, the evening. **All twelve courses open now.** Still open here: make 8 and 10 lighter. The trains still lack doors that open and people inside. The dogs of Sacher Park are missing too. One at a time with the same tool (`ios/README.md`, "Making the data"): 9 Sacher Park, 10 Biblical Zoo, 6 Ein Karem, 8 Mount Scopus, then 4 Jaffa Street and 0 Mahane Yehuda with the light rail. *Done when*, for each: six moments of a recorded run look right, it weighs up to 26 MB packed, and its pin opens.
 8. [ ] **The evening in Mahane Yehuda** (11): open since Dec 31. 140 lamps in place of the sun, bulbs, lit windows, a night sky with stars, a thin moon. Missing: puddles that mirror the lamps, light that falls on the cat from a lamp it passes, bars with people.
-9. [ ] **Album**: what was found in each place, and the secrets of the free roaming.
+9. [ ] **Album**: what was found in each place, and the secrets of the free roaming. Entry wired Dec 31: book button on the map opens AlbumView over it; secrets recording in roaming still to verify end to end on device.
 10. [ ] **Store pictures**: [docs/native-plan.md](docs/native-plan.md), "The store".
 
 All along: **everything that moves is alive** ([docs/living-things.md](docs/living-things.md) has the steps for each kind).
