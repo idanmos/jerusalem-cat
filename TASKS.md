@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel (Muse by Meta), leading session for "The night of Jan 1" lanes A-F and the remaining Next items, Dec 31 09:12. Idan confirmed the build fix runs on his iPhone (56 FPS, slowest frame 33 ms). (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Dec 31 night lanes A-G joined into this branch (lead 5ebb6cf); see git log. Tested on Linux: type check ios, 145 texts, 36 recordings same, lesson PASS. NOT tested: Xcode/device/Metal/Mac/tv - Idan rebuilds and feels the stick (left), HUD pills, awning canvas, map zoom. Remains: album entry wiring, loose roaming drawing + loose.things regeneration, herds 3 rerun, store pictures, Tai Lung name decision (Idan). (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
