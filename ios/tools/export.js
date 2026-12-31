@@ -2,6 +2,7 @@
 // and what moves or can be touched there, each around its own zero: things.bin + life.json.
 // The houses close by get real windows, doors and sills here; in the web game those are painted by a shader.
 //   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder> [number of the course; without it, the free roaming in Nahlaot]
+//   PORT=<port> serves the web game on another port than 8123, when several places are made side by side
 const {chromium} = require('playwright'), fs = require('fs'), path = require('path');
 const out = process.argv[2] || 'ios/build', COURSE = process.argv[3] ? +process.argv[3] : null;
 
@@ -127,9 +128,14 @@ async function gather({cx, cz}) {
     W.g.traverse((o) => { if (o.isInstancedMesh && o.geometry.parameters?.radius === .055) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); o.getColorAt(i, c); add('plain', ball, m, {tint: [c.r / 3.2, c.g / 3.2, c.b / 3.2], shine: 1}); } });
   }
   told.push(['small things', count()]);
+  // A grove is trees by the hundred, and most of them are never close to the cat: the whole tree near the way,
+  // a lighter copy further off, and the least of it at the edge. In Mount Scopus and the zoo the trees were
+  // more than half of what the place weighed open (132 and 127 MB); this is what brings them down.
+  const copies = new Map(), copyOf = (g, parts) => { const k = parts + ':' + g.uuid; return copies.get(k) || copies.set(k, lighter(g, parts)).get(k); };
   for (const o of S.groves) o.at.forEach((e, i) => {
-    if (off(e[12], e[14]) > (o.colors ? WOODS - 30 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : WOODS)) return;
-    for (const m of o.meshes) add(kindOf(m.material), m.geometry, at.fromArray(e), {tint: o.colors ? o.colors[i] : [1, 1, 1]});
+    const d = off(e[12], e[14], e[13]);
+    if (d > (o.colors ? WOODS - 30 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : WOODS)) return;
+    for (const m of o.meshes) add(kindOf(m.material), d < FULL ? m.geometry : copyOf(m.geometry, d < LIGHT ? 10 : 5), at.fromArray(e), {tint: o.colors ? o.colors[i] : [1, 1, 1]});
   });
 
   told.push(['trees and cars', count()]);
@@ -149,7 +155,7 @@ async function gather({cx, cz}) {
         }
         return;
       }
-      const n = reed ? 9 : d < 6 ? 14 : d < 12 ? 7 : 4, thick = reed ? .03 * s : d < 6 ? .010 + .004 * r() : d < 12 ? .016 : .026, tall = (reed ? 2.1 : .33) * min(s, reed ? 9 : 1.4);
+      const n = reed ? 9 : d < 6 ? 14 : d < 12 ? 7 : d < 18 ? 3 : 2, thick = reed ? .03 * s : d < 6 ? .010 + .004 * r() : d < 12 ? .016 : d < 18 ? .030 : .040, tall = (reed ? 2.1 : .33) * min(s, reed ? 9 : 1.4); // far off, fewer and wider blades: the same green for less
       for (let i = 0; i < n; i++) {
         const a = r() * 6.28, e = (reed ? r() : Math.sqrt(r())) * .4 * s, X = x + cos(a) * e, Z = z + sin(a) * e, h = tall * (.55 + r() * .45), t = r() * 6.28, wx = cos(t) * thick, wz = sin(t) * thick, lean = h * (.14 + r() * .32), c = pick(reed ? REED : GREEN).map((q) => q * (reed ? 1 : .62 + r() * .3)), root = c.map((q) => q * .5);
         const tip = [X + cos(a) * lean, y + h, Z + sin(a) * lean];
@@ -425,7 +431,7 @@ async function plant(trees) {
   await p.addInitScript(() => { window.__stay = window.__hold = window.__nodraw = 1; localStorage.setItem('goldroofs.1', JSON.stringify({v: 3, ctl: 2, done: {0: {t: 9, k: 0}}, taught: 2, mute: true, pace: 2, level: 0})); });
   const file = process.env.TREES || path.join(require('os').tmpdir(), 'trees.json');
   if (!fs.existsSync(file)) require('child_process').execFileSync('python3', [path.join(__dirname, 'trees.py'), file]);
-  await p.goto('http://localhost:8123/'); await p.waitForFunction('window.__ready');
+  await p.goto(`http://localhost:${process.env.PORT || 8123}/`); await p.waitForFunction('window.__ready');
   if (COURSE !== null) await p.evaluate(require('./winding.js')); // the free roaming stands on the real houses alone
   await p.evaluate(plant, JSON.parse(fs.readFileSync(file, 'utf8')));
   await p.evaluate(() => { window.__game.begin(window.__place); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === window.__place, null, {timeout: 60000});
