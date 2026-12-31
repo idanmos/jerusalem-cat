@@ -656,6 +656,64 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
 if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }
     let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }
+    let samples = all.filter { $0[3] == 0.2 && $0[4] == 0.42 }
+    var seams = 0
+    for a in samples {
+        for b in samples {
+            let left = V2(a[0], a[2]), right = V2(b[0], b[2])
+            guard abs(simd_length(left - right) - 0.5) < 0.01 else { continue }
+            let top = a[1] + a[4]
+            precondition(abs(place.floor((left + right) / 2, below: top + 0.01) - top) < 0.02)
+            seams += 1
+        }
+    }
+    precondition(seams == 16)
+    // Approach each plank across both old gaps, with no jump button. Check actual landing.
+    var crossings = 0
+    for mid in samples {
+        let center = V2(mid[0], mid[2])
+        let axis = samples.map { V2($0[0], $0[2]) - center }.filter { abs(simd_length($0) - 0.5) < 0.01 }
+        guard axis.count == 2 else { continue }
+        let tangent = axis[0] / simd_length(axis[0])
+        let side = V2(-tangent.y, tangent.x)
+        let outward = place.solid([mid[0] + side.x * 0.5, mid[1] + 0.2, mid[2] + side.y * 0.5]) ? -side : side
+        for offset in axis {
+            let gap = center + offset * 0.5
+            for hz in [30, 60, 120] {
+                let dt = 1 / Float(hz)
+                var walker = Walker(place: place, at: gap + outward * 0.55, yaw: atan2(outward.x, outward.y))
+                var started = false
+                for _ in 0..<hz {
+                    walker.move(dt, wish: started ? .zero : -outward, press: false, held: false)
+                    started = started || walker.mounting
+                }
+                precondition(started && walker.state == .ground && abs(walker.position.y - mid[1] - mid[4]) < 0.03)
+                crossings += 1
+            }
+        }
+    }
+    precondition(crossings == 24)
+    for kind in Loose.Thing.Kind.allCases {
+        let prop = Loose.Thing(kind, V3(-4, place.ground([-4, 6]), 6))
+        place.setSupports([prop])
+        let base = prop.at
+        let expected: Float
+        switch kind {
+        case .chair: expected = 0.47
+        case .crate: expected = 0.32
+        case .tank: expected = 0.9
+        default: expected = 0
+        }
+        let actual = place.walkingFloor([base.x, base.z], below: base.y + 1)
+        precondition(abs(actual - base.y - expected) < 0.01)
+        if expected > 0 {
+            var tipped = prop
+            tipped.fallen = true
+            place.setSupports([tipped])
+            precondition(place.walkingFloor([base.x, base.z], below: base.y + 1) < actual)
+        }
+    }
+    place.setSupports([])
     var up = 0, down = 0, tried = 0
     for s in all { // every standable disc: bench, low wall, step, sill, crate; success is its own top, not a fixed height
         let c = V2(s[0], s[2]), top = s[1] + s[4]
@@ -663,7 +721,7 @@ if CommandLine.arguments[2] == "bench" {
             let n = V2(sin(a), cos(a))
             guard place.open(c + n * 1.3, wide: 0.15) else { continue }
             tried += 1; var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), pose = CatPose(), t: Float = 0, on = false
-            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = cat.position.y > top - 0.05 && cat.state == .ground; on = on || there
+            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = l <= s[3] + 0.07 && abs(cat.position.y - top) < 0.05 && cat.state == .ground; on = on || there
                 cat.move(1 / 60, wish: there ? .zero : d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); pose.update(1 / 60, cat, act: .init(loaf: t > 5)); t += 1 / 60 }
             if on { up += 1; if up == 1 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
             for _ in 0..<90 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < top - 0.15 { down += 1 }

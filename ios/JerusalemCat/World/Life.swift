@@ -69,6 +69,7 @@ struct Life {
         if antics.busy, simd_length(wish) > 0.3 || press { antics.stop() }
         let own = antics.update(dt, &hero)
         events += antics.events.map { .antic($0) }
+        hero.place.setSupports(loose.things)
         hero.move(dt, wish: own ?? wish, press: own == nil && press, held: held)
         makeWay(&hero)
         trail.add(dt, hero)
@@ -117,7 +118,7 @@ struct Life {
             people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position }, hour: hour, out: i < outCount)
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
-        loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })
+        loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) }, mounting: hero.mounting)
         loose.tidy(hero.position); antics.tidy(hero.position)
         events += loose.hits.map { .hit($0) }; events += loose.knocks.map { .knock($0) }
     }

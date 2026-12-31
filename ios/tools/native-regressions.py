@@ -24,6 +24,46 @@ def f32(value):
     return struct.unpack("<f", struct.pack("<f", value))[0]
 
 class Contracts(unittest.TestCase):
+    def test_roaming_entry(self):
+        game = source("App/Game.swift")
+        self.assertIn("guard site == .roaming, screen != .loading", game)
+        self.assertNotIn("Save.order", game)
+        self.assertNotIn(".course(", source("Features/Map/MapScreen.swift"))
+        self.assertNotIn("Album.pages(", source("Features/Album/AlbumView.swift"))
+        self.assertIn("MapCredit(links: true)", source("Features/Map/MapScreen.swift"))
+
+    def test_roaming_models(self):
+        import zlib
+        raw = zlib.decompress((APP.parent / "Data/Places/loose.things").read_bytes(), -15)
+        self.assertEqual(raw[:4], b"CAT1")
+        count = struct.unpack_from("<I", raw, 4)[0]
+        parts = [struct.unpack_from("<24s4I6f", raw, 8 + i*64) for i in range(count)]
+        self.assertEqual({p[0].rstrip(b'\x00').decode() for p in parts},
+                         {"plain."+n for n in "orange football pot jug bucket crate hanging-jug hanging-lamp hanging-sign chair tank spill-earth spill-water".split()})
+        indices = 8 + 64*count + sum(p[2] for p in parts)*44
+        self.assertEqual(len(raw), indices + sum(p[4] for p in parts)*4)
+        for name, start, size, first, length, *bounds in parts:
+            self.assertTrue(all(map(math.isfinite, bounds)), name)
+            self.assertEqual(length % 3, 0)
+            self.assertLess(max(struct.unpack_from(f"<{length}I", raw, indices+4*first)), size)
+            self.assertLessEqual(8+64*count+(start+size)*44, indices)
+
+    def test_seat_samples(self):
+        city = json.loads((APP.parent/"Data/Nahlaot.json").read_text())
+        samples = [s for s in city["solids"] if s[3:] == [0.2,0.42]]
+        centers = 0
+        for mid in samples:
+            ends = [q for q in samples if abs(math.dist(mid[:3],q[:3])-.5)<.01]
+            if len(ends) != 2:
+                continue
+            centers += 1
+            for end in ends:
+                gap = [(x+y)/2 for x,y in zip(mid[:3], end[:3])]
+                self.assertGreater(min(math.dist(gap,x[:3]) for x in samples), .20)
+                self.assertLess(math.dist(gap,mid[:3]), .72)
+        self.assertEqual(centers,4)
+        self.assertIn("seat.covers(p)",source("World/Place.swift"))
+
     def test_observation_bindings(self):
         # An accessor macro can decorate one binding only. Tuple types are valid.
         for path in APP.rglob("*.swift"):

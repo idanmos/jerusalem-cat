@@ -42,7 +42,7 @@ struct Loose {
     }
 
     /// `feet`: where people stand, and how they move.
-    mutating func update(_ dt: Float, _ place: some Footing, hero: some Mover, feet: [(at: V3, velocity: V3)] = []) {
+    mutating func update(_ dt: Float, _ place: some Footing, hero: some Mover, feet: [(at: V3, velocity: V3)] = [], mounting: Bool = false) {
         hits.removeAll(keepingCapacity: true); knocks.removeAll(keepingCapacity: true)
         time += dt
         let ahead = V3(-sin(hero.yaw), 0, -cos(hero.yaw))
@@ -60,7 +60,12 @@ struct Loose {
             left -= Loose.step
             for i in near { move(i, place, bodies) }
             for i in near { for j in balls.indices where j != i && (j > i || balls[j].asleep) { knock(i, j) } }
-            for i in nearThings { moveThing(i, place, bodies) }
+            for i in nearThings {
+                if let rise = things[i].supportHeight, mounting || hero.position.y >= things[i].at.y + rise - 0.03 {
+                    // Feet on top do not shove the prop sideways. Passers still can.
+                    moveThing(i, place, Array(bodies.dropFirst(2)))
+                } else { moveThing(i, place, bodies) }
+            }
             for i in nearThings { for j in things.indices where j != i && (j > i || things[j].asleep) { bump(i, j) } }
             for i in near { for j in nearThings { bumpBall(i, j) } }
             for i in nearHanging { swing(i, bodies) }
@@ -199,6 +204,14 @@ extension Loose {
         var fallen = false, broken = false, spilt = false, asleep = true
         fileprivate var still: Float = 1, fellFrom: Float = 0, hot: Float = 0
         init(_ kind: Kind, _ p: V3, yaw: Float = 0) { self.kind = kind; home = p; at = p; self.yaw = yaw }
+        var supportHeight: Float? {
+            guard asleep, !fallen, !broken, abs(angle) < 0.02 else { return nil }
+            switch kind {
+            case .chair: return 0.47
+            case .crate, .tank: return kind.height
+            case .bucket, .jug, .pot: return nil
+            }
+        }
         var reach: Float { max(kind.half.x, kind.half.y) }
         /// How far it must lean before its weight is over the edge of its foot and it cannot come back.
         var overEdge: Float { atan(reach / kind.middle) }

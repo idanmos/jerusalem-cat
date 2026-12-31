@@ -540,17 +540,6 @@
         }
       }
     },
-    "easy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "קל"
-          }
-        }
-      }
-    },
     "Ein Karem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -558,6 +547,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עין כרם"
+          }
+        }
+      }
+    },
+    "Enter the courtyard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כניסה לחצר"
           }
         }
       }
@@ -606,6 +606,17 @@
         }
       }
     },
+    "Explore the courtyards and rooftops at your own pace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גלו את החצרות והגגות בקצב שלכם"
+          }
+        }
+      }
+    },
     "Follow the lanes to the far end of the neighborhood" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -613,17 +624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הולכים בסמטאות עד קצה השכונה"
-          }
-        }
-      }
-    },
-    "Free roaming" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "שיטוט חופשי"
           }
         }
       }
@@ -694,17 +694,6 @@
         }
       }
     },
-    "Go again" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לצאת שוב"
-          }
-        }
-      }
-    },
     "Golden pomegranate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -712,17 +701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "רימון זהב"
-          }
-        }
-      }
-    },
-    "hard" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "קשה"
           }
         }
       }
@@ -778,17 +756,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "קופצים בין אבני האגם, ליד הצבאים"
-          }
-        }
-      }
-    },
-    "How %@ is steered" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "איך מובילים את %@"
           }
         }
       }
@@ -1002,17 +969,6 @@
         }
       }
     },
-    "medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בינוני"
-          }
-        }
-      }
-    },
     "Meow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1130,17 +1086,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עוד לא נמצא"
-          }
-        }
-      }
-    },
-    "Off we go" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "יוצאים לדרך"
           }
         }
       }
@@ -1497,17 +1442,6 @@
         }
       }
     },
-    "Still being built" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "עוד נבנה"
-          }
-        }
-      }
-    },
     "Sun" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1537,17 +1471,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "טאי לונג"
-          }
-        }
-      }
-    },
-    "The alleys of Nahlaot, with no course and no clock" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הסמטאות של נחלאות, בלי מסלול ובלי שעון"
           }
         }
       }
@@ -1801,17 +1724,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מים מתחת לאבנים"
-          }
-        }
-      }
-    },
-    "Where to today?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לאן רצים היום?"
           }
         }
       }

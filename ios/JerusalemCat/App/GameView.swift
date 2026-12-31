@@ -73,7 +73,7 @@ struct PlayView: View {
             speed
             Spacer()
             Button { game.act() } label: {
-                ZStack { doing.sign.fill(Color.cobalt, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
                     .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                     .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
             }
@@ -131,9 +131,11 @@ struct PlayView: View {
                     .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue("\(run.hearts)")
                 count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
             }
-            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates")
-            Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
+            if game.hud.poms > 0 || game.hud.run != nil { count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates") }
+            if game.hud.kittens != 0 || game.hud.run != nil {
+                Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
                 .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue("\(game.hud.kittens.nonzeroBitCount)")
+            }
             if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
         }
         .monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.run?.hearts).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)

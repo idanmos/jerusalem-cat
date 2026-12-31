@@ -23,7 +23,7 @@ final class Game {
     private(set) var word: String?                        // a line in the middle of the screen, for a moment
     private(set) var result: Result?
     private(set) var site = World.Site.city
-    private(set) var chosen = World.Site.course(1)        // the place that is picked on the map
+    private(set) var chosen = World.Site.roaming        // the place that is picked on the map
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
     private(set) var save = Save.load(first: Machine.steering)
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
@@ -61,7 +61,7 @@ final class Game {
     @ObservationIgnored private var updates: EventSubscription?
     @ObservationIgnored private var stillFor: Float = 0 // a screen at rest draws less
     @ObservationIgnored private var resting = false
-    @ObservationIgnored private var lastChosen = World.Site.course(1)
+    @ObservationIgnored private var lastChosen = World.Site.roaming
 
     // MARK: opening
 
@@ -135,7 +135,7 @@ final class Game {
     // MARK: what the buttons do
 
     func play(_ site: World.Site) {
-        guard screen != .loading, site.ready else { return }
+        guard site == .roaming, screen != .loading, site.ready else { return }
         hands.letGo(); word = nil; result = nil
         progress = 0; screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
@@ -207,9 +207,7 @@ final class Game {
     func go(_ way: Device.Go) {
         let step = way == .back ? -1 : 1
         switch (screen, way) {
-        case (.map, .back), (.map, .on): // along the order of the visit, and the free roaming at its end
-            let all = Save.order.map { World.Site.course($0) } + [.roaming], at = all.firstIndex(of: chosen) ?? 0
-            choose(all[(at + step + all.count) % all.count])
+        case (.map, .back), (.map, .on): break
         case (.map, .choose): if chosen.ready { play(chosen) }
         case (.paused, .leave): resume()
         case (.out, .leave), (.result, .leave): toMap()
@@ -222,12 +220,12 @@ final class Game {
     // MARK: the map
 
     var city: CityMap? { stage as? CityMap }
-    /// where to go next: the first place on the way that is built and that the cat has not come home from
-    var next: World.Site {
-        let built = Save.order.filter { World.Site.course($0).ready }
-        return .course(built.first { save.places[$0]?.time == nil } ?? built.first ?? 1)
+    var next: World.Site { .roaming }
+    func choose(_ site: World.Site) {
+        guard site == .roaming else { return }
+        chosen = site
+        city?.go(to: site)
     }
-    func choose(_ site: World.Site) { chosen = site; city?.go(to: site) }
     /// from the result straight to the map, with the next place picked
     func onward() { chosen = next; toMap() }
 

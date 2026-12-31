@@ -2,8 +2,6 @@
 # Used by gazelles.py. Needs: numpy, scikit-image, fast-simplification
 import struct, zlib, os
 import numpy as np
-from skimage.measure import marching_cubes
-import fast_simplification
 
 def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
@@ -32,6 +30,8 @@ class Body:
         for i, (b, *_ ) in enumerate(self.parts): w[:, b] = np.maximum(w[:, b], np.exp(-d[:, i] / soft))
         o = np.argsort(-w, 1); i = np.arange(len(p)); a, b = o[:, 0], o[:, 1]; k = w[i, b] / (w[i, a] + w[i, b]); return a, np.where(k > .01, b, a), np.where(k > .01, k, 0)
     def skin(self, low, high, step, faces):
+        from skimage.measure import marching_cubes
+        import fast_simplification
         """points, normals and faces of one closed skin"""
         n = [int((h - l) / step) // 4 * 4 + 4 for l, h in zip(low, high)]; q = np.stack(np.meshgrid(*[np.arange(k // 4) for k in n], indexing='ij'), -1).reshape(-1, 3)   # blocks of 4 x 4 x 4: only those near the skin are looked at closely
         mid = self.far(np.array(low) + (q * 4 + 1.5) * step); d = np.repeat(np.repeat(np.repeat(np.sign(mid).reshape([k // 4 for k in n]), 4, 0), 4, 1), 4, 2).astype(np.float32); q = q[np.abs(mid) < step * 5]

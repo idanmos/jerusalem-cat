@@ -31,6 +31,43 @@ final class Place {
     private let houses: [House]
     private let solids: [[Float]]                    // what stands in the street: place, radius, and for a thing to stand on its height
     let trees: [Tree]
+    // Legacy seat exports use three discs 50 cm apart for a continuous 144 x 40 cm plank.
+    private struct Seat {
+        let center, axis: V2
+        let top: Float
+        func covers(_ point: V2) -> Bool {
+            let v = point - center
+            return abs(simd_dot(v, axis)) <= 0.72 && abs(v.x * axis.y - v.y * axis.x) <= 0.2
+        }
+    }
+    private var seats: [Seat] = []
+    private var props: [Loose.Thing] = []
+
+    /// Snapshot before locomotion. Physics still uses floor() so a prop cannot support itself.
+    func setSupports(_ things: [Loose.Thing]) {
+        props.removeAll(keepingCapacity: true)
+        for thing in things where thing.supportHeight != nil { props.append(thing) }
+    }
+
+    func walkingFloor(_ p: V2, below ceiling: Float) -> Float {
+        var y = floor(p, below: ceiling)
+        for thing in props {
+            guard let rise = thing.supportHeight else { continue }
+            let top = thing.at.y + rise
+            guard top <= ceiling, top > y else { continue }
+            let v = p - V2(thing.at.x, thing.at.z)
+            guard simd_dot(v, v) < 0.16 else { continue }
+            let c = cos(thing.yaw), s = sin(thing.yaw)
+            let x = v.x * c - v.y * s, z = v.x * s + v.y * c
+            if thing.kind == .tank {
+                if simd_length(v) <= 0.26 { y = top }
+            } else if abs(x) <= thing.kind.half.x && abs(z) <= thing.kind.half.y {
+                y = top
+            }
+        }
+        return y
+    }
+
     private var net: [SIMD2<Int32>: [Int]] = [:]
     private var thingNet: [SIMD2<Int32>: [Int]] = [:]
     private let cell: Float = 12
@@ -41,6 +78,17 @@ final class Place {
         trees = (file.trees ?? []).filter { $0.count > 5 }.map { Tree(at: [$0[0], $0[2]], base: $0[1], trunk: $0[3], fork: $0[4], seat: $0[5]) }
         bounded = file.bounds?.count == 4
         bounds = bounded ? file.bounds! : [-Place.reach, Place.reach, -Place.reach, Place.reach]
+        let supports = solids.filter { $0.count >= 5 && $0[3] == 0.2 && $0[4] == 0.42 }
+        for mid in supports {
+            let center = V2(mid[0], mid[2])
+            let offsets = supports.compactMap { s -> V2? in
+                let d = V2(s[0], s[2]) - center
+                return abs(s[1] - mid[1]) < 0.01 && abs(simd_length(d) - 0.5) < 0.01 ? d : nil
+            }
+            if offsets.count == 2, simd_length(offsets[0] + offsets[1]) < 0.01 {
+                seats.append(Seat(center: center, axis: offsets[0] / simd_length(offsets[0]), top: mid[1] + mid[4]))
+            }
+        }
         for (i, h) in houses.enumerated() {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)
@@ -79,6 +127,7 @@ final class Place {
     /// The highest thing to stand on that is not above `y`.
     func floor(_ p: V2, below y: Float) -> Float {
         var best = ground(p)
+        for seat in seats where seat.top > best && seat.top <= y && seat.covers(p) { best = seat.top }
         for i in around(p) where houses[i].top - 3 < y && houses[i].full + 4 > best && Place.inside(houses[i].p, p) {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }

@@ -3,11 +3,7 @@ import SwiftUI
 /// The cat's name, given by Idan. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
 enum Name { static let cat = String(localized: "Tai Lung") }
 
-/// One look for every screen: the ceramic of the street signs of the Old City, which Idan chose on Dec 31.
-/// Glazed white tiles with fine joints, a border painted cobalt, turquoise and brick red, cobalt serif letters,
-/// one cobalt button for what comes next and white ones with a blue line. In play the buttons stay light and
-/// small, with a touch of the blue. The serif is the system's for now: Frank Ruhl Libre is a font file, and a
-/// binary file cannot be pushed from here, so the leading session adds it with its licence in the credits.
+/// Evening ink for controls, amber for primary intent and limestone for the journal.
 extension Color {
     static let night = Color(red: 0.055, green: 0.08, blue: 0.16), stone = Color(red: 1, green: 0.95, blue: 0.86)
     static let lamp = Color(red: 1, green: 0.76, blue: 0.36), cape = Color(red: 0.80, green: 0.20, blue: 0.15), capeDark = Color(red: 0.58, green: 0.10, blue: 0.11)
@@ -43,17 +39,18 @@ extension View {
             .background(.ultraThinMaterial, in: shape).environment(\.colorScheme, .dark)
             .overlay { shape.strokeBorder(LinearGradient(colors: [Color.lamp.opacity(0.85), Color.lamp.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: strong ? 1.5 : 1).allowsHitTesting(false) }
     }
-    /// A small glazed plate behind words in play, light with a cobalt line, so that they are read over the sky as well as over leaves
+    /// An opaque counter against bright streets.
     func plate() -> some View {
-        foregroundStyle(Color.cobalt).padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Color.glazed.opacity(0.88), in: .capsule)
-            .overlay { Capsule().strokeBorder(Color.cobalt.opacity(0.45), lineWidth: 1).allowsHitTesting(false) }
+        foregroundStyle(Color.stone).padding(.horizontal, 10).padding(.vertical, 6)
+            .background(Color.night.opacity(0.93), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.stone.opacity(0.22), lineWidth: 1).allowsHitTesting(false) }
     }
     /// what a key or a controller would press now
     func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.brick, lineWidth: 3) } } }
-    /// A menu on ceramic tiles. Over the pause menu the cat looks over the top.
+    /// A pause sheet in evening ink. Over the pause menu the cat looks over the top.
     func window(_ low: Bool, cat: Bool = false) -> some View {
-        ceramicCard(side: low ? 20 : 32)
+        foregroundStyle(Color.stone).padding(low ? 18 : 28)
+            .background(Color.night.opacity(0.97), in: .rect(cornerRadius: 24))
             .overlay(alignment: .top) { if cat && !low { Image("CatPeek").resizable().scaledToFit().frame(width: 102 * Machine.scale, height: 74 * Machine.scale).offset(y: -52 * Machine.scale).allowsHitTesting(false).accessibilityHidden(true) } }
             .padding(20)
     }
@@ -113,7 +110,7 @@ struct Paws: View {
         HStack(spacing: spacing) {
             ForEach(0..<3) { i in
                 let on = found >> i & 1 > 0 && i < shown
-                Image(systemName: "pawprint.fill").foregroundStyle(on ? (onCeramic ? Color.brick : Color.ginger) : (onCeramic ? Color.clay.opacity(0.35) : Color.cobalt.opacity(0.28))).scaleEffect(on ? 1 : 0.86)
+                Image(systemName: "pawprint.fill").foregroundStyle(on ? (onCeramic ? Color.brick : Color.ginger) : (onCeramic ? Color.clay.opacity(0.35) : Color.stone.opacity(0.45))).scaleEffect(on ? 1 : 0.86)
             }
         }
     }
@@ -121,39 +118,39 @@ struct Paws: View {
 
 // MARK: - buttons
 
-/// What comes next: the one cobalt button on every screen
+/// What comes next: the one amber button on every screen
 struct Big: ButtonStyle {
     var picked = false
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.title3).bold()).fontDesign(.serif).foregroundStyle(Color.glazed)
+        configuration.label.font(.of(.title3).bold()).fontDesign(.rounded).foregroundStyle(Color.night)
             .frame(maxWidth: room.line).padding(.vertical, 15)
-            .background(Color.cobalt, in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.turquoise.opacity(0.7), lineWidth: 1.5).allowsHitTesting(false) }
+            .background(Color.lamp, in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.stone.opacity(0.5), lineWidth: 1.5).allowsHitTesting(false) }
             .ring(picked, 14).shadow(color: Color.cobalt.opacity(0.4), radius: 10, y: 4).pressed(configuration.isPressed)
     }
 }
-/// The others: white, with a blue line and cobalt letters
+/// The others: a fine limestone outline
 struct Plain: ButtonStyle {
     var picked = false
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.headline)).fontDesign(.serif).foregroundStyle(Color.cobalt)
+        configuration.label.font(.of(.headline)).fontDesign(.rounded).foregroundStyle(Color.stone)
             .frame(maxWidth: room.line).padding(.vertical, 12)
-            .background(Color.white.opacity(0.85), in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.cobalt, lineWidth: 1.5).allowsHitTesting(false) }
+            .background(Color.stone.opacity(0.09), in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.stone.opacity(0.36), lineWidth: 1.5).allowsHitTesting(false) }
             .ring(picked, 14).pressed(configuration.isPressed)
     }
 }
 /// nothing around it, on any device
 struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.pressed(configuration.isPressed) } }
-/// The round buttons over the game and the map: light and small, glazed with a touch of blue; cobalt when on
+/// The round buttons over the game and the map: amber when active
 struct Round: ButtonStyle {
     var size: CGFloat = 44, on = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: size * 0.42 * Machine.scale, weight: .semibold))
-            .foregroundStyle(on ? Color.glazed : Color.cobalt)
+            .foregroundStyle(on ? Color.night : Color.stone)
             .frame(width: size * Machine.scale, height: size * Machine.scale)
             .glass(on)
             .pressed(configuration.isPressed)
@@ -164,12 +161,12 @@ extension View {
     /// every button gives way under a finger, and springs back
     fileprivate func pressed(_ now: Bool) -> some View { scaleEffect(now ? 0.92 : 1).brightness(now ? 0.08 : 0).animation(.spring(duration: 0.24, bounce: 0.45), value: now) }
 
-    /// A round glazed tile: light, with a cobalt line, so that a cobalt sign is read over the sky as well as over sunlit stone
+    /// An opaque face keeps the icon legible over the city.
     @ViewBuilder func glass(_ on: Bool = false) -> some View {
         // opaque, always: translucent glass drank the green of bushes and lawns,
         // and the meow button looked green for no reason (Idan's video, Dec 31)
-        background(on ? Color.cobalt : Color.glazed, in: .circle)
-            .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
+        background(on ? Color.lamp : Color.night, in: .circle)
+            .overlay { Circle().strokeBorder(Color.stone.opacity(on ? 0 : 0.4), lineWidth: 1).allowsHitTesting(false) }
             .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
     }
 }

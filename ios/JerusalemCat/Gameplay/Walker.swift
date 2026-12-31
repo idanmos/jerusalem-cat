@@ -52,13 +52,20 @@ struct Walker: Mover {
     private(set) var crouch: Float?        // seconds until the legs push off
     private var grace: Float = 0           // and is still good a moment after the edge
     private var soar = false               // a second press, in the air: it glides until it lands
+    private struct Hop {
+        let start, goal: V3
+        let duration: Float
+        var elapsed: Float = 0
+    }
+    private var activeHop: Hop?
+    var mounting: Bool { activeHop != nil }
     private var tree: Place.Tree?          // the tree it climbs, or sits in
     private var descending = false         // down a trunk backwards, as cats do
     /// Sitting in the fork of a tree, looking about.
     var perched: Bool { tree != nil && state == .ground && abs(position.y - (tree!.base + tree!.fork)) < 0.1 }
     var sits: Bool { perched && speed < 0.1 }
 
-    func floor(_ p: V2, below y: Float) -> Float { place.floor(p, below: y) }
+    func floor(_ p: V2, below y: Float) -> Float { place.walkingFloor(p, below: y) }
     func clear(_ p: V3) -> Bool { place.depth(p) <= 0.01 }
 
     init(place: Place, at start: V2, yaw: Float) { self.init(place: place, on: [start.x, place.ground(start), start.y], yaw: yaw) }
@@ -111,6 +118,17 @@ struct Walker: Mover {
         let amount = min(1, simd_length(wish)), way = amount > 0.05 ? wish / simd_length(wish) : .zero
         if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
 
+        if activeHop != nil { advanceHop(dt); return }
+        if state == .ground, tree == nil, amount > 0.12, crouch == nil,
+           let target = landing(way, deliberate: asked > 0) {
+            let rise = target.y - position.y
+            activeHop = Hop(start: position, goal: target, duration: 0.14 + 0.17 * rise)
+            yaw = atan2(-way.x, -way.y)
+            state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
+            events.append(.jump)
+            advanceHop(dt)
+            return
+        }
         let grounded = state == .ground
         let pace = Walker.run * amount * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
         let grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
@@ -178,12 +196,57 @@ struct Walker: Mover {
             }
         }
 
-        let floor = place.floor([position.x, position.z], below: position.y + Walker.step)
+        let floor = place.walkingFloor([position.x, position.z], below: position.y + Walker.step)
         if state == .ground {
             if floor < position.y - Walker.step { state = .air; velocity.y = 0 } else { position.y = lerp(position.y, floor, ease(18, dt)); velocity.y = 0 }
         } else if velocity.y <= 0, position.y <= floor + 0.02 {
             events.append(.land(-velocity.y))
             position.y = floor; velocity.y = 0; state = .ground; gliding = false; soar = false
+        }
+    }
+
+    /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
+    private func landing(_ way: V2, deliberate: Bool) -> V3? {
+        let here = V2(position.x, position.z)
+        let ceiling = position.y + (deliberate ? 1.2 : 0.5)
+        let edge = floor(here + way * 0.38, below: ceiling)
+        guard edge > position.y + 0.14 else { return nil }
+        for reach: Float in [0.46, 0.38, 0.30, 0.22, 0.14] {
+            let p = here + way * reach
+            let top = floor(p, below: ceiling)
+            guard abs(top - edge) < 0.045, top > position.y + 0.14 else { continue }
+            let side = V2(-way.y, way.x) * 0.055
+            guard abs(floor(p + side, below: ceiling) - top) < 0.06,
+                  abs(floor(p - side, below: ceiling) - top) < 0.06 else { continue }
+            let nose = p + way * 0.30
+            guard !place.blocked([nose.x, top + 0.2, nose.y]) else { continue }
+            return V3(p.x, top, p.y)
+        }
+        return nil
+    }
+
+    /// Rise before advancing the chest. Recheck the support in case it moved.
+    private mutating func advanceHop(_ dt: Float) {
+        guard var h = activeHop else { return }
+        h.elapsed += dt
+        let t = clamp(h.elapsed / h.duration)
+        let p = h.start + (h.goal - h.start) * smooth(0.28, 1, t)
+        let y = lerp(h.start.y, h.goal.y, smooth(0, 0.72, t)) + 0.075 * sin(Float.pi * t)
+        var next = V3(p.x, y, p.z)
+        let goal = V2(h.goal.x, h.goal.z)
+        let support = floor(goal, below: h.goal.y + 0.04)
+        _ = place.push(&next, radius: Walker.radius, step: Walker.step)
+        if abs(support - h.goal.y) > 0.05 || simd_length(V2(next.x - p.x, next.z - p.z)) > 0.02 {
+            activeHop = nil; velocity = .zero
+            return
+        }
+        velocity = (next - position) / max(dt, 0.0001)
+        position = next
+        activeHop = h
+        if t >= 1 {
+            position.y = support
+            activeHop = nil; state = .ground; velocity = .zero; asked = 0
+            events.append(.land(0.8))
         }
     }
 

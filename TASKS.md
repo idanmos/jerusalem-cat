@@ -2,7 +2,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** ChatGPT (OpenAI), 15:27 UTC. Roaming-only navigation, bench contact, web cleanup and design handoff. Confirmed current branch head. Runtime checks pending. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** ChatGPT (OpenAI), finishing the research handoff. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -49,6 +49,16 @@ This is the only task list. The first open item under **Next** is the next step.
 - ChatGPT documented the design review, source comparisons, 35-line course inventory, courtyard playtest, risks and review checklist in docs/GAME_DIRECTION.md. Linked from AGENTS and TASKS. Checked local link targets and course data. Recommendations are not approved changes. No runtime changes in this documentation step.
 
 ## Next, in this order
+
+The owner retired courses. The native game now presents Nahlaot exploration. The numbered plan below is historical and must not re-enable routes. Keep original save IDs, assets and regression fixtures.
+
+1. [ ] On Mac run `sh ios/tools/verify-native.sh`, then on iPhone walk across each bench, try crate, chair, tank and sill from all sides. Check head and feet against geometry, falls and input recovery. Test previous saves, muted play, controller and both languages.
+2. [ ] Review the street-level prop pack in sunlight and shade. Check material response, contact, draw calls and memory against the previous build. Complete the courtyard return on a device before expanding.
+3. [ ] Replace long uninterrupted wall climbs with verified intermediate supports and exits, keeping the kitten reachable. Follow the research guide and capture the failure cases.
+
+ChatGPT milestone: roaming-only map, input and journal, first UI pass, continuous seats, adaptive hop and support checks, 13 packed props. Verified with ten Python regressions, 161 bilingual entries, seven contrast pairs, fixture integrity and geometry inspection. No Swift toolchain here. The added Swift scenario includes 24 bench approaches and is unexecuted. No device, rendering or performance claims.
+
+## Historical plan before the roaming decision
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
 
