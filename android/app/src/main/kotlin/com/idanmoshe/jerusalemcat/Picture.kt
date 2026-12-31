@@ -90,6 +90,11 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
     // The real cat, made only when first asked for: until then the orange box
     // is the cat and the boxes gate test pays nothing for fur.
     private var catView: CatView? = null
+    // The others of plan 3.4: the kittens (coats 2, 4, 3, as Run.swift
+    // dresses them) and the dove, flocks and people. Made with the hero,
+    // shown only with the real place; the boxes pay nothing for them.
+    private var kittenViews: List<CatView> = emptyList()
+    private var othersView: OthersView? = null
     private var realCat = false
     private var pose = CatPose()
     private var cape = Cape()
@@ -99,12 +104,30 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
     fun makeCat(fur: ByteBuffer, capeMat: ByteBuffer, shade: ByteBuffer, body: CatBody, layers: Int) {
         catView = CatView(engine, scene, fur, capeMat, shade, body, layers)
         catView!!.setShown(realCat)
+        // A kitten's fur and shade materials are its own instances of the same
+        // payloads; the payload buffers are read again from the start.
+        kittenViews = listOf(2, 4, 3).map { coat ->
+            CatView(
+                engine, scene,
+                fur.duplicate().apply { rewind() }, capeMat.duplicate().apply { rewind() },
+                shade.duplicate().apply { rewind() }, body,
+                layers = quality.kittenLayers, coat = coat,
+            )
+        }
         if (realCat && cat != 0) scene.remove(cat)
+    }
+
+    /** The dove, flocks and people, from their packs in ios/Data/Places. */
+    fun makeOthers(dove: Pack, pigeons: Pack, people: Pack) {
+        othersView = OthersView(engine, scene, dove, pigeons, people, ::paintFor, realMaterials["person"])
+        othersView!!.setShown(realCat)
     }
 
     fun setRealCat(on: Boolean) {
         realCat = on
         catView?.setShown(on)
+        othersView?.setShown(on)
+        if (!on) for (view in kittenViews) view.setShown(false)
         if (cat != 0) if (on && catView != null) scene.remove(cat) else if (!on) scene.addEntity(cat)
     }
 
@@ -362,6 +385,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
     fun applyQuality(level: Quality, lowStep: Boolean) {
         quality = level
         this.lowStep = lowStep
+        for (view in kittenViews) view.setLayers(level.kittenLayers)
         cullAgain = true
         val lights = engine.lightManager
         val instance = lights.getInstance(sun)
@@ -422,6 +446,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
                 floor = shown.floor(V2(shown.position.x, shown.position.z), shown.position.y + 0.1f),
                 at = shown.position, yaw = shown.yaw, swing = shown.swing, size = CourseCat.size)
         }
+        if (realCat) drawOthers(run, dt)
         put(cat, run.seen[0], up = 0.2)
         for ((i, e) in moving.withIndex()) put(e, run.seen[i + 1])
         for ((i, o) in run.course.items.withIndex()) {
@@ -447,6 +472,39 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
         renderer.render(view)
         renderer.endFrame()
         return true
+    }
+
+    /**
+     * The kittens, dove, flocks and people of plan 3.4, in the real place
+     * only. A waiting kitten past 70 m is not drawn (Run.swift), on Low only
+     * the nearest kitten is seen (the plan), and past 15 m a kitten keeps
+     * its skin and gives up its fur. The dove, flocks and people cull
+     * themselves in OthersView.
+     */
+    private fun drawOthers(run: Run, dt: Double) {
+        othersView?.show(run, quality, run.camera.position)
+        val home = run.phase == Run.Phase.Home
+        val order = run.kittens.indices.sortedBy { i ->
+            val kit = run.kittens[i]
+            val at = kit.cat.position * CourseCat.size
+            hypot(at.x - run.catAt.x.toFloat(), at.z - run.catAt.z.toFloat())
+        }
+        val seen = order.take(quality.kittensSeen).toSet()
+        for ((i, kit) in run.kittens.withIndex()) {
+            val view = kittenViews.getOrNull(i) ?: continue
+            val at = kit.cat.position * CourseCat.size
+            val far = hypot(at.x - run.catAt.x.toFloat(), at.z - run.catAt.z.toFloat())
+            val show = i in seen && (home || kit.item.got || far < 70f)
+            view.setShown(show)
+            if (!show) continue
+            view.setFurShown(far < 15f || home)
+            view.update(
+                kit.pose, cape = null, time = catTime,
+                floor = kit.cat.floor(V2(kit.cat.position.x, kit.cat.position.z), kit.cat.position.y + 0.1f),
+                at = kit.cat.position, yaw = kit.cat.yaw, swing = kit.cat.swing,
+                size = CourseCat.size, shadeScale = 0.5f * CourseCat.size,
+            )
+        }
     }
 
     private fun hypot3(a: D3, b: D3): Double {
@@ -477,6 +535,8 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
 
     fun close() {
         catView?.close()
+        for (view in kittenViews) view.close()
+        othersView?.close()
         helper.detach()
         clear()
         for (texture in pictures.values) engine.destroyTexture(texture)

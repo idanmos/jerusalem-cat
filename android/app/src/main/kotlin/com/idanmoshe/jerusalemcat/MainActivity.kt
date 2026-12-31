@@ -29,6 +29,7 @@ import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Device
 import com.jerusalemcat.play.Hands
+import com.jerusalemcat.play.Onboarding
 import com.jerusalemcat.play.MenuChoice
 import com.jerusalemcat.play.Menus
 import com.jerusalemcat.play.Places
@@ -84,6 +85,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var place: Pack? = null // the one real place held open, of placeCourse
     private var placeCourse = -1
     private var catMade = false
+    private var othersMade = false
     private var materialsMade = false
     private var furLayers = 10 // the trial of plan 3.2: volume down walks 6, 8, 10, 12
     private var things: Pack? = null // its things (2.7), read with it, of the same course
@@ -808,6 +810,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         val wantPlace = mode && place == null
         val wantCat = mode && !catMade
+        val wantOthers = mode && !othersMade
         val wantMaterials = mode && !materialsMade
         val wantThings = mode && things == null
         thread {
@@ -822,6 +825,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 val loadedCourse = Course(
                     assets.open("courses/$number.json").bufferedReader().use { it.readText() },
                 )
+                // The footpaths the people walk (plan 3.4); a course without
+                // them simply has nobody out.
+                val walks = runCatching {
+                    assets.open("courses/${number}walks.json").bufferedReader().use { it.readText() }
+                }.getOrNull()
                 progress(ticket, 0.45)
                 // Squeezed with bare deflate, as the places are in ios/Data.
                 val loadedPlace = if (wantPlace) {
@@ -841,6 +849,18 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     things = if (wantThings) {
                         Pack.open(assets.open("places/$number.things").use { it.readBytes() }, squeezed = true)
                     } else null,
+                    walks = walks,
+                    // The dove, flocks and people (plan 3.4), the same shapes
+                    // on every course, read once. A build made with
+                    // -Pothers=false carries none of them (plan step 5) and
+                    // the real place simply has nobody else in it.
+                    others = if (wantOthers) runCatching {
+                        Triple(
+                            Pack.open(assets.open("places/birds.things").use { it.readBytes() }, squeezed = true),
+                            Pack.open(assets.open("places/pigeons.things").use { it.readBytes() }, squeezed = true),
+                            Pack.open(assets.open("places/people.things").use { it.readBytes() }, squeezed = true),
+                        )
+                    }.getOrNull() else null,
                 )
             }
             runOnUiThread {
@@ -861,10 +881,19 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                         )
                         materialsMade = true
                     }
+                    if (loaded.others != null) {
+                        val (dove, pigeons, people) = loaded.others
+                        picture.makeOthers(dove, pigeons, people)
+                        othersMade = true
+                    }
                     // This place's own sheet and map, and the last place's let go.
                     if (mode) picture.dress(assets, Places.sheet(number), Places.map(number))
                     picture.applyQuality(level, quality.lowStep)
-                    val newRun = Run(loaded.course, picture.aspect, save.steering)
+                    val newRun = Run(
+                        loaded.course, picture.aspect, save.steering,
+                        number = number, walks = loaded.walks, people = level.people,
+                    )
+                    newRun.othersActive = mode
                     picture.show(newRun, if (mode) place else null, if (mode) things else null)
                     picture.setRealCat(mode)
                     run = newRun
@@ -882,6 +911,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val plain: ByteBuffer?, val grey: ByteBuffer?, val course: Course, val place: Pack?,
         val fur: ByteBuffer?, val cape: ByteBuffer?, val shade: ByteBuffer?, val body: CatBody?,
         val things: Pack?, val materials: Map<String, ByteBuffer>?,
+        val walks: String?, val others: Triple<Pack, Pack, Pack>?,
     )
 
     override fun onResume() {
@@ -1026,6 +1056,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         for (n in run.heardNews) feel.hear(n)
         run.heardEvents.clear()
         run.heardNews.clear()
+        for ((at, soft) in run.kittenCalls) feel.mew(at, soft)
+        run.kittenCalls.clear()
+        run.flockFright?.let { feel.flutter(it) }
     }
 
     /**
@@ -1034,9 +1067,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
      * steering explain nothing on the screen.
      */
     private fun learnStick() {
-        if (save.steering != Save.Steering.stick) return
-        if (Save.Steering.stick in save.taught) return
-        if (hands.stick.length() > 0.3f) {
+        if (Onboarding.learned(save.steering, save.taught, hands.stick.length())) {
             save.taught.add(Save.Steering.stick)
             keepSave()
         }
@@ -1052,10 +1083,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     Quality.High -> R.string.quality_high
                 },
             ) + if (realShown) " · fur $furLayers" else ""
-        val under = if (
-            save.steering == Save.Steering.stick && Save.Steering.stick !in save.taught &&
-            run.phase == Run.Phase.Running
-        ) getString(R.string.the_right_thumb_leads_the_left_thumb_jumps) else null
+        val under = if (Onboarding.shows(save.steering, save.taught, run.phase == Run.Phase.Running))
+            getString(R.string.the_right_thumb_leads_the_left_thumb_jumps) else null
         return if (under == null) line else line + "\n" + under
     }
 
@@ -1093,6 +1122,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             "plain", "prop", "wall", "ashlar", "ground", "plaster", "roof", "wood",
             "tiles", "facade", "metal", "glass", "bark", "leaf", "cloth", "sign", "hill",
             "glow",
+            // The others of plan 3.4: the dove's feathers, the pigeons'
+            // plumage, and the people.
+            "feather", "plume", "person",
         )
     }
 }

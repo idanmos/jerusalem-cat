@@ -30,10 +30,23 @@ enum class Quality(
      * until a device measurement says it is free.
      */
     val anisotropy: Float,
+    // The others of plan 3.4, by level: how many people walk the footpaths,
+    // how far a person is drawn (the iPhone draws 75 m), whether a person
+    // near the eye gets the full body or always the light far one, what
+    // share of a flock is drawn (the plan: half of the flock on Low), how
+    // many kittens are seen at a time (the plan: one on Low), and their fur
+    // layers (the plan: 4 to 6 for the others; the iPhone course takes 7).
+    // All guesses until the Xiaomi measures them, like the rest of the table.
+    val people: Int,
+    val peopleReach: Float,
+    val peopleFullBody: Boolean,
+    val flockShare: Int, // one in this many pigeons is drawn
+    val kittensSeen: Int,
+    val kittenLayers: Int,
 ) {
-    Low(30, 250_000, 24f, 1024, false, 2f),
-    Middle(60, 400_000, 36f, 1024, true, 4f),
-    High(60, Int.MAX_VALUE, 46f, 2048, true, 8f);
+    Low(30, 250_000, 24f, 1024, false, 2f, people = 10, peopleReach = 45f, peopleFullBody = false, flockShare = 2, kittensSeen = 1, kittenLayers = 4),
+    Middle(60, 400_000, 36f, 1024, true, 4f, people = 20, peopleReach = 60f, peopleFullBody = true, flockShare = 1, kittensSeen = 3, kittenLayers = 6),
+    High(60, Int.MAX_VALUE, 46f, 2048, true, 8f, people = 32, peopleReach = 75f, peopleFullBody = true, flockShare = 1, kittensSeen = 3, kittenLayers = 7);
 
     /**
      * How much of the surface to render into, for a surface of [width] by

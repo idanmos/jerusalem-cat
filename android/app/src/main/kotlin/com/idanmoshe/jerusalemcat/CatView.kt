@@ -35,6 +35,11 @@ import kotlin.math.sqrt
  * [layers] is the trial of step 3.2: how many shells of fur stand on the skin. The skin
  * is layer 0 and the shells are 1 to layers, as on the iPhone, where a course takes 15.
  *
+ * With a [coat] (1 to 4) it is another cat instead, a kitten of step 3.4: the
+ * light body of that coat is its skin and its fur in one part, its eyes are a
+ * part of their own, and there is no cape, as CatBody.other has it. The shade
+ * under the belly is every cat's.
+ *
  * Agent: Pixel (Muse by Meta)
  */
 class CatView(
@@ -45,6 +50,7 @@ class CatView(
     shade: ByteBuffer,
     body: CatBody,
     layers: Int = 10,
+    private val coat: Int? = null,
 ) {
     private val furMaterial = Material.Builder().payload(fur, fur.remaining()).build(engine)
     private val capeMaterial = Material.Builder().payload(cape, cape.remaining()).build(engine)
@@ -60,6 +66,8 @@ class CatView(
     private val skinCorners: IndexBuffer
     private val furPoints: VertexBuffer
     private val furCorners: IndexBuffer
+    private val eyesPoints: VertexBuffer?
+    private val eyesCorners: IndexBuffer?
     private val capePoints: VertexBuffer
     private val capeCorners: IndexBuffer
     private val shadePoints: VertexBuffer
@@ -71,7 +79,9 @@ class CatView(
     private var capeBuffer = 0
 
     private var skin = 0
+    private var eyes = 0
     private var furEntity = 0
+    private var furShown = true
     private var capeEntity = 0
     private var shadeEntity = 0
     private var shown = false
@@ -82,10 +92,14 @@ class CatView(
 
     init {
         require(layers in 1..24) { "$layers layers of fur" }
-        skinPoints = points(body, body.heroSkin)
-        skinCorners = corners(body.indices(body.heroSkin, furry = false))
-        furPoints = points(body, body.heroFur)
-        furCorners = corners(body.indices(body.heroFur, furry = true))
+        val skinPart = if (coat == null) body.heroSkin else body.otherBody(coat)
+        val furPart = if (coat == null) body.heroFur else body.otherBody(coat)
+        skinPoints = points(body, skinPart)
+        skinCorners = corners(body.indices(skinPart, furry = false))
+        furPoints = points(body, furPart)
+        furCorners = corners(body.indices(furPart, furry = true))
+        eyesPoints = coat?.let { points(body, body.otherEyes(it)) }
+        eyesCorners = coat?.let { corners(body.indices(body.otherEyes(it), furry = false)) }
         capePoints = VertexBuffer.Builder().vertexCount(CAPE_POINTS).bufferCount(1)
             .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, CAPE_POINT)
             .attribute(VertexAttribute.TANGENTS, 0, AttributeType.FLOAT4, 12, CAPE_POINT)
@@ -98,6 +112,9 @@ class CatView(
         skinPaint.setParameter("firstLayer", 0f)
         furPaint.setParameter("firstLayer", 1f)
         skin = entity(skinPoints, skinCorners, skinPaint, instances = 1, castShadow = true, receiveShadows = true, box = BODY_BOX)
+        if (eyesPoints != null && eyesCorners != null) {
+            eyes = entity(eyesPoints, eyesCorners, skinPaint, instances = 1, castShadow = false, receiveShadows = true, box = BODY_BOX)
+        }
         furEntity = furEntity(layers)
         capeEntity = entity(capePoints, capeCorners, capePaint, instances = 1, castShadow = true, receiveShadows = true, box = EVERYWHERE)
         shadeEntity = entity(shadePoints, shadeCorners, shadePaint, instances = 1, castShadow = false, receiveShadows = false, box = SHADE_BOX)
@@ -112,7 +129,7 @@ class CatView(
         require(layers in 1..24) { "$layers layers of fur" }
         if (layers == this.layers) return
         this.layers = layers
-        val wasShown = shown
+        val wasShown = shown && furShown
         if (wasShown) scene.remove(furEntity)
         engine.destroyEntity(furEntity)
         EntityManager.get().destroy(furEntity)
@@ -124,8 +141,12 @@ class CatView(
     fun setShown(shown: Boolean) {
         if (shown == this.shown) return
         this.shown = shown
-        for (e in intArrayOf(skin, furEntity)) {
+        for (e in intArrayOf(skin, eyes)) {
+            if (e == 0) continue
             if (shown) scene.addEntity(e) else scene.remove(e)
+        }
+        if (furShown) {
+            if (shown) scene.addEntity(furEntity) else scene.remove(furEntity)
         }
         syncShade()
         if (!shown && capeShown) {
@@ -140,7 +161,15 @@ class CatView(
      * [yaw] are the cat's own place and facing, [swing] its lean, [size] how much larger
      * than life it is shown.
      */
-    fun update(pose: CatPose, cape: Cape, time: Float, floor: Float, at: V3, yaw: Float, swing: Float, size: Float = 1f) {
+    /** The fur shells alone: beyond 15 m a kitten keeps its skin and gives up its fur (plan 3.2). */
+    fun setFurShown(shown: Boolean) {
+        if (shown == furShown) return
+        furShown = shown
+        if (!this.shown) return
+        if (shown) scene.addEntity(furEntity) else scene.remove(furEntity)
+    }
+
+    fun update(pose: CatPose, cape: Cape?, time: Float, floor: Float, at: V3, yaw: Float, swing: Float, size: Float = 1f, shadeScale: Float = size) {
         if (!shown) return
         val bones = FloatArray(28 * 16)
         for (i in 0 until 28) pose.skin[i].m.copyInto(bones, i * 16)
@@ -153,19 +182,23 @@ class CatView(
             paint.setParameter("lid", pose.lid)
         }
         put(skin, pose.body.m)
+        if (eyes != 0) put(eyes, pose.body.m)
         put(furEntity, pose.body.m)
-        wear(cape)
-        placeShade(floor, at, yaw, swing, size)
+        if (cape != null) wear(cape)
+        placeShade(floor, at, yaw, swing, size, shadeScale)
     }
 
     fun close() {
         setShown(false)
-        for (e in intArrayOf(skin, furEntity, capeEntity, shadeEntity)) {
+        for (e in intArrayOf(skin, eyes, furEntity, capeEntity, shadeEntity)) {
+            if (e == 0) continue
             engine.destroyEntity(e)
             EntityManager.get().destroy(e)
         }
         for (b in arrayOf(skinPoints, furPoints, capePoints, shadePoints)) engine.destroyVertexBuffer(b)
+        eyesPoints?.let { engine.destroyVertexBuffer(it) }
         for (b in arrayOf(skinCorners, furCorners, capeCorners, shadeCorners)) engine.destroyIndexBuffer(b)
+        eyesCorners?.let { engine.destroyIndexBuffer(it) }
         for (i in arrayOf(skinPaint, furPaint, capePaint, shadePaint)) engine.destroyMaterialInstance(i)
         for (m in arrayOf(furMaterial, capeMaterial, shadeMaterial)) engine.destroyMaterial(m)
     }
@@ -213,9 +246,9 @@ class CatView(
     }
 
     /** Puts the shade where the cat is, as CatBody.place does. */
-    private fun placeShade(floor: Float, at: V3, yaw: Float, swing: Float, size: Float) {
+    private fun placeShade(floor: Float, at: V3, yaw: Float, swing: Float, size: Float, shadeScale: Float) {
         val high = at.y - floor
-        val s = max(0.01f, 1f - high * 1.6f) * size
+        val s = max(0.01f, 1f - high * 1.6f) * shadeScale
         val c = cos(yaw) * s
         val sn = sin(yaw) * s
         // Turned about y and made smaller as the cat rises, standing on the floor.

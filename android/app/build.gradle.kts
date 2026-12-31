@@ -26,15 +26,48 @@ val copyCourses by tasks.registering(Sync::class) {
 
 // The real shapes of the four places that are drawn, in the plan's order
 // 1, then 7, 5, 2, squeezed as they stand in ios/Data and read from there
-// only: no second copy is kept in android/. Their meshes and things weigh
-// 119.9 MB together (1: 20.1, 7: 33.5, 5: 31.0, 2: 35.3 MB, measured Dec 31);
-// the next places wait for the asset packs of plan step 5, or the APK
-// passes the 150 MB aim by more than it already does with these four.
+// only: no second copy is kept in android/. With their sheets and ground
+// maps they weigh 127.5 MB together (1: 20.7, 7: 35.7, 5: 33.3, 2: 37.9 MB,
+// measured Dec 31); the next places wait for the asset packs of plan step 5,
+// or the APK passes the 150 MB aim by more than it already does with these
+// four. A hand-installed APK carries its places inside, so the test build
+// takes the list it carries as a property (plan step 5): -Pplaces=1,7 makes
+// an APK with those two real places and the rest in boxes, about 69 MB
+// lighter. The default is all four, as before.
+val placesCarried: List<Int> = providers.gradleProperty("places").orNull
+    ?.split(",")?.map { it.trim().toInt() } ?: listOf(1, 7, 5, 2)
+require(placesCarried.isNotEmpty() && placesCarried.all { it in listOf(1, 7, 5, 2) }) {
+    "-Pplaces takes a comma list of the real places 1, 7, 5, 2, not $placesCarried"
+}
 val copyPlace by tasks.registering(Sync::class) {
+    inputs.property("placesCarried", placesCarried)
     from(shared.resolve("Data/Places")) {
-        include("1.mesh", "1.things", "7.mesh", "7.things", "5.mesh", "5.things", "2.mesh", "2.things")
+        include(placesCarried.flatMap { listOf("$it.mesh", "$it.things") })
     }
     into(assets.resolve("places"))
+}
+
+// The others of plan 3.4, the same shapes on every course: the dove
+// (birds.things, 1.8 MB), the pigeons (2.3 MB) and the people (6.6 MB),
+// 10.7 MB together, measured Dec 31. -Pothers=false leaves them out of a
+// test APK; the app then shows the real place with nobody else in it.
+// Copy, not Sync: places/ is shared with copyPlace and copyCity.
+val othersCarried = providers.gradleProperty("others").orNull != "false"
+val copyOthers by tasks.registering(Copy::class) {
+    inputs.property("othersCarried", othersCarried)
+    from(shared.resolve("Data/Places")) {
+        include("birds.things", "pigeons.things", "people.things")
+    }
+    into(assets.resolve("places"))
+    // Left out means left out, also on a build folder that carried them
+    // before: a skipped copy would leave the last build's files in the APK.
+    doLast {
+        if (!othersCarried) {
+            for (name in listOf("birds.things", "pigeons.things", "people.things")) {
+                assets.resolve("places/$name").delete()
+            }
+        }
+    }
 }
 
 // The loading pictures (plan 4.3), as they stand in ios/Data/Loading:
@@ -119,7 +152,9 @@ val copyPictures by tasks.registering(Sync::class) {
         exclude("Loading/**")
     }
     from(shared.resolve("Data/Places")) {
-        include("1.jpg", "7.jpg", "7map.png", "5.jpg", "5map.png", "2.jpg", "2map.png")
+        include(placesCarried.flatMap {
+            if (it == 1) listOf("1.jpg") else listOf("$it.jpg", "${it}map.png")
+        })
         into("Places")
     }
     into(assets.resolve("pictures"))
@@ -258,10 +293,9 @@ val pictureFiles: List<Pair<String, File>> = buildList {
         ?.filter { it.isFile && (it.extension == "jpg" || it.extension == "png") }
         ?.sortedBy { it.name }
         ?.forEach { add(it.nameWithoutExtension to it) }
-    add("Places/1" to shared.resolve("Data/Places/1.jpg"))
-    for (course in listOf(7, 5, 2)) {
+    for (course in placesCarried) {
         add("Places/$course" to shared.resolve("Data/Places/$course.jpg"))
-        add("Places/${course}map" to shared.resolve("Data/Places/${course}map.png"))
+        if (course != 1) add("Places/${course}map" to shared.resolve("Data/Places/${course}map.png"))
     }
 }
 
@@ -436,7 +470,7 @@ val makeAstcPictures by tasks.registering {
 }
 
 // After makeAstcPictures is declared, so the name resolves.
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyOthers, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
 
 // Every task above writes into the one shared assets folder, so their
 // outputs overlap: Gradle refuses to run tasks whose outputs overlap
@@ -446,7 +480,7 @@ tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPicture
 // order settles both: the folder-owning Sync tasks first, then the two
 // Copy tasks that write into the shared root and into those folders,
 // then the materials and the ASTC packs that live beside the pictures.
-val assetOrder = listOf(copyCat, copyCourses, copyPlace, copyLoading, copySounds, copyPictures, copyCity)
+val assetOrder = listOf(copyCat, copyCourses, copyPlace, copyOthers, copyLoading, copySounds, copyPictures, copyCity)
 assetOrder.zipWithNext { before, after -> after.configure { mustRunAfter(before) } }
 compileMaterials.forEach { it.configure { mustRunAfter(copyCity) } }
 makeAstcPictures.configure { mustRunAfter(copyCity) }

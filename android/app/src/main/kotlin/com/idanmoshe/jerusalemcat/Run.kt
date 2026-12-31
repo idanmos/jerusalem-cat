@@ -1,7 +1,11 @@
 package com.idanmoshe.jerusalemcat
 
+import com.jerusalemcat.play.Birds
 import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.CourseCat
+import com.jerusalemcat.play.Kit
+import com.jerusalemcat.play.Passers
+import com.jerusalemcat.play.Steps
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Hands
 import com.jerusalemcat.play.Pilot
@@ -24,7 +28,13 @@ data class Place(val p: D3, val yaw: Double) {
 }
 
 /** One run of a course: sixty steps a second at any rate of the screen, which shows the moment between the last two. */
-class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save.Steering.stick) {
+class Run(
+    val course: Course, aspect: Double, var steering: Save.Steering = Save.Steering.stick,
+    /** The course's number, for the birds' seeded roofs, and its footpaths
+     *  (Courses/Nwalks.json) for the people; [people] is how many walk them
+     *  at this run's quality level (plan 3.4). */
+    val number: Int = 1, walks: String? = null, people: Int = 32,
+) {
     enum class Phase { Running, Out, Home }
 
     val score = Score(course)
@@ -49,6 +59,22 @@ class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save
     fun takeEvents(): List<Runner.Event> = shownEvents.toList().also { shownEvents.clear() }
     private val pilot = Pilot(cat)
     private val thumb = Thumb()
+
+    // The others (plan 3.4), as Run.swift keeps them: the kittens that wait
+    // and then follow, the dove and the flocks, the people on the footpaths.
+    // Their rules are Play/Troop.swift, Birds.swift and Passers.swift; they
+    // answer the cat and never block it, so the recordings do not know them.
+    // They are only updated while the real place is shown ([othersActive]):
+    // the plain boxes are the gate test and pay nothing for them.
+    val kittens: List<Kit> = course.items.filter { it.kind == Course.Item.Kind.kit }.map { Kit(it, course) }
+    val birds = Birds(course, number)
+    val passers: Passers? = walks?.let { Passers(it, people) }
+    private val steps = Steps()
+    var othersActive = false
+    private var othersTime = 0.0
+    /** A kitten calls here, and a flock takes off here, since the last picture: for Feel. */
+    val kittenCalls = mutableListOf<Pair<D3, Double>>()
+    var flockFright: D3? = null; private set
     val camera = CourseCamera(cat, pilot, aspect)
     private var left = 0.0
     private var before = places()
@@ -78,7 +104,7 @@ class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save
      * Run.swift. With keys or a controller in hand the stick leads too.
      */
     fun update(dt: Double, hands: Hands, leanAside: Float? = null) {
-        if (phase != Phase.Running) { ended += dt; return }
+        if (phase != Phase.Running) { ended += dt; updateOthers(dt); return }
         left = min(left + dt, 4 * STEP) // a phone that cannot follow slows the game down
         while (left >= STEP && phase == Phase.Running) {
             left -= STEP
@@ -89,6 +115,39 @@ class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save
         val k = left / STEP
         seen = before.zip(now) { a, b -> a.toward(b, k) }
         camera.update(dt, cat, pilot, seen[0].p)
+        updateOthers(dt)
+    }
+
+    /**
+     * One picture of the others, as the second half of Run.swift's show does:
+     * a waiting kitten far away is not even posed, a found one follows the
+     * hero's steps, the dove shows a kitten that waits nearby, and the people
+     * walk their paths. Heard things are left in [kittenCalls] and
+     * [flockFright] for the activity to give to Feel.
+     */
+    private fun updateOthers(dt: Double) {
+        if (!othersActive || dt <= 0.0) return
+        othersTime += dt
+        val home = phase == Phase.Home
+        steps.update(dt, cat)
+        val view = kotlin.math.atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
+        for (kit in kittens) {
+            val far = hypot(kit.item.at.x - cat.p.x, kit.item.at.z - cat.p.z)
+            if (!kit.item.got && far >= 70) continue
+            kit.update(dt, hero = cat, trail = steps, view = view, home = home)
+            if (kit.calls) kittenCalls.add(kit.item.at to far / 26)
+        }
+        birds.update(
+            dt, time = othersTime, hero = cat, at = cat.p + slack,
+            kitten = kittens.firstOrNull {
+                !it.item.got && hypot(it.item.at.x - cat.p.x, it.item.at.z - cat.p.z) < 15
+            }?.item?.at,
+        )
+        flockFright = birds.fright
+        passers?.update(
+            dt.toFloat(), time = othersTime.toFloat(),
+            cat = com.jerusalemcat.play.V3(cat.p.x.toFloat(), cat.p.y.toFloat(), cat.p.z.toFloat()),
+        )
     }
 
     private fun way(hands: Hands, leanAside: Float?): Save.Steering =
@@ -126,6 +185,9 @@ class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save
         }
         heardEvents.addAll(cat.events)
         heardNews.addAll(score.news)
+        for (n in score.news) if (n is Score.News.Kitten) {
+            kittens.firstOrNull { it.item === n.item }?.join(n.count - 1)
+        }
         cat.events.clear()
         score.news.clear()
         if (score.lost) phase = Phase.Out else if (score.home != null) phase = Phase.Home

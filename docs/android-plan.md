@@ -200,19 +200,43 @@ Each is a pushed step of its own. The Swift file named is the source.
 
 Play's limits, by what is downloaded ([Play](https://support.google.com/googleplay/android-developer/answer/9859372?hl=en), read in December 2026): the base 500 MB, one asset pack 1.5 GB, all that comes at once 4 GB, packs that come later 30 GB. Above 200 MB a player on mobile data gets a warning that can be passed. So nothing forbids our size, and the aim of **about 150 MB** at first is ours: it stays below that warning.
 
-| | Weight today |
+| | Weight today *(measured Dec 31, from the files the build copies)* |
 |---|---|
-| The app and Filament | 14 MB, about 5 without `filamat` *(measured, the second by sum)* |
-| Shared pictures, cat, sky, things | about 12 MB as JPEG and PNG. In ASTC about the same *(guess)* |
-| Sound, loading pictures, courses | about 10 MB |
-| City map | 9 MB |
-| Each place, with its map and sheet | 15 to 27 MB |
-| **With Nahlaot alone** | **about 60 MB** |
-| **With all four places of today** | **about 130 MB** |
+| Shared pictures | 14.4 MB as JPEG and PNG |
+| The cat, the city map, loading pictures, courses, sound | 1.9 + 9.4 + 4.6 + 2.7 + 3.6 MB |
+| The others (dove 1.8, pigeons 2.3, people 6.6) | 10.7 MB |
+| Each place, with its things, sheet and map | 1: 20.7, 7: 35.7, 5: 33.3, 2: 37.9 MB |
+| **Assets with Nahlaot alone** | **about 68 MB** |
+| **Assets with all four places of today** | **about 175 MB**, before the app itself |
 
-- **At first:** the app, all that is shared, the map, Nahlaot, and one or two places more, up to 150 MB.
-- **In the background:** every other place as a pack of its own with [Play Asset Delivery](https://developer.android.com/guide/playcore/asset-delivery): `fast-follow` for the next places in the order of a visit, `on-demand` for the rest. Its pin on the map shows how far it is, and touching it brings it first. Packs can be deleted by the system: ask where they are every time, never keep the path.
-- Packs exist only for an app that came from Play. **An APK that is installed by hand carries its places inside**, so the test build takes a list of places as a Gradle property.
+Squeezing the packs again buys nothing *(measured)*: opening each place,
+the city and the others and closing them again with deflate at its best
+gives back the same size, 0.0% (the dove alone gives 0.2%, 4 KB), so they
+stay stored uncompressed in the APK and the install does not pay to squeeze
+what is already squeezed. The pictures are the same story in the other
+direction: the gated ASTC form (`-PastcPictures=true`) is for the phone's
+memory, and beside the JPEG and PNG files it makes the APK bigger, not
+smaller; for the store it wants Play's texture compression targeting, so a
+phone that reads ASTC is sent only the ASTC form.
+
+- **At first (install-time):** the app, all that is shared, the others, the
+  map, and Nahlaot: about 68 MB of assets, well under the 150 MB aim and
+  the 200 MB warning.
+- **Fast-follow:** the Old City (7, 35.7 MB), the next place in the order of
+  a visit, arriving in the background while Nahlaot is played.
+- **On-demand:** Yemin Moshe (5, 33.3 MB), the Ramparts Walk (2, 37.9 MB),
+  and every later place as a pack of its own. Its pin on the map shows how
+  far it is, and touching it brings it first. Packs can be deleted by the
+  system: ask where they are every time, never keep the path.
+- Packs exist only for an app that came from Play, in an app bundle. That
+  wants the signing key and the Play account of step 7, which are Idan's,
+  so the packs themselves are not begun: what is built today is the same
+  split for a hand-installed APK, which carries its places inside - the
+  test build takes the list of places as a Gradle property
+  (`-Pplaces=1,7`, the rest in boxes) and can leave the others out
+  (`-Pothers=false`). When Play comes, each place's files move from the
+  base assets into its pack unchanged, and the app asks Play Asset Delivery
+  where a place is instead of opening it from the assets.
 
 **Done when** a phone that was installed from Play's internal test in flight mode after the first download can play Nahlaot, and a second place arrives while the first is played.
 
