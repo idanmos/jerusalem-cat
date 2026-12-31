@@ -101,13 +101,9 @@ Everything since Idan's video of Dec 30 was only type-checked against stand-ins 
 - *Not known:* the sizes that Apple asks for now. Read its page before taking them.
 - Signing, the paid account and the store itself are Idan's.
 
-## Android, when Idan says so
+## Android
 
-1. A short trial on the Xiaomi 15C: one alley, and the cat with fur. Go on only with a steady 30.
-2. The shared data, and the rules in Kotlin against the same recordings.
-3. Nahlaot, then the other places, which are ready as data.
-
-[Filament](https://github.com/google/filament/blob/main/README.md) draws with OpenGL ES, Vulkan and WebGPU; its [materials](https://google.github.io/filament/main/materials.html) are compiled ahead. The [Xiaomi 15C's list](https://www.mi.com/global/product/redmi-15c/specs) has no gyroscope, so tilt there goes by the accelerometer. Vulkan is the preferred interface, but only 85% of devices have it ([Android](https://developer.android.com/games/develop/vulkan/overview)). Check versions again before starting: most pages were read in December 2026.
+Begun on Dec 30, on the branch `claude/android`. Its plan is a page of its own: [android-plan.md](android-plan.md).
 
 ## Decided against
 
