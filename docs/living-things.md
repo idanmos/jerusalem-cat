@@ -49,7 +49,7 @@ Rules for every kind:
 
 3. [x] **Pigeon** (Dec 31, `tools/pigeons.py`): blue-bar, dark and red-bar, one skin with folded wings that cross over the tail, two bars, a neck that shines green and purple, the white swelling over the bill, orange eyes, red feet; ten stages of a beat that bends at the wrist. 10,700 faces standing, 15,000 in the air. `birds` passes.
 
-**People** (Dec 31, `tools/people.py`): eight people of Nahlaot, each one skin over ten bones: head with nose, lips, lids and ears, hands with fingers, clothes as skins of their own with folds. 25,000 to 31,000 faces each, 3.7 MB for all. `life` and `meet` pass. *Not good enough yet:* close to the face they still look like figures and not like photographs; the hair is one solid shape; they hold their shoulders stiffly.
+**People** (Dec 31, second round, `tools/human.py` and `tools/people.py`): eight people of Nahlaot on a real human base, MakeHuman's (CC0 1.0, its licence text was read in the package). Age, build and face are mixed from its shapes, and the arms are lowered with its rig. The clothes are cut from the body's own skin, let loose, folded and hemmed: shirts with collars, buttons and pockets, jackets, skirts, shoes; hair, scarf, beard, kippa, cap and hat follow the head. The same ten bones, shader and behaviour as before. 31,000 to 41,000 faces each (25,000 to 31,000 before), 5.0 MB for all (3.7). *Open:* Idan has not seen them on the iPhone; hair is still one shape and not strands; faces do not move (no blink, no talk); shoulders do not move with the arms.
 
 Wanted, for each:
 

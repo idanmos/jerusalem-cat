@@ -98,7 +98,7 @@ node ios/tools/birds.mjs                                              # the whit
 python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
 python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
 python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
-python3 ios/tools/people.py                                           # eight people of Nahlaot
+HUMAN=<folder> python3 ios/tools/people.py                            # eight people of Nahlaot; tools/human.py says where the human base comes from
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
@@ -116,3 +116,4 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | City map | the whole city | 8 MB | |
 
 Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](../credits.txt).
+Human bodies: MakeHuman's base mesh, shapes and rig (MakeHuman team, MPFB2 assets), CC0 1.0. Only the finished people are here, not the base.
