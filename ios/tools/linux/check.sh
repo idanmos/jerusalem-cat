@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd); python3 "$here/../texts.py"; w=$1; shift
 r=${ROOT:-}; p=${w#"$r"}
 for kind in ${*:-ios mac tv}; do
 	rm -rf "$w/stubs" "$w/app"; mkdir -p "$w/stubs" "$w/app"
-	cp "$here"/stubs/*.swift "$here"/simd.swift "$w/stubs/"; cp "$here"/../../JerusalemCat/*/*.swift "$w/app/"
+	cp "$here"/stubs/*.swift "$here"/simd.swift "$w/stubs/"; find "$here"/../../JerusalemCat -name "*.swift" -exec cp {} "$w/app/" \;
 	# two things that only Apple's compiler accepts: #selector, and Swift's Data as Core Foundation's
 	sed -i 's/#selector(refresh)/Selector("")/; s/@objc //; s/data as CFData/data.bridged/; s/url as CFURL/url as NSURL/; s/(data as NSData).decompressed(using: .zlib) as Data/data/' "$w"/app/*.swift
 	sed -i '/var info = task_vm_info_data_t/,/^        return ok/c\        return 0' "$w/app/Pace.swift"
