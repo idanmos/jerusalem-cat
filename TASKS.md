@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** nobody. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** ChatGPT (OpenAI), direction research and agent reading guide, 12:02 UTC. Documentation only. Checked branch head and handoff. Next, cross-check gameplay sources. No runtime tests. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
