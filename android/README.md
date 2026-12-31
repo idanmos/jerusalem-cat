@@ -23,7 +23,7 @@ Each build is signed with a new debug key, so remove the old app before installi
 
 ## Build it yourself
 
-Java 17, the Android SDK (platform 37), and `matc`, which makes the materials in `materials/` while the app is built. `matc` has to come from the Filament release of exactly the same version as the library in `app/build.gradle.kts`, now [v1.82.0](https://github.com/google/filament/releases/tag/v1.82.0): take the archive for your computer (`filament-v1.82.0-linux.tgz`, `filament-v1.82.0-mac.tgz` or `filament-v1.82.0-windows.tgz`), open it, and point `FILAMENT_MATC` at `filament/bin/matc` inside it. Or put `matc` at `tools/filament/bin/matc` in this folder, or on the `PATH`. Without it the build stops and says so; the phone never makes a material itself.
+Java 17, the Android SDK (platform 37), and `matc`, which makes the materials in `materials/` while the app is built. `matc` has to come from the Filament release of exactly the same version as the library in `app/build.gradle.kts`, now [v1.82.0](https://github.com/google/filament/releases/tag/v1.82.0): take the archive for your computer (`filament-v1.82.0-linux.tgz`, `filament-v1.82.0-mac.tgz` or `filament-v1.82.0-windows.tgz`), open it, and point `FILAMENT_MATC` at `filament/bin/matc` inside it. Or put `matc` at `tools/filament/bin/matc` in this folder, or on the `PATH`. If it is nowhere, the build takes `matc` from that pinned release into its build folder by itself; the phone never makes a material itself.
 
 In this folder:
 
