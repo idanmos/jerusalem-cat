@@ -12,10 +12,16 @@ final class Place {
         var full: Float { top + rim }
     }
     struct Wall { let normal: V2, top: Float }
-    private struct Ground: Decodable { let x, z: Float; let n: Int; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]? }
+    private struct Ground: Decodable { let x, z: Float; let n: Int; let m: Int?; let step: Float?; let h: [Float] }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let bounds: [Float]? }
 
-    static let reach: Float = 46   // the cat stays this close to the middle
+    static let reach: Float = 46   // the heart of the place: who lives there stays this close to the middle
+    /// Where the cat may go: [west, east, north, south]. Nahlaot alone is the disc of `reach`;
+    /// joined to the market across Agrippas Street, the place says so in its file and the cat
+    /// walks the seam with no loading screen between. The middle stays in Nahlaot, so the
+    /// painted map, the baked ground light and every saved place keep their numbers.
+    let bounds: [Float]
+    let bounded: Bool   // the file said where the cat may go; without it, the old disc of `reach`
     let streets: [V2]
     let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
@@ -27,6 +33,8 @@ final class Place {
     init(_ data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
+        bounded = file.bounds?.count == 4
+        bounds = bounded ? file.bounds! : [-Place.reach, Place.reach, -Place.reach, Place.reach]
         for (i, h) in houses.enumerated() {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)
@@ -37,9 +45,21 @@ final class Place {
     private func key(_ p: V2) -> SIMD2<Int32> { [Int32((p.x / cell).rounded(.down)), Int32((p.y / cell).rounded(.down))] }
     private func around(_ p: V2) -> [Int] { net[key(p)] ?? [] }
 
+    /// Is this point where the cat may go, with `margin` to spare from the edge of the place?
+    func inside(_ p: V2, margin: Float = 0) -> Bool {
+        p.x > bounds[0] + margin && p.x < bounds[1] - margin && p.y > bounds[2] + margin && p.y < bounds[3] - margin
+    }
+    /// The nearest edge of the place, and how much room is left before it (negative beyond it).
+    func edge(_ p: V2) -> (out: V2, room: Float) {
+        if !bounded { let far = simd_length(p); return (p / max(far, 0.01), Place.reach - far) }
+        let rooms: [(V2, Float)] = [([-1, 0], p.x - bounds[0]), ([1, 0], bounds[1] - p.x), ([0, -1], p.y - bounds[2]), ([0, 1], bounds[3] - p.y)]
+        return rooms.min { $0.1 < $1.1 }!
+    }
+
     func ground(_ p: V2) -> Float {
-        let last = Float(ground.n) - 1.001
-        let u = clamp(p.x - ground.x, 0, last), v = clamp(p.y - ground.z, 0, last), i = Int(u), j = Int(v), a = u - Float(i), b = v - Float(j), n = ground.n
+        let step = ground.step ?? 1, n = ground.n, m = ground.m ?? n
+        let u = clamp((p.x - ground.x) / step, 0, Float(n) - 1.001), v = clamp((p.y - ground.z) / step, 0, Float(m) - 1.001)
+        let i = Int(u), j = Int(v), a = u - Float(i), b = v - Float(j)
         return lerp(lerp(ground.h[j * n + i], ground.h[j * n + i + 1], a), lerp(ground.h[(j + 1) * n + i], ground.h[(j + 1) * n + i + 1], a), b)
     }
 

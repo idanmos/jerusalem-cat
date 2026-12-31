@@ -29,7 +29,10 @@ int main(int, char **av) {
   ifstream q(av[2]); V3 C, sun; q >> C.x >> C.y >> C.z >> sun.x >> sun.y >> sun.z; sun = unit(sun);
   int steps; q >> steps; vector<V3> way(steps); vector<float> along(steps); for (int i = 0; i < steps; i++) { V3 &p = way[i]; q >> p.x >> p.z >> p.y; p = p - C; along[i] = i ? along[i - 1] + hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) : 0; }
   // how far from the way light is worked out and edges are cut; a course is long and narrow, and its cat is large
-  struct Reach { float cut, piece, meets, shade, good, some; } R = steps ? Reach{14, 2.6f, 75, 30, 16, 60} : Reach{52, 1.7f, 105, 60, 55, 90};
+  // REACH: how far the cat may go from the middle of a place it roams in. Nahlaot alone is 46; joined
+  // to the market it is more, and the light is worked out that far too, not only around the middle.
+  const float reach = getenv("REACH") ? atof(getenv("REACH")) : 46;
+  struct Reach { float cut, piece, meets, shade, good, some; } R = steps ? Reach{14, 2.6f, 75, 30, 16, 60} : Reach{reach + 6, 1.7f, reach + 59, reach + 14, reach + 9, reach + 44};
   vector<Part> parts; string name; size_t at, count;
   while (q >> name >> at >> count) {
     int k = 0; while (name != KINDS[k].name) k++;

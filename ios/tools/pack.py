@@ -8,7 +8,7 @@ here = os.path.dirname(os.path.abspath(__file__)); repo = os.path.join(here, '..
 os.makedirs(out, exist_ok=True)
 d = json.load(open(raw + '/raw.json')); way = d['way'] if course else []
 if course: cx = cy = cz = 0                              # a course keeps the numbers of the web game, as its rules do
-else: g = d['ground']; cx, cz = d['centre']; n = g['n']; cy = g['h'][n // 2 * n + n // 2]
+else: g = d['ground']; cx, cz = d['centre']; n = g['n']; cy = d.get('cy', g['h'][n // 2 * n + n // 2])
 with open(raw + '/raw.parts', 'w') as f:
     f.write(f"{cx} {cy} {cz}\n{' '.join(map(str, d['sun']))}\n{len(way)}\n"); f.writelines(' '.join(map(str, p)) + '\n' for p in way); f.writelines(f'{k} {a} {c}\n' for k, a, c in d['parts'])
 
@@ -42,6 +42,8 @@ if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
 if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lamps'])); os.environ['LAMPS'] = raw + '/lamps.txt' # an evening: no sun, but these
+if d.get('bounds'): # a place the cat roams in, joined to another: bake its light as far as the cat may go
+    import math; os.environ['REACH'] = str(max(math.hypot(x - cx, z - cz) for x in d['bounds'][:2] for z in d['bounds'][2:]))
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
 if not course:                                          # its shapes packed, like those of a course; its light on the ground as it is
     os.replace(raw + '/ground_light.ppm', out + '/ground_light.ppm'); packed = squeeze(open(raw + '/Nahlaot.mesh', 'rb').read()); open(out + '/Places/roaming.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
@@ -57,7 +59,16 @@ R = lambda v: round(v, 3)
 P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
 gx, gz, gw = d['guide']
-json.dump({'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r, *h] for x, y, z, r, *h in d['solids']], 'doors': [[R(x - cx), R(z - cz), round(a, 3)] for x, z, a in d.get('doors', [])], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}, open(out + '/Nahlaot.json', 'w'), separators=(',', ':'))
+place = {'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r, *h] for x, y, z, r, *h in d['solids']], 'doors': [[R(x - cx), R(z - cz), round(a, 3)] for x, z, a in d.get('doors', [])], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}
+if g.get('m'): place['ground']['m'] = g['m']              # a rectangle of ground, when the place is two places joined
+if g.get('step'): place['ground']['step'] = g['step']
+if d.get('bounds'): place['bounds'] = [R(d['bounds'][0] - cx), R(d['bounds'][1] - cx), R(d['bounds'][2] - cz), R(d['bounds'][3] - cz)]  # west, east, north, south
+json.dump(place, open(out + '/Nahlaot.json', 'w'), separators=(',', ':'))
+if d.get('sheet'):                                       # the market's cloths and signs, on the roaming's own sheet
+    import base64, io
+    sheet = Image.new('RGB', (2048, 2048), (128, 120, 110))
+    for i, p in enumerate(d['sheet']): sheet.paste(Image.open(io.BytesIO(base64.b64decode(p.split(',')[1]))).convert('RGB').resize((512, 256), Image.LANCZOS), (i % 4 * 512, i // 4 * 256))
+    os.makedirs(out + '/Places', exist_ok=True); sheet.save(out + '/Places/roaming.jpg', quality=88)
 print('the painted map of the ground starts at', gx - cx, gz - cz, 'and is', gw, 'wide')
 pic = lambda src, name, **k: Image.open(src).convert(k.pop('mode', 'RGB')).save(f'{out}/{name}', **k)
 pic(out + '/ground_light.ppm', 'ground_light.png'); os.remove(out + '/ground_light.ppm')
