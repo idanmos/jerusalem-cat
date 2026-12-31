@@ -20,6 +20,12 @@ val copyPlace by tasks.registering(Sync::class) {
     into(assets.resolve("places"))
 }
 
+// The cat's body, as it stands in ios/Data; never a second copy here.
+val copyCat by tasks.registering(Sync::class) {
+    from(shared.resolve("Data/cat.body"))
+    into(assets)
+}
+
 // The materials are made here, by matc from the Filament release of exactly the
 // same version as the library below, and go into the APK as assets. Where matc
 // is: FILAMENT_MATC (a Gradle property or an environment variable), or
@@ -78,7 +84,7 @@ val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat")
         }
     }
 }
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, compileMaterials) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, compileMaterials) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"

@@ -19,7 +19,12 @@ import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.UiHelper
+import com.jerusalemcat.play.Cape
+import com.jerusalemcat.play.CatPose
+import com.jerusalemcat.play.CourseCat
 import com.jerusalemcat.play.D3
+import com.jerusalemcat.play.Runner
+import com.jerusalemcat.play.V2
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
@@ -68,6 +73,30 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private var items = arrayOf<Int>()
     private var itemsAt = arrayOf<D3?>()
 
+    // The real cat, made only when first asked for: until then the orange box
+    // is the cat and the boxes gate test pays nothing for fur.
+    private var catView: CatView? = null
+    private var realCat = false
+    private var pose = CatPose()
+    private var cape = Cape()
+    private var shownCat: CourseCat? = null
+    private var lastNanos = 0L
+    private var time = 0f
+
+    fun makeCat(fur: ByteBuffer, capeMat: ByteBuffer, shade: ByteBuffer, body: CatBody, layers: Int) {
+        catView = CatView(engine, scene, fur, capeMat, shade, body, layers)
+        catView!!.setShown(realCat)
+        if (realCat && cat != 0) scene.remove(cat)
+    }
+
+    fun setRealCat(on: Boolean) {
+        realCat = on
+        catView?.setShown(on)
+        if (cat != 0) if (on && catView != null) scene.remove(cat) else if (!on) scene.addEntity(cat)
+    }
+
+    fun setCatLayers(layers: Int) { catView?.setLayers(layers) }
+
     private var width = 1
     private var height = 1
     val aspect get() = width.toDouble() / height
@@ -106,8 +135,10 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
      *  collected are boxes either way, for now. */
     fun show(run: Run, place: Pack? = null) {
         clear()
+        shownCat = null; pose = CatPose(); cape = Cape() // a new run, not the last one's tail
         if (place == null) thing(mesh(Boxes.still(run.course))) else showPlace(place)
         cat = thing(mesh(Boxes.one(0.15, 0.2, 0.3, 0xE67E22)))
+        if (realCat && catView != null) scene.remove(cat)
         moving = run.moving.map { q -> thing(mesh(Boxes().apply { plat(q, D3.zero, 0.0) })) }
         val pom = mesh(Boxes.one(0.2, 0.2, 0.2, 0xD9382E))
         items = Array(run.course.items.size) { thing(pom) }
@@ -116,6 +147,20 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
 
     /** False when nothing was drawn: there is no surface, or the phone is still busy with the pictures before. */
     fun draw(run: Run, nanos: Long): Boolean {
+        val dt = if (lastNanos == 0L) 1f / 60f else ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.05f)
+        lastNanos = nanos
+        if (realCat) catView?.let { view ->
+            time += dt
+            val shown = shownCat ?: CourseCat(run.course).also { shownCat = it }
+            shown.follow(run.runner, run.slack, sitting = run.phase != Run.Phase.Running,
+                dt = dt, events = run.takeEvents())
+            pose.capeOpen = cape.open
+            pose.update(dt, shown, CatPose.Act().apply { glad = run.phase != Run.Phase.Running })
+            cape.update(dt, pose, gliding = shown.gliding && run.runner.state == Runner.State.air)
+            view.update(pose, cape, time,
+                floor = shown.floor(V2(shown.position.x, shown.position.z), shown.position.y + 0.1f),
+                at = shown.position, yaw = shown.yaw, swing = shown.swing, size = CourseCat.size)
+        }
         put(cat, run.seen[0], up = 0.2)
         for ((i, e) in moving.withIndex()) put(e, run.seen[i + 1])
         for ((i, o) in run.course.items.withIndex()) when {
@@ -131,6 +176,7 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     }
 
     fun close() {
+        catView?.close()
         helper.detach()
         clear()
         scene.indirectLight = null

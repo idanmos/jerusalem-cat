@@ -33,6 +33,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var run: Run? = null
     private var realPlace = false // boxes first: they are the gate test
     private var place: Pack? = null // read the first time the real place is chosen, then kept
+    private var catMade = false
+    private var furLayers = 10 // the trial of plan 3.2: volume down walks 6, 8, 10, 12
     private var loads = 0 // so a load that was overtaken by a newer one puts nothing in the picture
     private var last = 0L       // the frame before
     private val pace = Pace()
@@ -79,6 +81,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val first = picture == null
         val mode = realPlace
         val wantPlace = mode && place == null
+        val wantCat = mode && !catMade
         thread {
             val done = runCatching {
                 // Made in the build from materials/*.mat; Filament wants them in direct buffers.
@@ -92,12 +95,21 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     course = Course(assets.open("courses/1.json").bufferedReader().use { it.readText() }),
                     // Squeezed with bare deflate, as the places are in ios/Data.
                     place = if (wantPlace) Pack.open(assets.open("places/1.mesh").use { it.readBytes() }, squeezed = true) else null,
+                    fur = if (wantCat) material("fur") else null,
+                    cape = if (wantCat) material("cape") else null,
+                    shade = if (wantCat) material("shade") else null,
+                    body = if (wantCat) CatBody(assets.open("cat.body").use { it.readBytes() }) else null,
                 )
             }
             runOnUiThread {
                 if (!isDestroyed && ticket == loads) done.mapCatching { loaded ->
                     if (loaded.place != null) place = loaded.place
                     val picture = picture ?: Picture(surface, loaded.plain!!, loaded.grey!!).also { picture = it }
+                    if (loaded.body != null) {
+                        picture.makeCat(loaded.fur!!, loaded.cape!!, loaded.shade!!, loaded.body, furLayers)
+                        catMade = true
+                    }
+                    picture.setRealCat(mode)
                     run = Run(loaded.course, picture.aspect).also { picture.show(it, if (mode) place else null) }
                     hands.takePress()
                 }.onFailure { words.text = getString(R.string.broken, it) }
@@ -105,17 +117,27 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
     }
 
-    /** Volume up: boxes, or the real place in grey. Either way the run starts again. */
+    /** Volume up: boxes, or the real place with the real cat. Either way the run
+     *  starts again. Volume down, while the real cat shows, walks the fur trial's
+     *  layer counts, so a screenshot and the frame line say what each costs. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP) return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0) {
-            realPlace = !realPlace
-            load()
+        if (event.repeatCount != 0) return keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> { realPlace = !realPlace; load() }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (!realPlace) return super.onKeyDown(keyCode, event)
+                furLayers = when (furLayers) { 6 -> 8; 8 -> 10; 10 -> 12; else -> 6 }
+                picture?.setCatLayers(furLayers)
+            }
+            else -> return super.onKeyDown(keyCode, event)
         }
         return true
     }
 
-    private class Loaded(val plain: ByteBuffer?, val grey: ByteBuffer?, val course: Course, val place: Pack?)
+    private class Loaded(
+        val plain: ByteBuffer?, val grey: ByteBuffer?, val course: Course, val place: Pack?,
+        val fur: ByteBuffer?, val cape: ByteBuffer?, val shade: ByteBuffer?, val body: CatBody?,
+    )
 
     override fun onResume() {
         super.onResume()
@@ -153,7 +175,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         if (picture!!.draw(run, nanos)) pace.drawn(nanos)
         val line = when (run.phase) {
             Run.Phase.Running -> getString(R.string.status, run.score.poms, run.score.hearts, pace.rate, pace.slowest) +
-                "\n" + getString(if (realPlace) R.string.mode_real else R.string.mode_boxes)
+                "\n" + getString(if (realPlace) R.string.mode_real else R.string.mode_boxes) +
+                if (realPlace) " · fur $furLayers" else ""
             Run.Phase.Home -> getString(R.string.home)
             Run.Phase.Out -> getString(R.string.out)
         }

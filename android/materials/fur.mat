@@ -1,0 +1,165 @@
+// The cat's skin and fur, as Fur.metal and furSurface in Surfaces.metal do it on the iPhone,
+// with no compute step: the light body is drawn once a layer, as instances, and the vertex
+// block grows the layer from its number. Layer 0 is the skin, drawn as one instance of the
+// fine part; layers 1 to `layers` are the fur, drawn as `layers` instances of the light part.
+//
+// The bones go to the material as one array of columns: 28 bones, 4 columns each, in
+// decimetres, from the resting body to the moving one (CatPose.skin). The entity itself
+// stands where CatPose.body puts it, so the vertex block only has to move each point from
+// its resting place to its skinned place, both in decimetres, and add that move to the
+// world position Filament worked out. A move has no place in it, so the shift Filament
+// keeps between its world and the game's world never enters the sum.
+//
+// A point is CatBody's 112 bytes: place, the normal as a quaternion (tangents), coat as
+// colour (colour and length of the fur), the resting place as uv0 and uv1, then custom0
+// the comb and the eye, custom1 the bones, custom2 the weights.
+//
+// Agent: Pixel (Muse by Meta)
+material {
+    name : Fur,
+    shadingModel : lit,
+    blending : masked,
+    maskThreshold : 0.5,
+    culling : back,
+    depthWrite : true,
+    instanced : true,
+    flipUV : false,
+    requires : [ color, custom0, custom1, custom2, custom3 ],
+    variables : [ restH ],
+    parameters : [
+        { type : float4[112], name : bones },
+        { type : float, name : firstLayer },
+        { type : float, name : layers },
+        { type : float, name : time },
+        { type : float, name : lid }
+    ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        float3 rest = getPosition().xyz;
+        float3 combEye = getCustom0().xyz;
+        float eye = getCustom0().w;
+        float4 boneNumbers = getCustom1();
+        float4 weights = getCustom2();
+
+        float layer = materialParams.firstLayer + float(getInstanceIndex());
+        float h = layer / materialParams.layers;
+        float fur = material.color.a;
+        // The resting normal as the file has it, in decimetres. The tangents quaternion
+        // carries the same normal for Filament's own frame, but the vertex block cannot
+        // read it back, and worldNormal is already turned into the world.
+        float3 restNormal = normalize(getCustom3().xyz);
+        float3 comb = combEye;
+        float3 at = rest;
+        if (layer > 0.0) {
+            float L = fur * 0.3;
+            float t = materialParams.time;
+            float gust = (sin(t * 3.1 + rest.z * 2.4 + rest.y * 1.7) * 0.5 +
+                          sin(t * 7.3 + rest.x * 5.0 + rest.z * 4.0) * 0.25);
+            float3 lean = comb * 0.95 + float3(0.0, -0.22, 0.0) +
+                          float3(gust * 0.16, gust * 0.1, 0.12 * gust);
+            at += restNormal * L * h * (1.0 - 0.42 * h) + lean * L * h * h * 0.85;
+            restNormal = normalize(restNormal + comb * h * 0.35);
+        }
+        if (eye > 0.5) {
+            at.y = 2.965 + (at.y - 2.965) * materialParams.lid;
+            h = -1.0;
+        }
+
+        mat4 m = mat4(0.0);
+        for (int i = 0; i < 4; i++) {
+            int b = int(boneNumbers[i]) * 4;
+            m += mat4(materialParams.bones[b], materialParams.bones[b + 1],
+                      materialParams.bones[b + 2], materialParams.bones[b + 3]) * weights[i];
+        }
+        float3 skinned = (m * vec4(at, 1.0)).xyz;
+        float3 skinnedNormal = normalize((m * vec4(restNormal, 0.0)).xyz);
+
+        float3 move = skinned - rest;
+        material.worldPosition.xyz += (getWorldFromModelMatrix() * vec4(move, 0.0)).xyz;
+        material.worldNormal = normalize((getWorldFromModelMatrix() * vec4(skinnedNormal, 0.0)).xyz);
+        material.restH = vec4(rest, h);
+    }
+}
+
+fragment {
+    float chance(float2 p) {
+        p = fract(p * float2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+    }
+    float chance(float3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.zyx + 31.32);
+        return fract((p.x + p.y) * p.z);
+    }
+    float cube(float x) { return x * x * x; }
+
+    // The eyes are balls in the skin of the head; `o` is the way from the middle of the ball.
+    // eye() in Surfaces.metal, with the same numbers.
+    void eyeSurface(inout MaterialInputs material, float3 rest, float3 iris) {
+        float side = sign(rest.x);
+        float turn = side * 0.24;
+        float3 d = normalize(rest - float3(side * 0.18, 2.965, -2.33));
+        float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
+        float2 q = o.xy / max(0.35, -o.z);
+        float r = length(q);
+        float a = atan2(q.y, q.x);
+        float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 +
+                      chance(float2(floor(a * 57.0), 2.0)) * 0.5;
+        float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
+        c = mix(c, float3(0.78, 0.62, 0.2), smoothstep(0.5, 0.28, r) * 0.55) * mix(0.75, 1.15, smoothstep(0.5, -0.5, q.y));
+        c *= smoothstep(0.9, 1.14, length(q / float2(0.17, 0.5))) * 0.985 + 0.015; // in the sun the pupil is a slit
+        c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
+        if (o.z > -0.05) c = float3(0.08, 0.045, 0.03);
+        material.baseColor = vec4(c, 1.0);
+        material.roughness = 0.08;
+        material.ambientOcclusion = 1.0;
+        float3 glow = c * 0.22 + smoothstep(0.17, 0.11, length(q - float2(0.2, 0.27))) * 0.8;
+        material.emissive = vec4(glow, 1.0);
+    }
+
+    void material(inout MaterialInputs material) {
+        float4 coat = getColor();
+        float3 rest = variable_restH.xyz;
+        float h = variable_restH.w;
+        float fur = coat.a;
+        float3 c = coat.rgb;
+        c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
+
+        // Most dots of a layer are the air between hairs, so the cheapest question comes
+        // first, as in furSurface: nothing here is lit until a hair is known to stand there.
+        float3 cell = vec3(0.0);
+        if (h > 0.0) {
+            if (fur < 0.06) { discard; }
+            const float FINE = 46.0; // hairs in a decimetre
+            float3 q = rest * FINE;
+            cell = floor(q);
+            float along = h / (0.55 + 0.45 * chance(cell + 19.7));
+            if (along > 1.0) { discard; }
+            float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
+            if (length(fract(q) - 0.5 - jitter * 0.45) > mix(0.68, 0.2, along)) { discard; }
+        }
+
+        prepareMaterial(material);
+        if (h < -0.5) { eyeSurface(material, rest, c); return; }
+        if (h == 0.0) {
+            const float FINE = 46.0;
+            cell = floor(rest * FINE);
+        }
+        float deep = mix(1.0, mix(0.42, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
+        float3 color = c * (0.8 + 0.4 * chance(cell)) *
+                       (0.9 + 0.2 * chance(floor(rest * 46.0 * 2.7))) * deep;
+        material.baseColor = vec4(color, 1.0);
+        material.roughness = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
+        material.ambientOcclusion = mix(0.55, 1.0, h);
+        // finish() in Surfaces.metal, the part that is the cat's own: the light that comes
+        // back from the walls (back 0.16, WARM) and the light catching the tips. The haze
+        // is left out: the cat is never far from the eye, and step 2.3 ports finish() whole.
+        float edge = cube(1.0 - saturate(dot(getWorldNormalVector(), getWorldViewVector())));
+        float3 glow = color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3);
+        material.emissive = vec4(glow + color * float3(1.75, 1.36, 0.95) * 0.16, 1.0);
+    }
+}

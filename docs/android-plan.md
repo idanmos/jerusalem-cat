@@ -154,7 +154,7 @@ Port `CatPose.swift` (256 lines, no Apple in it) and draw the skin alone. The 28
 
 On the iPhone a compute step writes all layers into a mesh once a picture: 15 layers on a course. On Android no compute step is planned: one mesh of the body is drawn as many times as there are layers, as instances, and the vertex block grows the layer from its number (`getInstanceIndex()`, [materials](https://google.github.io/filament/main/materials.html)). The hair is cut out in the fragment, cheapest question first, as in `furSurface`.
 
-What it costs: 10 layers of the hero are 250,000 triangles and 160,000 points *(measured, by sum)*. That is the whole budget of the low level, so three trials on the 15C, the cat alone on a roof, each with its milliseconds:
+What it costs, corrected Dec 31: the iPhone already grows the hero's fur from the light body (part 1 of `cat.body`, 3,091 points, 5,723 furry triangles) in the hero's colours, and draws the fine part (16,000 points, 25,079 triangles) as the skin. So 10 layers are 57,230 fur triangles and the whole cat 82,309, not 250,000 *(measured from the file)*. Trial 2 below is already the design; what remains to try is the layer count, on the 15C, each with its milliseconds:
 
 1. The full hero with 8, 10 and 12 layers.
 2. A light hero of about 3,000 points with the hero's colours, made by `ios/tools/cat.mjs`: 10 layers are then about 60,000 triangles. On a course the cat is a tenth of the screen.

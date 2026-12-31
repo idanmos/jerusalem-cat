@@ -1,6 +1,7 @@
 package com.idanmoshe.jerusalemcat
 
 import com.jerusalemcat.play.Course
+import com.jerusalemcat.play.CourseCat
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Pilot
 import com.jerusalemcat.play.Plat
@@ -28,6 +29,11 @@ class Run(val course: Course, aspect: Double) {
     var phase = Phase.Running; private set
     var ended = 0.0; private set
     private val cat = Runner(course)
+    val runner: Runner get() = cat
+    /** How far the drawn cat lags the rules, so a sudden step of theirs is seen as a glide. */
+    var slack: D3 = D3.zero; private set
+    private val shownEvents = mutableListOf<Runner.Event>()
+    fun takeEvents(): List<Runner.Event> = shownEvents.toList().also { shownEvents.clear() }
     private val pilot = Pilot(cat)
     private val thumb = Thumb()
     val camera = CourseCamera(cat, pilot, aspect)
@@ -60,7 +66,11 @@ class Run(val course: Course, aspect: Double) {
         wish.jump = hands.jumping || press
         wish.press = press
         val fast = if (cat.state == Runner.State.ground) hypot(cat.v.x, cat.v.z) else 0.0
+        val at = cat.p
+        val speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
         cat.step(STEP, wish)
+        slack = CourseCat.ease(slack, at, cat, speed, STEP)
+        shownEvents += cat.events
         score.step(STEP, cat, wish, fast)
         for (e in cat.events) when (e) {
             is Runner.Event.Set -> pilot.restart()
