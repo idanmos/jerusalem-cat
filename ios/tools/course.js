@@ -51,6 +51,7 @@ function gather(n) {
   p.on('pageerror', (e) => console.log('ERR', e.stack || e));
   await p.addInitScript(() => { window.__stay = window.__hold = window.__nodraw = 1; localStorage.setItem('goldroofs.1', JSON.stringify({v: 3, ctl: 2, done: {0: {t: 9, k: 0}}, taught: 2, mute: true, pace: 2, level: 0})); });
   await p.goto('http://localhost:8123/'); await p.waitForFunction('window.__ready');
+  await p.evaluate(require('./winding.js'));
   const count = await p.evaluate(async () => { const {LEVELS} = await import('./world.js'); window.__native = {LEVELS, get W() { return __game.W; }}; return LEVELS.length; });
   for (const n of only.length ? only.map(Number) : [...Array(count).keys()]) {
     if (await p.evaluate((n) => __native.LEVELS[n].roam, n)) continue; // the free roaming has an exporter of its own

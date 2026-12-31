@@ -74,6 +74,7 @@ async function gather({cx, cz}) {
         v.fromBufferAttribute(P, j).applyMatrix4(m); n.fromBufferAttribute(N, j).applyMatrix3(N3).normalize();
         if (raised.length && (kind === 'ground' || kind === 'water')) { const y = lifted(v.x, v.z, v.y, kind); if (y !== v.y) { v.y = y; if (kind === 'ground') n.set(G.at(v.x - 2, v.z) - G.at(v.x + 2, v.z), 4, G.at(v.x, v.z - 2) - G.at(v.x, v.z + 2)).normalize(); } }
         let a = U ? U.getX(j) : 0, b = U ? U.getY(j) : 0;
+        if (kind === 'leaf') { if (a >= 8) a -= 8; else b /= 2; } // the twigs of trees.py are the upper half of the sheet, the bushes of the web game the lower
         const loose = hangs ? b : 0; // how far a point of a cloth is from where it hangs
         if (tile !== undefined) { a = (tile % 4 + .01 + .98 * a) / 4; b = (floor(tile / 4) + .99 - .98 * b) / 8; } // its own picture is one of 4 by 8 on one sheet
         if (course && kind === 'ground') { a = (v.x - gx) / gw; b = 1 - (v.z - gz) / gw; } // its place on the painted map
@@ -220,9 +221,68 @@ async function gather({cx, cz}) {
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const PAINT = [[.12, .22, .27], [.10, .19, .15], [.25, .17, .10], [.33, .31, .27], [.09, .17, .24]], STONE = [[.93, .82, .64], [.87, .76, .55], [.96, .88, .74], [.83, .70, .48], [.90, .78, .61], [.78, .67, .47]];
   let windows = 0, doors = 0;
+  const sills = [], stands = [], roll = {pots: 0, climbers: 0, boxes: 0, coolers: 0, gas: 0, benches: 0}; // what is put on the ground beside the walls: [x, y, z, radius]
+  // Leaves and flowers at (u, y, d) of a wall: `V` leads from there to the world. They spread over a ball, or up a wall.
+  const green = (V, n, r, spot, size, kind, bloom) => {
+    for (let i = 0; i < n; i++) {
+      const [u, y, d, up] = spot(r), uv = window.__twigs[kind][floor(r() * 40)], s = size * (.7 + .6 * r()), a = (r() - .5) * 2.4, c = .55 + .5 * r(), lean = .25 + .5 * r();
+      const base = V(u, y, d), side = V(u + Math.cos(a) * s / 2, y - Math.sin(a) * s / 2 * .6, d + (r() - .5) * s * .5).map((q, j) => q - base[j]), rise = V(u + Math.sin(a) * s * up, y + Math.cos(a) * s * up + .02, d + lean * s).map((q, j) => q - base[j]);
+      const P = [base.map((q, j) => q - side[j]), base.map((q, j) => q + side[j]), base.map((q, j) => q + side[j] + rise[j]), base.map((q, j) => q - side[j] + rise[j])], o = V(u, y, d + 1).map((q, j) => q - base[j]), no = [o[0], .55, o[2]].map((q) => q / 1.141);
+      for (const k of [0, 1, 2, 0, 2, 3]) soup.leaf.push(...P[k], ...no, ...uv[k], c, c, c, 0, 0, 0);
+      if (bloom && r() < bloom[3]) for (let f = 0; f < 3; f++) { const p = V(u + (r() - .5) * s, y + (r() - .2) * s, d + lean * s * (.6 + .5 * r())), w = .022 + .014 * r(); for (let e = 0; e < 3; e++) { const g = e * 2.094 + r(), t = [[0, 0], [Math.cos(g), Math.sin(g)], [Math.cos(g + .9), Math.sin(g + .9)]].map(([x, z]) => V(0, z * w, 0).map((q, j) => q - V(0, 0, 0)[j] + (V(x * w, 0, 0)[j] - V(0, 0, 0)[j]) + p[j])); for (const q of t) soup.plain.push(...q, ...no, 0, 0, ...bloom.slice(0, 3), 0, 0, 0); } }
+    }
+  };
+  const BLOOM = [[.52, .03, .20, .75], [.60, .05, .04, .5], [.62, .56, .50, .4], [.48, .10, .42, .6], null];
+  let q2 = null; // the dice of the house in hand
+  const pot = (V, land, u, d, size, r) => { // a pot with a plant, on the ground beside a wall
+    const p = V(u, land(u), d), at = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r() * 6), new T.Vector3(2.5 * size, 2.5 * size, 2.5 * size)); roll.pots++;
+    for (const [g, m] of S.kinds.pot.parts) add(kindOf(typeof m === 'string' ? M[m] : m), lighter(g, 4), at, {tint: [1, 1, 1]});
+    const y = p[1] + .42 * size, kind = r() < .5 ? 'carob' : 'olive', tall = 1 + r() * .9;
+    green(V, 26, r, (r) => { const a = r() * 6.28, w = Math.sqrt(r()) * .16 * size; return [u + Math.cos(a) * w, y + r() * .34 * size * tall, d + Math.sin(a) * w * .7, .9]; }, .26 * size, kind, BLOOM[floor(r() * 5)]);
+    stands.push([p[0], p[1], p[2], .2 * size]);
+  };
+  // what people of Nahlaot add to a door and to a window
+  const dress = ({door, l, R, b, t, g, f, mid, wx, cw, u0, y0, bow, pale, box, V, covered}) => {
+    const r = q2, land = (u) => { const q = V(u, 0, .3); return G.at(q[0], q[2]); };
+    if (door) {
+      box('metal', R + .045, R + .068, b + 1.38, b + 1.50, .03, .045, [.62, .60, .54]);                                                                   // a mezuza, on the right as one comes in
+      box('plain', R + .24, R + .42, b + 1.55, b + 1.67, 0, .012, [.80, .80, .78]); box('plain', R + .252, R + .408, b + 1.562, b + 1.658, .012, .015, [.03, .12, .42]);  // the blue plate of the number
+      box('metal', mid - .02, mid + .02, t + .30, t + .34, 0, .16, [.05, .05, .05]); box('metal', mid - .075, mid + .075, t + .27, t + .29, .09, .24, [.05, .05, .05]); box('plain', mid - .055, mid + .055, t + .09, t + .27, .11, .22, [.95, .78, .50]); // a lamp
+      if (r() < .75 && !covered(l - .5, b + .4)) pot(V, land, l - .46, .25, .75 + .35 * r(), r); if (r() < .5 && !covered(R + .5, b + .4)) pot(V, land, R + .46, .25, .65 + .4 * r(), r); if (r() < .3 && !covered(l - 1, b + .4)) pot(V, land, l - .9, .22, .55 + .2 * r(), r);
+      return;
+    }
+    if (r() < .24) { // a box of flowers under the window
+      const w = min(wx + .06, cw / 2 - .08), y = b + .0, clay = r() < .6 ? [.40, .16, .08] : [.10, .20, .16]; roll.boxes++;
+      box('plaster', mid - w, mid + w, y, y + .17, .10, .30, clay, .5); for (const s of [-w + .1, w - .13]) box('metal', mid + s, mid + s + .03, y - .03, y, 0, .30, [.05, .05, .05]);
+      const bloom = BLOOM[floor(r() * 5)], hang = r() < .5 ? .25 : 0; green(V, 24, r, (r) => [mid + (r() * 2 - 1) * (w - .06), y + .13 - hang * r(), .16 + .14 * r(), .8], .22, r() < .5 ? 'carob' : 'olive', bloom);
+    } else if (f && r() < .20 && cw / 2 - wx > .42) { // an air conditioner and its pipe
+      const a = mid + wx + .06, e = min(a + .74, u0 + cw + .3), y = b - .15; roll.coolers++;
+      box('metal', a, e, y, y + .52, .07, .35, [.62, .61, .57]); box('metal', a + .05, a + .50, y + .05, y + .47, .35, .356, [.10, .10, .10]); for (let i = 0; i < 6; i++) box('metal', a + .05, a + .50, y + .075 + i * .07, y + .095 + i * .07, .356, .362, [.55, .54, .50]);
+      for (const s of [.08, .6]) box('metal', a + s, a + s + .03, y - .03, y, 0, .34, [.30, .30, .30]); box('plaster', e - .1, e - .04, y0 - .2, y + .1, 0, .05, pale, .5);
+    }
+  };
+  // what stands or climbs between the windows: a climber, gas for the kitchen, a stone bench, the cabinet of the electricity
+  const corners = ({len, cols, cw, box, V, covered, land, fh, lo, floors, tone}) => {
+    const r = q2; if (len < 3.4) return;
+    const u = cols > 1 ? cw * (1 + floor(r() * (cols - 1))) : .55, g = land(u), free = g - lo < .75 && !covered(u, g + .6) && !covered(u - .6, g + .6) && !covered(u + .6, g + .6), what = r();
+    if (!free) return;
+    if (what < .20) {
+      const high = min(fh * floors - .4, 2.6 + r() * 2.4), wide = .45 + .35 * r(), bloom = r() < .6 ? BLOOM[0] : BLOOM[2], bend = (r() - .5) * .8; roll.climbers++;
+      for (let i = 0; i < 9; i++) { const y = g + high * .8 * i / 9, w = .028 - .0022 * i, x = u + bend * (i / 9) ** 2 + .04 * Math.sin(i * 1.9), x2 = u + bend * ((i + 1) / 9) ** 2 + .04 * Math.sin(i * 1.9 + 1.9); box('bark', min(x, x2) - w, max(x, x2) + w, y - .02, y + high * .8 / 9 + .02, .0, .05, [.5, .5, .5]); }
+      green(V, round(130 * wide * high / 1.6), r, (r) => { const k = r() ** .75; return [u + bend * k * k + (r() + r() - 1) * wide * (.45 + .9 * k), g + .35 + (high - .35) * k, .03 + .10 * r(), .75]; }, .30, 'carob', bloom);
+      if (r() < .6) pot(V, land, u + .42, .24, .8, r);
+    } else if (what < .32) {
+      roll.gas++; const tube = new T.CylinderGeometry(.155, .155, 1.0, 14), cap = new T.SphereGeometry(.155, 14, 5, 0, 6.2832, 0, 1.5708), neck = new T.CylinderGeometry(.06, .06, .16, 10);
+      for (const s of [-.18, .18]) { const p = V(u + s, land(u + s), .22), M4 = (y, k = 1) => new T.Matrix4().makeScale(1, k, 1).setPosition(p[0], p[1] + y, p[2]), c = [.36, .37, .36]; add('metal', tube, M4(.53), {tint: c}); add('metal', cap, M4(1.03, .7), {tint: c}); add('metal', neck, M4(1.2), {tint: [.25, .25, .24]}); stands.push([p[0], p[1], p[2], .17]); }
+      box('metal', u - .2, u + .2, g + 1.38, g + 1.40, .02, .04, [.45, .28, .16]); box('metal', u + .18, u + .20, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]); box('metal', u - .20, u - .18, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]);
+    } else if (what < .44) { roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
+    else if (what < .58) { box('metal', u - .28, u + .28, g + .55, g + 1.35, 0, .2, [.50, .49, .44]); box('metal', u - .005, u + .005, g + .58, g + 1.32, .2, .204, [.15, .15, .14]); box('metal', u + .05, u + .08, g + .9, g + 1.0, .2, .22, [.1, .1, .1]); box('metal', u - .02, u + .02, g + 1.35, lo + fh - .2, .0, .03, [.12, .12, .12]); }
+    else if (what < .80) { pot(V, land, u, .26, .8 + .4 * r(), r); if (r() < .6) pot(V, land, u + .48, .24, .6 + .3 * r(), r); }
+  };
   near.forEach((h, id) => {
     const r = rnd(id * 977 + round(h.cx * 10)), tone = STONE[floor(r() * 6)].map((q) => q * (.86 + .16 * r())), arched = r() < .42, paint = PAINT[floor(r() * PAINT.length)], pale = tone.map((q) => min(1, q * 1.06 + .03));
     const top = (h.tris ? min(...h.tris.flat().map((q) => q[1])) : h.y > h.lo + 20 ? h.y - 9 : h.y) + h.para, high = top - h.lo;
+    q2 = rnd(id * 313 + 7); const belt = q2() < .55, wires = q2() < .6; // small things have dice of their own, so that the walls stay as they were
     let edges = h.p.map((b, i) => [h.p[(i + 1) % h.p.length], b]);
     edges.forEach(([a, b], e) => {
       const len = hypot(b[0] - a[0], b[1] - a[1]);
@@ -253,6 +313,11 @@ async function gather({cx, cz}) {
       for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
         const u0 = c * cw, y0 = h.lo + f * fh, mid = u0 + cw / 2, g = land(mid), k = [r(), r(), r(), r(), r()];
         const door = f === 0 && k[0] < .3 && g - y0 < .75, wx = door ? .48 : min(.42 + .16 * k[1], cw * .34), wy = door ? 1.05 : .6 + .14 * k[1], my = door ? g + wy + .06 : y0 + fh * .5 + .12;
+        if (fine) {
+          if (!door) { const low = min(land(u0 + .1), g, land(u0 + cw - .1)) - .3; if (low + .75 > h.lo - .5 && f === 0) box('wall', u0, u0 + cw, low, max(g, land(u0 + .1), land(u0 + cw - .1)) + .30, 0, .06, tone.map((q) => q * .92), 1 / 3); }
+          if (f && belt) box('plaster', u0, u0 + cw, y0 - .10, y0 + .05, 0, .07, pale, .5);
+          if (f === 1 && wires && !covered(mid, y0 - .3)) box('metal', u0, u0 + cw, y0 - .215 + .01 * (c % 2), y0 - .195 + .01 * (c % 2), 0, .025, [.05, .05, .05]);
+        }
         if (k[2] > .86 || covered(mid, my) || !door && my - wy < g + .7 || my + wy + .35 > y0 + fh) { wall(u0, u0 + cw, y0, y0 + fh); continue; }
         const l = mid - wx, R = mid + wx, b = max(y0 + .02, my - wy), t = my + wy, bow = arched ? wx * .62 : 0, spring = t - bow, hole = [[l, b], [R, b]], IN = .24;
         if (bow) for (let i = 0; i <= 10; i++) { const w = i / 10 * PI; hole.push([mid + wx * cos(w), spring + bow * sin(w)]); } else hole.push([R, t], [l, t]);
@@ -264,6 +329,8 @@ async function gather({cx, cz}) {
           face('plaster', [[p[0], p[1], .03], [q[0], q[1], .03], [q[0], q[1], -IN], [p[0], p[1], -IN]], pale, .5);
           if (i > 0 && fine) { face('plaster', [[p[0], p[1], .03], [P[0], P[1], .03], [Q[0], Q[1], .03], [q[0], q[1], .03]], pale, .5); face('plaster', [[P[0], P[1], .03], [P[0], P[1], 0], [Q[0], Q[1], 0], [Q[0], Q[1], .03]], pale, .5); }
         }
+        if (fine) dress({door, l, R, b, t, g, f, mid, wx, cw, u0, y0, bow, pale, box, V, covered});
+        if (door) { const p = V(mid, g, .75); sills.push([p[0], p[2], Math.atan2(nx, nz)]); }
         if (door) { doors++; box('plaster', l - .22, R + .22, g - .5, b, 0, .34, pale, .5); }
         else { windows++; box('plaster', l - .2, R + .2, b - .09, b, -.02, .11, pale, .5); }
         // what closes it: a door, shutters with slats, or panes in a wooden frame
@@ -274,6 +341,8 @@ async function gather({cx, cz}) {
         else { fill('glass', D, [.02, .025, .03], 1); const c = k[4] < .6 ? [.72, .70, .64] : paint.map((q) => q * 1.6); for (const [p, q] of [[l, l + .05], [mid - .025, mid + .025], [R - .05, R]]) box('wood', p, q, b, spring + (p === mid - .025 ? bow : 0), D, D + .04, c, .7); for (const y of [b, spring - .05]) box('wood', l, R, y, y + .05, D, D + .04, c, .7);
           if (k[4] > .55 && fine) { for (let u = l + .07; u < R; u += .125) box('metal', u - .008, u + .008, b, spring + (bow ? bow * Math.sqrt(max(0, 1 - ((u - mid) / wx) ** 2)) : 0), -.06, -.044, [.05, .05, .05]); for (const y of [b + .12, my, spring - .08]) box('metal', l, R, y - .01, y + .01, -.062, -.05, [.05, .05, .05]); } }
       }
+      if (fine && h.para) box('plaster', -.06, len + .06, top - .03, top + .09, -.24, .09, pale, .5); // the stones that close the wall on top
+      if (fine) corners({len, cols, cw, box, V, covered, land, fh, lo: h.lo, floors, tone});
       // a rain pipe at some corners
       if (e % 3 === 0 && len > 4 && !covered(.35, h.lo + 1.5)) for (let i = 0; i < 6; i++) { const w = i * PI / 3, q = w + PI / 3, R = .045, F = (z) => [.35 + R * cos(z), .07 + R * sin(z)], [p, s] = [F(w), F(q)]; face('metal', [[p[0], h.lo - .5, p[1]], [p[0], top - .1, p[1]], [s[0], top - .1, s[1]], [s[0], h.lo - .5, s[1]]], [.34, .33, .30]); }
     });
@@ -288,7 +357,7 @@ async function gather({cx, cz}) {
   };
   const pom = S.kinds.pom.parts.map(([g, m]) => [g, I, 'plain', [.5, .03, .035]]);
   thing('pom', pom); thing('golden', pom.map(([g, m]) => [g, m, 'metal', [1, .62, .2]]));
-  const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, near: near.length, told: [...told, ['walls', count()]], ...json}});
+  const pack = (json) => ({things, soup: IDS.map((k) => [k, Buffer.from(new Float32Array(soup[k]).buffer).toString('base64')]), json: {sun: [-.573, .454, .683], windows, doors, dressed: roll, near: near.length, told: [...told, ['walls', count()]], ...json}});
   const partsOf = (root, skip) => { const l = []; root.updateMatrixWorld(true); root.traverse((q) => { for (let p = q; p && p !== root; p = p.parent) if (p === skip) return; if (q.isMesh) l.push([q.geometry, q.matrixWorld, kindOf(q.material), [1, 1, 1]]); }); return l; };
   if (course) {
     for (const f of ropes.slice(0, 1)) { f.b.rotation.set(0, 0, 0); thing('basket', partsOf(f.b, f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); f.wh.rotation.set(0, 0, 0); thing('wheel', partsOf(f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); }
@@ -297,7 +366,7 @@ async function gather({cx, cz}) {
     return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
   }
   const houses = L.houses.filter((h) => hypot(h.cx - cx, h.cz - cz) - h.r < 80).map((h) => ({p: h.p, y: h.y, para: h.para, tris: h.tris || []}));
-  const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]);
+  const solids = L.fx.filter((f) => f.t === 'solid' && hypot(f.x - cx, f.z - cz) < 75).map((f) => [f.x, f.y, f.z, f.r]).concat(stands.filter(([x, , z]) => hypot(x - cx, z - cz) < 75));
   const boxes = L.boxes.filter((b) => hypot(b.cx - cx, b.cz - cz) < 75).map((b) => ({p: b.p, y: b.y, para: 0, tris: []}));
   // ---- what lives in it. Every thing is made of parts, one for each material, and stands around its own zero
   const REACH = 43;
@@ -326,7 +395,22 @@ async function gather({cx, cz}) {
   const golden = roofs.filter((q) => kittens.every((o) => away(o, q.at) > 6)).at(-1).at;
   const people = Array.from({length: 8}, () => ({size: +(.92 + any() * .12).toFixed(3)})); // their shapes: tools/people.py
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
-  return {...pack({centre: [cx, cz], way: [[cx, cz]], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
+  return {...pack({centre: [cx, cz], way: [[cx, cz]], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, doors: sills.filter(([x, z]) => hypot(x - cx, z - cz) < 50), streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
+}
+
+// Its trees are grown by trees.py. The web game asks for a tree by its kind and puts it into its bins of triangles: here both know ours, with a normal at every point.
+async function plant(trees) {
+  window.__twigs = Object.fromEntries(['carob', 'olive'].map((k) => [k, trees[k + ',1,1'].cards.slice(0, 40).map((e) => e.slice(0, 4).map((p) => [p[4] - 8, p[5]]))])); // for the pots and the climbers of dress()
+  const {parts, Bins} = await import('./world.js'), HIGH = {olive: 5, cypress: 8, carob: 7, pine: 7}, palm = parts.tree, add = Bins.prototype.add;
+  parts.tree = (kind, seed = 1, h = 5, full = true) => { if (kind === 'palm') return palm(kind, seed, h, full); const k = kind === 'broad' ? seed % 2 ? 'carob' : 'pine' : kind; return {tree: trees[[k, (seed + 2) % 3 + 1, +!!full]], size: h / HIGH[k]}; };
+  Bins.prototype.add = function (q, x = 0, y = 0, z = 0, yaw = 0, s = 1, tint = null) {
+    if (!q.tree) return add.call(this, q, x, y, z, yaw, s, tint);
+    const k = q.size * s, c = Math.cos(yaw), d = Math.sin(yaw), put = (o, p, n, u, v, shade) => { o.p.push(x + (p[0] * c + p[2] * d) * k, y + p[1] * k, z + (p[2] * c - p[0] * d) * k); o.n.push(n[0] * c + n[2] * d, n[1], n[2] * c - n[0] * d); o.u.push(u, v); o.c.push(shade, shade, shade); };
+    const bark = this.bin('bark'), leaf = this.bin('leaf'), W = q.tree.wood, face = (o, f, i) => o.i.push(...[0, 1, 2, ...i > 3 ? [0, 2, 3] : []].map((e) => f + e));
+    for (const f of q.tree.faces) { const ix = f.filter((i) => i >= 0), side = Math.abs(W[f[0]][3]) > Math.abs(W[f[0]][5]); face(bark, bark.p.length / 3, ix.length); for (const i of ix) put(bark, W[i], W[i].slice(3), W[i][side ? 2 : 0] * k / 1.1, W[i][1] * k / 1.1, .5); }
+    for (const e of q.tree.cards) { face(leaf, leaf.p.length / 3, 4); for (const p of e.slice(0, 4)) put(leaf, p, e[4], p[4], p[5], p[3]); }
+    return this;
+  };
 }
 
 (async () => {
@@ -334,7 +418,11 @@ async function gather({cx, cz}) {
   p.on('pageerror', (e) => console.log('ERR', e.stack || e));
   await p.addInitScript(`window.__place = ${COURSE ?? 12}`);
   await p.addInitScript(() => { window.__stay = window.__hold = window.__nodraw = 1; localStorage.setItem('goldroofs.1', JSON.stringify({v: 3, ctl: 2, done: {0: {t: 9, k: 0}}, taught: 2, mute: true, pace: 2, level: 0})); });
+  const file = process.env.TREES || path.join(require('os').tmpdir(), 'trees.json');
+  if (!fs.existsSync(file)) require('child_process').execFileSync('python3', [path.join(__dirname, 'trees.py'), file]);
   await p.goto('http://localhost:8123/'); await p.waitForFunction('window.__ready');
+  if (COURSE !== null) await p.evaluate(require('./winding.js')); // the free roaming stands on the real houses alone
+  await p.evaluate(plant, JSON.parse(fs.readFileSync(file, 'utf8')));
   await p.evaluate(() => { window.__game.begin(window.__place); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === window.__place, null, {timeout: 60000});
   const r = await p.evaluate(gather, {cx: 100, cz: 232});
   fs.mkdirSync(out, {recursive: true});
@@ -346,7 +434,7 @@ async function gather({cx, cz}) {
   console.log('things', held.map((q) => q[0] + ' ' + q[2] / 3).join(', ')); if (r.life) console.log(r.life.poms.length, 'pomegranates, kittens', r.life.kittens, 'golden', r.life.golden, 'spots', r.life.spots.map((o) => o.kind).join());
   fs.writeFileSync(path.join(out, 'raw.bin'), Buffer.concat(bufs));
   fs.writeFileSync(path.join(out, 'raw.json'), JSON.stringify({parts, ...r.json}));
-  console.log(r.json.near, 'houses close by,', r.json.windows, 'windows,', r.json.doors, 'doors; sun', r.json.sun);
+  console.log(r.json.near, 'houses close by,', r.json.windows, 'windows,', r.json.doors, 'doors; sun', r.json.sun, JSON.stringify(r.json.dressed));
   console.log('triangles after each step:', r.json.told.map((q) => q.join(' ')).join(', '));
   await b.close();
 })();

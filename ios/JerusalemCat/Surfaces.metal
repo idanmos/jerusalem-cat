@@ -243,8 +243,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
-    Skin s = lit(p, float3(0.30, 0.25, 0.19) * (0.35 + dot(c, float3(0.6))));
-    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 1.6);
+    Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
+    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
     finish(p, s);
 }
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
@@ -263,7 +263,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky;
-    s.rough = 0.6;
+    s.rough = 0.86;
     s.smooth = true;
     finish(p, s);
 }

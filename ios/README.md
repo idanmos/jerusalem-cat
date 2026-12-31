@@ -90,6 +90,7 @@ It is all in the repository already. To change it, from the root:
 npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules
 python3 -m http.server 8123 &                                         # the browser game, for the exporters
 node ios/tools/course.js ios/Data/Courses                             # the rules of every course
+python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
@@ -107,12 +108,12 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 
 | Place | Length | Packed | Notes |
 |---|---|---|---|
-| 1 Nahlaot | 530 m | 14 MB | 46 MB open |
-| 7 Old City | 736 m | 22 MB | |
-| 5 Yemin Moshe | 634 m | 24 MB | 71 MB open |
-| 2 Ramparts Walk | 814 m | 17 MB | |
-| 3 Gazelle Valley | 905 m | 25.6 MB | rough light for now: bake it once more without `QUICK=1` |
-| Free roaming | 92 m across | 35 MB, not packed | |
+| 1 Nahlaot | 658 m | 20 MB | 62 MB open. Its line and order are the app's own: `tools/winding.js` |
+| 7 Old City | 736 m | 29 MB | 95 MB open |
+| 5 Yemin Moshe | 634 m | 30 MB | 85 MB open |
+| 2 Ramparts Walk | 814 m | 42 MB | 119 MB open, half of it trees |
+| 3 Gazelle Valley | 905 m | 29 MB | 82 MB open |
+| Free roaming | 92 m across | 40 MB, not packed | |
 | City map | the whole city | 8 MB | |
 
 Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](../credits.txt).
