@@ -1288,28 +1288,6 @@
         }
       }
     },
-    "Streak %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רצף %lld"
-          }
-        }
-      }
-    },
-    "Streak %lld · times %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רצף %lld · כפול %lld"
-          }
-        }
-      }
-    },
     "Sun" : {
       "extractionState" : "manual",
       "localizations" : {
