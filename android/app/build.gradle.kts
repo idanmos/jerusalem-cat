@@ -1,3 +1,15 @@
+// In a Kotlin build script the name `java` is the Java extension, not
+// the package, so java.net.URI and friends do not resolve; the classes
+// the matc/astcenc downloaders and the picture packer use are imported
+// by name instead. That one shadowing is what failed every CI run
+// from the first matc download (run #6) to #22: the script never
+// compiled, so no task ever ran.
+import java.awt.image.BufferedImage
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+import javax.imageio.ImageIO
+
 plugins {
     id("com.android.application")
     kotlin("plugin.serialization")
@@ -130,7 +142,7 @@ fun matc(): File {
         val tgz = into.resolve(archive)
         val url = "https://github.com/google/filament/releases/download/v1.82.0/$archive"
         println("matc was not found; taking it from $url")
-        java.net.URI(url).toURL().openStream().use { input -> tgz.outputStream().use { input.copyTo(it) } }
+        URI(url).toURL().openStream().use { input -> tgz.outputStream().use { input.copyTo(it) } }
         val untar = ProcessBuilder("tar", "-xzf", tgz.path, "-C", into.path, "filament/bin/${exe.name}")
             .redirectErrorStream(true).start()
         val said = untar.inputStream.readBytes().decodeToString()
@@ -159,8 +171,8 @@ fun matc(): File {
         val deb = into.resolve("libc6_2.44-7_amd64.deb")
         val url = "https://ftp.debian.org/debian/pool/main/g/glibc/libc6_2.44-7_amd64.deb"
         println("matc does not run on this glibc; taking a newer one from $url")
-        java.net.URI(url).toURL().openStream().use { input -> deb.outputStream().use { input.copyTo(it) } }
-        val sha = java.security.MessageDigest.getInstance("SHA-256")
+        URI(url).toURL().openStream().use { input -> deb.outputStream().use { input.copyTo(it) } }
+        val sha = MessageDigest.getInstance("SHA-256")
             .digest(deb.readBytes()).joinToString("") { "%02x".format(it) }
         check(sha == "cc840db481ca03b3f9f124e099248c39ffc77355b81fffc194f9a8333badc0a0") {
             "the glibc taken from $url is not the pinned one (sha256 $sha)"
@@ -267,8 +279,8 @@ fun astcenc(): File {
     val zip = into.resolve(archive)
     val url = "https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/$archive"
     println("astcenc was not found; taking it from $url")
-    java.net.URI(url).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
-    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    URI(url).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+    val digest = MessageDigest.getInstance("SHA-256")
     zip.inputStream().use { input ->
         val chunk = ByteArray(64 * 1024)
         while (true) {
@@ -279,7 +291,7 @@ fun astcenc(): File {
     }
     val got = digest.digest().joinToString("") { "%02x".format(it) }
     check(got == sha256) { "$archive is not the pinned astcenc 5.7.1: sha256 $got, published $sha256" }
-    java.util.zip.ZipInputStream(zip.inputStream()).use { entries ->
+    ZipInputStream(zip.inputStream()).use { entries ->
         while (true) {
             val entry = entries.nextEntry ?: break
             if (!entry.isDirectory) {
@@ -309,13 +321,13 @@ val makeAstcPictures by tasks.registering {
         for ((name, source) in pictureFiles) {
             val linear = pictureIsLinear(name)
             val block = pictureBlock(name)
-            val image = javax.imageio.ImageIO.read(source)
+            val image = ImageIO.read(source)
                 ?: error("$name: ${source.name} could not be read as a picture")
             // Every smaller size, halved from the one before, as the GPU
             // would make them: colours averaged in linear light and
             // weighted by alpha (so cut-out leaves do not bleed), numbers
             // averaged as they stand, normals made unit again.
-            val levels = ArrayList<java.awt.image.BufferedImage>()
+            val levels = ArrayList<BufferedImage>()
             levels += image
             while (true) {
                 val before = levels.last()
@@ -323,7 +335,7 @@ val makeAstcPictures by tasks.registering {
                 val w = maxOf(1, before.width / 2)
                 val h = maxOf(1, before.height / 2)
                 val dots = before.getRGB(0, 0, before.width, before.height, null, 0, before.width)
-                val next = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+                val next = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
                 val out = IntArray(w * h)
                 fun channel(dot: Int, shift: Int): Double {
                     val v = (dot shr shift and 255) / 255.0
@@ -372,7 +384,7 @@ val makeAstcPictures by tasks.registering {
             val encoded = levels.mapIndexed { level, picture ->
                 val png = work.resolve("level.png")
                 val astc = work.resolve("level.astc")
-                check(javax.imageio.ImageIO.write(picture, "png", png)) { "$name: no PNG writer" }
+                check(ImageIO.write(picture, "png", png)) { "$name: no PNG writer" }
                 val run = ProcessBuilder(
                     encoder.path, if (linear) "-cl" else "-cs",
                     png.path, astc.path, "${block}x$block", "-medium",
