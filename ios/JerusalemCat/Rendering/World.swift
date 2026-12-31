@@ -30,10 +30,10 @@ final class World {
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
     private var models: [(entity: Entity, material: String, middle: V3, far: Bool)] = [] // far: a chunk baked far from the way, culled by distance in look(from:)
     private var culledAt = V3(repeating: 1e6)
-    // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the baked afternoon and kept while
+    // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the morning so that the first visit has daylight, and kept while
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
     // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
-    private(set) var hour: Float = 14.4
+    private(set) var hour: Float = 8.7
     /// the roaming's light now, for the lamp light on the cat and who is out in the street
     var roamingLook: Look { look }
     var roamingHour: Float { heldHour ?? hour }
@@ -81,6 +81,11 @@ final class World {
         if site == .roaming { startClock() } else { clock?.cancel(); clock = nil }
     }
 
+    /// The day turned by hand, on the pause screen: it stays where it was left. `full` also reaches every model that keeps its own light.
+    func turn(to new: Float, full: Bool) {
+        hour = (new + 24).truncatingRemainder(dividingBy: 24); heldHour = hour
+        if site == .roaming { applyLight(full: full) }
+    }
     /// Stay in one hour of the roaming, or let the day move again with nil.
     func stay(atHour held: Float?) { heldHour = held; if site == .roaming { applyLight(full: true) } }
     /// Hold the roaming's clock, for a pause, and let it go again.

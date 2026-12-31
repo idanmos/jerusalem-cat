@@ -8,11 +8,15 @@ import SwiftUI
 @MainActor @Observable
 final class Game {
     enum Screen: Equatable {
-        case loading, map, playing, paused, out, result, failed(String)
+        case loading, opening, map, playing, paused, home, out, result, failed(String)
+        var isMenu: Bool { self == .out || self == .result } // a window over the still picture of the game
         /// on a television: the remote is the system's here, and Back leaves the game
-        var isMenu: Bool { self == .paused || self == .out || self == .result } // a window over the still picture of the game
-        var isTop: Bool { switch self { case .loading, .map, .failed: true; default: false } }
+        var isTop: Bool { switch self { case .loading, .opening, .map, .failed: true; default: false } }
     }
+    /// What lies over any screen, and closes to it again.
+    enum Sheet { case album, settings }
+    /// What the home screen tells: how many of the three are home by now, and the album's new tile.
+    struct Homecoming: Equatable { let kittens: Int, tile: Album.Secret.ID? }
     struct Result { let score: Score, first, best: Bool }
 
     private(set) var screen = Screen.loading { didSet { if screen != oldValue { picked = 0 } } }
@@ -22,6 +26,10 @@ final class Game {
     private(set) var hud = Hud()
     private(set) var word: String?                        // a line in the middle of the screen, for a moment
     private(set) var result: Result?
+    var sheet: Sheet? { didSet { picked = 0; wake() } }
+    private(set) var veiled = false                       // a moment of night between two places
+    private(set) var homecoming: Homecoming?
+    private(set) var mark: Mark?                          // moves with every picture, so it is not among the numbers
     private(set) var site = World.Site.city
     private(set) var chosen = World.Site.roaming        // the place that is picked on the map
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
@@ -87,18 +95,33 @@ final class Game {
             sharedProblems = dark + feel.problems + world.takeProblems()
             pace.mark("shared", since: from)
             choose(next)
-            try await open(.city)
+            try await open(.roaming, waiting: Machine.asked("CATPOS") == nil)
             // The camera component is installed by look(). Bind only after setup,
             // even if no loading-frame update arrived during settle().
             if let stage { look(through: stage) }
             content.audioListener = eye
             pace.loaded(in: Date().timeIntervalSince(from))
-            screen = .map
-            if Machine.asked("CATPOS") != nil { play(.roaming) }
+            if Machine.asked("CATPOS") != nil { begin() } else { screen = .opening }
+            wish(Machine.asked("CATSCREEN"))
         } catch { screen = .failed("\(error)") }
     }
 
-    private func open(_ site: World.Site) async throws {
+    /// CATSCREEN, for pictures of a screen in the simulator
+    private func wish(_ name: String?) {
+        guard let name else { return }
+        if ["playing", "paused", "home"].contains(name), screen == .opening { (stage as? Roaming)?.arrive(); begin() }
+        switch name {
+        case "paused": Task { try? await Task.sleep(for: .seconds(2)); pause() }
+        case "home": Task { try? await Task.sleep(for: .seconds(2)); welcome(1, tile: Courtyard.secret) }
+        case "map": toMap()
+        case "album": sheet = .album
+        case "settings": sheet = .settings
+        default: break
+        }
+    }
+
+    /// `waiting`: the opening lies over it, and the cat sits on its roof.
+    private func open(_ site: World.Site, waiting: Bool = false) async throws {
         guard let world, let tools else { return }
         if let stage { scene.removeChild(stage.root) }
         stage = nil
@@ -114,17 +137,24 @@ final class Game {
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
-        case .roaming: try Roaming(tools, view: view, known: save.known ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
+        case .roaming: try roaming(tools)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
         problems = sharedProblems + world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
+        if waiting { (new as? Roaming)?.wait() }
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile
         scene.addChild(new.root)
         hud = new.hud
         await settle(new)
+    }
+
+    private func roaming(_ tools: Tools) throws -> Roaming {
+        let new = try Roaming(tools, view: view, known: save.known ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
+        new.marks = controls.marks
+        return new
     }
 
     /// The first pictures of a place are slow: they pass behind the loading screen.
@@ -144,18 +174,40 @@ final class Game {
         progress = 0; screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
     }
+    /// From the opening down into the lanes.
+    func enter() {
+        guard screen == .opening, !veiled else { return }
+        through { (self.stage as? Roaming)?.arrive(); self.begin() }
+    }
+    /// A change that nobody sees happen: the picture goes to night and comes back.
+    private func through(_ change: @escaping @MainActor () -> Void) {
+        veiled = true
+        Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            change()
+            try? await Task.sleep(for: .seconds(0.12))
+            veiled = false
+        }
+    }
     private func begin() {
-        stage is Run && save.steering == .tilt ? tilt.start() : tilt.stop()
+        (stage is Run ? save.steering == .tilt : controls.way == .tilt) ? tilt.start() : tilt.stop()
         tilting = tilt.isOn
         input.device.strokes = stage is Run && save.steering == .swipe
         screen = .playing
     }
-    func again() { play(site) }
+    func again() {
+        guard site == .roaming, let tools, let old = stage, !veiled else { return play(site) }
+        through { // the same streets and a new day: nothing has to load
+            guard let new = try? self.roaming(tools) else { return }
+            self.scene.removeChild(old.root); self.stage = new; self.scene.addChild(new.root)
+            self.hud = new.hud; self.word = nil; self.sheet = nil; self.world?.holdClock(false); self.hands.letGo(); self.begin()
+        }
+    }
     func pause() { if screen == .playing { screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
-    func resume() { hands.letGo(); world?.holdClock(false); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
+    func resume() { hands.letGo(); sheet = nil; world?.holdClock(false); if tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         guard screen != .loading else { return }
-        rest(); world?.holdClock(false); tilt.stop(); word = nil; progress = 0; screen = .loading
+        rest(); sheet = nil; world?.holdClock(false); tilt.stop(); word = nil; progress = 0; screen = .loading
         Task { do { try await open(.city); screen = .map } catch { screen = .failed("\(error)") } }
     }
     func steer(_ how: Save.Steering) {
@@ -164,7 +216,46 @@ final class Game {
     }
     /// from where the free roaming's cat is seen
     var view: FollowCamera.View { save.view ?? .middle }
-    func nextView() { guard let roaming = stage as? Roaming else { return }; save.view = view.next; keep(); roaming.view = view }
+    func nextView() { see(from: view.next) }
+    func see(from new: FollowCamera.View) { save.view = new; keep(); (stage as? Roaming)?.view = new }
+    /// how the free roaming is held, and what is drawn over it
+    var controls: Save.Controls {
+        get { save.controls ?? Save.Controls() }
+        set {
+            guard newValue != controls else { return }
+            save.controls = newValue; keep(); hands.letGo()
+            (stage as? Roaming)?.marks = newValue.marks
+            if site == .roaming, screen != .opening { newValue.way == .tilt ? tilt.start() : tilt.stop(); tilting = tilt.isOn }
+        }
+    }
+    var canTilt: Bool { tilt.isThere }
+
+    // MARK: the hour of the day
+
+    var hour: Float { world?.roamingHour ?? 12 }
+    /// The sun moved by a finger on the pause screen. `done`: it was let go.
+    func turnDay(to hour: Float, done: Bool) {
+        guard site == .roaming, let world else { return }
+        wake()
+        let now = Date(), full = done || now.timeIntervalSince(turnedAt) > 0.12
+        if full { turnedAt = now }
+        world.turn(to: hour, full: full); hourHeld = true
+        (stage as? Roaming)?.relight()
+        followHour(world)
+    }
+    @ObservationIgnored private var turnedAt = Date.distantPast
+
+    // MARK: home
+
+    /// Both are home: the player lets go, and the eye goes over to the two cats.
+    private func welcome(_ kittens: Int, tile: Album.Secret.ID? = nil) {
+        homecoming = Homecoming(kittens: kittens, tile: tile)
+        hands.letGo(); word = nil; (stage as? Roaming)?.look(home: true); screen = .home
+    }
+    func goOn() {
+        guard screen == .home else { return }
+        hands.letGo(); (stage as? Roaming)?.look(home: false); screen = .playing
+    }
     func lean() { tilt.toggle(); tilting = tilt.isOn }
     func act() { stage?.act() }
     func rest() { hands.letGo(); tools?.feel.rest() }
@@ -173,13 +264,17 @@ final class Game {
     // MARK: without touch
 
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
-    enum Choice { case resume, again, stick, swipe, tilt, map, onward, hour }
+    enum Choice { case resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings }
     private(set) var picked = 0
     var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
     private var choices: [Choice] {
         let ways = site == .roaming ? [] : steerings
+        if sheet != nil { return [] }
         return switch screen {
-        case .paused: [.resume, .again] + ways + (site == .roaming ? [.hour] : []) + [.map]
+        case .opening: [.enter, .album, .map, .settings]
+        case .home: [.resume]
+        case .paused where site == .roaming: [.resume, .album, .map, .settings, .again, .hour]
+        case .paused: [.resume, .again] + ways + [.map]
         case .out: [.again] + ways + [.map]
         case .result: [.onward, .again]
         default: []
@@ -188,7 +283,10 @@ final class Game {
     func isPicked(_ c: Choice) -> Bool { input.inUse && choices.indices.contains(picked) && choices[picked] == c }
     func take(_ c: Choice) {
         switch c {
-        case .resume: resume()
+        case .resume: screen == .home ? goOn() : resume()
+        case .enter: enter()
+        case .album: sheet = .album
+        case .settings: sheet = .settings
         case .again: again()
         case .stick: steer(.stick)
         case .swipe: steer(.swipe)
@@ -205,15 +303,17 @@ final class Game {
         input.device.onPause = { [weak self] in self?.pause() }
         input.device.onView = { [weak self] in self?.nextView() }
         input.device.onAct = { [weak self] in self?.act() }
-        input.device.onGo = { [weak self] in if let self, !(Machine.isTV && self.screen == .map) { self.go($0) } } // there the system moves the focus (MapScreen)
+        input.device.onGo = { [weak self] in if let self, !(Machine.isTV && self.screen.isTop) { self.go($0) } } // there the system moves the focus (MapScreen)
         input.wheel = { [weak self] in if self?.screen == .map { self?.city?.zoom(exp($0), from: .zero) } }
     }
     func go(_ way: Device.Go) {
         let step = way == .back ? -1 : 1
+        if sheet != nil { if way == .leave || way == .choose { sheet = nil }; return }
         switch (screen, way) {
         case (.map, .back), (.map, .on): break
         case (.map, .choose): if chosen.ready { play(chosen) }
         case (.paused, .leave): resume()
+        case (.home, .leave): goOn()
         case (.out, .leave), (.result, .leave): toMap()
         case (_, .back), (_, .on): if !choices.isEmpty { picked = (picked + step + choices.count) % choices.count }
         case (_, .choose): if choices.indices.contains(picked) { take(choices[picked]) }
@@ -261,17 +361,15 @@ final class Game {
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
-        if screen == .playing, site == .roaming, let world { followHour(world) }
+        if site == .roaming, let world { followHour(world) }
         if screen == .playing, let roaming = stage as? Roaming {
             if let seconds = roaming.takeHomeTime() {
-                let visit = roaming.visit
+                let visit = roaming.visit, new = !save.has(Courtyard.secret)
                 save.known = roaming.known
                 _ = save.keepRoaming(kittens: visit.kittens, golden: visit.golden, poms: visit.poms, spots: visit.spots, known: roaming.known)
-                let best = save.recordCourtyard(seconds)
+                save.recordCourtyard(seconds)
                 keep()
-                let time = String(format: "%.1f", seconds)
-                word = best ? String(localized: "Home together! New best: \(time) s") : String(localized: "Home together! \(time) s")
-                wordLeft = 4
+                welcome(visit.kittens.nonzeroBitCount, tile: new ? Courtyard.secret : nil)
             }
             if word == nil { for secret in save.foundNear(roaming.heroAt) { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5; keep() } }   // a corner never eats the line already showing, as at the start
         }
@@ -306,6 +404,8 @@ final class Game {
         eye.look(at: now.target, from: now.position, relativeTo: nil)
         world?.look(from: now.position)
         if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }
+        let seen = (stage as? Roaming)?.pointer.map { Mark(kind: $0.kind, at: now.seen($0.at, aspect: aspect)) }
+        if seen != mark { mark = seen }
     }
 
     private func follow(_ run: Run) {

@@ -3,7 +3,6 @@ import SwiftUI
 /// The first screen: the city from above, a single gateway into the neighborhood.
 struct MapScreen: View {
     let game: Game
-    @State private var album = false
     @Environment(\.layoutDirection) private var words
     @State private var dragged = CGSize.zero
     @State private var pinched: CGFloat = 1
@@ -21,9 +20,7 @@ struct MapScreen: View {
                 }
                 .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
-                if album { Color.night.opacity(0.45).ignoresSafeArea().onTapGesture { album = false; game.wakeForScreen() }; AlbumView(save: game.save) { album = false; game.wakeForScreen() }.transition(.scale(scale: 0.92).combined(with: .opacity)) }
             }
-            .animation(.spring(duration: 0.4, bounce: 0.25), value: album)
         }
     }
 
@@ -37,7 +34,7 @@ struct MapScreen: View {
             .background(Color.night.opacity(0.94), in: .rect(cornerRadius: 18))
             Spacer()
             if !Machine.isTV {
-                Button { album = true; game.wakeForScreen() } label: { Image(systemName: "book.fill") }.buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.album))
+                Button { game.sheet = .album } label: { Image(systemName: "book.fill") }.buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.album))
             }
         }
     }

@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 
 /// The cat's name, given by Idan. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
@@ -10,6 +11,18 @@ extension Color {
     static let cobalt = Color(red: 24 / 255, green: 62 / 255, blue: 140 / 255), glazed = Color(red: 247 / 255, green: 244 / 255, blue: 234 / 255), clay = Color(red: 0.36, green: 0.31, blue: 0.24) // the ceramic: its paint, its white, and the words in between
     static let turquoise = Color(red: 38 / 255, green: 150 / 255, blue: 160 / 255), brick = Color(red: 186 / 255, green: 62 / 255, blue: 44 / 255) // painted things only: turquoise words on the glaze would not be read
     static let ginger = Color(red: 0.96, green: 0.55, blue: 0.20), pomegranate = Color(red: 0.95, green: 0.30, blue: 0.30), sea = Color(red: 0.16, green: 0.45, blue: 0.62)
+}
+
+extension View {
+    /// Titles only: Frank Ruhl Libre at its heaviest, Hebrew and Latin drawn as one. The design around it is cleared, or it would be swapped for the system's round letters.
+    func titled(_ size: CGFloat) -> some View { font(.title(size * Machine.scale)).fontDesign(nil) }
+}
+private extension Font {
+    static func title(_ size: CGFloat) -> Font { heavy.map { Font(CTFontCreateWithFontDescriptor($0, size, nil)) } ?? .system(size: size, weight: .black, design: .serif) } // Data/Fonts, SIL Open Font License
+    private static let heavy: CTFontDescriptor? = {
+        guard let file = try? Files.url("Fonts/FrankRuhlLibre", "ttf"), let font = (CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor])?.first else { return nil }
+        return CTFontDescriptorCreateCopyWithVariation(font, 0x77676874 as CFNumber, 900) // wght
+    }()
 }
 
 /// The window of an old house in the city: straight sides under a low round arch.

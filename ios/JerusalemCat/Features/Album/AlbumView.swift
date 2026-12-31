@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Discoveries made while roaming. Historical course records stay in Save.
 struct AlbumView: View {
-    let save: Save
-    var close: () -> Void
+    let game: Game
+    private var save: Save { game.save }
+    private func close() { game.sheet = nil }
     @State private var page = 0            // a page of secrets
     @Environment(\.room) private var room
 
@@ -19,6 +20,7 @@ struct AlbumView: View {
         .ceramicCard(side: 20)
         .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
         .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.night.opacity(0.6).ignoresSafeArea())
     }
 
     private var head: some View {
