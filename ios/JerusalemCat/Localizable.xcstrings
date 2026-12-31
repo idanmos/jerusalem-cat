@@ -111,6 +111,17 @@
         }
       }
     },
+    "A heart is gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לב אחד הלך"
+          }
+        }
+      }
+    },
     "A Jerusalem bagel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1405,6 +1416,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הנתונים הועתקו"
+          }
+        }
+      }
+    },
+    "The streak is broken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרצף נשבר"
           }
         }
       }

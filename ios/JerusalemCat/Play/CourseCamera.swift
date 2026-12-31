@@ -47,7 +47,7 @@ struct CourseCamera {
         let to = across * clamp(off - middle, -2.6, 2.6) - shift, long = hypot(to.x, to.y)
         shift += to * min(ease(22), 9 * dt / max(long, 1e-9)) // where the way itself jumps aside, as after a fall, the picture only glides there
         let x = p.x - shift.x, z = p.z - shift.y
-        position = [x + s * distance, height + lerp(4.3, 5.9, tall) + lift, z + c * distance]
+        position = [x + s * distance, max(height + lerp(4.3, 5.9, tall) + lift, cat.ground + 0.6), z + c * distance] // never under the roof it follows
         target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
 
         rest -= dt; peek += dt

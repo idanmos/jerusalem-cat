@@ -202,6 +202,8 @@ final class Run: Stage {
         case .streak(let worth): word = (worth == 2 ? String(localized: "A streak! Every pomegranate counts as 2") : String(localized: "A wild streak! Every pomegranate counts as 3"), 1.8)
         case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); word = (String(localized: "A full basket!"), 1.8)
         case .leap: things.burst(cat.p + D3(0, 0.5, 0), 6, .flame)
+        case .heartLost: word = (String(localized: "A heart is gone"), 2.2)
+        case .streakLost: word = (String(localized: "The streak is broken"), 1.6)
         case .bump: break
         }
     }

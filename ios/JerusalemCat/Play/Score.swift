@@ -3,7 +3,7 @@ import Foundation
 /// What a run brings: pomegranates and streaks, lanterns, three kittens, the hidden golden pomegranate, and three hearts.
 /// The same rules as the collecting in main.js of the web game. Call `step` after every step of the cat, before its events are cleared.
 final class Score {
-    enum News { case pom(Course.Item, chain: Int), lantern(Course.Item), kitten(Course.Item, count: Int), golden(Course.Item), heart, streak(worth: Int), leap, basket, bump }
+    enum News { case pom(Course.Item, chain: Int), lantern(Course.Item), kitten(Course.Item, count: Int), golden(Course.Item), heart, heartLost, streak(worth: Int), streakLost, leap, basket, bump }
 
     private(set) var poms = 0, flow = 0, hearts = 3, lanterns = 0, kittens = 0, golden = false
     private(set) var home: Double?               // the time of the run, once the cat is home
@@ -18,7 +18,7 @@ final class Score {
 
     private static let patience = 2.6
     private let course: Course
-    private var left = 0.0, chain = 0, last = -9.0, over: Plat?, leapt: Set<ObjectIdentifier> = [], full: Set<ObjectIdentifier> = []
+    private var left = 0.0, chain = 0, last = -9.0, bumped = -9.0, over: Plat?, leapt: Set<ObjectIdentifier> = [], full: Set<ObjectIdentifier> = []
 
     init(_ course: Course) { self.course = course; lanternsInAll = course.items.filter { $0.kind == .lamp }.count }
 
@@ -26,7 +26,7 @@ final class Score {
     func step(_ dt: Double, _ cat: Runner, _ wish: Runner.Wish, fast: Double) {
         let p = cat.p
         // running into something: a bump, and the streak is over
-        if fast > 5, wish.x * wish.x + wish.z * wish.z > 0.5, hypot(cat.v.x, cat.v.z) < 2.5 { flow = 0; news.append(.bump) }
+        if fast > 5, wish.x * wish.x + wish.z * wish.z > 0.5, hypot(cat.v.x, cat.v.z) < 2.5, cat.time - bumped > 1 { bumped = cat.time; if flow >= 4 { news.append(.streakLost) }; flow = 0; news.append(.bump) }
         for e in cat.events {
             switch e {
             case .land:
@@ -36,7 +36,7 @@ final class Score {
                 let on = course.items.filter { $0.rope === rope }
                 if !on.isEmpty, !full.contains(ObjectIdentifier(rope)), on.allSatisfy(\.got) { full.insert(ObjectIdentifier(rope)); poms += 10; news.append(.basket) }
             case .bounce: more(2)
-            case .fall, .splash: flow = 0; over = nil; hearts -= 1
+            case .fall, .splash: if flow >= 4 { news.append(.streakLost) }; flow = 0; over = nil; hearts -= 1; news.append(.heartLost)
             case .set: if hearts <= 0 { lost = true }
             default: break
             }
@@ -49,7 +49,7 @@ final class Score {
             }
         }
         if cat.state != .carry, cat.state != .line, cat.car?.train?.solo != true { left -= dt }
-        if left <= 0 { flow = 0 }
+        if left <= 0 { if flow >= 4 { news.append(.streakLost) }; flow = 0 }
         if home == nil, cat.state == .ground, cat.on === course.goal, course.goal.local(p.x, p.z).z < course.goal.halfZ - 2.6 { home = cat.time }
     }
 

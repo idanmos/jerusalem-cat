@@ -106,6 +106,8 @@ final class Feel {
         case .streak(let worth): play("bell\(worth + 2)", -5, at: p)
         case .leap: play("bell5", -9, at: p)
         case .bump: play("push", -5); tap(0.7, 0.3)
+        case .heartLost: play("mew", -4); tap(1, 0.1)
+        case .streakLost: play("push", -9); tap(0.4, 0.4)
         }
     }
     func mew(_ p: D3, soft: Double) { play("mew", -3 - soft * 14, at: V3(SIMD3<Float>(p))) }

@@ -116,6 +116,8 @@ final class Kit {
                 step = Steps.Step(p: [w.x, hero.p.y, w.z], air: false)
             }
             p += (step.p - p) * (1 - exp(-dt * (hypot(step.p.x - p.x, step.p.z - p.z) > 4 ? 5 : 11)))
+            let away = D3(p.x - hero.p.x, 0, p.z - hero.p.z), gap = hypot(away.x, away.z) // never through the hero: keep a body's room
+            if gap < 0.7, gap > 0.001, abs(p.y - hero.p.y) < 1 { p += away * ((0.7 - gap) / gap) }
             let v = (p - was) / max(dt, 0.001), speed = hypot(v.x, v.z)
             if speed > 0.5 { yaw = Runner.turn(yaw, atan2(-v.x, -v.z), dt * 10) } else if home { yaw = Runner.turn(yaw, hero.face, dt * 4) }
             cat.show(p, velocity: speed < 0.3 ? .zero : v, yaw: yaw, state: step.air ? .air : .ground, ground: step.p.y, sits: speed < 0.3 && !step.air)
