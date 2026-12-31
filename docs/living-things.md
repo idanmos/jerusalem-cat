@@ -96,3 +96,12 @@ Each is a commit and a push of its own.
 ## The zoo (Dec 31)
 
 `tools/beasts.py` sculpts the Asian elephant, giraffe, plains zebra, white rhino and greater flamingo in their real sizes; `beastLimbs` and `beastSurface` move and paint them. `Play/Beasts.swift`: each kind lives in its yard (`Data/Courses/10yards.json`, from the web game), eats, walks over to somewhere else, looks at the cat that runs by, keeps a body's length from the others; flamingos wade by the shore. Check: `play Courses zoo 10`. Which species the real zoo keeps today, and which yard is whose, was not checked against the zoo's own map yet. Missing: what they do through the day, their voices, a lion and the other kinds.
+
+## Gazelle Valley, looked at (Dec 31, lane G)
+
+Drawn in the previewer from the way and from the side: a herd at its meadow, the raised pond with its reeds, and the main lake. What the pictures show:
+
+- The gazelles read well from the way - grazing with heads down, one head up watching, legs on the ground, shadows under them. From the side the white face stripes are too bright on the muzzle, like a pale plate; softening that stripe is a paint change in `gazelleSurface` in Surfaces.metal (lane E this night), not yet done.
+- The birds are real-sized (a 40 cm duck) and from the way, 20 m and more off, they are two dark specks on the water. That is true to life and nearly invisible; where the way passes a pond close by they read. *Judgment:* leave the size, and let the course's own moment be the herd, not the birds.
+- The raised pond sits in a dark, steep bank on its far side; the low dam that holds it does not read as a dam, and the reeds stand on the near bank only. The fix is in `tools/export.js` (the bank's slope and colour, reeds along the dam), which is lane F's file this night.
+- The thin grass: 163,175 triangles in all in `3.mesh` (138,890 in the near pieces, 24,285 in the far ones, counted piece by piece). In the picture the blades are sparse dark-green spikes on a mostly bare yellow-green ground, and the far pieces' blades cannot be seen at all. Thinning that keeps the look: drop or halve the far grass (about 12,000 to 24,000 triangles), and near the way make fewer, wider blades in the ground's own colours instead of many thin dark ones. Also `tools/export.js`, lane F. What it costs in frames is still a device question; the count alone is not the cost, since only the near pieces around the cat are drawn with the far ones.

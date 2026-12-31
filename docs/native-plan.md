@@ -98,7 +98,17 @@ Everything since Idan's video of Dec 30 was only type-checked against stand-ins 
 
 - **The flying cat** over the Old City (`ios/tools/picture.py`, any size) is for the README, headers and promotion. Idan likes it. It is a render, and says so wherever it is shown as part of the game.
 - **Screenshots have to be real**, taken on devices or in the simulator, in Hebrew and in English, for each of the four devices. Suggested six: a leap over Nahlaot, the cape over the Old City, a gazelle that lifts its head, the free roaming with somebody bending down to the cat, the market in the evening, the map.
-- *Not known:* the sizes that Apple asks for now. Read its page before taking them.
+- **The sizes Apple asks for** (read Dec 31 from guides to Apple's screenshot specifications, checked by them in November and December 2026; read Apple's own page again before uploading): one set per device family is required, 1 to 10 pictures each, JPEG or PNG with no alpha, and a missing size is filled by scaling a larger set down.
+
+  | Device | Required set (portrait; landscape is the pair reversed) | Also accepted |
+  |---|---|---|
+  | iPhone | 1206 x 2622 or 1179 x 2556 (Dynamic Island, medium) | 1320 x 2868 (large, Idan's iPhone 18 Pro Max), 1284 x 2778, 1170 x 2532 and older |
+  | iPad | 2064 x 2752 or 2048 x 2732 (13-inch) | 1668 x 2420 and the other 11-inch sizes |
+  | Mac | one of 2880 x 1800, 2560 x 1600, 1440 x 900, 1280 x 800 | |
+  | Apple TV | 3840 x 2160 or 1920 x 1080 | |
+
+  From April 2027, apps built with the iOS 27.1 SDK or later also need the iPhone Duo sets (1398 x 2034 outer, 2007 x 2853 inner), by the same guides. Not yet: this game is built with an older SDK, and the date is Apple's to move.
+- **Taking them:** the six suggested scenes above, in Hebrew and in English, upright on the iPhone (the game is played upright and on its side; upright is the first picture a player sees), wide on the Mac and the TV. The gazelle scene wants the herd close: from the way the birds and gazelles are real-sized and small in the picture, so it is taken where the way passes a meadow, not across the lake. Previewer renders at these aspect ratios were made Dec 31 as a composition check only; they are renders, not screenshots, and never go to the store.
 - Signing, the paid account and the store itself are Idan's.
 
 ## Android, when Idan says so
