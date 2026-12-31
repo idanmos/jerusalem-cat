@@ -3,10 +3,16 @@ import SwiftUI
 /// The cat's name, given by Idan. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
 enum Name { static let cat = String(localized: "Tai Lung") }
 
-/// One look for every screen: an evening in Jerusalem. The night behind, lit stone for words, the yellow of a lantern, and the red of the cape for what comes next.
+/// One look for every screen: the ceramic of the street signs of the Old City, which Idan chose on Dec 31.
+/// Glazed white tiles with fine joints, a border painted cobalt, turquoise and brick red, cobalt serif letters,
+/// one cobalt button for what comes next and white ones with a blue line. In play the buttons stay light and
+/// small, with a touch of the blue. The serif is the system's for now: Frank Ruhl Libre is a font file, and a
+/// binary file cannot be pushed from here, so the leading session adds it with its licence in the credits.
 extension Color {
     static let night = Color(red: 0.055, green: 0.08, blue: 0.16), stone = Color(red: 1, green: 0.95, blue: 0.86)
     static let lamp = Color(red: 1, green: 0.76, blue: 0.36), cape = Color(red: 0.80, green: 0.20, blue: 0.15), capeDark = Color(red: 0.58, green: 0.10, blue: 0.11)
+    static let cobalt = Color(red: 24 / 255, green: 62 / 255, blue: 140 / 255), glazed = Color(red: 247 / 255, green: 244 / 255, blue: 234 / 255), clay = Color(red: 0.36, green: 0.31, blue: 0.24) // the ceramic: its paint, its white, and the words in between
+    static let turquoise = Color(red: 38 / 255, green: 150 / 255, blue: 160 / 255), brick = Color(red: 186 / 255, green: 62 / 255, blue: 44 / 255) // painted things only: turquoise words on the glaze would not be read
     static let ginger = Color(red: 0.96, green: 0.55, blue: 0.20), pomegranate = Color(red: 0.95, green: 0.30, blue: 0.30), sea = Color(red: 0.16, green: 0.45, blue: 0.62)
 }
 
@@ -37,41 +43,77 @@ extension View {
             .background(.ultraThinMaterial, in: shape).environment(\.colorScheme, .dark)
             .overlay { shape.strokeBorder(LinearGradient(colors: [Color.lamp.opacity(0.85), Color.lamp.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: strong ? 1.5 : 1).allowsHitTesting(false) }
     }
-    /// A small pane behind words, so that they are read over the sky as well as over leaves
-    func plate() -> some View { padding(.horizontal, 12).padding(.vertical, 6).pane(.capsule, strong: false) }
+    /// A small glazed plate behind words in play, light with a cobalt line, so that they are read over the sky as well as over leaves
+    func plate() -> some View {
+        foregroundStyle(Color.cobalt).padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Color.glazed.opacity(0.88), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.cobalt.opacity(0.45), lineWidth: 1).allowsHitTesting(false) }
+    }
     /// what a key or a controller would press now
-    func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.lamp, lineWidth: 3) } } }
-    /// A menu: an arched window with a lantern in its top. On a phone that lies on its side there is no room for an arch.
-    func window(_ low: Bool) -> some View {
-        VStack(spacing: 10) { if !low { Lantern() }; self }
-            .padding(.horizontal, 26).padding(.top, low ? 22 : 24).padding(.bottom, 24)
-            .pane(Arch(rise: low ? 0.0001 : 0.30))
-            .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
+    func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.brick, lineWidth: 3) } } }
+    /// A menu on ceramic tiles. Over the pause menu the cat looks over the top.
+    func window(_ low: Bool, cat: Bool = false) -> some View {
+        ceramicCard(side: low ? 20 : 32)
+            .overlay(alignment: .top) { if cat && !low { Image("CatPeek").resizable().scaledToFit().frame(width: 102 * Machine.scale, height: 74 * Machine.scale).offset(y: -52 * Machine.scale).allowsHitTesting(false).accessibilityHidden(true) } }
             .padding(20)
+    }
+    /// Words on glazed tiles with a painted border, in cobalt serif. The padding keeps the words off the border.
+    func ceramicCard(side: CGFloat = 24) -> some View {
+        foregroundStyle(Color.cobalt).fontDesign(.serif)
+            .padding(.horizontal, side * Machine.scale + 14).padding(.vertical, side * Machine.scale + 12)
+            .background { Ceramic(side: side) }
+            .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }
     /// how every screen comes and goes: up from below, with a little spring
     func appears() -> some View { transition(.offset(y: 40).combined(with: .scale(scale: 0.94)).combined(with: .opacity)) }
 }
 
-/// The lantern over a menu. It breathes a little.
-struct Lantern: View {
+/// A wall of glazed tiles with a painted border, as on the street signs of the Old City. The pictures are ready (tools/tiles.py); here they are only laid.
+/// It is always a whole number of tiles, so that none is cut: they grow or shrink by a little to fit.
+/// The tiles settle in one after the other, along the diagonal; with Reduce Motion they are simply there.
+struct Ceramic: View {
+    var side: CGFloat = 32
+    @State private var settled = 0.0
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        Image(systemName: "flame.fill").font(.system(size: 22 * Machine.scale)).foregroundStyle(LinearGradient(colors: [.stone, .lamp, .ginger], startPoint: .top, endPoint: .bottom))
-            .background { Circle().fill(RadialGradient(colors: [Color.lamp.opacity(0.55), .clear], center: .center, startRadius: 0, endRadius: 46 * Machine.scale)).frame(width: 92 * Machine.scale, height: 92 * Machine.scale).phaseAnimator(calm ? [1.0] : [0.92, 1.08]) { glow, k in glow.scaleEffect(k) } animation: { _ in .easeInOut(duration: 1.6) } }
-            .accessibilityHidden(true)
+        Canvas { space, size in
+            let side = self.side * Machine.scale, across = max(3, (size.width / side).rounded()), down = max(3, (size.height / side).rounded()), w = size.width / across, h = size.height / down
+            let plain = space.resolve(Image("TilePlain")), painted = space.resolve(Image("TilePainted"))
+            for x in 0..<Int(across) { for y in 0..<Int(down) {
+                let turn = Double(x + y) / Double(across + down), k = calm ? 1 : min(1, max(0, (settled - turn * 0.7) / 0.3))
+                if k <= 0 { continue }
+                var tile = space
+                tile.opacity = k
+                let at = CGRect(x: CGFloat(x) * w, y: CGFloat(y) * h + (1 - k) * 7, width: w, height: h)
+                let grown = at.insetBy(dx: (1 - k) * w * 0.14, dy: (1 - k) * h * 0.14)
+                if x == 0 || y == 0 || x == Int(across) - 1 || y == Int(down) - 1 {
+                    tile.draw(painted, in: grown)
+                } else {
+                    // the plain picture holds four tiles by four: lay the whole block, and keep only this tile of it
+                    tile.clip(to: Path(grown))
+                    let bx = CGFloat(x / 4 * 4) * w, by = CGFloat(y / 4 * 4) * h + (1 - k) * 7
+                    tile.draw(plain, in: CGRect(x: bx, y: by, width: 4 * w, height: 4 * h))
+                }
+            } }
+            space.stroke(Path(CGRect(x: w + 2, y: h + 2, width: size.width - 2 * w - 4, height: size.height - 2 * h - 4)), with: .color(.cobalt.opacity(0.65)), lineWidth: 2)
+        }
+        .clipShape(.rect(cornerRadius: 3)).padding(4).background(Color.clay, in: .rect(cornerRadius: 5)).accessibilityHidden(true)
+        .task {
+            if calm { settled = 1; return }
+            for step in 1...20 { settled = Double(step) / 20; try? await Task.sleep(for: .milliseconds(35)) }
+        }
     }
 }
 
 /// Three paw prints, one for each kitten; those that were found are lit
 struct Paws: View {
     let found: Int
-    var spacing: CGFloat = 3, shown = 3
+    var spacing: CGFloat = 3, shown = 3, onCeramic = false
     var body: some View {
         HStack(spacing: spacing) {
             ForEach(0..<3) { i in
                 let on = found >> i & 1 > 0 && i < shown
-                Image(systemName: "pawprint.fill").foregroundStyle(on ? Color.ginger : Color.stone.opacity(0.28)).scaleEffect(on ? 1 : 0.86)
+                Image(systemName: "pawprint.fill").foregroundStyle(on ? (onCeramic ? Color.brick : Color.ginger) : (onCeramic ? Color.clay.opacity(0.35) : Color.stone.opacity(0.28))).scaleEffect(on ? 1 : 0.86)
             }
         }
     }
@@ -79,32 +121,39 @@ struct Paws: View {
 
 // MARK: - buttons
 
-/// What comes next: there is one on every screen
+/// What comes next: the one cobalt button on every screen
 struct Big: ButtonStyle {
     var picked = false
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.title3).bold()).frame(maxWidth: room.line).padding(.vertical, 15)
-            .background(LinearGradient(colors: [.cape, .capeDark], startPoint: .top, endPoint: .bottom), in: .capsule)
-            .overlay { Capsule().strokeBorder(LinearGradient(colors: [Color.lamp, Color.lamp.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) }
-            .ring(picked, 40).shadow(color: Color.cape.opacity(0.45), radius: 12, y: 5).pressed(configuration.isPressed)
+        configuration.label.font(.of(.title3).bold()).fontDesign(.serif).foregroundStyle(Color.glazed)
+            .frame(maxWidth: room.line).padding(.vertical, 15)
+            .background(Color.cobalt, in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.turquoise.opacity(0.7), lineWidth: 1.5).allowsHitTesting(false) }
+            .ring(picked, 14).shadow(color: Color.cobalt.opacity(0.4), radius: 10, y: 4).pressed(configuration.isPressed)
     }
 }
+/// The others: white, with a blue line and cobalt letters
 struct Plain: ButtonStyle {
     var picked = false
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.headline)).frame(maxWidth: room.line).padding(.vertical, 12).background(Color.stone.opacity(0.12), in: .capsule).ring(picked, 40).pressed(configuration.isPressed)
+        configuration.label.font(.of(.headline)).fontDesign(.serif).foregroundStyle(Color.cobalt)
+            .frame(maxWidth: room.line).padding(.vertical, 12)
+            .background(Color.white.opacity(0.85), in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.cobalt, lineWidth: 1.5).allowsHitTesting(false) }
+            .ring(picked, 14).pressed(configuration.isPressed)
     }
 }
 /// nothing around it, on any device
 struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.pressed(configuration.isPressed) } }
-/// The round buttons over the game and the map: of glass where the system has it
+/// The round buttons over the game and the map: light and small, glazed with a touch of blue; cobalt when on
 struct Round: ButtonStyle {
-    var size: CGFloat = 46, on = false
+    var size: CGFloat = 44, on = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: size * 0.42 * Machine.scale, weight: .semibold))
+            .foregroundStyle(on ? Color.glazed : Color.cobalt)
             .frame(width: size * Machine.scale, height: size * Machine.scale)
             .glass(on)
             .pressed(configuration.isPressed)
@@ -115,9 +164,15 @@ extension View {
     /// every button gives way under a finger, and springs back
     fileprivate func pressed(_ now: Bool) -> some View { scaleEffect(now ? 0.92 : 1).brightness(now ? 0.08 : 0).animation(.spring(duration: 0.24, bounce: 0.45), value: now) }
 
-    /// A round piece of glass, a little dark, so that a white sign is read over the sky as well as over sunlit stone
+    /// A round glazed tile: light, with a cobalt line, so that a cobalt sign is read over the sky as well as over sunlit stone
     @ViewBuilder func glass(_ on: Bool = false) -> some View {
-        let color = on ? Color.ginger.opacity(0.85) : Color.night.opacity(0.34)
-        if #available(iOS 26, macOS 26, tvOS 26, *) { glassEffect(.regular.tint(color), in: .circle).environment(\.colorScheme, .dark) } else { background(color, in: .circle).pane(.circle, strong: false) }
+        let color = on ? Color.cobalt : Color.glazed.opacity(0.88)
+        if #available(iOS 26, macOS 26, tvOS 26, *) {
+            glassEffect(.regular.tint(color), in: .circle)
+                .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
+        } else {
+            background(color, in: .circle)
+                .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
+        }
     }
 }

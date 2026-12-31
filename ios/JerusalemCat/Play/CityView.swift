@@ -43,11 +43,15 @@ struct CityCamera {
     }
     mutating func go(to at: V3) { goal = at - V3(aside, 0, 0) }
 
-    /// `held`: a finger is on it, so it follows at once
+    /// It has arrived: nothing moves, so the map screen can rest and draw less
+    var settled: Bool { target == goal && far == goalFar }
+
+    /// `held`: a finger is on it, so it follows at once. Near enough is arrived, and it snaps the last half dot.
     mutating func update(_ dt: Float, held: Bool) {
         let k = 1 - exp(-dt * (held ? 26 : 4.5))
         target += (goal - target) * k
         far += (goalFar - far) * k
+        if simd_length(goal - target) < 0.01, abs(goalFar - far) < 0.01 { target = goal; far = goalFar }
     }
 
     /// Where a point of the city is on the screen: 0...1 from the left and from the top

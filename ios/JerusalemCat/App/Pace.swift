@@ -24,6 +24,20 @@ final class Pace {
     }
     @objc private func refresh() {}
 
+    /// A screen at rest (the map untouched, a menu) asks for few pictures: the city model at the full
+    /// ProMotion pace cost 122% of a processor on Idan's phone. Anything moving asks for the full pace again.
+    func rest(_ on: Bool) {
+        #if !os(macOS)
+        guard let link else { return }
+        if on {
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 15)
+        } else {
+            let most = Float(Machine.pictures)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
+        }
+        #endif
+    }
+
     /// how long a part of the loading took: the last ones go into the report
     func mark(_ name: String, since: Date) { marks[name] = Date().timeIntervalSince(since) }
     @ObservationIgnored private var marks: [String: Double] = [:]

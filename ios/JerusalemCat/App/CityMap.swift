@@ -9,6 +9,8 @@ final class CityMap: Stage {
     private(set) var camera: CityCamera
     let hud = Hud()
     var held = false
+    /// Nobody touches it and the camera has arrived: the screen may rest
+    var resting: Bool { !held && camera.settled }
     var aspect: Float { get { camera.aspect } set { camera.aspect = newValue; go(to: place) } }
     private var place: World.Site
     private var lights: [Entity] = [], time: Float = 0

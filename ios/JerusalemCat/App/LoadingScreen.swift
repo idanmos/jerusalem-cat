@@ -14,14 +14,15 @@ struct LoadingScreen: View {
             Layers { FlyingCat() }.opacity(seen ? 1 : 0)
             LinearGradient(colors: [.clear, Color.night.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("Jerusalem Cat").font(.system(size: 48 * Machine.scale, weight: .heavy)).foregroundStyle(LinearGradient(colors: [.stone, .lamp], startPoint: .top, endPoint: .bottom)).shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
+                Text("Jerusalem Cat").font(.system(size: (room.low ? 32 : 38) * Machine.scale, weight: .heavy)).ceramicCard(side: 14)
+                    .frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 18 : 64).padding(.horizontal, room.wide ? 80 : 0) // beside the tower
                 Spacer()
-                Text("Jerusalem is waking up").font(.of(.headline))
+                Text("Jerusalem is waking up").font(.of(.headline)).plate()
                 HStack(spacing: 11) { // a cat walks by: one print after the other is lit, left, right, left
                     ForEach(0..<9) { i in
                         let on = progress * 9 > Double(i) + 0.3
                         Image(systemName: "pawprint.fill").font(.system(size: 17 * Machine.scale)).rotationEffect(.degrees(words == .rightToLeft ? -90 : 90)).offset(y: i % 2 == 0 ? -5 : 5)
-                            .foregroundStyle(on ? Color.lamp : Color.stone.opacity(0.3)).scaleEffect(on ? 1 : 0.8)
+                            .foregroundStyle(on ? Color.cobalt : Color.glazed.opacity(0.45)).scaleEffect(on ? 1 : 0.8)
                     }
                 }
                 .padding(.vertical, 6).animation(.spring(duration: 0.35, bounce: 0.5), value: progress)

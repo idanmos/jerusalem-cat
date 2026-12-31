@@ -1,0 +1,23 @@
+{
+  "images": [
+    {
+      "filename": "tilepainted1.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "tilepainted2.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "tilepainted3.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

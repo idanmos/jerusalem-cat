@@ -43,6 +43,9 @@ final class Game {
     @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
     @ObservationIgnored private var updates: EventSubscription?
+    @ObservationIgnored private var stillFor: Float = 0 // a screen at rest draws less
+    @ObservationIgnored private var resting = false
+    @ObservationIgnored private var lastChosen = World.Site.course(1)
 
     // MARK: opening
 
@@ -212,8 +215,17 @@ final class Game {
 
     private func update(_ delta: Float) {
         guard let stage else { return }
-        if screen == .loading { look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
+        if screen == .loading { wake(); look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
         tools?.feel.begin()
+        // A screen at rest draws less: the map untouched with its camera arrived, or a pause menu.
+        // A touch, a new place picked, or any other screen wakes it at once.
+        let quiet = screen == .paused || (screen == .map && (stage as? CityMap)?.resting == true && chosen == lastChosen)
+        lastChosen = chosen
+        if quiet {
+            stillFor += delta
+            if stillFor > 1.2, !resting { resting = true; pace.rest(true) }
+        } else { wake() }
+        if resting, screen == .map { return } // nothing moves: no stage, no eye, no pins until a touch
         guard screen != .paused else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
@@ -227,6 +239,8 @@ final class Game {
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
     }
+
+    private func wake() { stillFor = 0; if resting { resting = false; pace.rest(false) } }
 
     private func look(through stage: any Stage) {
         let now = stage.eye

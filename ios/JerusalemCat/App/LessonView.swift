@@ -10,12 +10,11 @@ struct LessonView: View {
             Spacer()
             if hint != nil {
                 VStack(spacing: 10) {
-                    Image(systemName: sign).font(.system(size: 38 * Machine.scale, weight: .semibold)).foregroundStyle(Color.lamp)
+                    Image(systemName: sign).font(.system(size: 38 * Machine.scale, weight: .semibold)).foregroundStyle(Color.cobalt)
                         .phaseAnimator(calm ? [0.0] : [-1.0, 1.0]) { sign, k in sign.offset(y: k * -9) } animation: { _ in .easeInOut(duration: 0.55) }
                     Text(words).font(.of(.title3).bold()).multilineTextAlignment(.center)
                 }
-                .padding(.horizontal, 22).padding(.vertical, 14)
-                .pane(.rect(cornerRadius: 26), strong: false)
+                .ceramicCard(side: 18)
                 .appears()
             }
             Spacer(); Spacer()
