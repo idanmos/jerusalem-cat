@@ -11,8 +11,9 @@ final class Lanes {
 
     init(_ place: Place) {
         let b = place.bounds
-        west = Int(b[0].rounded(.down)) - 4; north = Int(b[2].rounded(.down)) - 4
-        wide = Int(b[1].rounded(.up)) + 4 - west + 1; deep = Int(b[3].rounded(.up)) + 4 - north + 1
+        let west = Int(b[0].rounded(.down)) - 4, north = Int(b[2].rounded(.down)) - 4
+        let wide = Int(b[1].rounded(.up)) + 4 - west + 1, deep = Int(b[3].rounded(.up)) + 4 - north + 1
+        self.west = west; self.north = north; self.wide = wide; self.deep = deep
         open = (0..<wide * deep).map { i in place.open(V2(Float(i % wide + west), Float(i / wide + north)), wide: 0.42) }
         doors = place.doors.map { Door(at: [$0[0], $0[1]], yaw: $0[2] + .pi) }.filter { d in (place.bounded ? place.inside(d.at, margin: 2) : simd_length(d.at) < Place.reach - 2) && place.open(d.at, wide: 0.3) }
         far = doors.map { map(to: $0.at) }
