@@ -391,6 +391,19 @@ if CommandLine.arguments[2] == "jump" {
     }
     print("high \(high) m, back on the ground after \(landed) s"); exit(0)
 }
+// a cat at rest, one picture of each: play <json> rest <folder>
+if CommandLine.arguments[2] == "rest" {
+    let acts: [(String, CatPose.Act, Float)] = [("sit", .init(), 7), ("lick", .init(wash: true), 5), ("wipe", .init(wash: true), 6.15), ("loaf", .init(loaf: true), 9), ("stretch", .init(stretch: true), 7)]
+    for (name, act, long) in acts {
+        var cat = Walker(place: place, at: [-2, -14], yaw: 0), pose = CatPose(), t: Float = 0
+        while t < long { cat.move(1 / 60, wish: .zero, press: false, held: false); pose.update(1 / 60, cat, act: t > 4 || name == "lick" || name == "wipe" ? act : .init()); t += 1 / 60 }
+        let c = cat.position, look = c + [0, 0.17, 0.02]
+        let joints = (0..<6).map { i -> V3 in (pose.body * pose.skin[19 + i]).point([0, 2.3, 1.55 + Float(i) * 0.44]) - c }, hips = (pose.body * pose.skin[0]).point([0, 2.2, 1]) - c
+        print(name, "hips \(hips.y)", "tail", joints.map { "\(($0.x * 100).rounded()) \(($0.y * 100).rounded()) \(($0.z * 100).rounded())" }) // in centimetres: aside, up, back
+        for (k, off) in [V3(-1.0, 0.3, -0.75), V3(-0.25, 0.22, -1.3)].enumerated() { try scene(look + off, look, [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/\(name)\(k).pose", atomically: true, encoding: .utf8) }
+    }
+    exit(0)
+}
 // the cape in the free roaming: play <json> cape. Held from a roof it opens, on level ground it stays shut, and a second press opens it too
 if CommandLine.arguments[2] == "cape" {
     struct Map: Decodable { let houses: [Place.House] }

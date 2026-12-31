@@ -24,8 +24,8 @@ struct Person {
     var isOut: Bool { state != .home }
     var canTalk: Bool { (state == .walk || state == .stand) && chatty <= 0 }
 
-    init(at p: V2, place: Place, size: Float) {
-        self.size = size
+    init(at p: V2, place: Place, size: Float, met: Int = 0) {
+        self.size = size; self.met = met
         position = [p.x, place.ground(p), p.y]
         yaw = .random(in: -3...3); friendly = .random(in: 0...1) < 0.6; phase = .random(in: 0...6); stride = phase
         pace = .random(in: 1.0...1.35)      // metres a second: people walk at 1.2 to 1.4, older ones slower

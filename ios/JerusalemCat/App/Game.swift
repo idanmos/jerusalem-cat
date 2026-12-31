@@ -83,7 +83,7 @@ final class Game {
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
-        case .roaming: try Roaming(tools, view: view, aspect: aspect)
+        case .roaming: try Roaming(tools, view: view, known: save.known ?? [], aspect: aspect)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
@@ -120,7 +120,7 @@ final class Game {
         screen = .playing
     }
     func again() { play(site) }
-    func pause() { if screen == .playing { screen = .paused; rest(); if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    func pause() { if screen == .playing { screen = .paused; rest(); if let roaming = stage as? Roaming { save.known = roaming.known; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         rest(); tilt.stop(); word = nil; progress = 0; screen = .loading

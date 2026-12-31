@@ -21,7 +21,7 @@ struct Life {
     var taken: Int { poms.lazy.filter(\.taken).count }
     var found: Int { order.count }
 
-    init(_ data: Data, place: Place) throws {
+    init(_ data: Data, place: Place, known: [Int] = []) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         start = file.start
         poms = file.poms.map { Pom(at: $0) }
@@ -32,7 +32,7 @@ struct Life {
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
         func corner() -> V2 { let p = free.popLast() ?? home; free.removeAll { simd_length($0 - p) < 5 }; return p }
-        people = file.people.map { Person(at: corner(), place: place, size: $0) }
+        people = file.people.enumerated().map { Person(at: corner(), place: place, size: $1, met: $0 < known.count ? known[$0] : 0) }
         lanes = Lanes(place)
         cats = (0..<4).map { _ in StreetCat(place: place, at: corner()) }
     }
