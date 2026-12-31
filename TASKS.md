@@ -1,12 +1,14 @@
 # Tasks: the native game
 
-**Working now:** nobody. Stopped on Dec 31 at 08:55 after fixing the build failure Idan saw at 08:15; the fix still has to be built in Xcode by Idan. Next: "The night of Jan 1" below. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), leading session for "The night of Jan 1" lanes A-F and the remaining Next items, Dec 31 09:12. Idan confirmed the build fix runs on his iPhone (56 FPS, slowest frame 33 ms). (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
 ## Next, in this order
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
+
+0. [ ] **Short onboarding only** (Idan, Dec 31, playing): the tutorial explanations in play ("push forward to run" and one more) become a short onboarding only at the start; keep only the joystick explanation, remove the rest - they annoy during play. Lane A / round of feel.
 
 1. [ ] **3 Gazelle Valley**, what is left of it. Everything is in the app and its pin opens, with rough light.
    - [x] Its light is baked in full (Dec 31, 26.4 MB).
