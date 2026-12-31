@@ -86,17 +86,19 @@ struct Life {
         }
         if !golden.taken, simd_length(golden.at - nose) < 0.75 { golden.taken = true; events.append(.golden(golden.at)) }
 
-        for i in kittens.indices {
-            if kittens[i].found {
-                kittens[i].follow(dt, trail, behind: 0.42 * Double(order.firstIndex(of: i)! + 1), hero: hero)
-            } else {
-                kittens[i].wait(dt, hero: hero)
-                if kittens[i].calls && !(i == rooftopKitten && courtyard.answering) { events.append(.call(kittens[i].walker.position, kitten: true)) }
-                if simd_length(kittens[i].walker.position - hero.position) < 0.8 {
-                    order.append(i)
-                    kittens[i].join(trail, behind: 0.42 * Double(order.count))
-                    events.append(.kitten(kittens[i].walker.position))
-                }
+        var line = [hero.position], until = trail.last // one behind the other
+        for i in order {
+            kittens[i].follow(dt, trail, hero: hero, cats: line, bodies: bodies, until: until)
+            line.append(kittens[i].walker.position); until = min(until, kittens[i].at)
+            if kittens[i].calls { events.append(.call(kittens[i].walker.position, kitten: true)) }
+        }
+        for i in kittens.indices where !kittens[i].found {
+            kittens[i].wait(dt, hero: hero)
+            if kittens[i].calls && !(i == rooftopKitten && courtyard.answering) { events.append(.call(kittens[i].walker.position, kitten: true)) }
+            if simd_length(kittens[i].walker.position - hero.position) < 0.8 {
+                order.append(i)
+                kittens[i].join(trail)
+                events.append(.kitten(kittens[i].walker.position))
             }
         }
         if let i = rooftopKitten, courtyard.phase != .quiet, courtyard.phase != .home {
@@ -135,7 +137,7 @@ struct Life {
     /// The cat goes around the legs of people and around other cats, not through them:
     /// the whole body keeps out, nose first (Walker.keepOut), not only its middle.
     private func makeWay(_ hero: inout Walker) {
-        hero.keepOut(of: people.filter(\.isOut).map { ($0.position, Float(0.24)) } + cats.map { ($0.walker.position, Float(0.18)) }
-                         + loose.lines.flatMap { [$0.from, $0.to] }.map { ($0 - [0, Loose.Line.high, 0], Float(0.03)) })
+        hero.keepOut(of: bodies + loose.lines.flatMap { [$0.from, $0.to] }.map { ($0 - [0, Loose.Line.high, 0], Float(0.03)) })
     }
+    private var bodies: [(V3, Float)] { people.filter(\.isOut).map { ($0.position, 0.24) } + cats.map { ($0.walker.position, 0.18) } }
 }
