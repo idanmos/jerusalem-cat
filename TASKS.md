@@ -1,6 +1,8 @@
 # Tasks: the native game
 
-**Working now:** nobody. Stopped on Dec 31 at 07:40 with everything pushed. Next: "The night of Jan 1" below. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. This side branch, `claude/ceramic`, holds lane A of "The night of Jan 1" and is **unfinished**: join it to `claude/native-ios-game` only when every screen is done and the types are checked.
+Here so far: the tiles and the cat over the menu as ready pictures (`ios/tools/tiles.py`), and `Ceramic`, the wall made of them, in `App/Style.swift`. No screen uses it yet.
+Next step: the Linux stand-in (`tools/linux/stubs/SwiftUI.swift`) lacks `Canvas`, `GraphicsContext` and `Image(_:)` by name, so the type check stops there; add them. Then Frank Ruhl Libre (read its licence, add it to the credits), then `Big` and `Plain` as cobalt and white buttons, then the pause menu with `CatPeek`, then the other screens. The picture Idan chose is described in lane A below. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
