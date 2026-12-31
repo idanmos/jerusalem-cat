@@ -92,6 +92,7 @@ struct Life {
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
         loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })
+        loose.tidy(hero.position)
         events += loose.hits.map { .hit($0) }
     }
 

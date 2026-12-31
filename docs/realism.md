@@ -34,7 +34,7 @@ What the eye meets first is on top. Each line is taken off when it is mended, wi
 
 | Thing | On the courses today | Behaves |
 |---|---|---|
-| Fruit: pomegranate, orange, apple | drawn, still | rolls by the slope of the roof, falls off the edge, bounces a little (0.3 to 0.5), stops in a gutter |
+| Fruit: pomegranate, orange, apple | since Dec 31 a few oranges and footballs on every third roof roll (`Loose.swift`, `RoofFloor.swift`), kept in by the low walls; what is in crates is still | rolls by the slope of the roof, falls off the edge, bounces a little (0.3 to 0.5), stops in a gutter |
 | Clay jug, flower pot | 2 to 20 on a course (`jar`), still | rocks on its foot, tips when pushed beyond it, breaks if it falls more than about 1.5 m, spills earth |
 | Hanging jug, lamp, sign | still | a pendulum that slows down within 5 to 8 s |
 | Awning, cloth | 3 to 6 on a course (`tramp`); it dips and throws the cat by the rules | the throw stays; the cloth folds under the paws and swings after |

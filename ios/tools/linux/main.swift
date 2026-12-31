@@ -306,6 +306,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
+    let roofs = RoofFloor(course); var loose = RoofFloor.things(course, number: r.course), fell = 0, knocks = 0, slowest = 0.0, pushed = [Double]()
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
         for (coat, p) in [(0, pose)] + kits.filter({ hypot($0.cat.position.x - shown.position.x, $0.cat.position.z - shown.position.z) < 14 }).map({ ([2, 4, 3][$0.number % 3], $0.pose) }) {
@@ -324,6 +325,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         }
         bird(birds.dove.look, ["dove", birds.dove.carries ? "dove.reach" : "dove.tucked"], [])
         for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly.\(p.coat)"], ["stand.\(p.coat)"]) }
+        for b in loose.balls where hypot(Double(b.at.x * CourseCat.size) - eye.x, Double(b.at.z * CourseCat.size) - eye.z) < 60 { bird(b.kind.rawValue, float4x4(b.turned, at: b.at * CourseCat.size) * float4x4(scale: V3(repeating: CourseCat.size))) }
         if let l = living { o += wildLines(l.0, l.1, near: eye) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }
@@ -347,6 +349,9 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         cape.update(1 / 60, pose, gliding: shown.gliding && cat.state == .air)
         if let q = cape.points.last { widest = max(widest, simd_length(q.place - shown.position * CourseCat.size)) }
         spent += Date().timeIntervalSince(from)
+        let rolling = Date(); loose.update(1 / 60, roofs, hero: shown); slowest = max(slowest, -rolling.timeIntervalSinceNow)
+        if !loose.hits.isEmpty { knocks += loose.hits.count; if Double(t) / 60 - (pushed.last ?? -9) > 2 { pushed.append(Double(t) / 60) } }
+        fell = loose.balls.count { $0.at.y < $0.home.y - 2 || !($0.at.x + $0.at.y).isFinite }
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
         birds.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + slack, kitten: kits.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
@@ -367,6 +372,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     if living != nil { print("herds ran at", stampedes.joined(separator: ", "), "s") }
     print("flocks took fright at", frights.joined(separator: ", "), "s; carried back", cat.falls, "times")
     print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
+    print("loose: \(loose.balls.count) things, moved \(loose.balls.count { simd_length($0.at - $0.home) > 0.05 }), \(knocks) knocks, first pushed at \(pushed.map { Int($0) }), fell through \(fell), slowest \(slowest * 1000) ms")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
     exit(0)
 }

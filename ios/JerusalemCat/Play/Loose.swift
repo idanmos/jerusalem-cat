@@ -1,6 +1,13 @@
 import Foundation
 import simd
 
+/// What a rolling thing feels under it and beside it: the streets of the free roaming (Place), or the roofs of a course (RoofFloor).
+protocol Footing {
+    func floor(_ p: V2, below y: Float) -> Float
+    func push(_ p: inout V3, radius: Float, step: Float) -> Place.Wall?
+}
+extension Place: Footing {}
+
 /// Round things that lie in the street and really roll: a football, and oranges that fell off a crate. The cat pushes them with its body, people with their feet.
 /// They have weight, they bounce, they begin to roll by rubbing on the ground, run down a slope, fall off a roof, and lie still in the end.
 struct Loose {
@@ -29,7 +36,7 @@ struct Loose {
     init(_ balls: [Ball]) { self.balls = balls }
 
     /// `feet`: where people stand, and how they move.
-    mutating func update(_ dt: Float, _ place: Place, hero: Walker, feet: [(at: V3, velocity: V3)] = []) {
+    mutating func update(_ dt: Float, _ place: some Footing, hero: some Mover, feet: [(at: V3, velocity: V3)] = []) {
         hits.removeAll(keepingCapacity: true)
         let ahead = V3(-sin(hero.yaw), 0, -cos(hero.yaw))
         var bodies = [Body(at: hero.position + ahead * 0.16 + [0, 0.13, 0], wide: 0.1, velocity: hero.velocity), Body(at: hero.position - ahead * 0.1 + [0, 0.13, 0], wide: 0.1, velocity: hero.velocity)]
@@ -42,14 +49,16 @@ struct Loose {
             for i in near { move(i, place, bodies) }
             for i in near { for j in balls.indices where j != i && (j > i || balls[j].asleep) { knock(i, j) } }
         }
-        // somebody puts back what rolled out of the neighbourhood
-        for i in near where simd_length(V2(balls[i].at.x, balls[i].at.z)) > Place.reach - 2 && simd_length(balls[i].at - hero.position) > 12 { balls[i] = Ball(balls[i].kind, balls[i].home - [0, balls[i].kind.radius, 0]) }
+    }
+    /// Somebody puts back what rolled out of the neighbourhood, when the cat is not there to see it.
+    mutating func tidy(_ hero: V3) {
+        for i in balls.indices where simd_length(V2(balls[i].at.x, balls[i].at.z)) > Place.reach - 2 && simd_length(balls[i].at - hero) > 12 { balls[i] = Ball(balls[i].kind, balls[i].home - [0, balls[i].kind.radius, 0]) }
     }
 
     /// Sets one of them going.
     mutating func wake(_ i: Int, _ velocity: V3) { balls[i].velocity = velocity; balls[i].asleep = false; balls[i].still = 0 }
 
-    private mutating func move(_ i: Int, _ place: Place, _ bodies: [Body]) {
+    private mutating func move(_ i: Int, _ place: some Footing, _ bodies: [Body]) {
         let h = Loose.step, kind = balls[i].kind, r = kind.radius, g: Float = 9.81
         var b = balls[i]
         defer { balls[i] = b }
@@ -103,6 +112,7 @@ struct Loose {
             b.still = v < 0.05 ? b.still + h : 0
             if b.still > 0.4 { b.asleep = true; b.velocity = .zero; b.spin = .zero }
         }
+        if b.at.y < b.home.y - 15 { b.asleep = true }               // over the edge of a roof and out of the game
         let w = simd_length(b.spin)
         if w > 1e-3 { b.turned = simd_normalize(simd_quatf(angle: w * h, axis: b.spin / w) * b.turned) }
     }
