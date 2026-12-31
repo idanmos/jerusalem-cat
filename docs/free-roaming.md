@@ -32,9 +32,10 @@ Gemini wrote the logic of a living Nahlaot (Dec 30, in Idan's Drive): `Hours`, `
 
 This is settled before the first figure is added, so that nothing is done twice.
 
-- **One frame of numbers.** Nahlaot's own numbers start at its middle. The browser's map has one frame for the whole city, and there Nahlaot's roaming is at (−40, 790) and the market at (−60, −130). *Suggested:* the roaming world takes the map's frame less one fixed point near the middle of both, so that no number is larger than a kilometre and nothing trembles.
-- **Tiles of 64 m** *(suggested)*. Each is a file of its own: shapes, heights, houses, solid things, and who lives there. Around the cat 3 × 3 tiles are open in full, further ones only as a light shape without small things. A tile is read away from the main thread, a few milliseconds of it in each picture, as `World.open` already does.
-- **No loading screen** between Nahlaot and the market. The way over Agrippas Street is long enough to open the next tiles.
+- **One frame of numbers.** Both places already stand in the city's own metres in the browser's map (x east, z south): Nahlaot's middle is (100, 232), the market's is about (0, 0), and Agrippas Street runs between them at z of about 100. Joining them needs no translation, and Nahlaot's middle stays the middle of the numbers, so the painted map, the baked ground light, the save and everybody who lives there keep their numbers.
+- **One rectangle, for now.** `Nahlaot.json` may carry `bounds` (west, east, north, south, from the middle): the market, the streets between, and Nahlaot. Inside it the cat walks anywhere; at its edge the same gentle slowing as at Nahlaot's old rim. The export gathers Nahlaot with the seam as its way (north out of the courtyards, over Agrippas Street, in by Etz Hayim Street), then gathers the market from its own place and joins the two: inside the market's rectangle its own shapes stand (stalls, halls, cloths, signs), outside it Nahlaot's, and one rectangle of ground heights covers both. The seam is walked in the test player: `play Nahlaot.json seam`.
+- **Tiles of 64 m** *(suggested, later)*. Each is a file of its own: shapes, heights, houses, solid things, and who lives there. Around the cat 3 × 3 tiles are open in full, further ones only as a light shape without small things. A tile is read away from the main thread, a few milliseconds of it in each picture, as `World.open` already does. The rectangle above is the step before tiles: it proves the seam, and its weight says whether tiles are needed yet.
+- **No loading screen** between Nahlaot and the market.
 - **Memory:** at most 250 MB of shapes open at once *(suggested; a course is 46 to 72 MB open, measured)*.
 - **Light by the hour:** see step 2.
 
