@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ needs a little rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ צריך לנוח רגע"
+          }
+        }
+      }
+    },
+    "%@ runs alone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ רץ לבד"
+          }
+        }
+      }
+    },
+    "%@ runs alone: swipe to a side, up to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ רץ לבד: החלקה לצד, למעלה קפיצה"
+          }
+        }
+      }
+    },
     "%lld pictures a second · slowest %lld ms" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8,17 +41,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld תמונות בשנייה · האיטית %lld אלפיות"
-          }
-        }
-      }
-    },
-    "A Jerusalem bagel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בייגלה ירושלמי"
           }
         }
       }
@@ -74,6 +96,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "סל מלא!"
+          }
+        }
+      }
+    },
+    "A Jerusalem bagel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בייגלה ירושלמי"
           }
         }
       }
@@ -210,6 +243,39 @@
         }
       }
     },
+    "Change the view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלפת מבט"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקרוב"
+          }
+        }
+      }
+    },
+    "easy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קל"
+          }
+        }
+      }
+    },
     "Ein Karem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -239,6 +305,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שיטוט חופשי"
+          }
+        }
+      }
+    },
+    "From far" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מרחוק"
           }
         }
       }
@@ -320,6 +397,17 @@
         }
       }
     },
+    "hard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קשה"
+          }
+        }
+      }
+    },
     "Haze" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -342,13 +430,24 @@
         }
       }
     },
-    "How the cat is steered" : {
+    "How %@ is steered" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "איך מובילים את החתול"
+            "value" : "איך מובילים את %@"
+          }
+        }
+      }
+    },
+    "In between" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "באמצע"
           }
         }
       }
@@ -419,6 +518,17 @@
         }
       }
     },
+    "lanterns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פנסים"
+          }
+        }
+      }
+    },
     "Light from the walls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -441,6 +551,17 @@
         }
       }
     },
+    "Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפה: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)"
+          }
+        }
+      }
+    },
     "Map: © OpenStreetMap contributors, Overture Maps Foundation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -448,6 +569,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מפה: © OpenStreetMap contributors, Overture Maps Foundation"
+          }
+        }
+      }
+    },
+    "medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בינוני"
           }
         }
       }
@@ -492,6 +624,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לנמנם"
+          }
+        }
+      }
+    },
+    "new record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיא חדש"
           }
         }
       }
@@ -584,6 +727,17 @@
         }
       }
     },
+    "Pause" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפסקה"
+          }
+        }
+      }
+    },
     "Paused" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -595,6 +749,17 @@
         }
       }
     },
+    "pomegranates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רימונים"
+          }
+        }
+      }
+    },
     "Press again in the air, and glide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -602,6 +767,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עוד לחיצה באוויר, ומרחפים"
+          }
+        }
+      }
+    },
+    "Press the remote to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לחיצה על השלט, וקופצים"
           }
         }
       }
@@ -705,6 +881,17 @@
         }
       }
     },
+    "Slide the thumb up to run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחליקים את האגודל למעלה כדי לרוץ"
+          }
+        }
+      }
+    },
     "Slides, lawns and happy dogs" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -738,13 +925,13 @@
         }
       }
     },
-    "Steering the cat" : {
+    "Steering %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שליטה בחתול"
+            "value" : "שליטה ב%@"
           }
         }
       }
@@ -815,28 +1002,6 @@
         }
       }
     },
-    "Slide the thumb up to run" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מחליקים את האגודל למעלה כדי לרוץ"
-          }
-        }
-      }
-    },
-    "Press the remote to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לחיצה על השלט, וקופצים"
-          }
-        }
-      }
-    },
     "Swipes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -848,24 +1013,13 @@
         }
       }
     },
-    "The cat runs by itself" : {
+    "Tai Lung" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "החתול רץ לבד"
-          }
-        }
-      }
-    },
-    "You lead" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אתם מובילים"
+            "value" : "טאי לונג"
           }
         }
       }
@@ -921,28 +1075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הכפתור התחתון קופץ"
-          }
-        }
-      }
-    },
-    "The cat needs a little rest" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החתול צריך לנוח רגע"
-          }
-        }
-      }
-    },
-    "The cat runs by itself: swipe to a side, up to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החתול רץ לבד: החלקה לצד, למעלה קפיצה"
           }
         }
       }
@@ -1090,6 +1222,17 @@
         }
       }
     },
+    "time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זמן"
+          }
+        }
+      }
+    },
     "To the city map" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1167,79 +1310,13 @@
         }
       }
     },
-    "easy" : {
+    "You lead" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "קל"
-          }
-        }
-      }
-    },
-    "hard" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "קשה"
-          }
-        }
-      }
-    },
-    "lanterns" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "פנסים"
-          }
-        }
-      }
-    },
-    "medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בינוני"
-          }
-        }
-      }
-    },
-    "new record" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "שיא חדש"
-          }
-        }
-      }
-    },
-    "pomegranates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רימונים"
-          }
-        }
-      }
-    },
-    "time" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "זמן"
+            "value" : "אתם מובילים"
           }
         }
       }

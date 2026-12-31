@@ -6,7 +6,8 @@ struct StreetCat {
     private(set) var walker: Walker
     private(set) var pose = CatPose()
     private(set) var calls = false           // it meows in this picture
-    private var goal: V2?, clock: Float = .random(in: 0...4), wait: Float = .random(in: 3...9), answer: Float?, fear: Float = 0
+    private var leisure = Leisure()
+    private var goal: V2?, clock: Float = .random(in: 0...4), wait: Float = .random(in: 3...30), answer: Float?, fear: Float = 0
 
     init(place: Place, at p: V2) { walker = Walker(place: place, at: p, yaw: .random(in: -3...3)) }
 
@@ -20,15 +21,15 @@ struct StreetCat {
         var wish = V2.zero
         if fear > 0 { wish = -d / max(near, 0.05) * 0.95 } else if let goal {
             let way = goal - p, far = simd_length(way)
-            if far < 0.3 || clock > 14 { self.goal = nil; clock = 0; wait = .random(in: 5...14) } else { wish = way / far * clamp(far, 0.3, 0.52) }
+            if far < 0.3 || clock > 14 { self.goal = nil; clock = 0; wait = .random(in: 15...70) } else { wish = way / far * clamp(far, 0.3, 0.52) }
         } else if clock > wait {
             clock = 0
             let place = walker.place, corners = place.streets.filter { let l = simd_length($0 - p); return l > 3 && l < 12 && simd_length($0) < Place.reach - 4 }
             for _ in 0..<4 { if let q = corners.randomElement(), place.open(from: p, to: q, wide: 0.2) { goal = q; break } }
         }
-        if wish == .zero, near < 3, near > 0.3 { walker.settle(dt * 0.25, yaw: atan2(-d.x, -d.y)) }
+        if wish == .zero, near < 3, near > 0.3, leisure.kind == .sit { walker.settle(dt * 0.25, yaw: atan2(-d.x, -d.y)) }
         walker.move(dt, wish: wish, press: false, held: false)
-        pose.update(dt, walker, gaze: near < 6 ? hero.position + [0, 0.25, 0] : nil)
+        pose.update(dt, walker, act: leisure.update(dt, walker), gaze: near < 6 ? hero.position + [0, 0.25, 0] : nil)
     }
 }
 

@@ -12,7 +12,7 @@ final class Feel {
     private var purr: CHHapticAdvancedPatternPlayer?
     var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
     private var hum: AudioPlaybackController?
-    private var purring = false
+    private var purring = false, begun = false
     private weak var root: Entity?
     private var singers: [Entity] = []
     private var size: Float = 1, ears = V3.zero                 // on a course all is larger than life and further away: sounds are brought as much closer to the ear
@@ -34,17 +34,12 @@ final class Feel {
 
     init(world: Entity) async {
         root = world
-        let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe"]
-        let results = await withTaskGroup(of: (String, Result<AudioFileResource, Error>).self) { group in // all at once, so that they wait together
-            for name in once + ["purr", "birds", "wind", "music"] {
-                group.addTask {
-                    do { return (name, .success(try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: !once.contains(name))))) }
-                    catch { return (name, .failure(error)) }
-                }
-            }
-            return await group.reduce(into: []) { $0.append($1) }
+        let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe", "hooves"]
+        // one after the other: the children of a task group brought the app down here on an iPhone, as they ended (completeFuture, "Pure virtual function called", Dec 30)
+        for name in once + ["purr", "birds", "wind", "music"] {
+            do { sounds[name] = try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: !once.contains(name))) }
+            catch { problems.append("\(name): \(error)") }
         }
-        for (name, result) in results { switch result { case .success(let s): sounds[name] = s; case .failure(let e): problems.append("\(name): \(e)") } }
         source.components.set(SpatialAudioComponent(gain: -6))
         world.addChild(source)
         // voices that come from other places than the hero: kittens, cats, bells, a pot that breaks
@@ -52,14 +47,20 @@ final class Feel {
         // the song and the wind are everywhere
         air.components.set(ChannelAudioComponent(gain: 0))
         world.addChild(air)
-        if let song = sounds["music"] { air.playAudio(song).gain = -21 }
-        if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
         if CHHapticEngine.capabilitiesForHardware().supportsHaptics {
             engine = try? CHHapticEngine()
             engine?.isAutoShutdownEnabled = true
             engine?.resetHandler = { [weak self] in Task { @MainActor in try? await self?.engine?.start(); self?.purr = nil } }
             try? await engine?.start()
         }
+    }
+
+    /// The song and the wind. Not before the scene is on the screen: until then there is no ear in it, and they stay silent.
+    func begin() {
+        guard !begun else { return }
+        begun = true
+        if let song = sounds["music"] { air.playAudio(song).gain = -21 }
+        if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
     }
 
     func update(_ cat: some Mover, _ pose: CatPose, purring content: Bool, eye: V3 = .zero) {
@@ -109,6 +110,7 @@ final class Feel {
     }
     func mew(_ p: D3, soft: Double) { play("mew", -3 - soft * 14, at: V3(SIMD3<Float>(p))) }
     func flutter(_ p: D3) { play("cape", -9, at: V3(SIMD3<Float>(p))) } // wings that start all at once
+    func hooves(_ p: D3) { play("hooves", -8, at: V3(SIMD3<Float>(p))) }
     func arrive(_ p: D3) { play("chord", -2, at: V3(SIMD3<Float>(p))); beatTwice(); Task { try? await Task.sleep(for: .seconds(0.9)); meow() } }
     func sad() { play("meow", -8); tap(0.8, 0.1) }
 
@@ -122,6 +124,7 @@ final class Feel {
         case .golden(let p): play("chord", -4, at: p); beatTwice()
         case .call(let p, let kitten): play(kitten ? "mew" : "meow", kitten ? 0 : -4, at: p)
         case .foot(let p): play("shoe", -14, at: p)
+        case .hit(let hit): play("push", (hit.kind == .football ? -8 : -20) + Double(min(6, hit.speed * 2)), at: hit.at); if hit.kind == .football { tap(min(0.6, hit.speed * 0.15), 0.2) }
         case .antic(.scratch): play("scratch", -6); tap(0.45, 0.85)
         case .antic(.push): play("push", -6); tap(0.3, 0.3)
         case .antic(.crash(let p)): play("crash", -2, at: p); tap(0.9, 0.6)

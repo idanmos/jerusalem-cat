@@ -1,9 +1,10 @@
 import Foundation
 import simd
 
-/// Someone on their way: walks, stops for a moment, notices the cat, and walks on. As Passer in people.js.
+/// Somebody of the neighbourhood, who has somewhere to go: from door to door, a word with a neighbour on the way, a look at the cat.
+/// Going in and coming out happen where the cat is not beside the door. Whoever has met the cat before sees it from further away, and waves sooner.
 struct Person {
-    private enum State { case pause, stroll, notice }
+    enum State { case home, walk, stand, notice, talk }
 
     let size: Float
     private(set) var position: V3
@@ -12,54 +13,91 @@ struct Person {
     private(set) var stride: Float = 0      // where in the step the legs are
     private(set) var wave: Float = 0, head: Float = 0
     private(set) var stepped = false
-    private let friendly: Bool, phase: Float
-    private var state = State.pause, clock: Float = 0, bored: Float = 0, goal = V2.zero
+    private(set) var state = State.stand
+    private(set) var met = 0                // how often the cat came to them
+    private(set) var arrived = 0            // how many doors they have reached
+    private let friendly: Bool, phase: Float, pace: Float
+    private var clock: Float = 0, wait: Float, bored: Float = 0, chatty: Float
+    private var door: Int?, partner: V3?, stuck: Float = 0
+    private var aim: V2?, looked: Float = 0 // where the way leads now; looked up three times a second
 
-    init(at p: V2, place: Place, size: Float) {
-        self.size = size
+    var isOut: Bool { state != .home }
+    var figure: Figure { Figure(position: position, yaw: yaw, size: size, stride: stride, speed: speed, wave: wave, head: head, isOut: isOut) }
+    var canTalk: Bool { (state == .walk || state == .stand) && chatty <= 0 }
+
+    init(at p: V2, place: Place, size: Float, met: Int = 0) {
+        self.size = size; self.met = met
         position = [p.x, place.ground(p), p.y]
         yaw = .random(in: -3...3); friendly = .random(in: 0...1) < 0.6; phase = .random(in: 0...6); stride = phase
+        pace = .random(in: 1.0...1.35)      // metres a second: people walk at 1.2 to 1.4, older ones slower
+        wait = .random(in: 0.5...4); chatty = .random(in: 5...20)
     }
 
-    mutating func update(_ dt: Float, _ place: Place, hero: V3) {
-        clock += dt; bored -= dt; stepped = false
-        let d = V2(hero.x - position.x, hero.z - position.z), near = simd_length(d), facing = atan2(-d.x, -d.y)
-        if state != .notice, bored <= 0, near < 7, abs(hero.y - position.y) < 4 { state = .notice; clock = 0 }
-        var top: Float = 0, waving: Float = 0
+    private mutating func enter(_ s: State, for time: Float = 0) { state = s; clock = 0; wait = time }
+
+    mutating func update(_ dt: Float, _ place: Place, _ lanes: Lanes, hero: V3, others: [V3]) {
+        clock += dt; bored -= dt; chatty -= dt; stepped = false
+        let here = V2(position.x, position.z), cat = V2(hero.x, hero.z) - here, near = simd_length(cat), facing = atan2(-cat.x, -cat.y)
+        let knows = met > 1, sees: Float = knows ? 10 : 7
+        if state == .walk || state == .stand, bored <= 0, near < sees, abs(hero.y - position.y) < 4 { enter(.notice); if near < 5 { met += 1 } }
+        var top: Float = 0, waving: Float = 0, look = sin(clock * 0.7 + phase) * 0.35
         switch state {
-        case .pause:
-            if clock > 1 + phase * 0.5 { clock = 0; if let way = wayOn(place) { goal = way; state = .stroll } }
-        case .stroll:
-            let way = goal - V2(position.x, position.z), far = simd_length(way)
+        case .home:                                              // behind the door, for a while
+            speed = 0; wave = 0
+            if clock > wait, near > 12, let door { let d = lanes.doors[door]; position = [d.at.x, place.ground(d.at), d.at.y]; yaw = d.yaw; self.door = nil; enter(.stand, for: 1.2) }
+            return
+        case .stand:
+            if clock > wait { choose(lanes, from: here); enter(.walk) }
+        case .walk:
+            looked -= dt
+            if looked <= 0 { looked = 0.33; aim = door.flatMap { lanes.ahead(from: here, to: $0, place) } }
+            guard let door, let goal = aim else { self.door = nil; enter(.stand, for: 2); break }
+            var way = goal - here
+            let far = simd_length(way)
+            if simd_length(lanes.doors[door].at - here) < 0.45 {  // there: in, unless the cat stands beside it
+                arrived += 1
+                if near > 12 { enter(.home, for: .random(in: 8...40)) } else { self.door = nil; enter(.stand, for: .random(in: 3...7)) }
+                break
+            }
+            way /= max(far, 1e-3)
+            for o in others {                                    // a step aside for whoever comes the other way
+                let d = here - V2(o.x, o.z), l = simd_length(d)
+                guard l > 0.05, l < 1.6 else { continue }
+                let aside = V2(-way.y, way.x) * 0.6, off: V2 = d / l + aside
+                way += off * ((1.6 - l) * 1.7)
+            }
             yaw += turn(from: yaw, to: atan2(-way.x, -way.y)) * ease(6, dt)
-            top = min(1.25, far * 2.4)
-            if far < 0.3 || clock > 30 { state = .pause; clock = 0 }
+            top = pace * (near < 1.1 && simd_dot(cat, way) > 0 ? 0.25 : 1)
+            stuck = speed < 0.15 ? stuck + dt : 0
+            if stuck > 1.5 { stuck = 0; self.door = nil; enter(.stand, for: 1) }
         case .notice:
             yaw += turn(from: yaw, to: facing) * ease(3, dt)
-            waving = friendly && clock > 0.5 && clock < 3 ? 1 : 0
-            if clock > 3.6 || near > 10 { bored = .random(in: 9...17); state = .pause; clock = 0 }
+            look = clamp(turn(from: yaw, to: facing), -1, 1)
+            let from: Float = knows ? 0.2 : 0.6
+            waving = (friendly || knows) && clock > from && clock < from + 2.4 ? 1 : 0
+            if clock > 3.6 || near > sees + 3 { bored = .random(in: 9...17); enter(door == nil ? .stand : .walk, for: 1) }
+        case .talk:
+            if let p = partner { yaw += turn(from: yaw, to: atan2(position.x - p.x, position.z - p.z)) * ease(4, dt) }
+            look = sin(clock * 2.1 + phase) * 0.16
+            waving = clock < 1.1 && friendly ? 0.8 : 0
+            if clock > wait { chatty = .random(in: 25...60); partner = nil; enter(door == nil ? .stand : .walk, for: 0.5) }
         }
         speed += (top - speed) * ease(7, dt)
         let next = V2(position.x - sin(yaw) * speed * dt, position.z - cos(yaw) * speed * dt)
-        if speed > 0.02 { if place.open(next, wide: 0.3) { position = [next.x, lerp(position.y, place.ground(next), ease(14, dt)), next.y] } else { speed = 0; state = .pause; clock = 0 } }
+        if speed > 0.02 { if place.open(next, wide: 0.27) { position = [next.x, lerp(position.y, place.ground(next), ease(14, dt)), next.y] } else { speed *= 0.5; yaw += dt * 2 } }
         let before = (stride / .pi).rounded(.down)
         stride += speed * dt * 4.1 / size
         stepped = speed > 0.4 && (stride / .pi).rounded(.down) > before
         wave += (waving - wave) * ease(6, dt)
-        let aside = turn(from: yaw, to: facing)
-        head += ((state == .notice ? clamp(aside, -1, 1) : sin(clock * 0.7 + phase) * 0.35) - head) * ease(5, dt)
+        head += (look - head) * ease(5, dt)
     }
 
-    /// The longest clear line out of a few guesses.
-    private func wayOn(_ place: Place) -> V2? {
-        let from = V2(position.x, position.z)
-        var best: V2?, most: Float = 2
-        for _ in 0..<7 {
-            let a = Float.random(in: 0...(2 * .pi)), way = V2(sin(a), cos(a))
-            var d: Float = 0
-            while d < 22 { let q = from + way * (d + 0.6); if simd_length(q) > Place.reach + 4 || !place.open(q, wide: 0.45) || abs(place.ground(q) - place.ground(from + way * d)) > 0.35 { break }; d += 0.6 }
-            if d > most { most = d; best = from + way * d * 0.9 }
-        }
-        return best
+    /// Stops for a word with somebody.
+    mutating func talk(to p: V3, for time: Float) { partner = p; enter(.talk, for: time) }
+
+    /// Another door, neither the nearest nor the furthest.
+    private mutating func choose(_ lanes: Lanes, from here: V2) {
+        looked = 0
+        door = lanes.doors.indices.shuffled().prefix(6).filter { let l = lanes.length(from: here, to: $0); return l > 9 && l < 70 }.first
     }
 }

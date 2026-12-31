@@ -69,7 +69,8 @@ $P ios/Data/Courses view $R/1-stick.json /tmp/view 3 14 26 [lying]   # a run as 
 $P ios/Data/Courses thumb $R/1-stick.json    # how fast the body turns and the picture rises
 $P ios/Data/City.json map /tmp/view [lying]  # fingers on the map
 $P ios/Data/Nahlaot.json keys                # a finger, a keyboard and a controller together
-$P ios/Data/Courses birds                    # the dove and the pigeons
+$P ios/Data/Courses birds                    # the white dove
+python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
 $P ios/Data/Courses lesson <recordings>     # the introduction, over whole runs
 $P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
 $P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
@@ -89,11 +90,19 @@ It is all in the repository already. To change it, from the root:
 npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules
 python3 -m http.server 8123 &                                         # the browser game, for the exporters
 node ios/tools/course.js ios/Data/Courses                             # the rules of every course
+python3 ios/tools/loose.py                                          # the football and the oranges that roll -> Data/Places/loose.things
+python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
+node ios/tools/walks.js ios/Data/Courses                              # the ways on foot beside every course, for the people on them
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
-node ios/tools/birds.mjs                                              # the dove and the pigeons
+node ios/tools/birds.mjs                                              # the white dove
+python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
+python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
+python3 ios/tools/beasts.py                                           # elephant, giraffe, zebra, rhino and flamingo of the zoo
+python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
+HUMAN=<folder> python3 ios/tools/people.py                            # eight people of Nahlaot; tools/human.py says where the human base comes from
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
@@ -102,11 +111,20 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 
 | Place | Length | Packed | Notes |
 |---|---|---|---|
-| 1 Nahlaot | 530 m | 14 MB | 46 MB open |
-| 7 Old City | 736 m | 22 MB | |
-| 5 Yemin Moshe | 634 m | 24 MB | 71 MB open |
-| 2 Ramparts Walk | 814 m | 17 MB | |
-| Free roaming | 92 m across | 35 MB, not packed | |
+| 1 Nahlaot | 658 m | 20 MB | 62 MB open. Its line and order are the app's own: `tools/winding.js` |
+| 7 Old City | 889 m | 33 MB | 105 MB open. Its own line, `tools/winding.js` |
+| 5 Yemin Moshe | 764 m | 31 MB | 88 MB open. Its own line, `tools/winding.js` |
+| 2 Ramparts Walk | 814 m | 35 MB | 102 MB open, a third of it trees |
+| 3 Gazelle Valley | 905 m | 29 MB | 82 MB open |
+| 9 Sacher Park | 817 m | 39 MB | 105 MB open; people on its paths |
+| 6 Ein Karem | 804 m | 39 MB | 105 MB open |
+| 8 Mount Scopus | 752 m | 50 MB | 133 MB open, over half of it trees: the heaviest, lighten it first; people on its paths |
+| 4 Jaffa Street | 890 m | 21 MB | 67 MB open; seven trains of the light rail, people beside the rails |
+| 0 Mahane Yehuda | 658 m | 19 MB | 63 MB open; one train |
+| 10 Biblical Zoo | 916 m | 47 MB | 127 MB open; 43 animals in their yards, visitors on the paths |
+| 11 Evening in Mahane Yehuda | 658 m | 20 MB | 64 MB open; its light comes from 140 lamps, not from the sun |
+| Free roaming | 92 m across | 13 MB | 40 MB open |
 | City map | the whole city | 8 MB | |
 
 Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](../credits.txt).
+Human bodies: MakeHuman's base mesh, shapes and rig (MakeHuman team, MPFB2 assets), CC0 1.0. Only the finished people are here, not the base.

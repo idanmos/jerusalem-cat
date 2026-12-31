@@ -44,9 +44,6 @@ struct Birds {
         }
     }
 
-    /// The same numbers every time
-    private struct Dice { var state: UInt64; mutating func roll() -> Double { state = state &* 6364136223846793005 &+ 1442695040888963407; return Double(state >> 33) / Double(1 << 31) } }
-
     fileprivate static func place(_ p: D3, yaw: Double, pitch: Double, roll: Double = 0, size: Float) -> float4x4 {
         let turn = simd_quatf(angle: Float(yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]) * simd_quatf(angle: Float(roll), axis: [0, 0, 1])
         var m = float4x4(turn) * float4x4(diagonal: [size, size, size, 1])

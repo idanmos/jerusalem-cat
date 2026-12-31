@@ -5,7 +5,7 @@ import RealityKit
 @MainActor
 final class BirdBodies {
     let root = Entity()
-    private let shapes: Shapes
+    private let shapes: (dove: Shapes, pigeons: Shapes)
     private let dove: Body, pigeons: [Body]
 
     /// A body with its two wings. Standing, a pigeon is another body, with legs of its own.
@@ -16,8 +16,8 @@ final class BirdBodies {
         private var wing: String?
 
         init(_ shapes: Shapes, coat: Int?) {
-            flying = shapes.make(coat.map { "fly.\($0)" } ?? "dove"); if coat != nil { flying.addChild(shapes.make("fly")) }
-            standing = coat.map { shapes.make("stand.\($0)") }; standing?.addChild(shapes.make("stand"))
+            flying = shapes.make(coat.map { "fly.\($0)" } ?? "dove")
+            standing = coat.map { shapes.make("stand.\($0)") }
             legs = coat.map { _ in shapes.make("legs") }
             tucked = coat == nil ? shapes.make("dove.tucked") : nil
             reach = coat == nil ? shapes.make("dove.reach") : nil
@@ -36,20 +36,20 @@ final class BirdBodies {
         }
     }
 
-    init(_ shapes: Shapes, _ birds: Birds) {
+    init(_ shapes: (dove: Shapes, pigeons: Shapes), _ birds: Birds) {
         self.shapes = shapes
-        dove = Body(shapes, coat: nil)
-        pigeons = birds.pigeons.map { Body(shapes, coat: $0.coat) }
+        dove = Body(shapes.dove, coat: nil)
+        pigeons = birds.pigeons.map { Body(shapes.pigeons, coat: $0.coat) }
         for b in [dove] + pigeons { root.addChild(b.root) }
     }
 
     /// `seen`: whether anything at a place can be in the picture
     func show(_ birds: Birds, from eye: D3, seen: (D3) -> Bool) {
-        dove.show(birds.dove.look, shapes, carries: birds.dove.carries)
+        dove.show(birds.dove.look, shapes.dove, carries: birds.dove.carries)
         for (bird, body) in zip(birds.pigeons, pigeons) {
             let d = bird.p - eye
             body.root.isEnabled = hypot3(d.x, d.y, d.z) < 60 && seen(bird.p)
-            if body.root.isEnabled { body.show(bird.look, shapes) }
+            if body.root.isEnabled { body.show(bird.look, shapes.pigeons) }
         }
     }
 }

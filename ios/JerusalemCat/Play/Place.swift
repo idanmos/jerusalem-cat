@@ -13,19 +13,20 @@ final class Place {
     }
     struct Wall { let normal: V2, top: Float }
     private struct Ground: Decodable { let x, z: Float; let n: Int; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2] }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]? }
 
     static let reach: Float = 46   // the cat stays this close to the middle
     let streets: [V2]
+    let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
     private let houses: [House]
-    private let solids: [[Float]]
+    private let solids: [[Float]]                    // what stands in the street: place, radius, and for a bench its height
     private var net: [SIMD2<Int32>: [Int]] = [:]
     private let cell: Float = 12
 
     init(_ data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
-        (ground, houses, solids, streets) = (file.ground, file.houses, file.solids, file.streets)
+        (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
         for (i, h) in houses.enumerated() {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)
@@ -49,6 +50,7 @@ final class Place {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
+        for s in solids where s.count > 4 && s[1] + s[4] <= y && s[1] + s[4] > best && simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } // a bench
         return best
     }
 
@@ -56,6 +58,20 @@ final class Place {
     func solid(_ p: V3) -> Bool {
         let q = V2(p.x, p.z)
         return around(q).contains { houses[$0].full > p.y && Place.inside(houses[$0].p, q) }
+    }
+
+    /// How deep a point is inside a house or a thing in the street; 0 outside. For the tests.
+    func depth(_ p: V3) -> Float {
+        let q = V2(p.x, p.z)
+        var deep: Float = 0
+        for i in around(q) where houses[i].full > p.y && houses[i].top > p.y && Place.inside(houses[i].p, q) { deep = max(deep, Place.nearest(houses[i].p, q).distance) }
+        for s in solids where p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) }
+        return deep
+    }
+    /// Where a body can walk against something: around every thing in the street, and along the walls of the houses.
+    var bumps: [(at: V2, name: String)] {
+        solids.map { (V2($0[0], $0[2]), $0.count > 4 ? "bench" : "thing") }
+            + houses.flatMap { h in h.p.indices.flatMap { i in let a = h.p[i], b = h.p[(i + 1) % h.p.count]; return [(a, "corner"), ((a + b) / 2, "wall")] } }
     }
 
     /// Is there room to stand for a body this wide?
@@ -88,7 +104,7 @@ final class Place {
             }
             if !moved { break }
         }
-        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + 1.3 {
+        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] - step : 1.3) {
             let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
             if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out }
         }

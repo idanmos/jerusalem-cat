@@ -6,7 +6,7 @@ import simd
 @MainActor
 final class Run: Stage {
     enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
-    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "The cat runs by itself: swipe to a side, up to jump"), .tilt: String(localized: "Tilt to lead, touch to jump")]
+    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "\(Name.cat) runs alone: swipe to a side, up to jump"), .tilt: String(localized: "Tilt to lead, touch to jump")]
 
     let root = Entity()
     let number: Int, course: Course
@@ -17,6 +17,11 @@ final class Run: Stage {
     private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]
     private let cat: Runner, pilot: Pilot, kittens: [Kit], flock: BirdBodies
     private var birds: Birds
+    private var loose: Loose, balls: [Entity] = []
+    private let roofs: RoofFloor
+    private var wild: (herds: Herds, lakes: WaterBirds, bodies: WildBodies)?
+    private var zoo: (beasts: Beasts, bodies: BeastBodies)?
+    private var passers: (all: Passers, bodies: PeopleBodies)? // people on the paths of a park
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
@@ -36,6 +41,21 @@ final class Run: Stage {
         bodies = try kittens.map { try CatBody(.other(coat: [2, 4, 3][$0.number % 3]), fur: tools.fur, world: tools.world, far: true) }
         birds = Birds(course, number: number)
         flock = BirdBodies(try tools.world.birds(), birds)
+        (roofs, loose) = (RoofFloor(course), RoofFloor.things(course, number: number))
+        let round = try Shapes(tools.world, file: "Places/loose", "things")
+        balls = loose.balls.map { let e = round.make($0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
+        if let life = try? JSONDecoder().decode(Wild.self, from: Files.data("Courses/\(number)life", "json")) {
+            let herds = Herds(life, course), lakes = WaterBirds(life), bodies = try WildBodies(herds, lakes, tools.world)
+            wild = (herds, lakes, bodies); root.addChild(bodies.root)
+        }
+        if let yards = try? JSONDecoder().decode([Beasts.Yard].self, from: Files.data("Courses/\(number)yards", "json")) {
+            let beasts = Beasts(yards, course), bodies = try BeastBodies(beasts, tools.world)
+            zoo = (beasts, bodies); root.addChild(bodies.root)
+        }
+        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 32) {
+            let bodies = try PeopleBodies(tools.world, count: all.figures.count)
+            passers = (all, bodies); root.addChild(bodies.root)
+        }
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(flock.root)
         root.addChild(things.root)
@@ -143,6 +163,28 @@ final class Run: Stage {
         birds.update(dt, time: time, hero: cat, at: cat.p + slack, kitten: kittens.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
         flock.show(birds, from: camera.position) { home || camera.mayShow($0) }
         if let at = birds.fright { tools.feel.flutter(at) }
+        loose.update(Float(dt), roofs, hero: shown)
+        for (e, ball) in zip(balls, loose.balls) {
+            let at = ball.at * CourseCat.size, near = D3(SIMD3<Double>(at)) - cat.p
+            e.isEnabled = hypot3(near.x, near.y, near.z) < 60
+            if e.isEnabled { e.position = at; e.orientation = ball.turned }
+        }
+        for hit in loose.hits { tools.feel.hear(Life.Event.hit(.init(kind: hit.kind, at: hit.at * CourseCat.size, speed: hit.speed))) }
+        if wild != nil {
+            let senses = Senses(dt: dt, time: time, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 3)
+            wild!.herds.update(senses, course); wild!.lakes.update(senses, course)
+            wild!.bodies.show(wild!.herds, wild!.lakes, from: camera.position) { home || camera.mayShow($0) }
+            if let at = wild!.herds.start { tools.feel.hooves(at) }
+            if let at = wild!.lakes.fright { tools.feel.flutter(at) }
+        }
+        if zoo != nil {
+            zoo!.beasts.update(Senses(dt: dt, time: time, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 2), course)
+            zoo!.bodies.show(zoo!.beasts, from: camera.position) { home || camera.mayShow($0) }
+        }
+        if passers != nil {
+            passers!.all.update(Float(dt), time: Float(time), cat: V3(SIMD3<Float>(cat.p)))
+            passers!.bodies.show(passers!.all.figures, from: V3(SIMD3<Float>(camera.position)), reach: 75) { home || camera.mayShow(D3(SIMD3<Double>($0))) }
+        }
         things.update(dt, time: time, near: camera.position, hero: cat, home: home ? ended : nil)
         tools.feel.update(shown, pose, purring: home && ended > 1.5 || pose.sitting && cat.state != .line, eye: eye.position)
     }

@@ -9,23 +9,23 @@ final class Roaming: Stage {
     private(set) var hud = Hud()
     private(set) var eye = Eye()
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
-    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape()
+    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(), leisure = Leisure()
     private var frame = 0, time: Float = 0, field: Float
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
     private var word: (line: String, seconds: Float)? = (String(localized: "Go wherever you like. A jump beside a wall is a climb"), 5)
 
-    init(_ tools: Tools, aspect: Float) throws {
+    init(_ tools: Tools, view: FollowCamera.View, known: [Int], aspect: Float) throws {
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
-        let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place)
+        let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
         things = try Things(world: tools.world, life: life)
         body = try CatBody(.hero, fur: tools.fur, world: tools.world)
         kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }
         cats = try life.cats.indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: tools.fur, world: tools.world) }
         self.life = life
         walker = Walker(place: place, on: life.start, yaw: 0)
-        camera = FollowCamera(behind: walker)
+        camera = FollowCamera(behind: walker, view)
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
         hud.allPoms = life.poms.count
@@ -44,7 +44,8 @@ final class Roaming: Stage {
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
         pose.capeOpen = cape.open
-        pose.update(dt, walker, act: life.antics.act, gaze: life.gaze(from: walker.position))
+        let rest = leisure.update(dt, walker)
+        pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position))
         cape.update(dt, pose, gliding: walker.gliding && walker.state == .air)
         body.wear(cape)
         draw()
@@ -83,6 +84,10 @@ final class Roaming: Stage {
             }
         }
     }
+
+    /// how often each neighbour has met the cat, to be kept for the next visit
+    var known: [Int] { life.people.map(\.met) }
+    var view: FollowCamera.View { get { camera.view } set { camera.view = newValue } }
 
     /// The button: a meow, or what the thing beside the cat is good for.
     func act() {

@@ -3,30 +3,33 @@ import SwiftUI
 
 struct GameView: View {
     @State private var game = Game()
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         GeometryReader { space in
             let aspect = Float(space.full.width / max(1, space.full.height))
             let room = Room(size: space.full)
             ZStack {
-                RealityView { content in game.aspect = aspect; await game.start(&content) } placeholder: { LoadingScreen.dawn }
+                RealityView { content in game.aspect = aspect; await game.start(&content) } update: { content in game.light(&content) } placeholder: { LoadingScreen.dawn }
                     .lighter().ignoresSafeArea()
                     .onChange(of: aspect) { _, now in game.aspect = now }
+                if game.screen.isMenu { Color.night.opacity(0.45).ignoresSafeArea().transition(.opacity) }
                 switch game.screen {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
                 case .map: MapScreen(game: game)
-                case .playing: HandsView(game: game).ignoresSafeArea(); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
-                case .paused: MenuView(title: "Paused", game: game) { Button("Keep going") { game.take(.resume) }.buttonStyle(Big(picked: game.isPicked(.resume))) }
-                case .out: MenuView(title: "The cat needs a little rest", game: game) { Button("Once more") { game.take(.again) }.buttonStyle(Big(picked: game.isPicked(.again))) }
-                case .result: ResultView(game: game)
+                case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
+                case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
+                case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
+                case .result: ResultView(game: game).appears()
                 }
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
             }
             .animation(.easeInOut(duration: 0.6), value: game.screen == .loading)
+            .animation(calm ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.28), value: game.screen)
             .environment(\.room, room).dynamicTypeSize(room.letters)
         }
-        .font(.of(.body)).foregroundStyle(.white)
+        .font(.of(.body)).fontDesign(.rounded).foregroundStyle(Color.stone)
         .background(LoadingScreen.dawn)
         .alone()
         .onReceive(NotificationCenter.default.publisher(for: Machine.leaves)) { _ in game.input.letGo(); game.rest(); game.pause() }
@@ -54,44 +57,58 @@ struct PlayView: View {
                 numbers
                 if room.low, let run = game.hud.run { way(run) }
                 Spacer()
-                if game.site == .roaming { Button { game.lean() } label: { Text(game.tilting ? "Tilt is on" : "Tilt").plate() } }
-                if !Machine.isTV { Button { game.pause() } label: { Image(systemName: "pause.fill").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) } }
+                if !Machine.isTV {
+                    if game.site == .roaming {
+                        if Machine.bare == nil {
+                            Button { game.lean() } label: { Image(systemName: Machine.sign).rotationEffect(.degrees(game.tilting ? 24 : 0)) }
+                                .buttonStyle(Round(on: game.tilting)).accessibilityLabel(game.tilting ? "Tilt is on" : "Tilt")
+                        }
+                        Button { game.nextView() } label: { Image(systemName: "camera.fill") }.buttonStyle(Round()).accessibilityLabel("Change the view").accessibilityValue(view)
+                    }
+                    Button { game.pause() } label: { Image(systemName: "pawprint.fill") }.buttonStyle(Round()).accessibilityLabel("Pause")
+                }
             }
             .besideWindowButtons()
             if !room.low, let run = game.hud.run { way(run) }
             speed
             Spacer()
             Button { game.act() } label: {
-                HStack {
-                    Label(doing.name, systemImage: doing.sign)
-                    switch game.input.used { // its key
-                    case .keyboard: Text(verbatim: "E").padding(.horizontal, 6).background(.white.opacity(0.25), in: .rect(cornerRadius: 5))
-                    case .controller: Image(systemName: "x.circle.fill")
-                    case .remote: Image(systemName: "playpause.fill")
-                    case nil: EmptyView()
-                    }
-                }
-                .font(.of(.footnote).bold()).padding(.horizontal, 14).padding(.vertical, 12).background(.black.opacity(0.35), in: .capsule)
+                ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                    .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
+                    .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
             }
-            .buttonStyle(Bare()).disabled(Machine.isTV)
-            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading).padding(.bottom, room.thumb + 46) // on the left, above the jump
-            MapCredit()
+            .buttonStyle(Round(size: 62)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+            .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
+            .environment(\.layoutDirection, .leftToRight)
+            .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading) // on the left, above the jump
+            .padding(words == .rightToLeft ? .trailing : .leading, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
         .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.headline)).plate().padding(.top, room.low ? 62 : 128).allowsHitTesting(false) } }
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
     }
 
+    /// the key of that button
+    @ViewBuilder private var key: some View {
+        switch game.input.used {
+        case .keyboard: Text(verbatim: "E").padding(.horizontal, 6).background(.black.opacity(0.5), in: .rect(cornerRadius: 5))
+        case .controller: Image(systemName: "x.circle.fill")
+        case .remote: Image(systemName: "playpause.fill")
+        case nil: EmptyView()
+        }
+    }
+    private var view: LocalizedStringKey { switch game.view { case .close: "Close"; case .middle: "In between"; case .far: "From far" } }
+
     private var numbers: some View {
         HStack(spacing: 10) {
             if let run = game.hud.run {
-                HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(.red) } }
-                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .yellow)
+                HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(Color.pomegranate) } }
+                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp)
             }
-            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", Color(red: 1, green: 0.32, blue: 0.3))
-            HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").foregroundStyle(.orange).opacity(game.hud.kittens >> i & 1 > 0 ? 1 : 0.3) } }
-            if game.hud.golden { Image(systemName: "crown.fill").foregroundStyle(.yellow) }
+            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate)
+            Paws(found: game.hud.kittens)
+            if game.hud.golden { Image(systemName: "crown.fill").foregroundStyle(Color.lamp) }
         }
-        .font(.of(.footnote).bold()).monospacedDigit().plate()
+        .font(.of(.footnote).bold()).monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens).plate()
     }
 
     /// a white number is read on any sky; only its sign has a colour
@@ -100,10 +117,10 @@ struct PlayView: View {
     /// how much of the way is behind the cat, and the streak while it lasts
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 8) {
-            Bar(part: Double(run.way) / 100, color: .white).frame(width: 120 * Machine.scale, height: 4 * Machine.scale)
+            Bar(part: Double(run.way) / 100, color: .stone).frame(width: 120 * Machine.scale, height: 4 * Machine.scale)
             if run.streak > 0 {
-                Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.of(.footnote).bold()).foregroundStyle(.yellow)
-                Bar(part: Double(run.warm) / 100, color: .yellow).frame(width: 50 * Machine.scale, height: 4 * Machine.scale)
+                Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.of(.footnote).bold()).foregroundStyle(Color.lamp)
+                Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 50 * Machine.scale, height: 4 * Machine.scale)
             }
         }
         .plate().allowsHitTesting(false)
@@ -128,12 +145,12 @@ struct PlayView: View {
     }
 
     /// What the button does now
-    private var doing: (name: LocalizedStringKey, sign: String) {
+    private var doing: (name: LocalizedStringKey, sign: Drawing) {
         switch game.hud.use {
-        case .rug: ("Scratch", "hand.raised.fill")
-        case .pot: ("Push", "hand.point.left.fill")
-        case .nap: ("Nap", "moon.zzz.fill")
-        case nil: ("Meow", "speaker.wave.2.fill")
+        case .rug: ("Scratch", .scratch)
+        case .pot: ("Push", .push)
+        case .nap: ("Nap", .nap)
+        case nil: ("Meow", .meow)
         }
     }
 
@@ -161,16 +178,19 @@ struct MenuView<First: View>: View {
                 }
             } else { VStack(spacing: 14) { name; first; again; steering; map } }
         }
-        .card()
+        .window(room.low)
     }
-    private var name: some View { Text(title).font(.of(.title).bold()) }
-    @ViewBuilder private var again: some View { if game.screen == .paused { Button("From the start") { game.take(.again) }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
+    private var name: some View { Text(title).font(.of(.title).bold()).multilineTextAlignment(.center) }
+    @ViewBuilder private var again: some View { if game.screen == .paused { Button { game.take(.again) } label: { Label("From the start", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
     @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } }
-    private var map: some View { Button("To the city map") { game.take(.map) }.buttonStyle(Plain(picked: game.isPicked(.map))) }
+    private var map: some View { Button { game.take(.map) } label: { Label("To the city map", systemImage: "map.fill") }.buttonStyle(Plain(picked: game.isPicked(.map))) }
 }
 
+/// What the cat brought home is shown one thing after the other. The buttons are there from the start.
 struct ResultView: View {
     let game: Game
+    @State private var step = 0
+    @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.room) private var room
 
     @ViewBuilder var body: some View {
@@ -179,24 +199,32 @@ struct ResultView: View {
                 if room.low { HStack(spacing: 30) { VStack(spacing: 14) { found(r) }; VStack(spacing: 12) { onward } } }
                 else { VStack(spacing: 16) { found(r); onward } }
             }
-            .card()
+            .window(room.low)
+            .task {
+                if calm { step = 6; return }
+                try? await Task.sleep(for: .seconds(0.35))
+                for i in 1...6 { withAnimation(.spring(duration: 0.4, bounce: 0.55)) { step = i }; try? await Task.sleep(for: .seconds(0.16)) }
+            }
         }
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
         Text("The neighborhood is lit").font(.of(.title).bold())
-        HStack(spacing: 14) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").font(.of(.title)).foregroundStyle(.orange).opacity(r.score.kittens >> i & 1 > 0 ? 1 : 0.25) } }
+        Paws(found: r.score.kittens, spacing: 16, shown: step).font(.of(.largeTitle))
         HStack(spacing: 26) {
-            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns")
-            number("\(r.score.poms)", "pomegranates")
-            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time")
+            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .lamp, 4)
+            number("\(r.score.poms)", "pomegranates", "circle.fill", .pomegranate, 5)
+            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .lamp : .stone, 6)
         }
-        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(.yellow) }
+        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.lamp).opacity(step > 5 ? 1 : 0) }
     }
     @ViewBuilder private var onward: some View {
-        Button("To the next place") { game.take(.onward) }.buttonStyle(Big(picked: game.isPicked(.onward)))
-        Button("Once more") { game.take(.again) }.buttonStyle(Plain(picked: game.isPicked(.again)))
+        Button { game.take(.onward) } label: { Label("To the next place", systemImage: "map.fill") }.buttonStyle(Big(picked: game.isPicked(.onward)))
+        Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again)))
     }
-    private func number(_ value: String, _ name: LocalizedStringKey) -> some View { VStack(spacing: 2) { Text(value).font(.of(.title2).bold()).monospacedDigit(); Text(name).font(.of(.footnote)).opacity(0.8) } }
+    private func number(_ value: String, _ name: LocalizedStringKey, _ sign: String, _ color: Color, _ turn: Int) -> some View {
+        VStack(spacing: 4) { Image(systemName: sign).foregroundStyle(color); Text(value).font(.of(.title2).bold()).monospacedDigit(); Text(name).font(.of(.footnote)).opacity(0.8) }
+            .scaleEffect(step >= turn ? 1 : 0.6).opacity(step >= turn ? 1 : 0)
+    }
 }
 
 struct SteeringPicker: View {
@@ -204,20 +232,21 @@ struct SteeringPicker: View {
     @Environment(\.room) private var room
     private let all: [Game.Choice: (Save.Steering, LocalizedStringKey, String)] = Machine.bare == nil
         ? [.stick: (.stick, "Stick", "circle.circle"), .swipe: (.swipe, "Swipes", "hand.draw.fill"), .tilt: (.tilt, "Tilt", Machine.sign)]
-        : [.stick: (.stick, "You lead", "arrowkeys.fill"), .swipe: (.swipe, "The cat runs by itself", "arrow.left.and.right")]
+        : [.stick: (.stick, "You lead", "arrowkeys.fill"), .swipe: (.swipe, "\(Name.cat) runs alone", "arrow.left.and.right")]
     var body: some View {
         HStack(spacing: 8) {
             ForEach(game.steerings, id: \.self) { c in
                 let (way, name, sign) = all[c]!
                 Button { game.take(c) } label: {
                     VStack(spacing: 4) { Image(systemName: sign).font(.of(.headline)); Text(name).font(.of(.footnote)) }
-                        .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .background(game.save.steering == way ? Color.white.opacity(0.3) : Color.black.opacity(0.35), in: .rect(cornerRadius: 12))
-                        .ring(game.isPicked(c), 12)
+                        .frame(maxWidth: .infinity).padding(.vertical, 9).foregroundStyle(game.save.steering == way ? Color.night : Color.stone)
+                        .background(game.save.steering == way ? Color.lamp : .clear, in: .rect(cornerRadius: 15))
+                        .ring(game.isPicked(c), 15)
                 }
                 .buttonStyle(Bare())
             }
         }
+        .padding(4).background(Color.night.opacity(0.55), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.3, bounce: 0.3), value: game.save.steering)
         .frame(maxWidth: room.line)
     }
 }
@@ -227,32 +256,20 @@ struct SteeringPicker: View {
 func clock(_ time: Double) -> String { String(format: "%d:%02d", Int(time) / 60, Int(time) % 60) }
 
 struct MapCredit: View {
-    var body: some View { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").font(.system(size: Machine.bare == nil ? 9 : 12)).opacity(0.8).frame(maxWidth: .infinity).allowsHitTesting(false) }
+    var links = false
+    var body: some View {
+        Group {
+            if links { Text("Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)").tint(Color.stone) }
+            else { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").allowsHitTesting(false) }
+        }
+        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).opacity(0.9).frame(maxWidth: .infinity)
+    }
 }
 private struct Bar: View {
     let part: Double, color: Color
     var body: some View { GeometryReader { space in color.opacity(0.25).overlay(alignment: .leading) { color.frame(width: space.size.width * part) } }.clipShape(.capsule) }
 }
-struct Big: ButtonStyle {
-    var picked = false
-    @Environment(\.room) private var room
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: room.line).padding(.vertical, 14).background(Color(red: 0.78, green: 0.33, blue: 0.16), in: .rect(cornerRadius: 16)).ring(picked, 16).font(.of(.headline)).opacity(configuration.isPressed ? 0.7 : 1) }
-}
-/// nothing around it, on any device
-struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.7 : 1) } }
-struct Plain: ButtonStyle {
-    var picked = false
-    @Environment(\.room) private var room
-    func makeBody(configuration: Configuration) -> some View { configuration.label.frame(maxWidth: room.line).padding(.vertical, 12).background(.black.opacity(0.42), in: .rect(cornerRadius: 16)).ring(picked, 16).opacity(configuration.isPressed ? 0.7 : 1) }
-}
 extension GeometryProxy {
     /// the whole screen, also what lies under the island and the home bar
     var full: CGSize { CGSize(width: size.width + safeAreaInsets.leading + safeAreaInsets.trailing, height: size.height + safeAreaInsets.top + safeAreaInsets.bottom) }
-}
-extension View {
-    /// A dark plate behind words, so that they are read over the sky as well as over leaves.
-    func plate() -> some View { padding(.horizontal, 9).padding(.vertical, 5).background(.black.opacity(0.42), in: .rect(cornerRadius: 9)) }
-    /// what a key or a controller would press now
-    func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(.white, lineWidth: 3) } } }
-    func card() -> some View { padding(24).background(.black.opacity(0.6), in: .rect(cornerRadius: 24)).padding(20) }
 }

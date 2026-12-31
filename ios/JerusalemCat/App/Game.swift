@@ -10,6 +10,7 @@ final class Game {
     enum Screen: Equatable {
         case loading, map, playing, paused, out, result, failed(String)
         /// on a television: the remote is the system's here, and Back leaves the game
+        var isMenu: Bool { self == .paused || self == .out || self == .result } // a window over the still picture of the game
         var isTop: Bool { switch self { case .loading, .map, .failed: true; default: false } }
     }
     struct Result { let score: Score, first, best: Bool }
@@ -25,6 +26,9 @@ final class Game {
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
     private(set) var save = Save.load(first: Machine.steering)
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
+    private(set) var evening = false                      // the light around changes with it
+    @ObservationIgnored private var skies: (day: EnvironmentResource?, evening: EnvironmentResource?)
+    func light(_ content: inout RealityViewCameraContent) { if let sky = evening ? skies.evening : skies.day { content.environment = .skybox(sky) } }
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
@@ -59,7 +63,7 @@ final class Game {
             await world.prepare(look)
             progress = 0.2
             let (light, dark) = await sky, feel = await sounds
-            if let light { content.environment = .skybox(light) }
+            if let light { content.environment = .skybox(light); skies.day = light }
             feel.controller = { [input] in input.rumble }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             problems = dark + feel.problems
@@ -76,13 +80,16 @@ final class Game {
         if let stage { scene.removeChild(stage.root) }
         stage = nil
         self.site = site
+        look.night = site.night
+        if site.night, skies.evening == nil { skies.evening = await Sky.light(evening: true).light }
+        evening = site.night
         let from = Date(), base = progress
         try await world.open(site, look) { progress = base + (0.95 - base) * $0 }
         pace.mark("shapes", since: from)
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
-        case .roaming: try Roaming(tools, aspect: aspect)
+        case .roaming: try Roaming(tools, view: view, known: save.known ?? [], aspect: aspect)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
@@ -119,7 +126,7 @@ final class Game {
         screen = .playing
     }
     func again() { play(site) }
-    func pause() { if screen == .playing { screen = .paused; rest(); if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    func pause() { if screen == .playing { screen = .paused; rest(); if let roaming = stage as? Roaming { save.known = roaming.known; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         rest(); tilt.stop(); word = nil; progress = 0; screen = .loading
@@ -129,6 +136,9 @@ final class Game {
         save.steering = how; keep()
         if let run = stage as? Run { run.steering = how; how == .tilt ? tilt.start() : tilt.stop(); input.device.strokes = how == .swipe }
     }
+    /// from where the free roaming's cat is seen
+    var view: FollowCamera.View { save.view ?? .middle }
+    func nextView() { guard let roaming = stage as? Roaming else { return }; save.view = view.next; keep(); roaming.view = view }
     func lean() { tilt.toggle(); tilting = tilt.isOn }
     func act() { stage?.act() }
     func rest() { hands.letGo(); tools?.feel.rest() }
@@ -166,6 +176,7 @@ final class Game {
         input.device.playing = { [weak self] in self?.screen == .playing }
         input.device.mirrored = Bundle.main.preferredLocalizations.first == "he"
         input.device.onPause = { [weak self] in self?.pause() }
+        input.device.onView = { [weak self] in self?.nextView() }
         input.device.onAct = { [weak self] in self?.act() }
         input.device.onGo = { [weak self] in if let self, !(Machine.isTV && self.screen == .map) { self.go($0) } } // there the system moves the focus (MapScreen)
         input.wheel = { [weak self] in if self?.screen == .map { self?.city?.zoom(exp($0), from: .zero) } }
@@ -202,6 +213,7 @@ final class Game {
     private func update(_ delta: Float) {
         guard let stage else { return }
         if screen == .loading { look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
+        tools?.feel.begin()
         guard screen != .paused else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
@@ -210,7 +222,7 @@ final class Game {
         stage.update(dt, hands, lean: lean.map { stage is Run ? V2($0.aside, 0) : $0.stick })
         look(through: stage)
         if stage.hud != hud { hud = stage.hud }
-        if let map = stage as? CityMap { let seen = map.pins; if seen != pins { pins = seen } }
+        if let map = stage as? CityMap { let seen = map.pins; if seen.contains(where: { simd_length($1 - (pins[$0] ?? .init(9, 9))) > 0.0003 }) { pins = seen } } // less than a dot is no movement, and costs a new screen
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }

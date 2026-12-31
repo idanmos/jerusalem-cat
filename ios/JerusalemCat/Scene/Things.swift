@@ -6,11 +6,13 @@ import RealityKit
 final class Things {
     let root = Entity()
     private let shapes: Shapes
-    private var poms: [Entity] = [], pots: [Entity?] = [], people: [(entity: Entity, model: Entity, material: CustomMaterial)] = []
-    private var golden = Entity()
+    private var poms: [Entity] = [], pots: [Entity?] = []
+    private let people: PeopleBodies
+    private var golden = Entity(), balls: [Entity] = []
 
     init(world: World, life: Life) throws {
         shapes = try Shapes(world, .roaming)
+        people = try PeopleBodies(world, count: life.people.count)
         func make(_ name: String, on parent: Entity? = nil) -> Entity { let e = shapes.make(name); (parent ?? root).addChild(e); return e }
         poms = life.poms.map { _ in make("pom") }
         golden = make("golden")
@@ -20,11 +22,9 @@ final class Things {
             (e.position, e.scale, e.orientation) = (spot.at, V3(repeating: spot.size), simd_quatf(angle: spot.yaw, axis: [0, 1, 0]))
             pots.append(!shapes.has("pot\(i)") ? nil : make("pot\(i)", on: e))
         }
-        for i in life.people.indices {
-            let e = make("body\(i)")
-            guard let model = e.children.first, let material = world.material("person") as? CustomMaterial else { continue }
-            people.append((e, model, material))
-        }
+        let round = try Shapes(world, file: "Places/loose", "things")
+        balls = life.loose.balls.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
+        root.addChild(people.root)
     }
 
     func show(_ life: Life, time: Float, near: V3) {
@@ -44,13 +44,7 @@ final class Things {
             pot.position = [0, p.height, p.back]
             pot.orientation = simd_quatf(angle: p.tip, axis: [1, 0, 0])
         }
-        for i in people.indices {
-            let p = life.people[i]
-            people[i].entity.position = p.position
-            people[i].entity.orientation = simd_quatf(angle: p.yaw, axis: [0, 1, 0])
-            people[i].entity.scale = V3(repeating: p.size)
-            people[i].material.custom.value = [p.stride, min(1, p.speed / 1.25), p.wave, p.head]
-            people[i].model.components[ModelComponent.self]?.materials = [people[i].material]
-        }
+        for (i, ball) in life.loose.balls.enumerated() { balls[i].position = ball.at; balls[i].orientation = ball.turned }
+        people.show(life.people.map(\.figure), from: near)
     }
 }

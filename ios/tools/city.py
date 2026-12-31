@@ -188,3 +188,4 @@ subprocess.check_call([exe, work, *map(str, (X0, Z0, CELL, nx, nz, WIDE, H, K, U
 z = zlib.compressobj(9, wbits=-15); packed = z.compress(open(work + '/city.mesh', 'rb').read()) + z.flush(); open(f'{out}/Places/city.mesh', 'wb').write(packed)
 Image.open(work + '/city.ppm').save(f'{out}/Places/city.jpg', quality=86)
 print(f'packed {len(packed) / 1e6:.1f} MB, picture {os.path.getsize(out + "/Places/city.jpg") / 1e6:.1f} MB')
+subprocess.check_call([sys.executable, here + '/ways.py', work, out])  # the lines between the places

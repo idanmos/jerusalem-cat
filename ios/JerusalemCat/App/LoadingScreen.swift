@@ -12,17 +12,20 @@ struct LoadingScreen: View {
         ZStack {
             LoadingScreen.dawn
             Layers { FlyingCat() }.opacity(seen ? 1 : 0)
-            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [.clear, Color.night.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 12) {
-                Text("Jerusalem Cat").font(.system(size: 46 * Machine.scale)).bold().shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
+                Text("Jerusalem Cat").font(.system(size: 48 * Machine.scale, weight: .heavy)).foregroundStyle(LinearGradient(colors: [.stone, .lamp], startPoint: .top, endPoint: .bottom)).shadow(color: .black.opacity(0.55), radius: 10, y: 2).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 26 : 86).padding(.horizontal, room.wide ? 100 : 0) // beside the tower
                 Spacer()
                 Text("Jerusalem is waking up").font(.of(.headline))
-                GeometryReader { space in
-                    Capsule().fill(.white.opacity(0.28))
-                        .overlay(alignment: .leading) { Capsule().fill(Color(red: 1, green: 0.76, blue: 0.3)).frame(width: max(6, space.size.width * progress)) }
+                HStack(spacing: 11) { // a cat walks by: one print after the other is lit, left, right, left
+                    ForEach(0..<9) { i in
+                        let on = progress * 9 > Double(i) + 0.3
+                        Image(systemName: "pawprint.fill").font(.system(size: 17 * Machine.scale)).rotationEffect(.degrees(words == .rightToLeft ? -90 : 90)).offset(y: i % 2 == 0 ? -5 : 5)
+                            .foregroundStyle(on ? Color.lamp : Color.stone.opacity(0.3)).scaleEffect(on ? 1 : 0.8)
+                    }
                 }
-                .frame(width: 220 * Machine.scale, height: 6 * Machine.scale)
-                .animation(.easeOut(duration: 0.25), value: progress)
+                .padding(.vertical, 6).animation(.spring(duration: 0.35, bounce: 0.5), value: progress)
+                MapCredit().padding(.top, 8)
             }
             .padding(.bottom, room.low ? 32 : 64)
         }

@@ -5,18 +5,29 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | You want | It is in |
 |---|---|
 | what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
-| why it is built this way, the platforms, the risks | [docs/native-plan.md](docs/native-plan.md), the only plan of the game for Apple's devices |
+| why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md), the only plan of the game for Apple's devices |
 | the Android plan, step by step, with what counts as done | [docs/android-plan.md](docs/android-plan.md) |
 | the Android app: how to build it and get it | [android/README.md](android/README.md) |
+| the free roaming and the market, step by step | [docs/free-roaming.md](docs/free-roaming.md) |
+| people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
+| physics of things, what is not true to reality yet, the round of details, weight | [docs/realism.md](docs/realism.md) |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
 
 ## The first principle
 
-**Real physics, real streets. Realism is what matters most, down to the small details.** Idan, Dec 30: "פיזיקליות אמיתית, רחוב אמיתי, הריאליסטיות הכי הכי חשובה, זה הדבר שהכי מגניב, הירידה לפרטים הקטנים" (true physics, a true street, realism matters most of all, it is the coolest thing, going down to the small details). Weigh every choice by it:
+**Real physics, real streets. Realism is what matters most, down to the small details.** Idan, Dec 30: "פיזיקליות אמיתית, רחוב אמיתי, הריאליסטיות הכי הכי חשובה, זה הדבר שהכי מגניב, הירידה לפרטים הקטנים" (true physics, a true street, realism matters most of all, it is the coolest thing, going down to the small details). And: "כל דבר חייב להיות נאמן למציאות, מכל בחינה" (everything has to be true to reality, in every respect). Weigh every choice by it:
 
 - What the cat touches behaves as the real thing would: weight, friction and bounce by its material. It answers the cat and never blocks it, so the rules of a run and their recordings stay as they are.
-- A place is checked against its sources (the map, photographs, the city's own pages) before it is built. What is not known is written down as not known, never invented.
+- That goes for places, sizes, materials, the light of the hour and the season, plants, animals and how they move, people, sounds, weight and motion.
+- Every new thing is checked against a real source (the map, photographs, the place's own pages) before it counts as done, and the source is noted in TASKS.md. What is not known is written down as not known, never invented.
+- The cape, the glide and the pomegranates are the game itself, and stay. Everything around them is as in Jerusalem.
 - A detail earns its place where the eye meets it, and its cost in frames is written beside it.
+
+**The bar for polish and feel is the new Mario games on the Switch.** Idan, Dec 30: "ממש קח השראה ממריו החדים לסוויץ או דומיו, לזה יש לשאוף" (take inspiration from them or the like, that is what to aim for), and "הכל אמור להיות הרבה יותר יפה ולא בנאלי" (everything much more beautiful, not banal). How we read it: few things on the screen, clear shapes, an answer at once to every touch, a camera that shows where one is going, something to discover. The look stays real Jerusalem, and nothing is copied from any game.
+
+**Everything that moves is alive.** Idan, Dec 30: every living figure, person, train or vehicle has to be an NPC. Nothing runs in a loop: it has somewhere to go, a pace and stops, and it notices the cat and answers as the real one would. All of them use one small base, `Play/Npc.swift`.
+
+**Built once, used again everywhere.** Idan, Dec 30: it is important to reuse every object and everything that is built in the game. How we read it: one shared library, in which each model comes with its behaviour, physics and sound, in variants of size, colour and character, and the same models serve Android. Look there before you make anything new. An animal appears only where it really lives.
 
 ## 1. What is where
 
@@ -59,9 +70,10 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 - Jerusalem of today, as true to life as can be. The cat never runs on holy buildings. Roofs have only cats and doves on them.
 - Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.
 - **The repository is public:** no personal details, passwords, keys, or pictures and videos from Idan's devices.
-- The map credit (OpenStreetMap contributors, Overture Maps Foundation) stays visible in the game.
+- The map credit (OpenStreetMap contributors, Overture Maps Foundation) shows on the loading screen, and with its links on the city map. Not on the play screen (Idan, Dec 30). OpenStreetMap allows a game to show it on a screen at the start, if it is easy to read and the details can be found later. Never take it out.
 - Never copy a character, name, picture or sound from another game.
 - Signing, developer accounts, stores and payments are Idan's alone.
+- **No task groups while the game loads** (`withTaskGroup`): on an iPhone 18 Pro Max they brought the app down on the loading screen, though it built and passed every check here. Plain tasks, one after another, work.
 - Only Idan can test on a device. Do not write that something works on one before Idan has said so.
 
 ## 6. An agent without access to the repository, such as a plain chat

@@ -13,14 +13,14 @@ struct MapScreen: View {
         GeometryReader { space in
             ZStack {
                 pins(space.full).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
-                LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom) // so that the words above are read
+                LinearGradient(colors: [Color.night.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom) // so that the words above are read
                     .frame(height: room.low ? 130 : 210).frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 12) {
                     head.besideWindowButtons()
-                    if steering { SteeringPicker(game: game).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing) }
+                    if steering { SteeringPicker(game: game).transition(.scale(scale: 0.8, anchor: .top).combined(with: .opacity)).frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing) }
                     Spacer()
                     if !room.wide { PlacePanel(game: game) }
-                    MapCredit()
+                    MapCredit(links: true)
                 }
                 .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -35,13 +35,12 @@ struct MapScreen: View {
     private var head: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Jerusalem Cat").font(.of(.largeTitle).bold())
+                Text("Jerusalem Cat").font(.of(.largeTitle).weight(.heavy)).foregroundStyle(LinearGradient(colors: [.stone, .lamp], startPoint: .top, endPoint: .bottom))
                 Text("Where to today?").font(.of(.headline))
             }
             .shadow(color: .black.opacity(0.7), radius: 6)
             Spacer()
-            if !Machine.isTV { Button { steering.toggle() } label: { Image(systemName: "slider.horizontal.3").font(.of(.headline)).padding(12).background(.black.opacity(0.42), in: .capsule) }
-                .buttonStyle(Bare()).accessibilityLabel("How the cat is steered") }
+            if !Machine.isTV { Button { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { steering.toggle() } } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(on: steering)).accessibilityLabel("How \(Name.cat) is steered") }
         }
     }
 
@@ -75,14 +74,35 @@ struct MapScreen: View {
         #endif
     }
 
-    /// the order of a visit, as a dotted line
-    private func way(_ size: CGSize) -> some View {
-        Path { line in
-            let points = Save.order.compactMap { game.pins[$0] }.map { CGPoint(x: CGFloat($0.x) * size.width, y: CGFloat($0.y) * size.height) }
-            line.addLines(points)
+    /// the way of every course, and the order of a visit as a dotted line along the streets
+    @ViewBuilder private func way(_ size: CGSize) -> some View {
+        if let map = game.city, !game.pins.isEmpty {          // the pins change when the camera moves, and the lines with them
+            let all = map.city.courses, picked = all.filter { .course($0.number) == game.chosen }
+            Group {
+                Path { line in for pin in all { curve(pin.path, map, size, &line) } }.stroke(Color.cape.opacity(0.8), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                let roads = Path { line in for pin in all { curve(pin.road ?? [], map, size, &line) } }
+                roads.stroke(Color.night.opacity(0.7), style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [0.1, 10])) // a dark edge, so that the dots are seen on pale houses
+                roads.stroke(Color.lamp, style: StrokeStyle(lineWidth: 3.6, lineCap: .round, dash: [0.1, 10]))
+                Path { line in for pin in picked { curve(pin.path, map, size, &line) } }.stroke(Color.stone, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            .allowsHitTesting(false)
         }
-        .stroke(.white.opacity(0.65), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 9]))
-        .allowsHitTesting(false)
+    }
+
+    /// A soft line through points of the city. What is far off the screen is left out
+    private func curve(_ points: [V3], _ map: CityMap, _ size: CGSize, _ line: inout Path) {
+        var last: CGPoint?
+        for p in points {
+            guard let at = map.camera.seen(p), abs(at.x - 0.5) < 0.8, abs(at.y - 0.5) < 0.8 else {
+                if let last { line.addLine(to: last) }
+                last = nil
+                continue
+            }
+            let here = CGPoint(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height)
+            if let last { line.addQuadCurve(to: CGPoint(x: (last.x + here.x) / 2, y: (last.y + here.y) / 2), control: last) } else { line.move(to: here) }
+            last = here
+        }
+        if let last { line.addLine(to: last) }
     }
 
     @ViewBuilder private func place(_ site: World.Site, _ number: Int, _ size: CGSize) -> some View {
@@ -102,24 +122,24 @@ private struct PinView: View {
 
     var body: some View {
         VStack(spacing: -3) {
-            mark.font(.of(.headline)).monospacedDigit().foregroundStyle(home ? .black : .white)
-                .frame(width: 40 * Machine.scale, height: 40 * Machine.scale).background(color, in: .circle)
-                .overlay { Circle().strokeBorder(.white, lineWidth: picked ? 4 : 2) }
-            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11)).foregroundStyle(.white)
+            mark.font(.of(.headline)).monospacedDigit().foregroundStyle(home ? Color.night : Color.stone).padding(.top, 5)
+                .frame(width: 38 * Machine.scale, height: 46 * Machine.scale).background(color, in: Arch(rise: 0.5, corner: 9))
+                .overlay { Arch(rise: 0.5, corner: 9).strokeBorder(picked ? Color.lamp : Color.stone, lineWidth: picked ? 3.5 : 2) }
+            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11)).foregroundStyle(picked ? Color.lamp : Color.stone)
         }
-        .scaleEffect(picked ? 1.25 : 1, anchor: .bottom)
+        .scaleEffect(picked ? 1.32 : 1, anchor: .bottom)
         .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
-        .animation(.spring(duration: 0.25), value: picked)
+        .animation(.spring(duration: 0.38, bounce: 0.5), value: picked)
     }
     private var home: Bool { record?.time != nil }
     @ViewBuilder private var mark: some View {
         if let order {
-            if ready { Text("\(order)") } else { Image(systemName: "hammer.fill").font(.of(.footnote)) }
+            if ready { Text(verbatim: "\(order)") } else { Image(systemName: "hammer.fill").font(.of(.footnote)) }
         } else { Image(systemName: "pawprint.fill") }
     }
     private var color: Color {
-        if order == nil { return Color(red: 0.16, green: 0.45, blue: 0.62) }
-        return !ready ? Color(white: 0.45) : home ? Color(red: 1, green: 0.76, blue: 0.3) : Color(red: 0.78, green: 0.33, blue: 0.16)
+        if order == nil { return .sea }
+        return !ready ? Color(white: 0.42) : home ? .lamp : .cape
     }
 }
 
@@ -132,11 +152,12 @@ private struct PlacePanel: View {
             Text(pin.map { LocalizedStringKey($0.name) } ?? "Free roaming").font(.of(.title).bold())
             Text(pin.map { LocalizedStringKey($0.hint) } ?? "The alleys of Nahlaot, with no course and no clock").font(.of(.callout))
             if let pin { facts(pin) }
-            Button(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built") { game.play(game.chosen) }
+            Button { game.play(game.chosen) } label: { Label(game.chosen.ready ? (record?.time == nil ? "Off we go" : "Go again") : "Still being built", systemImage: game.chosen.ready ? "pawprint.fill" : "hammer.fill") }
                 .buttonStyle(Big()).disabled(!game.chosen.ready && !Machine.isTV).opacity(game.chosen.ready ? 1 : 0.5)
         }
-        .padding(18).frame(maxWidth: 440 * Machine.scale)
-        .background(.black.opacity(0.6), in: .rect(cornerRadius: 24))
+        .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.vertical, 18).frame(maxWidth: 440 * Machine.scale)
+        .pane(.rect(cornerRadius: 30)).shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+        .animation(.spring(duration: 0.4, bounce: 0.25), value: game.chosen)
     }
 
     private var pin: City.Pin? {
@@ -148,12 +169,12 @@ private struct PlacePanel: View {
     private func facts(_ pin: City.Pin) -> some View {
         HStack(spacing: 14) {
             HStack(spacing: 3) {
-                ForEach(0..<3) { i in Capsule().fill(.white.opacity(i < pin.hard ? 1 : 0.3)).frame(width: 5, height: CGFloat(8 + i * 4)) }
+                ForEach(0..<3) { i in Capsule().fill(Color.lamp.opacity(i < pin.hard ? 1 : 0.3)).frame(width: 5, height: CGFloat(8 + i * 4)) }
                 Text(([1: "easy", 2: "medium"] as [Int: LocalizedStringKey])[pin.hard] ?? "hard").padding(.leading, 3)
             }
-            HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: "pawprint.fill").foregroundStyle(.orange).opacity((record?.kittens ?? 0) >> i & 1 > 0 ? 1 : 0.3) } }
+            Paws(found: record?.kittens ?? 0)
             if let time = record?.time { Label(clock(time), systemImage: "stopwatch").monospacedDigit() }
-            if record?.golden == true { Image(systemName: "crown.fill").foregroundStyle(.yellow) }
+            if record?.golden == true { Image(systemName: "crown.fill").foregroundStyle(Color.lamp) }
         }
         .font(.of(.footnote).bold())
     }

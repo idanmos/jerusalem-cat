@@ -1,7 +1,9 @@
-# texts.py : every text a player sees is in English in the code and has its Hebrew in Localizable.xcstrings, and nothing there is left over
+# texts.py : every text a player sees is in English in the code and has its Hebrew in Localizable.xcstrings, and nothing there is left over.
+# It also writes the file again in Xcode's own form and order. Xcode itself leaves it alone (SWIFT_EMIT_LOC_STRINGS = NO): a build that changed it once broke the next pull
 import glob, json, os, re, sys
 app = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); bad = []
-catalog = json.load(open(f'{app}/JerusalemCat/Localizable.xcstrings'))['strings']
+path = f'{app}/JerusalemCat/Localizable.xcstrings'; whole = json.load(open(path)); whole['strings'] = catalog = dict(sorted(whole['strings'].items(), key=lambda k: k[0].casefold()))
+open(path, 'w').write(json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : ')))
 code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/*/*.swift')}
 hebrew = re.compile('[\u0590-\u05ff]')
 for f, s in code.items(): bad += [f'Hebrew in the code: {os.path.basename(f)}: {line.strip()[:90]}' for line in s.splitlines() if hebrew.search(line)]

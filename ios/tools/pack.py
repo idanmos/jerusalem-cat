@@ -37,10 +37,14 @@ def things():                                           # the format of Nahlaot.
     print('things', len(heads), v0, 'points')
 if course: os.makedirs(out + '/Places', exist_ok=True)
 things()
+if d.get('herds') or d.get('ponds'): json.dump({'herds': d['herds'], 'ponds': d['ponds']}, open(f'{out}/Courses/{course}life.json', 'w'), separators=(',', ':'))
 if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
-subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw if course else out, 'Course' if course else 'Nahlaot'])
+if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lamps'])); os.environ['LAMPS'] = raw + '/lamps.txt' # an evening: no sun, but these
+subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
+if not course:                                          # its shapes packed, like those of a course; its light on the ground as it is
+    os.replace(raw + '/ground_light.ppm', out + '/ground_light.ppm'); packed = squeeze(open(raw + '/Nahlaot.mesh', 'rb').read()); open(out + '/Places/roaming.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
 if course:                                              # the pictures of its cloths and signs go on one sheet, four by eight
     import base64, io
     packed = squeeze(open(raw + '/Course.mesh', 'rb').read()); open(f'{out}/Places/{course}.mesh', 'wb').write(packed); print(f'packed {len(packed) / 1e6:.1f} MB')
@@ -53,11 +57,11 @@ R = lambda v: round(v, 3)
 P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
 gx, gz, gw = d['guide']
-json.dump({'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r] for x, y, z, r in d['solids']], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}, open(out + '/Nahlaot.json', 'w'), separators=(',', ':'))
+json.dump({'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r, *h] for x, y, z, r, *h in d['solids']], 'doors': [[R(x - cx), R(z - cz), round(a, 3)] for x, z, a in d.get('doors', [])], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}, open(out + '/Nahlaot.json', 'w'), separators=(',', ':'))
 print('the painted map of the ground starts at', gx - cx, gz - cz, 'and is', gw, 'wide')
 pic = lambda src, name, **k: Image.open(src).convert(k.pop('mode', 'RGB')).save(f'{out}/{name}', **k)
 pic(out + '/ground_light.ppm', 'ground_light.png'); os.remove(out + '/ground_light.ppm')
 for name in ['block', 'rtile', 'roof', 'asph', 'pave', 'dirt', 'plaster', 'ashlar', 'wood', 'props']: pic(f'{repo}/a/{name}.webp', name + '.jpg', quality=90)
 for name in ['block_n', 'rtile_n', 'pave_n', 'dirt_n', 'plaster_n', 'wood_n', 'roof_n']: pic(f'{repo}/a/{name}.webp', name + '.png')
-pic(f'{repo}/a/leaves.webp', 'leaves.png', mode='RGBA'); pic(f'{repo}/ui/feathers.webp', 'feathers.png', mode='RGBA', optimize=True)
+pic(f'{repo}/ui/feathers.webp', 'feathers.png', mode='RGBA', optimize=True)
 pic(f'{repo}/g/gr1.webp', 'ground_map.png')

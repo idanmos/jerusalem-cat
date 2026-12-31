@@ -9,8 +9,9 @@ final class World {
     /// A place as its files are named: the small city of the map, the free roaming in Nahlaot, or a course by its number in the web game.
     enum Site: Equatable {
         case city, roaming, course(Int)
-        var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Nahlaot", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
+        var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Places/roaming", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
         var things: (String, String) { switch self { case .city, .roaming: ("Things", "mesh"); case .course(let n): ("Places/\(n)", "things") } }
+        var night: Bool { self == .course(11) }
         /// a place that is not built yet has no shapes
         var ready: Bool { (try? Files.url(mesh.0, mesh.1)) != nil }
         /// the painted map of the ground. The two Nahlaots share one
@@ -61,10 +62,10 @@ final class World {
 
     func apply(_ look: Look) {
         let course = site != .roaming
-        sun.components.set(DirectionalLightComponent(color: DirectionalLightComponent.Color(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
+        sun.components.set(DirectionalLightComponent(color: look.night ? .init(red: 0.72, green: 0.84, blue: 1, alpha: 1) : .init(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
         var values = look.forShaders
-        values.w = course ? 1 : 0
+        values.w = !course ? 0 : look.night ? 2 : 1
         for (name, material) in materials { if var m = material as? CustomMaterial { m.custom.value = values; materials[name] = m } }
         for m in models { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
@@ -72,8 +73,8 @@ final class World {
     func material(_ name: String) -> any Material { materials[name] ?? SimpleMaterial(color: .lightGray, isMetallic: false) }
 
     /// The birds are the same on every course, and stay in memory.
-    private var flock: Shapes?
-    func birds() throws -> Shapes { if let flock { return flock }; let made = try Shapes(self, file: "Places/birds", "things"); flock = made; return made }
+    private var flock: (dove: Shapes, pigeons: Shapes)?
+    func birds() throws -> (dove: Shapes, pigeons: Shapes) { if let flock { return flock }; let made = (dove: try Shapes(self, file: "Places/birds", "things"), pigeons: try Shapes(self, file: "Places/pigeons", "things")); flock = made; return made }
 
     /// Lets something that moves share the light settings.
     func watch(_ entity: Entity, material: String) { models.append((entity, material)) }
@@ -86,12 +87,9 @@ final class World {
     private var loaded: [String: CustomMaterial.Texture] = [:]
     /// all of them at once, so that they wait together
     private func fetch(_ names: Set<String>) async {
-        let results = await withTaskGroup(of: (String, Result<TextureResource, Error>).self) { group in
-            for name in names where !name.isEmpty && loaded[name] == nil { group.addTask { do { return (name, .success(try await World.picture(name))) } catch { return (name, .failure(error)) } } }
-            return await group.reduce(into: []) { $0.append($1) }
-        }
-        for (name, result) in results {
-            switch result { case .success(let t): loaded[name] = CustomMaterial.Texture(t); case .failure(let e): problems.append("\(name): \(e)") }
+        let waiting = names.filter { !$0.isEmpty && loaded[$0] == nil }.map { name in (name, Task { try await World.picture(name) }) } // no task group, see Feel
+        for (name, task) in waiting {
+            do { loaded[name] = CustomMaterial.Texture(try await task.value) } catch { problems.append("\(name): \(error)") }
         }
     }
     private static func picture(_ name: String) async throws -> TextureResource {
@@ -127,10 +125,15 @@ final class World {
             ("plain", "plainSurface", Pictures()),
             ("metal", "metalSurface", Pictures()),
             ("glass", "glassSurface", Pictures()),
+            ("plume", "plumageSurface", Pictures()),
+            ("water", "waterSurface", Pictures(custom: "clouds")),
+            ("grass", "grassSurface", Pictures()),
             ("fur", "furSurface", Pictures()),
             ("sky", "skySurface", Pictures(emissive: "sky0")),
             ("shade", "shadeSurface", Pictures()),
             ("person", "personSurface", Pictures()),
+            ("gazelle", "gazelleSurface", Pictures()),
+            ("beast", "beastSurface", Pictures()),
             ("cloth", "clothSurface", Pictures()),
             ("cape", "capeSurface", Pictures()),
             ("sign", "signSurface", Pictures()),
@@ -139,7 +142,7 @@ final class World {
         ]
         await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
-            let moves = ["leaf": "leafWind", "person": "personLimbs", "cloth": "clothWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
+            let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "beast": "beastLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
             do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow", "city"].contains(name) ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
@@ -152,7 +155,7 @@ final class World {
             if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
-            if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" { m.faceCulling = .none }
+            if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
             if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m
@@ -188,7 +191,7 @@ final class World {
         let entity = Entity()
         entity.name = piece.name
         entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
-        entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && piece.material != "ground"))
+        entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && !["ground", "grass", "water"].contains(piece.material)))
         still.addChild(entity)
         models.append((entity, piece.material))
     }
@@ -236,7 +239,7 @@ enum Files {
         guard let url = Bundle.main.url(forResource: path.last, withExtension: kind, subdirectory: folder) else { throw Missing.file(name + "." + kind) }
         return url
     }
-    /// The shapes of a course are kept packed.
+    /// The shapes of a place are kept packed.
     static func data(_ name: String, _ kind: String) throws -> Data {
         let data = try Data(contentsOf: url(name, kind), options: .mappedIfSafe)
         return name.hasPrefix("Places/") ? try (data as NSData).decompressed(using: .zlib) as Data : data

@@ -4,7 +4,7 @@ import simd
 /// What there is to do and to meet in the place: pomegranates, three lost kittens, a golden one up high, street cats, people, and the things a cat plays with.
 struct Life {
     private struct File: Decodable { let start: V3, poms: [V3], kittens: [V3], golden: V3, people: [Float], spots: [Antics.Spot] }
-    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event) }
+    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event), hit(Loose.Hit) }
     struct Pom { var at: V3, taken = false }
 
     let start: V3
@@ -13,25 +13,31 @@ struct Life {
     private(set) var kittens: [Kitten]
     private(set) var cats: [StreetCat]
     private(set) var people: [Person]
+    let lanes: Lanes
     private(set) var antics: Antics
+    private(set) var loose: Loose
     private(set) var events: [Event] = []
     private var trail = Trail(), order: [Int] = []
 
     var taken: Int { poms.lazy.filter(\.taken).count }
     var found: Int { order.count }
 
-    init(_ data: Data, place: Place) throws {
+    init(_ data: Data, place: Place, known: [Int] = []) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         start = file.start
         poms = file.poms.map { Pom(at: $0) }
         golden = Pom(at: file.golden)
         kittens = file.kittens.map { Kitten(place: place, at: $0) }
         antics = Antics(file.spots)
+        // a football in the court, and oranges that fell off the crate at the wall
+        let lying: [(Loose.Kind, V2)] = [(.football, [-1.5, -9]), (.orange, [-5.5, 7.9]), (.orange, [-5.1, 8.5]), (.orange, [-6.1, 7.6]), (.orange, [-4.7, 7.7]), (.orange, [-5.7, 7.2])]
+        loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) })
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
         func corner() -> V2 { let p = free.popLast() ?? home; free.removeAll { simd_length($0 - p) < 5 }; return p }
-        people = file.people.map { Person(at: corner(), place: place, size: $0) }
+        people = file.people.enumerated().map { Person(at: corner(), place: place, size: $1, met: $0 < known.count ? known[$0] : 0) }
+        lanes = Lanes(place)
         cats = (0..<4).map { _ in StreetCat(place: place, at: corner()) }
     }
 
@@ -77,10 +83,17 @@ struct Life {
             cats[i].update(dt, hero: hero)
             if cats[i].calls { events.append(.call(cats[i].walker.position, kitten: false)) }
         }
+        // two who meet stop for a word
+        for i in people.indices where people[i].canTalk { for j in people.indices.dropFirst(i + 1) where people[j].canTalk && simd_length(people[i].position - people[j].position) < 1.9 {
+            let time = Float.random(in: 5...11); people[i].talk(to: people[j].position, for: time); people[j].talk(to: people[i].position, for: time); break
+        } }
         for i in people.indices {
-            people[i].update(dt, hero.place, hero: hero.position)
+            people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position })
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
+        loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })
+        loose.tidy(hero.position)
+        events += loose.hits.map { .hit($0) }
     }
 
     /// What the hero turns its head to.
@@ -91,7 +104,7 @@ struct Life {
 
     /// The cat goes around the legs of people and around other cats, not through them.
     private func makeWay(_ hero: inout Walker) {
-        for (p, r) in people.map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
+        for (p, r) in people.filter(\.isOut).map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
             let d = V2(hero.position.x - p.x, hero.position.z - p.z), l = max(simd_length(d), 1e-3)
             if l < r { hero.shift(by: V3(d.x, 0, d.y) / l * (r - l) * 0.5) }
         }

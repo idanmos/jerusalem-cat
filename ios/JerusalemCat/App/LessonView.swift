@@ -10,19 +10,19 @@ struct LessonView: View {
             Spacer()
             if let hint {
                 VStack(spacing: 10) {
-                    Image(systemName: sign(hint)).font(.system(size: 38 * Machine.scale, weight: .semibold))
+                    Image(systemName: sign(hint)).font(.system(size: 38 * Machine.scale, weight: .semibold)).foregroundStyle(Color.lamp)
                         .phaseAnimator(calm ? [0.0] : [-1.0, 1.0]) { sign, k in move(sign, hint, k) } animation: { _ in .easeInOut(duration: 0.55) }
                     Text(words(hint)).font(.of(.title3).bold()).multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 22).padding(.vertical, 14)
-                .background(.black.opacity(0.5), in: .rect(cornerRadius: 20))
-                .transition(.opacity)
+                .pane(.rect(cornerRadius: 26), strong: false)
+                .appears()
             }
             Spacer(); Spacer()
         }
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
-        .animation(.easeInOut(duration: 0.25), value: hint)
+        .animation(calm ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.35), value: hint)
     }
 
     private func move(_ sign: some View, _ hint: Lesson.Hint, _ k: Double) -> some View {

@@ -75,11 +75,31 @@ For Android later: the rules are written a second time and pass the same recordi
 
 | Risk | What we do |
 |---|---|
-| **Size.** 14 to 24 MB a place *(measured)* | up to 25 MB packed for a place, 300 for the whole game |
+| **Size.** 14 to 24 MB a place *(measured)* | up to 26 MB packed for a place; the whole game and downloads: [realism.md](realism.md), "Weight" |
 | **Many builds, one tester.** Xcode does not run where the agents work | small versions, a type check of the whole app, and Idan's errors come first |
 | **Four platforms drift apart** | differences only in the small types above, never in the rules |
 | **Apple TV's chip and memory** | it comes last, with a level of its own |
 | **A controller that nobody here has** | the standard profile only; the keyboard proves the same layer |
+
+| **Many figures and things at once** | budgets in [living-things.md](living-things.md) and [realism.md](realism.md), measured in the first build |
+
+## When the Mac is there
+
+Everything since Idan's video of Dec 30 was only type-checked against stand-ins and tested as rules on Linux. In this order:
+
+1. Pull, open `ios/JerusalemCat.xcodeproj`, build for the iPhone. Build errors go first, before any new work.
+2. Play one minute of Nahlaot, then touch the speed line at the top: it copies the numbers for loading, frames and memory.
+3. The list "Waiting for a device" in [TASKS.md](../TASKS.md), from the top.
+4. My Mac, then an iPad, then the Apple TV or their simulators. Neither the Mac's nor the TV's version was ever built.
+
+## The store
+
+*(judgment, except where marked)* Near release, not before.
+
+- **The flying cat** over the Old City (`ios/tools/picture.py`, any size) is for the README, headers and promotion. Idan likes it. It is a render, and says so wherever it is shown as part of the game.
+- **Screenshots have to be real**, taken on devices or in the simulator, in Hebrew and in English, for each of the four devices. Suggested six: a leap over Nahlaot, the cape over the Old City, a gazelle that lifts its head, the free roaming with somebody bending down to the cat, the market in the evening, the map.
+- *Not known:* the sizes that Apple asks for now. Read its page before taking them.
+- Signing, the paid account and the store itself are Idan's.
 
 ## Android
 

@@ -38,8 +38,10 @@ struct TouchPad: UIViewRepresentable {
         private let hands: Hands
         private var jobs: [UITouch: Job] = [:]
         private var home = CGPoint.zero
-        private let ring = Pad.disc(144, 0.16), knob = Pad.disc(54, 0.5), button = Pad.disc(86, 0.22)
-        private let reach: CGFloat = 64
+        private let ring = Pad.disc(112, 0.08), knob = Pad.disc(44, 0.45)
+        private let leap = UIHostingController(rootView: Leap())
+        private var button: UIView { leap.view }
+        private let reach: CGFloat = 64, shown: CGFloat = 0.6 // the thumb goes as far as it needs, and the picture of the stick is smaller than that
         private let tick = UIImpactFeedbackGenerator(style: .soft)
         private var full = false
         private var shape = CGSize.zero
@@ -55,13 +57,13 @@ struct TouchPad: UIViewRepresentable {
             self.hands = hands
             super.init(frame: .zero)
             isMultipleTouchEnabled = true
-            let arrow = UIImageView(image: UIImage(systemName: "chevron.up", withConfiguration: UIImage.SymbolConfiguration(pointSize: 30, weight: .bold)))
-            arrow.tintColor = .white
-            arrow.center = CGPoint(x: 43, y: 41)
-            button.addSubview(arrow)
+            button.frame = CGRect(x: 0, y: 0, width: 84, height: 84)
+            button.backgroundColor = .clear
+            button.isUserInteractionEnabled = false
+            leap.safeAreaRegions = []
             [ring, knob, button].forEach(addSubview)
             isAccessibilityElement = true
-            accessibilityLabel = String(localized: "Steering the cat")
+            accessibilityLabel = String(localized: "Steering \(Name.cat)")
         }
         required init?(coder: NSCoder) { fatalError() }
 
@@ -69,16 +71,25 @@ struct TouchPad: UIViewRepresentable {
             let v = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
             v.backgroundColor = UIColor.white.withAlphaComponent(alpha)
             v.layer.cornerRadius = size / 2
+            v.layer.borderWidth = 1.5
+            v.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
             v.isUserInteractionEnabled = false
             return v
         }
+        /// a cat in a leap, on the same glass as the other buttons (Style.swift)
+        private struct Leap: View { var body: some View { Drawing.leap.fill(Color.stone, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass() } }
+        private func press(_ down: Bool) {
+            UIView.animate(withDuration: down ? 0.06 : 0.3, delay: 0, usingSpringWithDamping: down ? 1 : 0.5, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.button.transform = down ? CGAffineTransform(scaleX: 0.84, y: 0.84) : .identity
+            }
+        }
 
-        private var rest: CGPoint { CGPoint(x: bounds.maxX - safeAreaInsets.right - 96, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
+        private var rest: CGPoint { CGPoint(x: bounds.maxX - safeAreaInsets.right - 84, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
         private var room: Room { Room(size: bounds.size) }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            button.center = CGPoint(x: safeAreaInsets.left + 78, y: bounds.maxY - safeAreaInsets.bottom - room.thumb + 12)
+            button.center = CGPoint(x: safeAreaInsets.left + 74, y: bounds.maxY - safeAreaInsets.bottom - room.thumb)
             if shape != bounds.size { shape = bounds.size; carry() }
             if !jobs.values.contains(.stick) { ring.center = rest; knob.center = rest }
         }
@@ -87,8 +98,8 @@ struct TouchPad: UIViewRepresentable {
         private func carry() {
             if let finger { from = finger.location(in: self) }
             guard let thumb = jobs.first(where: { $0.value == .stick })?.key else { return }
-            let p = thumb.location(in: self), d = CGPoint(x: knob.center.x - ring.center.x, y: knob.center.y - ring.center.y)
-            home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home; knob.center = p
+            let p = thumb.location(in: self), d = CGPoint(x: (knob.center.x - ring.center.x) / shown, y: (knob.center.y - ring.center.y) / shown)
+            home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home; knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -99,7 +110,7 @@ struct TouchPad: UIViewRepresentable {
                 if low, p.x > bounds.width * 0.5, !jobs.values.contains(.stick) {
                     jobs[t] = .stick; home = p; ring.center = p; knob.center = p; full = false; tick.prepare()
                 } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
-                    jobs[t] = .jump; jump(); button.alpha = 0.6
+                    jobs[t] = .jump; jump(); press(true)
                 } else { jobs[t] = .look }
             }
         }
@@ -115,7 +126,7 @@ struct TouchPad: UIViewRepresentable {
                     if l > reach { d.x *= reach / l; d.y *= reach / l }
                     if l > reach * 1.5 { home = CGPoint(x: p.x - d.x * 1.5, y: p.y - d.y * 1.5); ring.center = home } // the ring comes along with a thumb that goes far
                     if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
-                    knob.center = CGPoint(x: home.x + d.x, y: home.y + d.y)
+                    knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
                     hands.finger.stick = l < 5 ? .zero : V2(Float(d.x / reach), Float(d.y / reach))
                 case .look:
                     let q = t.previousLocation(in: self)
@@ -162,7 +173,7 @@ struct TouchPad: UIViewRepresentable {
             for t in touches {
                 switch jobs.removeValue(forKey: t) {
                 case .stick: hands.finger.stick = .zero; UIView.animate(withDuration: 0.2) { self.ring.center = self.rest; self.knob.center = self.rest }
-                case .jump: hands.finger.jump = false; button.alpha = 1
+                case .jump: hands.finger.jump = false; press(false)
                 default: break
                 }
             }

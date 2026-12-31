@@ -18,7 +18,7 @@ struct P { V3 p, n; float u, v; V3 c; float a[3]; };
 struct Part { string name; int kind; vector<P> t; };
 // the mean colour of each picture, and how its v runs (1: up, as in WebGL; the app's pictures run down)
 struct Kind { const char *name; float albedo; int flip; };
-static const Kind KINDS[] = {{"wall", .52f, 1}, {"facade", .45f, 1}, {"roof", .55f, 0}, {"tiles", .2f, 0}, {"ashlar", .5f, 1}, {"plaster", .6f, 1}, {"leaf", .1f, 1}, {"plain", 1, 1}, {"prop", .3f, 0}, {"ground", .28f, 1}, {"hill", .3f, 1}, {"glass", .05f, 1}, {"metal", .5f, 1}, {"wood", .4f, 1}, {"bark", .3f, 1}, {"cloth", .4f, 0}, {"sign", .4f, 0}};
+static const Kind KINDS[] = {{"wall", .52f, 1}, {"facade", .45f, 1}, {"roof", .55f, 0}, {"tiles", .2f, 0}, {"ashlar", .5f, 1}, {"plaster", .6f, 1}, {"leaf", .1f, 1}, {"plain", 1, 1}, {"prop", .3f, 0}, {"ground", .28f, 1}, {"hill", .3f, 1}, {"glass", .05f, 1}, {"metal", .5f, 1}, {"wood", .4f, 1}, {"bark", .3f, 1}, {"cloth", .4f, 0}, {"sign", .4f, 0}, {"water", .05f, 1}, {"grass", .2f, 1}};
 #pragma pack(push, 1)
 struct Out { float p[3]; int8_t n[4], t[4], b[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // 44 bytes, as World.layout in the app: they go to the GPU as they are
 #pragma pack(pop)
@@ -40,7 +40,7 @@ int main(int, char **av) {
   auto step = [&](V3 p) { int b = 0; float d = 1e18f; for (int i = 0; i < steps; i++) { float x = way[i].x - p.x, z = way[i].z - p.z, e = x * x + z * z; if (e < d) d = e, b = i; } return b; };
   auto dist = [&](V3 p) { if (!steps) return hypot(p.x, p.z); V3 w = way[step(p)]; return hypot(p.x - w.x, p.z - w.z); };
   // The app draws only the front of a face, and the browser draws both sides. What can be seen from behind, a dish or a bowl, gets its other side here: near the way.
-  { Tracer S; for (auto &w : parts) if (w.name != "leaf") for (size_t i = 0; i < w.t.size(); i += 3) S.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, 0); S.build();
+  { Tracer S; for (auto &w : parts) if (w.name != "leaf" && w.name != "grass") for (size_t i = 0; i < w.t.size(); i += 3) S.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, 0); S.build();
     for (auto &w : parts) {
       if (w.name != "plain" && w.name != "metal" && w.name != "prop") continue;
       const size_t n = w.t.size(); vector<char> bare(n / 3); vector<thread> th; const int CPUS = max(1u, thread::hardware_concurrency());
@@ -84,10 +84,13 @@ int main(int, char **av) {
   // light
   Tracer T; vector<pair<int, V3>> face; // what a ray meets: its colour
   vector<V3> normal;
-  for (auto &w : parts) { if (w.name == "leaf" || w.name == "hill") continue; for (size_t i = 0; i < w.t.size(); i += 3) { if (dist(w.t[i].p) > R.meets) continue; T.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, (int)normal.size()); normal.push_back(unit(cross(w.t[i + 1].p - w.t[i].p, w.t[i + 2].p - w.t[i].p))); face.push_back({w.kind, w.t[i].c * KINDS[w.kind].albedo}); } }
+  for (auto &w : parts) { if (w.name == "leaf" || w.name == "hill" || w.name == "grass") continue; for (size_t i = 0; i < w.t.size(); i += 3) { if (dist(w.t[i].p) > R.meets) continue; T.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, (int)normal.size()); normal.push_back(unit(cross(w.t[i + 1].p - w.t[i].p, w.t[i + 2].p - w.t[i].p))); face.push_back({w.kind, w.t[i].c * KINDS[w.kind].albedo}); } }
   T.build(); printf("%zu triangles meet the light\n", face.size());
-  const V3 SUN{1.655f, 1.12f, .60f}, SKY{.42f, .47f, .55f}; // the same strengths as in the web game
+  struct Lamp { V3 p; float power; }; vector<Lamp> lamps; if (const char *f = getenv("LAMPS")) { ifstream l(f); Lamp a; while (l >> a.p.x >> a.p.y >> a.p.z >> a.power) lamps.push_back(a); printf("%zu lamps\n", lamps.size()); }
+  const float DAY = lamps.empty() ? 1 : 0; const V3 SUN = V3{1.655f, 1.12f, .60f} * DAY, SKY = V3{.42f, .47f, .55f} * (lamps.empty() ? 1.f : .03f); // the same strengths as in the web game
   auto all = [](const Hit &) { return 1; }; auto first = [](const Hit &) { return 2; };
+  // what the lamps of an evening give to a place; `sharp`: with the shadows of what stands between
+  auto lit = [&](V3 p, V3 n, bool sharp) { float all_ = 0; for (auto &l : lamps) { V3 d = l.p - p; float q = dot(d, d); if (q > 150) continue; float r = sqrt(q), c = dot(n, d) / max(r, .01f); if (c <= 0) continue; float e = l.power * 7 * c / (q + .35f) * (1 - q / 150); if (e < .004f) continue; Hit s; if (sharp && T.walk(p + n * .02f, d * (1 / r), r - .16f, s, first)) continue; all_ += e; } return all_; };
   auto light = [&](V3 p, V3 n, int rays, unsigned seed, float &sky, V3 &back) {
     mt19937 g(seed); uniform_real_distribution<float> R(0, 1);
     V3 t = unit(fabs(n.y) < .9f ? cross(n, {0, 1, 0}) : cross(n, {1, 0, 0})), b = cross(n, t); sky = 0; back = {0, 0, 0}; V3 o = p + n * .012f; float turn = R(g);
@@ -95,17 +98,19 @@ int main(int, char **av) {
       float a = 6.28318f * (i * .618034f + turn), r = sqrt((i + .5f) / rays), z = sqrt(max(0.f, 1 - r * r)); V3 d = t * (r * cos(a)) + b * (r * sin(a)) + n * z; Hit h;
       if (!T.walk(o, d, 90, h, all)) { sky += d.y > -.05f ? 1 : 0; continue; }
       V3 m = normal[h.tri]; if (dot(m, d) > 0) m = m * -1; V3 e = o + d * h.t + m * .01f; float c = dot(m, sun); Hit s; V3 E = SKY * .45f;
-      if (c > 0 && !T.walk(e, sun, 120, s, first)) E = E + SUN * c;
+      if (DAY > 0 && c > 0 && !T.walk(e, sun, 120, s, first)) E = E + SUN * c;
+      if (!lamps.empty()) E = E + V3{1.f, .8f, .55f} * (min(2.f, lit(e, m, false)) * .55f);
       back = back + E * face[h.tri].second;
     }
     sky /= rays; back = back * (1.f / rays);
+    if (!lamps.empty()) { float e = lit(p, n, true); back = back + V3{e, e, e} * .42f; }
   };
   // join equal points, one mesh for each kind, ring (close, far) and quarter
   struct Mesh { string name; int kind; vector<Out> v; vector<uint32_t> i; V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}; };
   map<string, Mesh> meshes; map<string, unordered_map<string, uint32_t>> seen;
   auto byte = [](float x) { return (uint8_t)lround(255 * min(1.f, max(0.f, x))); }; auto sb = [](float x) { return (int8_t)lround(127 * min(1.f, max(-1.f, x))); };
   // what has no picture of bumps needs no direction for it, and what has no picture at all no place on it: so more points are equal
-  for (auto &w : parts) { const bool bare = w.name == "plain" || w.name == "metal" || w.name == "glass" || w.name == "hill", smooth = bare || w.name == "prop" || w.name == "leaf" || w.name == "cloth" || w.name == "sign"; for (size_t i = 0; i < w.t.size(); i += 3) {
+  for (auto &w : parts) { const bool bare = w.name == "plain" || w.name == "metal" || w.name == "glass" || w.name == "hill" || w.name == "water" || w.name == "grass", smooth = bare || w.name == "prop" || w.name == "leaf" || w.name == "cloth" || w.name == "sign"; for (size_t i = 0; i < w.t.size(); i += 3) {
     const P *t = &w.t[i]; V3 m = (t[0].p + t[1].p + t[2].p) * (1 / 3.f); bool far = dist(m) > R.shade;
     if (dot(cross(t[1].p - t[0].p, t[2].p - t[0].p), t[0].n + t[1].n + t[2].n) < 0) swap(w.t[i + 1], w.t[i + 2]); // every face looks the way its points say
     V3 e = t[1].p - t[0].p, g = t[2].p - t[0].p; if (dot(cross(e, g), cross(e, g)) < 1e-14f) continue;
@@ -123,7 +128,7 @@ int main(int, char **av) {
   } }
   vector<Mesh *> list; for (auto &m : meshes) list.push_back(&m.second);
   const int CPUS = max(1u, thread::hardware_concurrency()); auto spread = [&](size_t n, auto work) { vector<thread> th; for (int c = 0; c < CPUS; c++) th.emplace_back([&, c] { for (size_t i = c; i < n; i += CPUS) work(i); }); for (auto &t : th) t.join(); };
-  for (auto *m : list) { if (m->kind == 1 || m->kind == 10) continue; spread(m->v.size(), [&](size_t i) { Out &o = m->v[i]; V3 p{o.p[0], o.p[1], o.p[2]}; float far = dist(p); if (far > R.some) return; float s; V3 b; light(p, unit(V3{o.n[0] / 127.f, o.n[1] / 127.f, o.n[2] / 127.f}), QUICK ? 24 : far < R.good ? 128 : 32, i * 7 + 1, s, b); if (m->kind == 6) s = max(s, .35f); o.c[3] = byte(s); o.e[0] = (b.x * .3f + b.y * .59f + b.z * .11f); }); }
+  for (auto *m : list) { if (m->kind == 1 || m->kind == 10) continue; spread(m->v.size(), [&](size_t i) { Out &o = m->v[i]; V3 p{o.p[0], o.p[1], o.p[2]}; float far = dist(p); if (far > R.some) return; float s; V3 b; light(m->kind == 18 ? p + V3{0, .7f, 0} : p, unit(V3{o.n[0] / 127.f, o.n[1] / 127.f, o.n[2] / 127.f}), QUICK ? 24 : far < R.good ? 128 : 32, i * 7 + 1, s, b); if (m->kind == 6 || m->kind == 18) s = max(s, .35f); o.c[3] = byte(s); o.e[0] = (b.x * .3f + b.y * .59f + b.z * .11f); }); }
   string dir = av[3]; dir += "/";
   // the ground gets its light from a picture: 124 metres, 768 points
   if (!steps) { const int N = QUICK ? 256 : 768; const float W = 62; vector<uint8_t> px(N * N * 3); vector<float> y(N * N, 1e9f); Tracer G; int n = 0; for (auto &w : parts) if (w.name == "ground") for (size_t i = 0; i < w.t.size(); i += 3) if (dist(w.t[i].p) < 140) G.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, n++); G.build();

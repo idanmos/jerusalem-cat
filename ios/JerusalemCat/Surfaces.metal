@@ -37,9 +37,10 @@ struct Skin {
     bool smooth = false; // no picture of bumps
 };
 
-// custom_parameter: x light from the walls, y sky, z haze
-static void finish(realitykit::surface_parameters p, Skin s) {
-    float4 look = p.uniforms().custom_parameter();
+// custom_parameter: x light from the walls, y sky, z haze, w 0 a place to roam in, 1 a course, 2 a course in the evening
+constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
+static float day(realitykit::surface_parameters p) { return p.uniforms().custom_parameter().w > 1.5 ? 0.0 : 1.0; }
+static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
@@ -48,13 +49,14 @@ static void finish(realitykit::surface_parameters p, Skin s) {
     float3 light = s.color * WARM * s.back * look.x + s.glow;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
-    out.set_emissive_color(half3(light * (1.0 - haze) + (HAZE + GLOW * toSun * 0.16) * haze));
+    out.set_emissive_color(half3(light * (1.0 - haze) + (look.w > 1.5 ? DUSK : HAZE + GLOW * toSun * 0.16) * haze));
     if (!s.smooth) out.set_normal(normalize(s.bump));
     out.set_roughness(half(s.rough));
     out.set_metallic(half(s.metal));
     out.set_ambient_occlusion(half(saturate(s.sky * look.y)));
     out.set_specular(half(0.5));
 }
+static void finish(realitykit::surface_parameters p, Skin s) { finish(p, s, p.uniforms().custom_parameter()); }
 
 static float3 bumpFrom(float3 c, float strength) { float3 n = c * 2.0 - 1.0; return float3(n.xy * strength, max(n.z, 0.2)); }
 static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().color().rgb; return c * c; } // stored as a square root
@@ -128,7 +130,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c = mix(c, inside, open);
         s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
-        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(0.88, r2) * 0.7; // someone is home
+        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.52, 0.88, day(p)), r2) * 0.7; // someone is home
     }
     s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
     s.sky = 0.82;
@@ -144,6 +146,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     bool course = p.uniforms().custom_parameter().w > 0.5; // there the map's place and the light come with the points
     float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
+    float green = course ? p.geometry().uv1().y : 0.0;     // of the whole place, or, below zero, only where the map is all garden
+    if (green < 0.0) green = smoothstep(0.92, 0.98, k.g);
     k += float3(0.0, 0.12, 0.10);
     k.g += (0.5 - k.r) * 0.2 * clouds(q * 0.3).x;
     k /= dot(k, float3(1.0));
@@ -151,6 +155,10 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     k = mix(k, float3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
     float near = smoothstep(7.0, 1.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
     float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, clouds(q * 0.35).y));
+    if (green > 0.0) {
+        float3 lawn = mix(float3(0.21, 0.47, 0.11), float3(0.44, 0.58, 0.21), smoothstep(0.42, 0.75, clouds(q * 0.05 + 7.0).y * 0.6 + clouds(q * 0.6).y * 0.4));
+        soil = mix(soil, float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * lawn, green);
+    }
     float3 road = float3(p.textures().emissive_color().sample(tiled, q * 0.31).rgb) * 0.62 * (0.8 + 0.35 * clouds(q * 0.23).y);
     float2 w = q * 0.42;
     float3 slab = float3(p.textures().metallic().sample(tiled, w).rgb) * float3(1.22, 1.06, 0.86) * (0.78 + 0.36 * clouds(q * 0.17 + 3.0).y);
@@ -185,9 +193,57 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 }
 
 // ---- small things
-[[visible]] void plainSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62; finish(p, s); }
+[[visible]] void plainSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
+    s.glow = s.color * p.geometry().uv1().y * (1.0 - day(p)) * float3(5.0, 3.6, 2.2); // a lamp
+    finish(p, s);
+}
+// feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
+[[visible]] void plumageSurface(realitykit::surface_parameters p) {
+    float2 q = p.geometry().uv0(), how = p.geometry().uv1();
+    float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
+    float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
+    float shade = tip < 1.0 ? tip : tip - 1.0, vane = noise(float2(side * 46.0, q.x * 3.0)) - 0.5;
+    Skin s = lit(p, tint(p));
+    float down = noise(float2(q.y * 9.0, q.x * 2.2)) - 0.5;
+    s.color *= 1.0 + how.x * (0.34 * (0.5 - shade) + 0.20 * vane - 0.20 * (1.0 - smoothstep(0.0, 0.30, shade))) + 0.22 * down * (1.0 - smoothstep(0.3, 0.6, how.y));
+    s.color = mix(s.color, float3(0.22, 0.26, 0.31), smoothstep(0.75, 1.0, how.y) * smoothstep(0.25, 0.95, p.geometry().normal().y) * 0.7); // the sky in an eye
+    s.rough = mix(0.58, 0.14, saturate(how.y));
+    s.smooth = true;
+    finish(p, s);
+}
 [[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
-[[visible]] void glassSurface(realitykit::surface_parameters p) { Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06; finish(p, s); }
+[[visible]] void glassSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
+    s.glow = float3(1.0, 0.60, 0.27) * (1.0 - day(p)) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
+    finish(p, s);
+}
+// the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks
+[[visible]] void waterSurface(realitykit::surface_parameters p) {
+    float2 q = p.geometry().world_position().xz;
+    float t = p.uniforms().time(), far = length((p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz);
+    auto many = [&](float2 q) { return float2(p.textures().custom().sample(soft, q / 64.0).rg) - 0.5; };
+    float2 wave = many(q * 1.7 + t * float2(0.5, 0.32)) + many(q.yx * 3.9 - t * float2(0.6, -0.45)) * 0.7;
+    Skin s = lit(p, mix(float3(0.030, 0.046, 0.026), float3(0.058, 0.066, 0.036), many(q * 0.16).y + 0.5));
+    s.bump = normalize(float3(wave.x, -wave.y, 0.0) * 0.16 / (1.0 + far * 0.03) + float3(0.0, 0.0, 1.0));
+    s.rough = 0.05 + min(far * 0.0012, 0.12);
+    finish(p, s);
+}
+// ---- grass and reeds: each blade is a triangle, darker at its root. The low sun shines through it. uv1.y is how high above the root
+[[visible]] void grassSurface(realitykit::surface_parameters p) {
+    Skin s = lit(p, tint(p));
+    float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
+    s.glow = s.color * float3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky * day(p);
+    s.rough = 0.8;
+    s.smooth = true;
+    finish(p, s);
+}
+[[visible]] void grassWind(realitykit::geometry_parameters p) {
+    float t = p.uniforms().time(), high = p.geometry().uv1().y;
+    float3 at = p.geometry().world_position();
+    float gust = 0.5 + 0.5 * sin(t * 0.5 - at.x * 0.09 + at.z * 0.05), a = t * 2.1 - at.x * 0.6 + at.z * 0.35; // gusts cross the meadow
+    p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
+}
 [[visible]] void propSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
@@ -197,8 +253,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
-    Skin s = lit(p, float3(0.30, 0.25, 0.19) * (0.35 + dot(c, float3(0.6))));
-    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 1.6);
+    Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
+    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
     finish(p, s);
 }
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
@@ -216,8 +272,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
-    s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky;
-    s.rough = 0.6;
+    s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);
+    s.rough = 0.86;
     s.smooth = true;
     finish(p, s);
 }
@@ -235,7 +291,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = max(dot(-p.geometry().normal(), SUN), 0.0);
-    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky;
+    s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky * day(p);
     s.rough = 0.8;
     s.smooth = true;
     finish(p, s);
@@ -248,7 +304,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float2 w = uv * float2(4.0, 8.0) * 120.0;
     Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
     float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the sun shines through it
-    s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky;
+    s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky * day(p);
     s.smooth = true;
     finish(p, s);
 }
@@ -303,42 +359,280 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
 static float3 spinY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 static float3 spinZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
-static float3 limb(float3 v, float place, float l, float4 pose, float t) { // place: 1 for a point, 0 for a direction
+static float3 limb(float3 v, float place, float l, float4 pose, float t) { // place: 1 for a point of a grown person, less for a child's, 0 for a direction
     float ph = pose.x, st = pose.y, wave = pose.z;
-    if (l > 0.5 && l < 1.5) { float3 o = float3(0.0, 1.5, 0.0) * place; v = spinY(v - o, pose.w) + o; }
+    if (l > 0.5 && l < 1.5) { float3 o = float3(0.0, 1.5, 0.02) * place; v = spinY(v - o, pose.w) + o; }
     else if (l > 1.5 && l < 5.5) {
         bool right = l > 3.5;
         float side = right ? 1.0 : -1.0, k = right ? wave : 0.0;
-        float3 shoulder = float3(side * 0.19, 1.4, 0.0) * place, elbow = float3(side * 0.222, 1.12, 0.0) * place;
-        float up = mix(-side * sin(ph) * 0.5 * st, 2.75, k), bend = mix(0.14 + 0.3 * st, 0.35, k);
+        float3 shoulder = float3(side * 0.145, 1.37, 0.012) * place, elbow = float3(side * 0.196, 1.125, 0.012) * place;
+        float up = mix(-side * sin(ph) * 0.42 * st, 2.75, k), bend = mix(0.12 + st * (0.22 + 0.16 * max(0.0, -side * sin(ph))), 0.35, k);
         if (fmod(l, 2.0) > 0.5) { v = spinX(v - elbow, bend); if (right) v = spinZ(v, sin(t * 8.0 + ph) * 0.45 * wave); v += elbow; }
         v = spinX(v - shoulder, up) + shoulder;
     }
     else if (l > 5.5) {
         float a = ph + (l < 7.5 ? 0.0 : 3.14159);
-        float3 hip = float3(0.0, 0.92, 0.0) * place, knee = float3(0.0, 0.5, 0.0) * place;
-        if (fmod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.08 + 0.85 * max(0.0, cos(a))) * st) + knee;
-        v = spinX(v - hip, sin(a) * 0.5 * st) + hip;
+        float3 hip = float3(0.0, 0.9, 0.0) * place, knee = float3(0.0, 0.5, 0.004) * place;
+        if (fmod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.06 + 0.85 * max(0.0, cos(a))) * st) + knee;
+        v = spinX(v - hip, sin(a) * 0.42 * st) + hip;
     }
-    v.y -= place * 0.035 * st * abs(sin(ph));
+    if (l < 5.5) v = spinY(v, sin(ph) * 0.07 * st); // the shoulders turn against the legs
+    v.y -= place * 0.03 * st * abs(sin(ph));
     return v;
 }
 [[visible]] void personLimbs(realitykit::geometry_parameters p) {
     float4 pose = p.uniforms().custom_parameter();
-    float t = p.uniforms().time(), l = p.geometry().uv0().x;
-    float3 v = p.geometry().model_position();
-    p.geometry().set_model_position_offset(limb(v, 1.0, l, pose, t) - v);
-    p.geometry().set_normal(limb(p.geometry().normal(), 0.0, l, pose, t));
+    float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, size = tag > 65536.0 ? 0.72 : 1.0; // a child is marked by one more bit
+    tag = fmod(tag, 65536.0);
+    float k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
+    float3 v = p.geometry().model_position(), n = p.geometry().normal(), to = limb(v, size, first, pose, t), up = limb(n, 0.0, first, pose, t);
+    if (k > 0.0) { to = mix(to, limb(v, size, second, pose, t), k); up = mix(up, limb(n, 0.0, second, pose, t), k); }
+    p.geometry().set_model_position_offset(to - v);
+    p.geometry().set_normal(normalize(up));
 }
+// skin, cloth, hair, shoes, eyes and knitting (tools/people.py). uv0: side and height on the resting body
 [[visible]] void personSurface(realitykit::surface_parameters p) {
-    auto out = p.surface();
-    out.set_base_color(half3(tint(p)));
-    out.set_roughness(half(0.82));
-    out.set_metallic(half(0.0));
-    out.set_specular(half(0.35));
-    out.set_emissive_color(half3(tint(p) * WARM * 0.1));
+    float2 q = p.geometry().uv0();
+    float kind = p.geometry().uv1().x + 0.5;
+    float3 n = p.geometry().normal(), c = tint(p);
+    Skin s;
+    s.sky = p.geometry().color().a * (0.62 + 0.38 * smoothstep(-0.6, 0.6, n.y));
+    s.smooth = true;
+    s.rough = 0.9;
+    if (kind < 1.0) { // blood under the skin: the edge of the light is warm
+        s.rough = 0.52;
+        float edge = dot(n, SUN);
+        s.glow = c * float3(0.85, 0.22, 0.12) * 0.16 * smoothstep(-0.35, 0.05, edge) * (1.0 - smoothstep(0.05, 0.5, edge)) * s.sky;
+        c *= 1.0 + 0.10 * (noise(q * 260.0) - 0.5);
+    }
+    else if (kind < 2.0) c *= 0.93 + 0.14 * noise(float2(q.x * 900.0, q.y * 320.0)) + 0.06 * (noise(q * 14.0) - 0.5);
+    else if (kind < 3.0) { float hair = noise(float2(q.x * 620.0 + 9.0 * noise(q * 30.0), q.y * 60.0)); c *= 0.62 + 0.76 * hair; s.rough = 0.66; }
+    else if (kind < 4.0) s.rough = 0.42;
+    else if (kind < 5.0) {
+        float r = length(float2(abs(q.x) - 0.0305, q.y - 1.6185));
+        c = mix(c * (0.7 + 0.8 * smoothstep(0.0025, 0.0055, r)), float3(0.70, 0.66, 0.62), smoothstep(0.0056, 0.0064, r));
+        c *= smoothstep(0.0022, 0.0029, r) * (1.0 - 0.45 * smoothstep(0.0, 0.007, q.y - 1.6185));
+        c += float3(0.55) * (1.0 - smoothstep(0.0008, 0.0014, length(float2(abs(q.x) - 0.0322, q.y - 1.6208)))); // a spark of the sky
+        s.rough = 0.12;
+    }
+    else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
+    s.color = c;
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    finish(p, s, float4(1.0));
+}
+// ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
+// custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
+static float3 around(float3 v, float3 joint, float place, float a) { return spinX(v - joint * place, a) + joint * place; }
+static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float t) {
+    float ph = pose.x, run = saturate(pose.y - 1.0) * 0.75, walk = saturate(pose.y) * (1.0 - saturate(pose.y - 1.0)), leap = pose.z, down = floor(pose.w / 8.0) / 511.0, look = fmod(pose.w, 8.0) - 4.0;
+    float bow = run * 0.36 * sin(ph + 2.2) - leap * 0.16; // the back bends and stretches in a gallop, chest and loins against each other, and the head stays where it is
+    float3 loins = float3(0.0, 0.61, 0.07);
+    if (bone < 0.5) return around(v, loins, place, bow * 0.45);
+    if (bone < 1.5) return around(v, loins, place, -bow * 0.8);
+    if (bone < 4.5) {
+        float3 root = float3(0.0, 0.6, -0.25), middle = float3(0.0, 0.735, -0.345), nape = float3(0.0, 0.885, -0.425);
+        if (bone > 3.5) { // a head that grazes bites off a mouthful now and then
+            v = around(v, nape, place, down * 0.72 + run * 0.2 - bow * 0.25 + 0.07 * sin(t * 2.1 + ph) * down);
+            v = spinY(v - nape * place, look * 0.55) + nape * place;
+        }
+        if (bone > 2.5) { v = around(v, middle, place, -down * 0.36 - run * 0.1); v = spinY(v - middle * place, look * 0.3 * (1.0 - down)) + middle * place; }
+        v = around(v, root, place, -down * 1.98 - run * 0.28 - bow * 0.2 + 0.04 * sin(ph * 2.0) * walk);
+        return around(spinY(v - root * place, look * 0.25 * (1.0 - down)) + root * place, loins, place, bow * 0.45);
+    }
+    if (bone < 5.5) return around(around(v, float3(0.0, 0.625, 0.335), place, 0.12 + run * 1.3 + 0.35 * sin(t * 9.0 + ph) * step(0.6, sin(t * 0.9 + ph))), loins, place, -bow * 0.8); // the tail flicks, and stands up in flight
+    float leg = floor((bone - 6.0) / 4.0), part = bone - 6.0 - leg * 4.0, side = fmod(leg, 2.0);
+    bool fore = leg < 1.5;
+    float a = ph + side * 3.1416 + (fore ? 0.0 : 1.7), g = ph + side * 0.45 + (fore ? 0.0 : 2.6);
+    float swing = mix(sin(a) * 0.36 * walk, sin(g) * 0.92, run) + leap * (fore ? (leap > 0.0 ? -0.95 : -0.42) : leap > 0.0 ? 0.85 : 0.6);
+    float bend = mix(max(0.0, cos(a)) * 0.7 * walk, max(0.0, cos(g)) * 1.4, run) + (fore ? max(0.0, -leap) * 0.95 : max(0.0, -leap) * 0.35);
+    if (fore) {
+        if (part > 2.5) v = around(v, float3(0.0, 0.078, -0.237), place, bend * 0.6);
+        if (part > 1.5) v = around(v, float3(0.0, 0.254, -0.243), place, bend * 1.35);
+        if (part > 0.5) v = around(v, float3(0.0, 0.462, -0.212), place, -bend * 0.4);
+        return around(around(v, float3(0.0, 0.58, -0.235), place, -swing), loins, place, bow * 0.45);
+    }
+    if (part > 2.5) v = around(v, float3(0.0, 0.078, 0.321), place, bend * 0.6);
+    if (part > 1.5) v = around(v, float3(0.0, 0.3, 0.35), place, -bend * 1.25);
+    if (part > 0.5) v = around(v, float3(0.0, 0.445, 0.212), place, bend * 0.8);
+    return around(around(v, float3(0.0, 0.575, 0.25), place, -swing), loins, place, -bow * 0.8);
+}
+[[visible]] void gazelleLimbs(realitykit::geometry_parameters p) {
+    float4 pose = p.uniforms().custom_parameter();
+    float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
+    float3 v = p.geometry().model_position(), n = p.geometry().normal(), to = gazelleBone(v, 1.0, first, pose, t), up = gazelleBone(n, 0.0, first, pose, t);
+    if (k > 0.0) { to = mix(to, gazelleBone(v, 1.0, second, pose, t), k); up = mix(up, gazelleBone(n, 0.0, second, pose, t), k); }
+    p.geometry().set_model_position_offset(to - v);
+    p.geometry().set_normal(normalize(up));
+}
+[[visible]] void gazelleSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float4 made = p.geometry().color();
+    float z = uv.x, y = uv.y, x = abs(p.geometry().uv1().x), part = floor(made.r * 255.0 / 40.0 + 0.5);
+    z += 0.05 * smoothstep(-0.10, 0.20, z);
+    float3 back = float3(0.272, 0.158, 0.082), pale = float3(0.40, 0.262, 0.150), white = float3(0.80, 0.75, 0.66), dark = float3(0.045, 0.029, 0.019), c;
+    float hair = noise(float2(z * 150.0 + x * 90.0, y * 420.0 + x * 160.0)) - 0.5, patch = noise(float2(z * 9.0, y * 11.0 + x * 7.0)) - 0.5; // short hair that lies close
+    float rough = 0.86, wet = 0.0;
+    if (part < 0.5) {
+        float yy = y + hair * 0.006 + patch * 0.008;
+        // the trunk: brown above, a darker band along the side, white below
+        float low = 0.487 + 0.10 * z * z - 0.05 * z, band = (1.0 - smoothstep(0.036, 0.050, x) * (1.0 - smoothstep(0.03, 0.06, abs(z + 0.225)))) * smoothstep(low - 0.004, low + 0.008, yy) * (1.0 - smoothstep(low + 0.030, low + 0.056, yy)) * smoothstep(-0.27, -0.17, z) * (1.0 - smoothstep(0.17, 0.27, z));
+        c = mix(pale, back, smoothstep(low + 0.03, low + 0.12, yy));
+        float limb = max(smoothstep(0.034, 0.054, x) * (1.0 - smoothstep(0.025, 0.075, abs(z + 0.225))), smoothstep(0.030, 0.050, x) * smoothstep(0.17, 0.235, z)); // shoulder and thigh are brown down to the leg
+        c = mix(white, mix(c, mix(pale, back, 0.45), limb), max(limb, smoothstep(low - 0.006, low + 0.010, yy)));
+        c = mix(c, dark * 1.5, band * 0.82);
+        // the rump: white around the tail, with a thin dark edge
+        float rump = z - 0.352 - 0.35 * max(0.0, 0.56 - y) - 0.75 * max(0.0, x - 0.022) - max(0.0, y - 0.615) * 0.6;
+        c = mix(c, dark * 2.6, 0.55 * smoothstep(-0.016, -0.004, rump) * (1.0 - smoothstep(0.000, 0.010, rump)) * smoothstep(0.42, 0.47, y));
+        c = mix(c, white, smoothstep(0.000, 0.012, rump) * smoothstep(0.38, 0.42, y));
+        // the neck: brown all round, a paler throat
+        float neck = smoothstep(0.0, 0.05, -(z + 0.255) - (0.60 - y) * 0.5), throat = -(z + 0.255) - (y - 0.585) * 0.52;
+        c = mix(c, mix(mix(back, pale, 0.25), white * 0.93, smoothstep(0.020, 0.052, throat + hair * 0.01)), neck * smoothstep(0.55, 0.60, y));
+        // legs: brown outside, white inside
+        float leg = 1.0 - smoothstep(0.42, 0.50, y), outside = smoothstep(-0.010, 0.006, x - 0.0575 + hair * 0.004);
+        c = mix(c, mix(white * 0.95, mix(pale, back, 0.35), outside), leg);
+        c = mix(c, back * 0.8, leg * (1.0 - smoothstep(0.0, 0.02, abs(y - 0.262))) * step(z, 0.0) * 0.5 * outside); // the tuft at the knee
+        // the head: a brown blaze, two white stripes from the eyes to the nose, a dark line beside each, white below
+        float head = smoothstep(-0.022, 0.024, -(z + 0.424) + (y - 0.90) * 0.35 + hair * 0.01) * smoothstep(0.80, 0.83, y);
+        if (head > 0.0) {
+            float down = saturate((-z - 0.49) / 0.10), ridge = y - (0.950 - down * 0.066), wide = mix(0.030, 0.0125, down);
+            float3 h = mix(back * float3(1.15, 0.92, 0.75), back, smoothstep(0.0, 0.3, down));
+            float stripe = smoothstep(wide * 0.62, wide * 0.74, x) * (1.0 - smoothstep(wide * 1.02, wide * 1.15, x + max(0.0, -ridge - 0.02) * 0.5)) * smoothstep(-0.478, -0.492, z);
+            h = mix(h, white, stripe * 0.92);
+            float line = -ridge - mix(0.026, 0.014, down);
+            h = mix(h, dark * 1.8, 0.85 * smoothstep(0.0, 0.004, line) * (1.0 - smoothstep(0.009, 0.014, line)) * smoothstep(-0.496, -0.508, z));
+            h = mix(h, mix(pale, back, 0.4), smoothstep(-0.505, -0.485, z) * smoothstep(0.026, 0.032, x));
+            h = mix(h, white, smoothstep(0.018, 0.030, line - 0.022 * smoothstep(-0.52, -0.46, z) + hair * 0.004));
+            h = mix(h, dark * 1.6, 0.8 * (1.0 - smoothstep(0.006, 0.014, length(float2(x, (z + 0.558) * 0.8)))) * step(0.875, y)); // the spot above the nose
+            float ring = length(float2(z + 0.4965, (y - 0.9205) * 1.12));
+            h = mix(h, dark * 0.8, (1.0 - smoothstep(0.0115, 0.0195, ring)) * step(0.022, x));
+            float nose = 1.0 - smoothstep(-0.603, -0.596, z);
+            h = mix(h, dark * 0.6, nose * smoothstep(0.858, 0.863, y)); wet = nose;
+            c = mix(c, h, head);
+        }
+        c = mix(c, dark, (1.0 - smoothstep(0.545, 0.60, y)) * smoothstep(0.405, 0.412, z) * (1.0 - smoothstep(0.016, 0.02, x)) * step(0.46, y)); // the black end of the tail
+        c *= 1.0 + hair * 0.34 + patch * 0.10;
+    }
+    else if (part < 1.5) { float3 up = p.geometry().normal(); c = mix(float3(0.016, 0.008, 0.005), float3(0.20, 0.24, 0.29), smoothstep(0.25, 0.95, up.y) * 0.7); wet = 1.0; } // the sky in a wet dark eye
+    else if (part < 2.5) { c = float3(0.034, 0.026, 0.021) * (0.8 + 0.6 * smoothstep(0.0, 0.03, y)); rough = 0.45; }
+    else if (part < 4.5) { c = float3(0.070, 0.056, 0.044) * (part < 3.5 ? 0.7 + 0.5 * smoothstep(0.96, 1.18, y) : 1.0); rough = 0.55; }
+    else c = mix(pale, back, 0.45) * (1.0 + hair * 0.3);
+    Skin s;
+    s.color = c;
+    s.sky = made.a * (0.62 + 0.38 * smoothstep(-0.6, 0.6, p.geometry().normal().y));
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    s.rough = mix(rough, 0.12, wet);
+    s.smooth = true;
+    finish(p, s, float4(1.0));
 }
 
+// ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
+// custom_parameter: x where in the step the legs are, y how much it walks, z the elephant's trunk from hanging 0 to raised 1, w how low the head is (0...511) * 8 + its turn + 4
+// for each kind, as height and place along the body: neck, middle of the neck, nape, tail; fore: shoulder, elbow, wrist, foot; hind: hip, knee, hock, foot
+constant float2 JOINTS[60] = {
+    float2(1.85, -0.95), float2(1.95, -1.20), float2(2.00, -1.30), float2(1.80, 1.26), float2(1.65, -0.60), float2(1.02, -0.62), float2(0.56, -0.60), float2(0.14, -0.61), float2(1.55, 0.78), float2(0.98, 0.72), float2(0.52, 0.92), float2(0.14, 0.90),
+    float2(2.55, -0.62), float2(3.45, -1.10), float2(4.18, -1.42), float2(2.32, 0.87), float2(2.30, -0.50), float2(1.62, -0.53), float2(1.02, -0.54), float2(0.24, -0.54), float2(2.05, 0.58), float2(1.50, 0.58), float2(0.98, 0.82), float2(0.24, 0.76),
+    float2(1.05, -0.42), float2(1.34, -0.74), float2(1.54, -0.92), float2(1.12, 0.69), float2(1.00, -0.42), float2(0.68, -0.40), float2(0.42, -0.41), float2(0.12, -0.41), float2(1.02, 0.46), float2(0.70, 0.40), float2(0.47, 0.60), float2(0.12, 0.54),
+    float2(1.20, -0.75), float2(1.12, -1.00), float2(1.05, -1.20), float2(1.30, 1.13), float2(1.10, -0.60), float2(0.64, -0.60), float2(0.37, -0.58), float2(0.12, -0.59), float2(1.05, 0.72), float2(0.66, 0.68), float2(0.42, 0.84), float2(0.12, 0.80),
+    float2(0.91, -0.10), float2(1.08, -0.26), float2(1.385, -0.20), float2(0.90, 0.17), float2(0.80, 0.03), float2(0.70, 0.03), float2(0.42, 0.055), float2(0.03, 0.03), float2(0.80, 0.03), float2(0.70, 0.03), float2(0.42, 0.055), float2(0.03, 0.03)};
+constant float4 BOWS[5] = {float4(-0.12, -0.05, 0.10, 0.24), float4(-0.50, -0.25, 0.45, 0.27), float4(-1.45, -0.30, 0.62, 0.40), float4(-0.42, -0.10, 0.22, 0.27), float4(-1.55, -0.85, 0.35, 0.30)}; // how far neck, middle and nape bend to eat, and how far the legs swing
+static float3 bent(float3 v, float2 joint, float place, float a) { return around(v, float3(0.0, joint.x, joint.y), place, a); }
+static float3 beastBone(float3 v, float place, float bone, float4 pose, float t, int kind) {
+    if (bone < 1.5) return v;
+    int j = kind * 12;
+    float4 bow = BOWS[kind];
+    float ph = pose.x, walk = pose.y, down = floor(pose.w / 8.0) / 511.0, look = fmod(pose.w, 8.0) - 4.0;
+    if (bone > 21.5 || bone < 4.5) {
+        if (bone > 21.5) { // the trunk curls more and more towards its tip, and is never quite still
+            float up = pose.z, sway = 0.10 * sin(t * 0.9 + ph), curl = up * 0.95 + sway + down * 0.18 * sin(t * 1.3 + ph * 2.0);
+            if (bone > 23.5) v = around(v, float3(0.0, 0.70, -2.07), place, curl * 1.2 - 0.3 * down);
+            if (bone > 22.5) v = around(v, float3(0.0, 1.22, -2.05), place, curl);
+            v = around(v, float3(0.0, 1.75, -1.92), place, curl * 0.8);
+        }
+        if (bone > 3.5) { v = bent(v, JOINTS[j + 2], place, down * bow.z + 0.03 * sin(t * 2.1 + ph) * down); float3 n = float3(0.0, JOINTS[j + 2].x, JOINTS[j + 2].y); v = spinY(v - n * place, look * 0.45) + n * place; }
+        if (bone > 2.5) v = bent(v, JOINTS[j + 1], place, down * bow.y);
+        v = bent(v, JOINTS[j], place, down * bow.x + 0.03 * sin(ph * 2.0) * walk);
+        float3 n = float3(0.0, JOINTS[j].x, JOINTS[j].y);
+        return spinY(v - n * place, look * 0.25 * (1.0 - down)) + n * place;
+    }
+    if (bone < 5.5) { float3 n = float3(0.0, JOINTS[j + 3].x, JOINTS[j + 3].y); return kind == 4 ? v : spinZ(v - n * place, 0.22 * sin(t * 1.7 + ph)) + n * place; }
+    float leg = floor((bone - 6.0) / 4.0), part = bone - 6.0 - leg * 4.0, side = fmod(leg, 2.0);
+    bool fore = leg < 1.5;
+    int k = j + (fore ? 4 : 8);
+    float a = ph + side * 3.1416 + (fore ? 0.0 : kind == 1 ? 0.5 : 1.6), swing = sin(a) * bow.w * walk, bend = max(0.0, cos(a)) * walk * (kind == 0 || kind == 3 ? 0.5 : 0.75);
+    bool back = !fore || kind == 4;                          // the hock, and a wader's ankle, fold the other way
+    if (part > 2.5) v = bent(v, JOINTS[k + 3], place, bend * 0.5);
+    if (part > 1.5) v = bent(v, JOINTS[k + 2], place, back && kind != 0 ? -bend * 1.1 : bend * 1.1);
+    if (part > 0.5) v = bent(v, JOINTS[k + 1], place, back ? bend * 0.7 : -bend * 0.35);
+    return bent(v, JOINTS[k], place, -swing);
+}
+[[visible]] void beastLimbs(realitykit::geometry_parameters p) {
+    float4 pose = p.uniforms().custom_parameter();
+    int kind = int(p.geometry().color().g * 255.0 / 40.0 + 0.5);
+    float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
+    float3 v = p.geometry().model_position(), n = p.geometry().normal(), to = beastBone(v, 1.0, first, pose, t, kind), up = beastBone(n, 0.0, first, pose, t, kind);
+    if (k > 0.0) { to = mix(to, beastBone(v, 1.0, second, pose, t, kind), k); up = mix(up, beastBone(n, 0.0, second, pose, t, kind), k); }
+    p.geometry().set_model_position_offset(to - v);
+    p.geometry().set_normal(normalize(up));
+}
+/// How far a point is from the line between two patches of a giraffe
+static float patches(float2 p) {
+    float2 i = floor(p), f = p - i;
+    float a = 9.0, b = 9.0;
+    for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) {
+        float2 g = float2(float(x), float(y)), h = i + g;
+        float d = length(g + 0.15 + 0.7 * float2(chance(h), chance(h + 17.3)) - f);
+        if (d < a) { b = a; a = d; } else b = min(b, d);
+    }
+    return b - a;
+}
+[[visible]] void beastSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float4 made = p.geometry().color();
+    float3 n = p.geometry().normal(), c;
+    float z = uv.x, y = uv.y, x = abs(p.geometry().uv1().x), part = floor(made.r * 255.0 / 40.0 + 0.5), rough = 0.88, wet = 0.0;
+    int kind = int(made.g * 255.0 / 40.0 + 0.5);
+    float along = kind == 0 ? 1.0 : kind == 3 ? 1.2 : 3.0, fine = noise(float2(z * 90.0 + x * 60.0, y * 210.0 + x * 80.0) * (kind == 0 || kind == 3 ? 0.35 : 1.0)) - 0.5, patch = noise(float2(z + x, y - x * 0.6) * 5.0 * along) - 0.5;
+    if (part < 0.5) {
+        if (kind == 0 || kind == 3) { // a bare skin in folds, dusty on the back, darker where it is worn and wet below
+            float folds = noise(float2(z * 26.0 + patch * 3.0, y * 13.0)) * noise(float2(z * 11.0, y * 38.0 + x * 20.0 + patch * 4.0));
+            c = kind == 0 ? float3(0.150, 0.132, 0.118) : float3(0.225, 0.203, 0.178);
+            c = mix(c, float3(0.28, 0.225, 0.165), 0.32 * smoothstep(0.1, 0.9, n.y) + 0.35 * (1.0 - smoothstep(0.05, 0.55, y)));
+            c *= 0.72 + 0.62 * folds + patch * 0.35 + fine * 0.22;
+            if (kind == 0) c = mix(c, float3(0.30, 0.185, 0.150) * (0.85 + fine * 0.5), 0.45 * smoothstep(-1.75, -1.95, z) * smoothstep(0.45, 0.62, noise(float2(x * 34.0, y * 22.0)))); // the pink freckles of an old trunk
+        } else if (kind == 1) {
+            float size = y > 2.75 && z < -0.5 ? 8.5 : y < 1.4 ? 9.5 : 6.2, gap = patches(float2(z + x * 0.35, y * 0.92 + x * 0.25) * size), leg = smoothstep(0.75, 1.15, y), face = smoothstep(-1.46, -1.58, z);
+            float3 pale = float3(0.62, 0.47, 0.30), spot = mix(float3(0.285, 0.130, 0.050), float3(0.175, 0.078, 0.032), noise(float2(z, y) * 6.0));
+            float on = smoothstep(0.075, 0.135, gap + fine * 0.03) * leg * (1.0 - face * 0.85) * smoothstep(-0.95, -0.45, n.y + 0.6 * smoothstep(1.2, 1.7, y));
+            c = mix(pale, spot, on);
+            c = mix(c, float3(0.24, 0.115, 0.05), smoothstep(0.012, 0.004, x) * smoothstep(0.2, 0.7, n.z) * step(2.7, y)); // the short mane
+            c = mix(c, float3(0.30, 0.20, 0.13), smoothstep(-1.86, -1.98, z)); c = mix(c, float3(0.05, 0.03, 0.02), smoothstep(4.505, 4.53, y));
+            c *= 1.0 + fine * 0.28 + patch * 0.1;
+        } else if (kind == 2) {
+            float3 white = float3(0.72, 0.68, 0.61), black = float3(0.026, 0.021, 0.019);
+            float w = patch * 1.6, turn = smoothstep(0.12, 0.42, z + (0.95 - y) * 0.35), neck = smoothstep(-0.36, -0.52, z), leg = 1.0 - smoothstep(0.66, 0.80, y), face = smoothstep(-0.93, -1.02, z);
+            float s = sin(mix(z * 52.0 + (y - 0.9) * 5.0, (y * 0.94 - z * 0.42) * 40.0, turn) + w);            // upright on the trunk, lying down over the haunch
+            s = mix(s, sin((z * 0.78 - y * 0.62) * 58.0 + w), neck); s = mix(s, sin(y * 84.0 + x * 12.0 + w * 1.4), leg); s = mix(s, sin((y * 0.75 - z * 0.66) * 96.0 + x * 150.0 + w), face);
+            c = mix(black, white, smoothstep(-0.12, 0.16, s + fine * 0.35));
+            c = mix(c, black * 1.3, smoothstep(0.034, 0.024, length(float2(z + 1.078, y - 1.508))) * step(0.04, x));
+            c = mix(c, white * 0.95, smoothstep(-0.55, -0.9, n.y) * step(0.6, y) * (1.0 - face)); c = mix(c, black * 1.4, smoothstep(1.285, 1.235, y) * face);
+            c *= 1.0 + fine * 0.2;
+        } else {
+            c = mix(float3(0.80, 0.60, 0.555), float3(0.78, 0.40, 0.345), saturate(0.55 * noise(float2(z * 60.0, y * 24.0)) + 0.35 * smoothstep(0.90, 0.80, y) + 0.4 * step(0.055, x) * noise(float2(z * 30.0, y * 90.0))));
+            c = mix(c, float3(0.045, 0.03, 0.03), smoothstep(0.835, 0.815, y - (z - 0.05) * 0.22) * step(0.045, x) * step(0.04, z) * step(0.74, y)); // the black edge of the folded wing
+            c = mix(c, float3(0.74, 0.215, 0.20), step(y, 0.735)); c = mix(c, float3(0.80, 0.52, 0.47), smoothstep(-0.262, -0.275, z) * step(1.3, y)); c *= 0.92 + fine * 0.22;
+        }
+    }
+    else if (part < 1.5) { c = mix(float3(0.016, 0.009, 0.006), float3(0.20, 0.24, 0.29), smoothstep(0.25, 0.95, n.y) * 0.7); if (kind == 4) c = float3(0.62, 0.50, 0.20); wet = 1.0; }
+    else if (part < 2.5) { c = (kind == 3 ? float3(0.135, 0.115, 0.092) : float3(0.034, 0.027, 0.022)) * (0.8 + 0.5 * noise(float2(z * 40.0 + x * 90.0, y * (kind == 3 ? 8.0 : 60.0)))); rough = 0.6; }
+    else { c = float3(0.60, 0.53, 0.41) * (y < 0.2 ? 0.55 : 1.0) * (0.85 + 0.3 * noise(float2(z * 9.0, y * 30.0))); rough = 0.42; }
+    Skin s;
+    s.color = c;
+    s.sky = made.a * (0.60 + 0.40 * smoothstep(-0.6, 0.6, n.y));
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    s.rough = mix(rough, 0.12, wet);
+    s.smooth = true;
+    finish(p, s, float4(1.0));
+}
 // ---- the sky: a photograph, brighter than the screen where the sun is
 [[visible]] void skySurface(realitykit::surface_parameters p) {
     float3 v = normalize(p.geometry().model_position());
@@ -346,6 +640,15 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     float2 uv = float2(fract(0.5968 + turn / 6.2831853), (90.0 - max(up, -2.0)) / 93.516);
     float3 c = pow(float3(p.textures().emissive_color().sample(framed, uv, level(0.0)).rgb), float3(2.2));
     c = min(c / max(1.0 - c, float3(0.03)), float3(14.0)) * 1.5;
+    if (day(p) < 0.5) { // the same clouds after sunset, a last light low in the west, and stars between them
+        float cloud = saturate(dot(c, float3(0.2)) * 0.8), west = atan2(sin(turn), cos(turn));
+        float2 q = float2(turn * 57.3, up) * 1.7;
+        float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+        c = mix(float3(0.040, 0.055, 0.110), float3(0.013, 0.022, 0.054), smoothstep(2.0, 48.0, up)) + float3(0.030, 0.034, 0.046) * cloud * cloud
+          + float3(0.16, 0.062, 0.026) * exp(-max(up, 0.0) * 0.16) * exp(-west * west * 0.8) + star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55;
+        p.surface().set_emissive_color(half3(mix(c, DUSK, smoothstep(4.0, 0.2, up) * 0.6)));
+        return;
+    }
     p.surface().set_emissive_color(half3(mix(c, HAZE, smoothstep(5.0, 0.4, up) * 0.75)));
 }
 
