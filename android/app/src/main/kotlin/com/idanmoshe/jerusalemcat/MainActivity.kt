@@ -35,6 +35,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var place: Pack? = null // read the first time the real place is chosen, then kept
     private var catMade = false
     private var furLayers = 10 // the trial of plan 3.2: volume down walks 6, 8, 10, 12
+    private var things: Pack? = null // its things (2.7), read with it
+    private val quality = QualityChooser() // plan 2.6: chosen by a run, changed between runs
+    private var lastDrawn = 0L
     private var loads = 0 // so a load that was overtaken by a newer one puts nothing in the picture
     private var last = 0L       // the frame before
     private val pace = Pace()
@@ -75,6 +78,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
      *  thread. The place is 14 MB squeezed and 47 MB open, so it is read
      *  only when it is asked for, and then kept for the next time. */
     private fun load() {
+        // Between runs is the only time the level may change.
+        val level = quality.betweenRuns()
+        picture?.applyQuality(level, quality.lowStep)
         run = null
         words.setText(R.string.loading)
         val ticket = ++loads
@@ -82,6 +88,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val mode = realPlace
         val wantPlace = mode && place == null
         val wantCat = mode && !catMade
+        val wantThings = mode && things == null
         thread {
             val done = runCatching {
                 // Made in the build from materials/*.mat; Filament wants them in direct buffers.
@@ -99,18 +106,26 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     cape = if (wantCat) material("cape") else null,
                     shade = if (wantCat) material("shade") else null,
                     body = if (wantCat) CatBody(assets.open("cat.body").use { it.readBytes() }) else null,
+                    materials = if (wantCat) COURSE_MATERIALS.associateWith { material(it) } else null,
+                    things = if (wantThings) Pack.open(assets.open("places/1.things").use { it.readBytes() }, squeezed = true) else null,
                 )
             }
             runOnUiThread {
                 if (!isDestroyed && ticket == loads) done.mapCatching { loaded ->
                     if (loaded.place != null) place = loaded.place
+                    if (loaded.things != null) things = loaded.things
                     val picture = picture ?: Picture(surface, loaded.plain!!, loaded.grey!!).also { picture = it }
                     if (loaded.body != null) {
                         picture.makeCat(loaded.fur!!, loaded.cape!!, loaded.shade!!, loaded.body, furLayers)
                         catMade = true
                     }
+                    if (loaded.materials != null) picture.makeMaterials(assets, loaded.materials)
                     picture.setRealCat(mode)
                     run = Run(loaded.course, picture.aspect).also { picture.show(it, if (mode) place else null) }
+                    picture.applyQuality(level, quality.lowStep)
+                    run = Run(loaded.course, picture.aspect).also {
+                        picture.show(it, if (mode) place else null, if (mode) things else null)
+                    }
                     hands.takePress()
                 }.onFailure { words.text = getString(R.string.broken, it) }
             }
@@ -137,11 +152,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private class Loaded(
         val plain: ByteBuffer?, val grey: ByteBuffer?, val course: Course, val place: Pack?,
         val fur: ByteBuffer?, val cape: ByteBuffer?, val shade: ByteBuffer?, val body: CatBody?,
+        val things: Pack?, val materials: Map<String, ByteBuffer>?,
     )
 
     override fun onResume() {
         super.onResume()
         last = 0
+        lastDrawn = 0
         pace.restart()
         Choreographer.getInstance().postFrameCallback(this)
     }
@@ -172,11 +189,25 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         last = nanos
         val run = run ?: return
         run.update(dt.coerceIn(0.0, 0.1), hands)
-        if (picture!!.draw(run, nanos)) pace.drawn(nanos)
+        if (picture!!.draw(run, nanos)) {
+            pace.drawn(nanos) // the frame meter, as it was
+            // Only the real place measures the level: the boxes are light
+            // on any phone and would climb it to High before it is earned.
+            if (realPlace && lastDrawn != 0L) quality.drawn((nanos - lastDrawn) / 1e6)
+            lastDrawn = nanos
+        }
         val line = when (run.phase) {
             Run.Phase.Running -> getString(R.string.status, run.score.poms, run.score.hearts, pace.rate, pace.slowest) +
                 "\n" + getString(if (realPlace) R.string.mode_real else R.string.mode_boxes) +
                 if (realPlace) " · fur $furLayers" else ""
+                "\n" + getString(if (realPlace) R.string.mode_real else R.string.mode_boxes) +
+                " · " + getString(
+                    when (quality.level) {
+                        Quality.Low -> R.string.quality_low
+                        Quality.Middle -> R.string.quality_middle
+                        Quality.High -> R.string.quality_high
+                    },
+                )
             Run.Phase.Home -> getString(R.string.home)
             Run.Phase.Out -> getString(R.string.out)
         }
@@ -208,5 +239,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
     }
 
-    private companion object { init { Filament.init() } }
+    private companion object {
+        init { Filament.init() }
+        // Every material course 1 and its things name, measured from the pack heads.
+        val COURSE_MATERIALS = listOf(
+            "plain", "prop", "wall", "ashlar", "ground", "plaster", "roof", "wood",
+            "tiles", "facade", "metal", "glass", "bark", "leaf", "cloth", "sign", "hill",
+        )
+    }
 }

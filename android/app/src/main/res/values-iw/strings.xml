@@ -7,4 +7,7 @@
     <string name="mode_boxes">קופסאות פשוטות (הגברת קול למקום האמיתי)</string>
     <string name="mode_real">המקום האמיתי באפור (הגברת קול לקופסאות)</string>
     <string name="broken">המשחק לא הצליח להיפתח: %1$s</string>
+    <string name="quality_low">נמוכה</string>
+    <string name="quality_middle">בינונית</string>
+    <string name="quality_high">גבוהה</string>
 </resources>

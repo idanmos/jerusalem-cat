@@ -1,5 +1,6 @@
 package com.idanmoshe.jerusalemcat
 
+import android.content.res.AssetManager
 import android.view.Surface
 import android.view.SurfaceView
 import com.google.android.filament.Box
@@ -14,6 +15,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
+import com.google.android.filament.Texture
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
@@ -22,21 +24,30 @@ import com.google.android.filament.android.UiHelper
 import com.jerusalemcat.play.Cape
 import com.jerusalemcat.play.CatPose
 import com.jerusalemcat.play.CourseCat
+import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Runner
 import com.jerusalemcat.play.V2
+import com.jerusalemcat.play.Plat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Everything that Filament draws. Made, used and closed on the main thread.
  *  [plain] is the material of the boxes and [grey] the one material of a real
  *  place, both made in the build from materials/plain.mat and materials/grey.mat. */
-class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
+class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private class Mesh(val points: VertexBuffer, val corners: IndexBuffer, val box: Box)
+
+    /** A piece of the place in the scene, with what the budget needs. */
+    private class Placed(val entity: Int, val budget: BudgetPiece, var shown: Boolean = true)
+
+    /** An entity that comes and goes (a pomegranate, a flame). */
+    private class Dyn(val entity: Int, var shown: Boolean = true)
 
     // OpenGL, because the material is made for it alone
     private val engine = Engine.create(Engine.Backend.OPENGL)
@@ -80,8 +91,7 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private var pose = CatPose()
     private var cape = Cape()
     private var shownCat: CourseCat? = null
-    private var lastNanos = 0L
-    private var time = 0f
+    private var catTime = 0f
 
     fun makeCat(fur: ByteBuffer, capeMat: ByteBuffer, shade: ByteBuffer, body: CatBody, layers: Int) {
         catView = CatView(engine, scene, fur, capeMat, shade, body, layers)
@@ -97,13 +107,73 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
 
     fun setCatLayers(layers: Int) { catView?.setLayers(layers) }
 
+    // The real materials of a place (plan 2.4), one instance a name, made when
+    // the real place is first chosen. A piece whose material is not here, or
+    // whose pictures failed to bind, falls back to grey: never drawn unbound.
+    private val realMaterials = HashMap<String, Material>()
+    private val realPaints = HashMap<String, MaterialInstance>()
+
+    fun makeMaterials(assets: AssetManager, payloads: Map<String, ByteBuffer>) {
+        for ((name, payload) in payloads) {
+            if (name in realPaints) continue
+            runCatching {
+                val material = Material.Builder().payload(payload, payload.remaining()).build(engine)
+                val instance = material.createInstance()
+                if (name !in setOf("person", "glow", "shade", "city")) {
+                    instance.setParameter("look", 1f, 1f, 1f, 1f) // a course in the day
+                }
+                if (name == "plain") instance.setParameter("boxes", 0f)
+                for (sampler in SAMPLERS[name].orEmpty()) {
+                    val pictureName = if (sampler == "sheet") "Places/1" else sampler
+                    Pictures.bind(instance, sampler, pictureName, picture(assets, pictureName), quality)
+                }
+                realMaterials[name] = material
+                realPaints[name] = instance
+            } // a material that will not build or bind leaves its pieces grey
+        }
+    }
+
+    private fun paintFor(material: String): MaterialInstance = realPaints[material] ?: greyPaint
+
+    /** The level this run is drawn at (plan 2.6). Changed only between
+     *  runs, through [applyQuality]; a run keeps its level throughout. */
+    var quality: Quality = Quality.Low
+        private set
+    private var lowStep = false
+    private var fixedWidth = -1
+    private var fixedHeight = -1
+
+    private val placed = ArrayList<Placed>()
+    private var culledAt: D3? = null
+    private var cullAgain = true
+
+    // The things of 2.7 in the real place; empty in the boxes.
+    private var poms = listOf<Pair<Course.Item, List<Dyn>>>()
+    private var golden: Pair<Course.Item, List<Dyn>>? = null
+    private var lamps = listOf<Triple<Course.Item, Dyn, Dyn>>()
+    private var lampLit = DoubleArray(0)
+    private var beams = listOf<Pair<Course.Item, Dyn>>()
+    private var awnings = listOf<Pair<Plat, List<Dyn>>>()
+    private var awningDip = DoubleArray(0)
+    private var awningSpeed = DoubleArray(0)
+    private var baskets = listOf<Pair<com.jerusalemcat.play.Rope, List<Dyn>>>()
+    private var wheels = listOf<Dyn?>()
+    private var wheelAngle = DoubleArray(0)
+    private var wheelAt = DoubleArray(0)
+    private var bouncesSeen = 0
+    private var time = 0.0
+    private var lastNanos = 0L
+
+    private val pictures = HashMap<String, Texture>()
+    private val stoneMaterials = ArrayList<Pair<MaterialInstance, String>>()
+
     private var width = 1
     private var height = 1
     val aspect get() = width.toDouble() / height
 
     init {
         // The sun of World.swift: colour (1, 0.81, 0.61), towards (-0.573, 0.454, 0.683).
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.81f, 0.61f).intensity(90_000f).direction(0.573f, -0.454f, -0.683f).build(engine, sun)
+        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.81f, 0.61f).intensity(90_000f).direction(0.573f, -0.454f, -0.683f).castShadows(true).build(engine, sun)
         scene.addEntity(sun)
         scene.indirectLight = sky
         view.scene = scene
@@ -124,48 +194,131 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
                 this@Picture.width = max(1, width)
                 this@Picture.height = max(1, height)
                 view.viewport = Viewport(0, 0, this@Picture.width, this@Picture.height)
+                sizeSurface()
             }
         }
-        helper.attachTo(surface)
+        helper.attachTo(surfaceView)
+        applyQuality(quality, lowStep)
     }
 
     /** Puts a run in the picture, in place of the one before. With no [place],
-     *  all that never moves is plain boxes; with one, it is the real shapes of
-     *  the place in the one grey material. The cat, what moves and what is
-     *  collected are boxes either way, for now. */
-    fun show(run: Run, place: Pack? = null) {
+     *  all that never moves is plain boxes, with the flat roofs beside the
+     *  way under them; with one, it is the real shapes of the place in the
+     *  one grey material, and with [thingsPack] the things of the course
+     *  (pomegranates, lanterns, awnings, baskets) in their real shapes,
+     *  grey for now. The cat and what moves are boxes either way. */
+    fun show(run: Run, place: Pack? = null, thingsPack: Pack? = null) {
         clear()
         shownCat = null; pose = CatPose(); cape = Cape() // a new run, not the last one's tail
-        if (place == null) thing(mesh(Boxes.still(run.course))) else showPlace(place)
+        time = 0.0
+        lastNanos = 0L
+        bouncesSeen = run.bounces
+        if (place == null) {
+            thing(mesh(Boxes.still(run.course)))
+            thing(mesh(Boxes.flatRoofs(run.course)))
+        } else {
+            showPlace(place)
+            cull(run.camera.position, run.camera.target)
+        }
         cat = thing(mesh(Boxes.one(0.15, 0.2, 0.3, 0xE67E22)))
         if (realCat && catView != null) scene.remove(cat)
         moving = run.moving.map { q -> thing(mesh(Boxes().apply { plat(q, D3.zero, 0.0) })) }
-        val pom = mesh(Boxes.one(0.2, 0.2, 0.2, 0xD9382E))
-        items = Array(run.course.items.size) { thing(pom) }
-        itemsAt = arrayOfNulls(items.size)
+        if (place != null && thingsPack != null) {
+            showThings(run, thingsPack)
+            items = emptyArray()
+            itemsAt = emptyArray()
+        } else {
+            val pom = mesh(Boxes.one(0.2, 0.2, 0.2, 0xD9382E))
+            items = Array(run.course.items.size) { thing(pom) }
+            itemsAt = arrayOfNulls(items.size)
+        }
+    }
+
+    /**
+     * The level for the next run (plan 2.6): the size of the picture, the
+     * sun's shadow reach and map, the triangle budget (applied in [cull]),
+     * and the stone's second look on every material that asked for it.
+     * Called between runs, never during one.
+     */
+    fun applyQuality(level: Quality, lowStep: Boolean) {
+        quality = level
+        this.lowStep = lowStep
+        cullAgain = true
+        val lights = engine.lightManager
+        val instance = lights.getInstance(sun)
+        // From the values the light already holds, so nothing else about
+        // its shadow is reset by asking for a bigger map.
+        val options = lights.getShadowOptions(instance)
+        options.mapSize = level.shadowMap
+        options.shadowFar = level.shadowFar
+        options.shadowFarHint = level.shadowFar
+        lights.setShadowOptions(instance, options)
+        for ((material, parameter) in stoneMaterials) {
+            material.setParameter(parameter, if (level.stoneSecondLook) 1f else 0f)
+        }
+        sizeSurface()
+    }
+
+    /** A stone material of plan 2.4 registers here, and is told at once
+     *  and at every change of level whether to take its second look. */
+    fun stoneSecondLook(material: MaterialInstance, parameter: String = "secondLook") {
+        stoneMaterials += material to parameter
+        material.setParameter(parameter, if (quality.stoneSecondLook) 1f else 0f)
+    }
+
+    /** A picture of plan 2.5, loaded once and kept; see Pictures. The
+     *  materials lane binds it with Pictures.bind at this picture's level. */
+    fun picture(assets: AssetManager, name: String): Texture =
+        pictures.getOrPut(name) { Pictures.load(engine, assets, name) }
+
+    /** Renders into a smaller surface on Low, which Android stretches to
+     *  the view; the touch pad and the words are other views, untouched. */
+    private fun sizeSurface() {
+        val viewWidth = surfaceView.width
+        val viewHeight = surfaceView.height
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val scale = quality.resolutionScale(viewWidth, viewHeight, lowStep)
+        val wantWidth = if (scale >= 1f) 0 else max(1, (viewWidth * scale).toInt())
+        val wantHeight = if (scale >= 1f) 0 else max(1, (viewHeight * scale).toInt())
+        if (wantWidth == fixedWidth && wantHeight == fixedHeight) return
+        fixedWidth = wantWidth
+        fixedHeight = wantHeight
+        surfaceView.holder.setFixedSize(wantWidth, wantHeight)
     }
 
     /** False when nothing was drawn: there is no surface, or the phone is still busy with the pictures before. */
     fun draw(run: Run, nanos: Long): Boolean {
-        val dt = if (lastNanos == 0L) 1f / 60f else ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.05f)
+        val dt = if (lastNanos == 0L) 0.0 else minOf(0.1, (nanos - lastNanos) / 1e9)
         lastNanos = nanos
+        time += dt
         if (realCat) catView?.let { view ->
-            time += dt
+            catTime += dt.toFloat()
             val shown = shownCat ?: CourseCat(run.course).also { shownCat = it }
             shown.follow(run.runner, run.slack, sitting = run.phase != Run.Phase.Running,
-                dt = dt, events = run.takeEvents())
+                dt = dt.toFloat(), events = run.takeEvents())
             pose.capeOpen = cape.open
-            pose.update(dt, shown, CatPose.Act().apply { glad = run.phase != Run.Phase.Running })
-            cape.update(dt, pose, gliding = shown.gliding && run.runner.state == Runner.State.air)
-            view.update(pose, cape, time,
+            pose.update(dt.toFloat(), shown, CatPose.Act().apply { glad = run.phase != Run.Phase.Running })
+            cape.update(dt.toFloat(), pose, gliding = shown.gliding && run.runner.state == Runner.State.air)
+            view.update(pose, cape, catTime,
                 floor = shown.floor(V2(shown.position.x, shown.position.z), shown.position.y + 0.1f),
                 at = shown.position, yaw = shown.yaw, swing = shown.swing, size = CourseCat.size)
         }
         put(cat, run.seen[0], up = 0.2)
         for ((i, e) in moving.withIndex()) put(e, run.seen[i + 1])
-        for ((i, o) in run.course.items.withIndex()) when {
-            o.got -> if (items[i] != 0) { scene.remove(items[i]); items[i] = 0 }
-            o.at !== itemsAt[i] -> { itemsAt[i] = o.at; put(items[i], Place(o.at, 0.0)) }
+        for ((i, o) in run.course.items.withIndex()) {
+            if (i >= items.size) break
+            when {
+                o.got -> if (items[i] != 0) { scene.remove(items[i]); items[i] = 0 }
+                o.at !== itemsAt[i] -> { itemsAt[i] = o.at; put(items[i], Place(o.at, 0.0)) }
+            }
+        }
+        if (poms.isNotEmpty() || lamps.isNotEmpty() || awnings.isNotEmpty() || baskets.isNotEmpty()) {
+            drawThings(run, dt)
+        }
+        if (placed.isNotEmpty()) {
+            val eye = run.camera.position
+            val moved = culledAt?.let { hypot3(it, eye) > 4.0 } ?: true
+            if (cullAgain || moved) cull(eye, run.camera.target)
         }
         look(run.camera)
         val chain = chain ?: return false
@@ -175,10 +328,38 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
         return true
     }
 
+    private fun hypot3(a: D3, b: D3): Double {
+        val d = a - b
+        return sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+    }
+
+    /** The triangle budget of the level, applied to the place's pieces.
+     *  What is given up leaves the scene whole, shadow and all; what
+     *  comes back is put back. Asked again only when the eye has moved
+     *  four metres, so a run does not churn the scene every frame. */
+    private fun cull(eye: D3, target: D3) {
+        culledAt = eye
+        cullAgain = false
+        val forward = target - eye
+        val length = sqrt(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z)
+        if (length < 1e-6) return
+        val keep = TriangleBudget.select(
+            placed.map { it.budget }, eye,
+            D3(forward.x / length, forward.y / length, forward.z / length), quality,
+        )
+        for ((i, piece) in placed.withIndex()) {
+            if (keep[i] == piece.shown) continue
+            piece.shown = keep[i]
+            if (keep[i]) scene.addEntity(piece.entity) else scene.remove(piece.entity)
+        }
+    }
+
     fun close() {
         catView?.close()
         helper.detach()
         clear()
+        for (texture in pictures.values) engine.destroyTexture(texture)
+        pictures.clear()
         scene.indirectLight = null
         engine.destroyEntity(sun)
         engine.destroyIndirectLight(sky)
@@ -187,6 +368,8 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
         engine.destroyScene(scene)
         engine.destroyMaterialInstance(paint)
         engine.destroyMaterial(material)
+        for (instance in realPaints.values) engine.destroyMaterialInstance(instance)
+        for (material in realMaterials.values) engine.destroyMaterial(material)
         engine.destroyMaterialInstance(greyPaint)
         engine.destroyMaterial(greyMaterial)
         engine.destroyCameraComponent(camera.entity)
@@ -200,6 +383,11 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
         for (m in meshes) { engine.destroyVertexBuffer(m.points); engine.destroyIndexBuffer(m.corners) }
         things.clear()
         meshes.clear()
+        placed.clear()
+        culledAt = null
+        cullAgain = true
+        poms = emptyList(); golden = null; lamps = emptyList(); beams = emptyList()
+        awnings = emptyList(); baskets = emptyList(); wheels = emptyList()
     }
 
     private fun look(c: CourseCamera) {
@@ -225,8 +413,128 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private fun showPlace(place: Pack) {
         for (piece in place.pieces) {
             if (piece.pointCount == 0 || piece.indexCount == 0) continue
-            thing(pieceMesh(place, piece), greyPaint, cast = piece.castShadow, receive = true)
+            val entity = thing(pieceMesh(place, piece), paintFor(piece.material), cast = piece.castShadow, receive = true)
+            placed += Placed(
+                entity,
+                BudgetPiece(
+                    piece.material, piece.close, piece.indexCount / 3,
+                    D3(piece.low.x.toDouble(), piece.low.y.toDouble(), piece.low.z.toDouble()),
+                    D3(piece.high.x.toDouble(), piece.high.y.toDouble(), piece.high.z.toDouble()),
+                ),
+            )
         }
+    }
+
+
+    /**
+     * The things of the course in their real shapes (plan 2.7), grey until
+     * the materials of 2.4 land. One mesh a piece of the pack, shared by
+     * every place that shape stands: 183 pomegranates are 183 entities
+     * over one mesh, and only those in sight are in the scene. A shape
+     * the pack does not hold (awning4 to awning6 on course 1) is simply
+     * not drawn, as on the iPhone.
+     */
+    private fun showThings(run: Run, pack: Pack) {
+        val shapes = HashMap<String, MutableList<Pair<Mesh, String>>>()
+        for (piece in pack.pieces) {
+            if (piece.pointCount == 0 || piece.indexCount == 0) continue
+            shapes.getOrPut(Things.shapeOf(piece.name)) { ArrayList() } += pieceMesh(pack, piece) to piece.material
+        }
+        fun make(shape: String): List<Dyn> =
+            (shapes[shape] ?: emptyList()).map { (mesh, material) ->
+                Dyn(thing(mesh, paintFor(material), cast = true, receive = true))
+            }
+
+        val pomItems = run.course.items.filter { it.kind == Course.Item.Kind.pom }
+        poms = pomItems.map { it to make("pom") }
+        golden = run.course.items.firstOrNull { it.kind == Course.Item.Kind.secret }?.let { it to make("golden") }
+        // A lantern has no shape in the pack: flame and halo are boxes of
+        // the glow balls' size until the glow material of 2.4 lands.
+        val flameMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xFF9A3C))
+        val haloMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xB35C1E))
+        val lampItems = run.course.items.filter { it.kind == Course.Item.Kind.lamp }
+        lamps = lampItems.map { Triple(it, Dyn(thing(flameMesh)), Dyn(thing(haloMesh))) }
+        lampLit = DoubleArray(lamps.size)
+        val beamMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xE8D9A8))
+        beams = run.course.items.filter { it.kind == Course.Item.Kind.kit }
+            .map { it to Dyn(thing(beamMesh)) }
+        val tramp = run.course.plats.filter { it.kind == Plat.Kind.tramp }
+        awnings = tramp.mapIndexed { i, q -> q to make("awning$i") }
+        awningDip = DoubleArray(awnings.size)
+        awningSpeed = DoubleArray(awnings.size)
+        baskets = run.course.ropes.map { it to make("basket") }
+        wheels = run.course.ropes.map { make("wheel").firstOrNull() }
+        wheelAngle = DoubleArray(baskets.size)
+        wheelAt = DoubleArray(baskets.size) { run.course.ropes[it].at }
+    }
+
+    private fun drawThings(run: Run, dt: Double) {
+        val eye = run.camera.position
+        val home = run.phase == Run.Phase.Home
+        for ((i, pair) in poms.withIndex()) {
+            val at = Things.pom(pair.first, i, time, eye, home)
+            for (dyn in pair.second) putAt(dyn, at)
+        }
+        golden?.let { (item, dyns) ->
+            val at = Things.golden(item, time)
+            for (dyn in dyns) putAt(dyn, at)
+        }
+        val homeSeconds = if (home) run.ended else null
+        for ((i, lamp) in lamps.withIndex()) {
+            val want = if (Things.lampLit(lamp.first, run.seen[0].p, homeSeconds)) 1.0 else 0.0
+            lampLit[i] += (want - lampLit[i]) * Things.ease(4.0, dt)
+            putAt(lamp.second, Things.flame(lamp.first, i, time, lampLit[i]))
+            putAt(lamp.third, Things.halo(lamp.first, i, time, lampLit[i]))
+        }
+        for ((item, dyn) in beams) putAt(dyn, Things.beam(item, time))
+        if (run.bounces != bouncesSeen) {
+            bouncesSeen = run.bounces
+            val i = awnings.indexOfFirst { it.first === run.bouncePlat }
+            if (i >= 0) awningSpeed[i] = 9.0
+        }
+        for ((i, pair) in awnings.withIndex()) {
+            val (plat, dyns) = pair
+            if (run.onPlat === plat) awningSpeed[i] += 26.0 * dt
+            awningSpeed[i] += (-awningDip[i] * 170.0 - awningSpeed[i] * 9.0) * dt
+            awningDip[i] += awningSpeed[i] * dt
+            val at = Things.awning(plat.x, plat.y, plat.z, awningDip[i])
+            for (dyn in dyns) putAt(dyn, at)
+        }
+        for ((i, pair) in baskets.withIndex()) {
+            val (rope, dyns) = pair
+            val at = Things.basket(rope, i, time, run.onRope === rope)
+            for (dyn in dyns) putAt(dyn, at)
+            wheels[i]?.let { wheel ->
+                wheelAngle[i] += (wheelAt[i] - rope.at) * rope.length * 4.0
+                wheelAt[i] = rope.at
+                putAt(wheel, at, pitch = wheelAngle[i])
+            }
+        }
+    }
+
+    /** Puts a thing where Things says, or takes it out of the scene. The
+     *  turn is yaw about the up axis, then lean about the forward axis,
+     *  then pitch about the side axis, as CourseThings.swift composes it. */
+    private fun putAt(dyn: Dyn, at: Things.At, pitch: Double = 0.0) {
+        if (at.shown != dyn.shown) {
+            dyn.shown = at.shown
+            if (at.shown) scene.addEntity(dyn.entity) else scene.remove(dyn.entity)
+        }
+        if (!at.shown) return
+        val cy = cos(at.yaw); val sy = sin(at.yaw)
+        val cl = cos(at.lean); val sl = sin(at.lean)
+        val cp = cos(pitch); val sp = sin(pitch)
+        // Ry(yaw) * Rz(lean) * Rx(pitch) * scale, column by column.
+        val m = floatArrayOf(
+            (cy * cl * at.scale).toFloat(), (sl * at.scale).toFloat(), (-sy * cl * at.scale).toFloat(), 0f,
+            ((-cy * sl * cp + sy * sp) * at.scaleY).toFloat(), (cl * cp * at.scaleY).toFloat(),
+            ((sy * sl * cp + cy * sp) * at.scaleY).toFloat(), 0f,
+            ((cy * sl * sp + sy * cp) * at.scale).toFloat(), (-cl * sp * at.scale).toFloat(),
+            ((-sy * sl * sp + cy * cp) * at.scale).toFloat(), 0f,
+            at.p.x.toFloat(), at.p.y.toFloat(), at.p.z.toFloat(), 1f,
+        )
+        val transforms = engine.transformManager
+        transforms.setTransform(transforms.getInstance(dyn.entity), m)
     }
 
     private fun pieceMesh(place: Pack, piece: Pack.Piece): Mesh {
@@ -309,5 +617,30 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
         fun side(k: Int) = (k until b.places.size step 3).map { b.places[it] }.let { (it.min() + it.max()) / 2 to (it.max() - it.min()) / 2 }
         val (x, y, z) = List(3, ::side)
         return Mesh(points, corners, Box(x.first, y.first, z.first, x.second, y.second, z.second)).also { meshes += it }
+    }
+
+    private companion object {
+        // The pictures each material wants, by sampler name, as its .mat declares
+        // them (android/materials/README.md). sheet is the place's own sheet.
+        val SAMPLERS = mapOf(
+            "ashlar" to listOf("ashlar", "block_n", "clouds"),
+            "bark" to listOf("dirt", "dirt_n"),
+            "city" to listOf("sheet"),
+            "cloth" to listOf("sheet"),
+            "facade" to listOf("block", "block_n", "clouds"),
+            "feather" to listOf("feathers"),
+            "ground" to listOf("dirt", "pave_n", "ground_light", "pave", "asph", "clouds", "ground_map"),
+            "hill" to listOf("clouds"),
+            "leaf" to listOf("leaves"),
+            "plaster" to listOf("plaster", "plaster_n", "clouds"),
+            "prop" to listOf("props"),
+            "roof" to listOf("roof", "roof_n", "clouds"),
+            "sign" to listOf("sheet"),
+            "sky" to listOf("sky0"),
+            "tiles" to listOf("rtile", "rtile_n", "clouds"),
+            "wall" to listOf("block", "block_n", "clouds"),
+            "water" to listOf("clouds"),
+            "wood" to listOf("wood", "wood_n"),
+        )
     }
 }

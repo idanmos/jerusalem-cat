@@ -7,4 +7,7 @@
     <string name="mode_boxes">Plain boxes (volume up for the real place)</string>
     <string name="mode_real">The real place in grey (volume up for boxes)</string>
     <string name="broken">The game could not start: %1$s</string>
+    <string name="quality_low">low</string>
+    <string name="quality_middle">middle</string>
+    <string name="quality_high">high</string>
 </resources>

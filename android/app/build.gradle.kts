@@ -16,7 +16,7 @@ val copyCourses by tasks.registering(Sync::class) {
 // 14.4 MB in the APK. Course 1 alone for now; the other places join it
 // when they are drawn, and the APK grows by each one (plan, step 5).
 val copyPlace by tasks.registering(Sync::class) {
-    from(shared.resolve("Data/Places")) { include("1.mesh") }
+    from(shared.resolve("Data/Places")) { include("1.mesh", "1.things") }
     into(assets.resolve("places"))
 }
 
@@ -24,6 +24,23 @@ val copyPlace by tasks.registering(Sync::class) {
 val copyCat by tasks.registering(Sync::class) {
     from(shared.resolve("Data/cat.body"))
     into(assets)
+}
+
+// The pictures of plan 2.5, copied from ios/Data as they stand: every JPEG
+// and PNG at its top (the shared stone, ground, sky and the rest), and
+// course 1's own sheet of signs and cloths (its ground map is ground_map). The loading pictures stay out until
+// the loading screen (plan 4.3). About 11 MB in the APK; open on the phone
+// they are about 131 MB, which is what the ASTC form below is for.
+val copyPictures by tasks.registering(Sync::class) {
+    from(shared.resolve("Data")) {
+        include("*.jpg", "*.png")
+        exclude("Loading/**")
+    }
+    from(shared.resolve("Data/Places")) {
+        include("1.jpg") // course 1 has no map of its own: it uses ground_map
+        into("Places")
+    }
+    into(assets.resolve("pictures"))
 }
 
 // The materials are made here, by matc from the Filament release of exactly the
@@ -66,17 +83,13 @@ val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat")
     val made = assets.resolve("materials/${source.nameWithoutExtension}.filamat")
     tasks.register("compile${source.nameWithoutExtension.replaceFirstChar { it.uppercase() }}Material") {
         inputs.file(source)
-        inputs.dir(rootDir.resolve("materials")) // the .glsl a material includes
         outputs.file(made)
         outputs.upToDateWhen { false } // small, and a mistake must never hide behind an old file
         doLast {
             made.parentFile.mkdirs()
             // Mobile OpenGL only, as the app asks Filament for OpenGL alone.
             // A .mat with a mistake makes matc fail, and that fails the build.
-            // Run in materials/ so a material's #include "finish.glsl" and its kin
-            // are found beside it, whichever way matc looks for them.
             val run = ProcessBuilder(matc().path, "-p", "mobile", "-a", "opengl", "-o", made.path, source.path)
-                .directory(rootDir.resolve("materials"))
                 .redirectErrorStream(true).start()
             val said = run.inputStream.readBytes().decodeToString()
             if (said.isNotBlank()) println(said)
@@ -84,7 +97,225 @@ val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat")
         }
     }
 }
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, compileMaterials) }
+
+// ASTC pictures (plan 2.5, second half). Off unless the build is told
+// -PastcPictures=true: the JPEG and PNG files above are the first form,
+// to see that everything is right, and they stay in the APK as the way
+// back for a phone without ASTC. When it is on, each picture also gets a
+// .astcpack beside it (the format is AstcPack in Pictures.kt): every
+// smaller size, made here by halving, each encoded by astcenc.
+//
+// The encoder is Arm's astcenc, pinned at 5.7.1 like matc is pinned:
+// ASTCENC (a Gradle property or an environment variable), or
+// tools/astcenc in android/, or on the PATH; if it is nowhere, the build
+// takes the pinned release archive and checks it against the sha256 Arm
+// publishes with the release before opening it. A picture that does not
+// encode, or encodes to the wrong size, fails the build.
+//
+// Blocks, by what a picture is for (Pictures.block says the same, and the
+// pack carries its block so a disagreement is caught on the phone): 4x4
+// for the normal pictures, the maps whose colours are numbers, the sky,
+// the cut-out leaves and feathers, and a place's sheet of signs; 6x6 for
+// stone, ground and the rest. Numbers are encoded linear (-cl), colours
+// as sRGB (-cs), by the same name rule as World.swift.
+val astcPictures = providers.gradleProperty("astcPictures").orNull == "true"
+
+fun pictureIsLinear(name: String): Boolean {
+    val base = name.substringAfterLast('/')
+    return base.endsWith("_n") || base.startsWith("ground_") ||
+        base.endsWith("map") || base == "sky0" || base == "clouds"
+}
+
+fun pictureBlock(name: String): Int {
+    val base = name.substringAfterLast('/')
+    return when {
+        base.endsWith("_n") || base.endsWith("map") -> 4
+        base in setOf("sky0", "leaves", "feathers") -> 4
+        name.startsWith("Places/") -> 4
+        else -> 6
+    }
+}
+
+val pictureFiles: List<Pair<String, File>> = buildList {
+    shared.resolve("Data").listFiles()
+        ?.filter { it.isFile && (it.extension == "jpg" || it.extension == "png") }
+        ?.sortedBy { it.name }
+        ?.forEach { add(it.nameWithoutExtension to it) }
+    add("Places/1" to shared.resolve("Data/Places/1.jpg"))
+}
+
+val astcencGiven = (providers.gradleProperty("ASTCENC").orNull ?: System.getenv("ASTCENC"))?.let { file(it) }
+    ?: rootDir.resolve("tools/astcenc").takeIf { it.canExecute() }
+    ?: System.getenv("PATH")?.split(File.pathSeparator)?.map { File(it, "astcenc") }?.firstOrNull { it.canExecute() }
+
+fun astcenc(): File {
+    astcencGiven?.takeIf { it.canExecute() }?.let { return it }
+    val os = System.getProperty("os.name").lowercase()
+    val arm = System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")
+    // Asset names and checksums as published with the 5.7.1 release.
+    val (archive, sha256) = when {
+        "win" in os && arm -> "astcenc-5.7.1-windows-arm64.zip" to "2d8f4084fd2d5d88e5caca1c6c1fe6916f053510b26ec0be0bf12bef9ffe99dd"
+        "win" in os -> "astcenc-5.7.1-windows-x64.zip" to "117ed7cc2b0cc4f3d5774eaa1bde3a2ba75695c2f490e84e4a08d1726c963db8"
+        "mac" in os -> "astcenc-5.7.1-macos-universal.zip" to "cb2dd75e33fcc12ebaae9e2230649e30da10c152b029a6d2f3440f6d45ed5c45"
+        arm -> "astcenc-5.7.1-linux-arm64.zip" to "d87287e02e3fd335334dace5a6a1ffcb705ed5aa9d5a5c5624fa50860f665fde"
+        else -> "astcenc-5.7.1-linux-x64.zip" to "f1d576f0801e7701548da78d782f4bf70dfde3673a238d1a2ac0ebd3511b2f37"
+    }
+    val into = layout.buildDirectory.dir("astcenc").get().asFile
+    val wanted = listOf(
+        "astcenc-sse4.1", "astcenc-avx2", "astcenc-neon", "astcenc",
+        "astcenc-sse4.1.exe", "astcenc-avx2.exe", "astcenc-neon.exe", "astcenc.exe",
+    )
+    fun found(): File? = into.walkTopDown().firstOrNull { it.isFile && it.name in wanted }
+    found()?.takeIf { it.canExecute() }?.let { return it }
+    into.mkdirs()
+    val zip = into.resolve(archive)
+    val url = "https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/$archive"
+    println("astcenc was not found; taking it from $url")
+    java.net.URI(url).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    zip.inputStream().use { input ->
+        val chunk = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(chunk)
+            if (read < 0) break
+            digest.update(chunk, 0, read)
+        }
+    }
+    val got = digest.digest().joinToString("") { "%02x".format(it) }
+    check(got == sha256) { "$archive is not the pinned astcenc 5.7.1: sha256 $got, published $sha256" }
+    java.util.zip.ZipInputStream(zip.inputStream()).use { entries ->
+        while (true) {
+            val entry = entries.nextEntry ?: break
+            if (!entry.isDirectory) {
+                val out = into.resolve(entry.name)
+                check(out.canonicalPath.startsWith(into.canonicalPath)) { "astcenc archive entry escapes: ${entry.name}" }
+                out.parentFile.mkdirs()
+                out.outputStream().use { entries.copyTo(it) }
+            }
+            entries.closeEntry()
+        }
+    }
+    val exe = found() ?: error("no astcenc executable in $archive")
+    exe.setExecutable(true)
+    return exe
+}
+
+val makeAstcPictures by tasks.registering {
+    onlyIf { astcPictures }
+    mustRunAfter(copyPictures) // the Sync would otherwise sweep the packs away
+    inputs.files(pictureFiles.map { it.second })
+    inputs.property("astcPictures", astcPictures)
+    outputs.files(pictureFiles.map { assets.resolve("pictures/${it.first}.astcpack") })
+    doLast {
+        val encoder = astcenc()
+        val work = layout.buildDirectory.dir("astc-work").get().asFile
+        work.mkdirs()
+        for ((name, source) in pictureFiles) {
+            val linear = pictureIsLinear(name)
+            val block = pictureBlock(name)
+            val image = javax.imageio.ImageIO.read(source)
+                ?: error("$name: ${source.name} could not be read as a picture")
+            // Every smaller size, halved from the one before, as the GPU
+            // would make them: colours averaged in linear light and
+            // weighted by alpha (so cut-out leaves do not bleed), numbers
+            // averaged as they stand, normals made unit again.
+            val levels = ArrayList<java.awt.image.BufferedImage>()
+            levels += image
+            while (true) {
+                val before = levels.last()
+                if (before.width == 1 && before.height == 1) break
+                val w = maxOf(1, before.width / 2)
+                val h = maxOf(1, before.height / 2)
+                val dots = before.getRGB(0, 0, before.width, before.height, null, 0, before.width)
+                val next = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+                val out = IntArray(w * h)
+                fun channel(dot: Int, shift: Int): Double {
+                    val v = (dot shr shift and 255) / 255.0
+                    return if (linear) v else Math.pow(v, 2.2)
+                }
+                fun pack(r: Double, g: Double, b: Double, a: Double): Int {
+                    fun byte(v: Double): Int {
+                        val shown = if (linear) v else Math.pow(v.coerceIn(0.0, 1.0), 1.0 / 2.2)
+                        return (shown.coerceIn(0.0, 1.0) * 255).toInt().coerceIn(0, 255)
+                    }
+                    return (byte(a) shl 24) or (byte(r) shl 16) or (byte(g) shl 8) or byte(b)
+                }
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        var r = 0.0; var g = 0.0; var b = 0.0; var a = 0.0; var weight = 0.0
+                        for (dy in 0..1) {
+                            for (dx in 0..1) {
+                                val sx = minOf(before.width - 1, x * 2 + dx)
+                                val sy = minOf(before.height - 1, y * 2 + dy)
+                                val dot = dots[sy * before.width + sx]
+                                val alpha = (dot ushr 24 and 255) / 255.0
+                                val wgt = if (linear) 1.0 else maxOf(alpha, 0.001)
+                                r += channel(dot, 16) * wgt
+                                g += channel(dot, 8) * wgt
+                                b += channel(dot, 0) * wgt
+                                a += alpha
+                                weight += wgt
+                            }
+                        }
+                        r /= weight; g /= weight; b /= weight; a /= 4.0
+                        if (name.substringAfterLast('/').endsWith("_n")) {
+                            val nx = r * 2 - 1; val ny = g * 2 - 1; val nz = b * 2 - 1
+                            val length = Math.sqrt(nx * nx + ny * ny + nz * nz)
+                            if (length > 1e-6) {
+                                r = (nx / length + 1) / 2
+                                g = (ny / length + 1) / 2
+                                b = (nz / length + 1) / 2
+                            }
+                        }
+                        out[y * w + x] = pack(r, g, b, a)
+                    }
+                }
+                next.setRGB(0, 0, w, h, out, 0, w)
+                levels += next
+            }
+            val encoded = levels.mapIndexed { level, picture ->
+                val png = work.resolve("level.png")
+                val astc = work.resolve("level.astc")
+                check(javax.imageio.ImageIO.write(picture, "png", png)) { "$name: no PNG writer" }
+                val run = ProcessBuilder(
+                    encoder.path, if (linear) "-cl" else "-cs",
+                    png.path, astc.path, "${block}x$block", "-medium",
+                ).redirectErrorStream(true).start()
+                val said = run.inputStream.readBytes().decodeToString()
+                check(run.waitFor() == 0 && astc.isFile) { "astcenc failed on $name size $level: $said" }
+                val bytes = astc.readBytes()
+                // The .astc head is 16 bytes: magic, block, then the size
+                // in 24-bit little-endian. The pack keeps only the blocks.
+                check(bytes.size > 16 && bytes[4].toInt() == block && bytes[5].toInt() == block) {
+                    "$name size $level: astcenc wrote a ${bytes[4]}x${bytes[5]} block, asked for ${block}x$block"
+                }
+                fun size24(at: Int) = (bytes[at].toInt() and 255) or
+                    ((bytes[at + 1].toInt() and 255) shl 8) or ((bytes[at + 2].toInt() and 255) shl 16)
+                check(size24(7) == picture.width && size24(10) == picture.height) {
+                    "$name size $level: astcenc wrote ${size24(7)}x${size24(10)}, asked for ${picture.width}x${picture.height}"
+                }
+                val want = ((picture.width + block - 1) / block) * ((picture.height + block - 1) / block) * 16
+                check(bytes.size - 16 == want) { "$name size $level: ${bytes.size - 16} bytes of blocks, $want expected" }
+                bytes.copyOfRange(16, bytes.size)
+            }
+            val made = assets.resolve("pictures/$name.astcpack")
+            made.parentFile.mkdirs()
+            made.outputStream().use { out ->
+                fun u16(v: Int) { out.write(v and 255); out.write(v shr 8 and 255) }
+                fun u32(v: Int) { for (k in 0..3) out.write(v shr (8 * k) and 255) }
+                out.write("AST1".toByteArray())
+                u16(image.width); u16(image.height)
+                out.write(block); out.write(if (linear) 1 else 0); out.write(levels.size); out.write(0)
+                for (level in encoded) u32(level.size)
+                for (level in encoded) out.write(level)
+            }
+            println("$name: ${image.width}x${image.height} ${if (linear) "linear" else "sRGB"} ${block}x$block, ${levels.size} sizes, ${made.length()} bytes")
+        }
+    }
+}
+
+// After makeAstcPictures is declared, so the name resolves.
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, compileMaterials, makeAstcPictures) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"

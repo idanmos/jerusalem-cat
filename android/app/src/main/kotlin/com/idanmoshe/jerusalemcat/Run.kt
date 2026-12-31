@@ -5,6 +5,7 @@ import com.jerusalemcat.play.CourseCat
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Pilot
 import com.jerusalemcat.play.Plat
+import com.jerusalemcat.play.Rope
 import com.jerusalemcat.play.Runner
 import com.jerusalemcat.play.Score
 import com.jerusalemcat.play.hypot3
@@ -28,6 +29,16 @@ class Run(val course: Course, aspect: Double) {
     val moving: List<Plat> = course.plats.filter { it.train != null }
     var phase = Phase.Running; private set
     var ended = 0.0; private set
+
+    /** What the drawing needs of the cat beyond where it is seen: the plat
+     *  it stands on (an awning dips under it), the rope it rides (its
+     *  basket swings with it), and the last trampoline it bounced on, with
+     *  a count so the same one bouncing twice is seen twice. Read only:
+     *  the rules do not answer to the drawing. */
+    val onPlat: Plat? get() = cat.on
+    val onRope: Rope? get() = if (cat.state == Runner.State.line) cat.rope else null
+    var bouncePlat: Plat? = null; private set
+    var bounces = 0; private set
     private val cat = Runner(course)
     val runner: Runner get() = cat
     /** How far the drawn cat lags the rules, so a sudden step of theirs is seen as a glide. */
@@ -76,6 +87,7 @@ class Run(val course: Course, aspect: Double) {
             is Runner.Event.Set -> pilot.restart()
             is Runner.Event.Land -> camera.land(e.v)
             is Runner.Event.Glide -> camera.glide(pilot.lane)
+            is Runner.Event.Bounce -> { bouncePlat = e.plat; bounces++ }
             else -> {}
         }
         cat.events.clear()

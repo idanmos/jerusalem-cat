@@ -4,6 +4,7 @@ import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Plat
 import com.jerusalemcat.play.Rope
+import XY
 import com.jerusalemcat.play.hypot3
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -62,6 +63,96 @@ class Boxes {
         }
     }
 
+    /**
+     * A flat roof beside the way: its outline in the course (corners in x
+     * and z, all of them wound the same way in course 1, ten of the 58 not
+     * convex), its top at [y], and a skirt down [skirt] metres so it reads
+     * as a roof and not a sheet of paper from the side. The top is cut into
+     * triangles by ear clipping, which a fan from one corner cannot do for
+     * a roof that bends back on itself.
+     */
+    fun roof(corners: List<XY>, y: Double, colour: Int, skirt: Double = 4.0) {
+        if (corners.size < 3) return
+        val order = if (signedArea(corners) < 0) corners.reversed() else corners
+        for ((a, b, c) in ears(order)) {
+            // Wound against the outline, so the face looks up.
+            triangle(D3(a.x, y, a.y), D3(c.x, y, c.y), D3(b.x, y, b.y), colour)
+        }
+        val side = darken(colour)
+        for (i in order.indices) {
+            val a = order[i]
+            val b = order[(i + 1) % order.size]
+            val ta = D3(a.x, y, a.y)
+            val tb = D3(b.x, y, b.y)
+            val ba = D3(a.x, y - skirt, a.y)
+            val bb = D3(b.x, y - skirt, b.y)
+            triangle(ta, tb, bb, side)
+            triangle(ta, bb, ba, side)
+        }
+    }
+
+    private fun triangle(a: D3, b: D3, c: D3, colour: Int) {
+        val base = places.size / 3
+        val q = turnTo(cross(b - a, c - a))
+        for (p in listOf(a, b, c)) {
+            places += p.x.toFloat(); places += p.y.toFloat(); places += p.z.toFloat()
+            normals += q
+            for (shift in intArrayOf(16, 8, 0)) colours += linear(colour shr shift and 255)
+            colours += -1
+        }
+        corners += base; corners += base + 1; corners += base + 2
+    }
+
+    private fun signedArea(corners: List<XY>): Double {
+        var area = 0.0
+        for (i in corners.indices) {
+            val a = corners[i]
+            val b = corners[(i + 1) % corners.size]
+            area += a.x * b.y - b.x * a.y
+        }
+        return area / 2
+    }
+
+    /** Ear clipping of a simple polygon wound positively in x/z. A corner
+     *  is an ear when it bends the same way as the whole and no other
+     *  corner lies inside its triangle. If no ear is found (a degenerate
+     *  outline), what is left is fanned rather than dropped: a roof with a
+     *  wrong triangle still reads better than a hole the cat stands on. */
+    private fun ears(corners: List<XY>): List<Triple<XY, XY, XY>> {
+        val left = corners.toMutableList()
+        val out = ArrayList<Triple<XY, XY, XY>>()
+        fun cross2(a: XY, b: XY, c: XY) =
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        var guard = 0
+        while (left.size > 3 && guard++ < corners.size * corners.size) {
+            var cut = -1
+            for (i in left.indices) {
+                val a = left[(i + left.size - 1) % left.size]
+                val b = left[i]
+                val c = left[(i + 1) % left.size]
+                if (cross2(a, b, c) <= 1e-9) continue
+                val inside = left.any { p ->
+                    p !== a && p !== b && p !== c &&
+                        cross2(a, b, p) > 1e-9 && cross2(b, c, p) > 1e-9 && cross2(c, a, p) > 1e-9
+                }
+                if (!inside) { cut = i; break }
+            }
+            if (cut < 0) break
+            val a = left[(cut + left.size - 1) % left.size]
+            val b = left[cut]
+            val c = left[(cut + 1) % left.size]
+            out += Triple(a, b, c)
+            left.removeAt(cut)
+        }
+        if (left.size == 3) out += Triple(left[0], left[1], left[2])
+        else for (i in 1 until left.size - 1) out += Triple(left[0], left[i], left[i + 1])
+        return out
+    }
+
+    private fun darken(colour: Int): Int {
+        fun part(shift: Int) = ((colour shr shift and 255) * 0.72).toInt() shl shift
+        return part(16) or part(8) or part(0)
+    }
     companion object {
         private val SIDES = arrayOf(intArrayOf(6, 7, 5, 4), intArrayOf(0, 1, 3, 2), intArrayOf(3, 1, 5, 7), intArrayOf(0, 2, 6, 4), intArrayOf(2, 3, 7, 6), intArrayOf(1, 0, 4, 5))
 
@@ -72,6 +163,18 @@ class Boxes {
             for (o in course.zones) if (o.kind == "solid" || o.kind == "jar") { // what the cat bumps into
                 box(o.at.x, o.at.z, 0.0, o.radius, -o.radius, o.radius, o.at.y + 0.75, o.at.y + 0.75, o.at.y, o.at.y, if (o.kind == "jar") 0xB5653A else 0x8C8577)
             }
+        }
+
+        /**
+         * The flat roofs beside the way, which a cat that strays can stand
+         * on. They were left out of the boxes, so there the cat seemed to
+         * stand on air (TASKS.md); the real place has them in its shapes,
+         * so this is for the boxes only, drawn beside [still] as its own
+         * mesh so that what the cat stands on is never culled by quality.
+         * Course 1 has 58 of them, 4 to 22 corners each.
+         */
+        fun flatRoofs(course: Course) = Boxes().apply {
+            for (r in course.roofs) roof(r.outline.corners, r.y, 0xD9C3A3)
         }
 
         /** Around its own middle, to be moved. */
