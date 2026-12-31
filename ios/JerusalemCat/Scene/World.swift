@@ -29,6 +29,19 @@ final class World {
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
     private var models: [(entity: Entity, material: String)] = []
+    // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the baked afternoon and kept while
+    // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
+    // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
+    private(set) var hour: Float = 14.4
+    private var heldHour: Float?, clockHeld = false
+    private var base = Look()                    // the strengths, and the evening, as the game sets them
+    private var clock: Task<Void, Never>?
+    /// The light as it is now: the game's strengths, and in the roaming the hour and the season.
+    private var look: Look {
+        var look = base
+        if site == .roaming { look.live = true; look.hour = heldHour ?? hour; look.dayOfYear = Look.today }
+        return look
+    }
 
     init(library: MTLLibrary) { self.library = library }
 
@@ -58,16 +71,45 @@ final class World {
             if Date().timeIntervalSince(from) > 0.04 { progress(0.35 + 0.65 * Double(i) / Double(pack.pieces.count)); await Task.yield(); from = Date() }
         }
         apply(look)
+        if site == .roaming { startClock() } else { clock?.cancel(); clock = nil }
     }
 
-    func apply(_ look: Look) {
-        let course = site != .roaming
-        sun.components.set(DirectionalLightComponent(color: look.night ? .init(red: 0.72, green: 0.84, blue: 1, alpha: 1) : .init(red: 1, green: 0.81, blue: 0.61, alpha: 1), intensity: look.lux))
+    /// Stay in one hour of the roaming, or let the day move again with nil.
+    func stay(atHour held: Float?) { heldHour = held; if site == .roaming { applyLight(full: true) } }
+    /// Hold the roaming's clock, for a pause, and let it go again.
+    func holdClock(_ hold: Bool) { clockHeld = hold }
+
+    private func startClock() {
+        clock?.cancel()
+        clock = Task { [weak self] in
+            var last = Date(), ticks = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled else { return }
+                let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
+                if !clockHeld, heldHour == nil { hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24) }
+                ticks += 1
+                // The sun and its shadows move every tick, so they never step. The materials, which every model
+                // holds a copy of, are told twice a second: the lamps fade over a minute, and nobody sees that step.
+                applyLight(full: ticks % 5 == 0)
+            }
+        }
+    }
+
+    func apply(_ look: Look) { base = look; applyLight(full: true) }
+
+    private func applyLight(full: Bool) {
+        let look = self.look, course = site != .roaming, colour = look.lightColour
+        sun.look(at: .zero, from: look.toLight, relativeTo: nil)
+        sun.components.set(DirectionalLightComponent(color: .init(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
-        var values = look.forShaders
-        values.w = !course ? 0 : look.night ? 2 : 1
-        for (name, material) in materials { if var m = material as? CustomMaterial { m.custom.value = values; materials[name] = m } }
-        for m in models { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
+        guard full else { return }
+        // People, animals and glows carry a pose or a colour of their own in the same four numbers, not the hour.
+        let own: Set<String> = ["person", "gazelle", "beast", "glow"]
+        for (name, material) in materials where !own.contains(name) {
+            if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m }
+        }
+        for m in models where !own.contains(m.material) { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
 
     func material(_ name: String) -> any Material { materials[name] ?? SimpleMaterial(color: .lightGray, isMetallic: false) }
