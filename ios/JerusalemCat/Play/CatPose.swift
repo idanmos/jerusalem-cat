@@ -173,17 +173,23 @@ struct CatPose {
         let flat = 0.28 * run + 0.35 * air
         bend(25, -flat, -0.1 * flat + ears.x, -0.12 * flat); bend(26, -flat, 0.1 * flat + ears.y, 0.12 * flat)
 
-        // tail: each joint follows the one before it, with weight and wind
+        // tail: each joint follows the one before it, with weight and wind. A wall behind lifts it
+        // up over the back and curls it to the side where there is air, instead of through the wall
+        let behindCat = V3(sin(cat.yaw), 0, cos(cat.yaw)), aside = V3(cos(cat.yaw), 0, -sin(cat.yaw))
+        let tailAt = cat.position + behindCat * 0.4 + [0, 0.17, 0]
+        let walled = cat.state == .ground && !cat.clear(tailAt)
+        let curl: Float = walled ? (cat.clear(tailAt + aside * 0.28) ? 0.5 : cat.clear(tailAt - aside * 0.28) ? -0.5 : 0) : 0
         var before = clamp(-turned * 0.075, -0.5, 0.5)
         let wind = sin(time * 2.3) * 0.06 + sin(time * 5.1) * 0.03
         for i in 0..<6 {
             let k = Float(i), stand = CatPose.standing[i], fast = CatPose.running[i], soar = lerp(CatPose.flying[i] - rise * 0.16, CatPose.gliding[i] + sin(time * 3.4 - k * 0.8) * 0.06, fly), sat = CatPose.seated[i]
             let slow = sin(time * 1.5 + k * 0.75) * 0.13 * (1 - run * 0.55), quick = sin(beat * 0.5 - k * 0.6) * 0.1 * run
-            let y = slow + quick + before + wind * 0.4, wave = sin(beat - k * 0.55) * 0.11 * fold
+            let y = slow + quick + before + wind * 0.4 + curl * (0.35 + 0.13 * k), wave = sin(beat - k * 0.55) * 0.11 * fold
             var x = lerp(stand * (0.65 + 0.12 * sin(time * 0.8)), fast + wave, run)
             x = lerp(lerp(lerp(x, soar, air), sat, sit * 0.9), 0.15, climb)
             x = lerp(lerp(x, CatPose.happy[i], glad * (1 - air) * (1 - sit)), CatPose.asleep[i], nap)
             x = lerp(lerp(x, CatPose.lying[i], loaf), CatPose.standing[i] - 0.1, stretch)
+            if walled { x = lerp(x, -1.02 + k * 0.1, 0.8) }
             let stiff = V2(14 - k * 0.9, 13 - k * 1.1), damp = V2(0.5, 0.42)
             let pull = (V2(x, y) - tail[i]) * stiff * stiff, drag = damp * stiff * sway[i] * 2
             sway[i] += (pull - drag) * dt
@@ -194,7 +200,7 @@ struct CatPose {
 
         // the kerchief on its back, which opens in the air. A blink now and then
         toward(&cape, -(clamp(speed / 5) * 0.42 + air * (cat.velocity.y < 0 ? 0.75 : 0.12)), 8)
-        bend(27, cape + sit * 0.5 + loaf * 0.35 + sin(time * 13) * 0.08 * run + sin(time * 2.6) * 0.03, 0, sin(time * 9) * 0.06 * run)
+        bend(27, cape + sit * 0.5 + loaf * 0.35 + (walled ? 0.55 : 0) + sin(time * 13) * 0.08 * run + sin(time * 2.6) * 0.03, 0, sin(time * 9) * 0.06 * run) // the kerchief folds up off a wall
         if capeOpen > 0 { local[27] = local[27] * float4x4(scale: V3(repeating: max(0.01, 1 - capeOpen * 1.6))) }
         blink -= dt
         if blink < 0 { blink = .random(in: 1.6...5.6) }

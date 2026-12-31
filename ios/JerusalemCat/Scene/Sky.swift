@@ -25,6 +25,32 @@ enum Sky {
         } catch { return (nil, problems + ["Sky: \(error)"]) }
     }
 
+    /// The sky's light at the roaming's hour: the same photograph turned so its bright side stands where the sun
+    /// stands, dimmed and cooled through twilight to the evening's blue, and warmed when the sun is low. Making
+    /// one is a quarter of an hour of the game at a time (the name says which), so whoever swaps the environment
+    /// in Game can make the next while this one shines, and set `environmentFollowsHour` on the look so the
+    /// shaders do not dim the sky a second time. Until then the roaming dims the day sky in the shaders instead.
+    @MainActor
+    static func light(for look: Look) async -> (light: EnvironmentResource?, problems: [String]) {
+        do {
+            let floats = try Files.data("Sky", "floats")
+            guard floats.count == wide * high * 16 else { throw Files.Missing.file("Sky.floats") }
+            let daylight = look.daylight, colour = look.lightColour
+            let scale: [Float] = [lerp(0.030, colour.x, daylight), lerp(0.043, colour.y, daylight), lerp(0.080, colour.z, daylight), 1]
+            let shift = Int(((look.sunBearing - 220) / 360 * Float(wide)).rounded())
+            var turned = Data(count: floats.count)
+            floats.withUnsafeBytes { from in turned.withUnsafeMutableBytes { to in
+                let f = from.bindMemory(to: Float.self), o = to.bindMemory(to: Float.self)
+                for y in 0..<high { for x in 0..<wide {
+                    let source = ((x - shift) % wide + wide) % wide
+                    for c in 0..<4 { o[(y * wide + x) * 4 + c] = c == 3 ? f[(y * wide + source) * 4 + c] : min(f[(y * wide + source) * 4 + c], 3) * scale[c] }
+                } }
+            } }
+            let name = "Hour\(Int(look.hour * 4))-\(look.dayOfYear)"
+            return (try await EnvironmentResource(equirectangular: picture(turned, bits: 32), withName: name), [])
+        } catch { return (nil, ["Sky, hour: \(error)"]) }
+    }
+
     private static func picture(_ data: Data, bits: Int) throws -> CGImage {
         var info = CGImageAlphaInfo.premultipliedLast.rawValue
         if bits == 32 { info |= CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue }

@@ -36,9 +36,9 @@ struct FollowCamera {
     mutating func update(_ dt: Float, _ cat: Walker) {
         let p = cat.position, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0), eye = height + 0.34
         let place = cat.place
-        func room(_ yaw: Float) -> Float { // how far behind the cat there is air
-            var t: Float = 0.2
-            while t <= wide + 0.2 { if place.solid([p.x + sin(yaw) * cos(pitch) * t, eye + sin(pitch) * t, p.z + cos(yaw) * cos(pitch) * t]) { return max(0.3, t - 0.25) }; t += 0.1 }
+        func room(_ yaw: Float) -> Float { // how far behind the cat there is air, houses and things and trunks alike
+            var t: Float = 0.15
+            while t <= wide + 0.2 { if place.blocked([p.x + sin(yaw) * cos(pitch) * t, eye + sin(pitch) * t, p.z + cos(yaw) * cos(pitch) * t]) { return max(0.28, t - 0.22) }; t += 0.07 }
             return wide
         }
         held = max(0, held - dt); settling = max(0, settling - dt)
@@ -53,12 +53,18 @@ struct FollowCamera {
         yaw += turning * dt
         free = min(room(yaw), room(yaw + 0.16) + 0.3, room(yaw - 0.16) + 0.3) // it starts to come closer before the corner is there
         height += (p.y - height) * ease(cat.state == .air ? 3.5 : 8, dt)
-        distance = lerp(distance, free, ease(free < distance ? 16 : settling > 0 ? 5 : 1.8, dt))
+        distance = free < distance ? free : lerp(distance, free, ease(settling > 0 ? 5 : 1.8, dt)) // in at once, out gently: never a picture inside a wall
         lead += (V2(cat.velocity.x, cat.velocity.z) * 0.09 - lead) * ease(3, dt)
         aim += ((p.y - height) * 0.6 - aim) * ease(10, dt)
-        let lift = clamp((wide - distance) / wide) * 0.35 // close to a wall it looks from higher up
-        position = [p.x + sin(yaw) * cos(pitch) * distance, eye + sin(pitch) * distance + lift, p.z + cos(yaw) * cos(pitch) * distance]
-        position.y = max(position.y, place.ground([position.x, position.z]) + 0.12)
+        func put(_ d: Float) -> V3 {
+            let lift = clamp((wide - d) / wide) * 0.35 // close to a wall it looks from higher up
+            var q = V3(p.x + sin(yaw) * cos(pitch) * d, eye + sin(pitch) * d + lift, p.z + cos(yaw) * cos(pitch) * d)
+            q.y = max(q.y, place.ground([q.x, q.z]) + 0.12)
+            return q
+        }
+        position = put(distance)
+        while place.blocked(position), distance > 0.14 { distance -= 0.05; position = put(distance) } // the lift and the ground can still push it in
+        if place.blocked(position) { position = [p.x, p.y + 0.42, p.z] } // over the cat's head, where there is always air
         target = [p.x + lead.x - sin(yaw) * 0.35, height + 0.27 + aim, p.z + lead.y - cos(yaw) * 0.35]
     }
 }

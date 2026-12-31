@@ -14,7 +14,9 @@ protocol Mover {
     var swing: Float { get }        // leans to a side, as in a basket
     var haste: Float { get }        // a gallop begins at a lower speed when this is more than 1
     var size: Float { get }
+    var perched: Bool { get }       // sitting in the fork of a tree
     func floor(_ p: V2, below y: Float) -> Float
+    func clear(_ p: V3) -> Bool     // is there air at this point, for a tail or a paw?
 }
 extension Mover {
     var speed: Float { simd_length(V2(velocity.x, velocity.z)) }
@@ -24,6 +26,8 @@ extension Mover {
     var swing: Float { 0 }
     var haste: Float { 1 }
     var size: Float { 1 }
+    var perched: Bool { false }
+    func clear(_ p: V3) -> Bool { true }
 }
 
 /// Moves the cat: it goes where the thumb points, jumps, and beside a wall a jump becomes a climb up to the roof.
@@ -48,8 +52,14 @@ struct Walker: Mover {
     private(set) var crouch: Float?        // seconds until the legs push off
     private var grace: Float = 0           // and is still good a moment after the edge
     private var soar = false               // a second press, in the air: it glides until it lands
+    private var tree: Place.Tree?          // the tree it climbs, or sits in
+    private var descending = false         // down a trunk backwards, as cats do
+    /// Sitting in the fork of a tree, looking about.
+    var perched: Bool { tree != nil && state == .ground && abs(position.y - (tree!.base + tree!.fork)) < 0.1 }
+    var sits: Bool { perched && speed < 0.1 }
 
     func floor(_ p: V2, below y: Float) -> Float { place.floor(p, below: y) }
+    func clear(_ p: V3) -> Bool { place.depth(p) <= 0.01 }
 
     init(place: Place, at start: V2, yaw: Float) { self.init(place: place, on: [start.x, place.ground(start), start.y], yaw: yaw) }
     init(place: Place, on start: V3, yaw: Float) {
@@ -62,6 +72,31 @@ struct Walker: Mover {
     mutating func settle(_ dt: Float, at p: V2? = nil, yaw to: Float) {
         yaw += turn(from: yaw, to: to) * ease(7, dt)
         if let p { position.x += (p.x - position.x) * ease(8, dt); position.z += (p.y - position.z) * ease(8, dt) }
+        _ = keepOut() // turning on the spot beside a wall, the nose and the rump stay out of it
+    }
+    /// People and other cats are solid too: the whole body keeps out of theirs, nose first.
+    /// `bodies` is where each stands and how wide it is there (a person about 0.24, a cat about 0.18).
+    mutating func keepOut(of bodies: [(V3, Float)]) {
+        guard state != .climb else { return }
+        for _ in 0..<3 {
+            var moved: Float = 0
+            for (along, wide) in [(Float(-0.2), Float(0.09)), (0, Walker.radius), (0.21, 0.09)] {
+                let ahead = V2(-sin(yaw), -cos(yaw)), end = V2(position.x, position.z) + ahead * along
+                for (at, r) in bodies where position.y < at.y + 1.1 && position.y > at.y - 0.6 {
+                    let d = end - V2(at.x, at.z), l = max(simd_length(d), 1e-3), out = r + wide - l
+                    guard out > 0 else { continue }
+                    let push = d / l * out
+                    moved = max(moved, out)
+                    if along != 0 {
+                        let side = V2(-cos(yaw), sin(yaw))
+                        yaw += clamp(simd_dot(push, side) / along, -0.35, 0.35) * 0.55
+                        position.x += push.x * 0.55; position.z += push.y * 0.55
+                    } else { position.x += push.x; position.z += push.y }
+                }
+            }
+            if moved < 0.0005 { break }
+        }
+        _ = keepOut() // and not into a wall either, for having stepped aside
     }
     /// For a kitten that goes in the hero's steps.
     mutating func shift(by d: V3) { position += d }
@@ -81,6 +116,17 @@ struct Walker: Mover {
         if speed > 0.12 { yaw += turn(from: yaw, to: atan2(-velocity.x, -velocity.z)) * ease(grounded ? 10 : 5, dt) }
 
         grace = grounded ? 0.12 : max(0, grace - dt)
+        // up a tree: a press facing a trunk that would carry it, with its claws as on a wall;
+        // and from the fork, a press facing the trunk again is the way down backwards.
+        // A press facing away is a jump, down to the ground.
+        if asked > 0, grounded, amount > 0.2, let t = place.tree(near: V2(position.x, position.z), reach: 0.5) {
+            let to = t.at - V2(position.x, position.z), l = max(simd_length(to), 0.01)
+            if simd_dot(way, to / l) > 0.35, perched || (tree == nil && l < t.trunk + 0.48 && t.fork > 0.8) {
+                asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero
+                descending = perched; tree = t; events.append(.climb); return
+            }
+        }
+        if let t = tree, state != .climb, position.y < t.base + t.fork - 0.35 { tree = nil } // it has left the fork
         if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.8, wall.top - position.y < Walker.tallest {
             asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero; events.append(.climb); return
         }
@@ -104,11 +150,27 @@ struct Walker: Mover {
         let far = simd_length(V2(position.x, position.z)), out = V2(position.x, position.z) / max(far, 0.01), leaving = simd_dot(V2(velocity.x, velocity.z), out)
         if leaving > 0 { let hold = leaving * clamp(1 - (Place.reach - far) / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
-        position += velocity * dt
-        wall = place.push(&position, radius: Walker.radius, step: Walker.step)
-        let ends = keepOut()                                        // it stops when its nose is there, not its middle
-        wall = wall ?? ends
+        // in small slices, so that at a run the head never sweeps through a corner between two pictures
+        let slices = max(1, min(4, Int((speed * dt / 0.03).rounded(.up))))
+        var shove = V2.zero
+        for _ in 0..<slices {
+            position += velocity * (dt / Float(slices))
+            wall = place.push(&position, radius: Walker.radius, step: Walker.step)
+            let ends = keepOut()                                    // it stops when its nose is there, not its middle
+            wall = wall ?? ends.wall; shove += ends.shove
+        }
         if let n = wall?.normal { let into = velocity.x * n.x + velocity.z * n.y; if into < 0 { velocity.x -= n.x * into; velocity.z -= n.y * into } }
+        // pressed against something and still asking to go that way: slip along it towards the open side,
+        // as a cat does, instead of standing nose to the wall
+        let pushed = simd_length(shove)
+        if grounded, amount > 0.3, pushed > 0.004 {
+            let n = shove / pushed
+            if simd_dot(way, n) < -0.55 {
+                let side = V2(-n.y, n.x), here = V2(position.x, position.z)
+                let left = place.open(here + side * 0.45, wide: 0.13), right = place.open(here - side * 0.45, wide: 0.13)
+                if left != right { let go = side * (left ? Float(1) : -1); velocity.x += go.x * dt * 7; velocity.z += go.y * dt * 7 }
+            }
+        }
 
         let floor = place.floor([position.x, position.z], below: position.y + Walker.step)
         if state == .ground {
@@ -120,20 +182,34 @@ struct Walker: Mover {
     }
 
     /// The whole length of the body stays out of things: the head before the middle and the hind legs behind it.
-    private mutating func keepOut() -> Place.Wall? {
-        var hit: Place.Wall?
-        for (along, wide) in [(Float(-0.2), Float(0.09)), (0.21, 0.09)] {   // the head last, since it is what one looks at
-            let end = position + V3(-sin(yaw), 0, -cos(yaw)) * along
-            var free = end
-            if let wall = place.push(&free, radius: wide, step: Walker.step), along > 0 { hit = wall }
-            position.x += free.x - end.x; position.z += free.z - end.z
+    /// Round after round, because in a gap narrower than the body one push makes the next; and the body bends:
+    /// a head or a rump pushed sideways turns the cat a little, as a real spine does, instead of shoving it whole.
+    /// Gives back the wall the head touched, and how far the whole body was shoved.
+    private mutating func keepOut() -> (wall: Place.Wall?, shove: V2) {
+        var hit: Place.Wall?, shove = V2.zero
+        for _ in 0..<3 {
+            var moved: Float = 0
+            for (along, wide) in [(Float(-0.2), Float(0.09)), (0, Walker.radius), (0.21, 0.09)] {   // the head last, since it is what one looks at
+                let ahead = V2(-sin(yaw), -cos(yaw)), end = position + V3(ahead.x, 0, ahead.y) * along
+                var free = end
+                if let wall = place.push(&free, radius: wide, step: Walker.step), along > 0 { hit = wall }
+                let d = V2(free.x - end.x, free.z - end.z)
+                guard simd_length(d) > 1e-5 else { continue }
+                moved = max(moved, simd_length(d)); shove += d
+                if along != 0 {
+                    let side = V2(-cos(yaw), sin(yaw))              // where the head goes when the yaw grows
+                    yaw += clamp(simd_dot(d, side) / along, -0.35, 0.35) * 0.55
+                    position.x += d.x * 0.55; position.z += d.y * 0.55
+                } else { position.x += d.x; position.z += d.y }
+            }
+            if moved < 0.0005 { break }
         }
-        _ = place.push(&position, radius: Walker.radius, step: Walker.step) // and never the middle, however narrow it is
-        return hit
+        return (hit, shove)
     }
 
     // up a wall, paw over paw. Pulling away or another press lets go of it
     private mutating func climb(_ dt: Float, amount: Float, way: V2, press: Bool) {
+        if let t = tree { climbTree(dt, t, amount: amount, way: way, press: press); return }
         guard let wall else { state = .air; return }
         let n = wall.normal, away = simd_dot(way, n)
         yaw += turn(from: yaw, to: atan2(n.x, n.y)) * ease(14, dt)
@@ -147,5 +223,43 @@ struct Walker: Mover {
         }
         position.y += Walker.climbing * dt
         if position.y > wall.top - 0.12 { position.y = wall.top - 0.12; velocity = [-n.x * 2, 3, -n.y * 2]; state = .air; self.wall = nil; events.append(.top) }
+    }
+}
+
+extension Walker {
+    // up a trunk to its fork, there to sit and look about; down backwards, or a jump from low down.
+    // Sideways on the stick walks it round the trunk.
+    private mutating func climbTree(_ dt: Float, _ t: Place.Tree, amount: Float, way: V2, press: Bool) {
+        var out = V2(position.x, position.z) - t.at
+        let l = max(simd_length(out), 0.01); out /= l
+        yaw += turn(from: yaw, to: atan2(out.x, out.y)) * ease(14, dt)   // facing the trunk
+        if press, amount > 0.2, simd_dot(way, out) > 0.2 {
+            velocity = [out.x * 2.2, 2.4, out.y * 2.2]; state = .air; tree = nil; events.append(.jump); return
+        }
+        let round = simd_dot(way, V2(-out.y, out.x))
+        if amount > 0.3, abs(round) > 0.4 {
+            let a = round * dt * 1.1 / max(t.trunk, 0.2), c = cos(a), s = sin(a)
+            out = [out.x * c - out.y * s, out.x * s + out.y * c]
+        }
+        let grip = t.at + out * (t.trunk + 0.1)                          // upright, close to the bark
+        position.x += (grip.x - position.x) * ease(10, dt)
+        position.z += (grip.y - position.z) * ease(10, dt)
+        if descending {
+            velocity = [0, -1.15, 0]
+            position.y -= 1.15 * dt
+            if position.y <= t.base + 0.03 {
+                position.y = place.ground([position.x, position.z]); state = .ground; tree = nil; descending = false
+                velocity = [out.x * 0.7, 0, out.y * 0.7]; events.append(.land(0.4))
+            }
+        } else {
+            velocity = [0, 2.0, 0]
+            position.y += 2.0 * dt
+            if position.y >= t.base + t.fork - 0.04 {                    // into the fork, and sit
+                position.y = t.base + t.fork
+                let seat = t.at + out * 0.12
+                position.x = seat.x; position.z = seat.y
+                state = .ground; velocity = .zero; events.append(.top)
+            }
+        }
     }
 }
