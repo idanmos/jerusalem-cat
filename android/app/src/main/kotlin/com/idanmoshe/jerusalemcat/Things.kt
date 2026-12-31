@@ -10,22 +10,19 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Plan step 2.7: what stands and moves on a course. `Places/1.things` holds
+ * Plan step 2.7: what stands and moves on a course. `Places/N.things` holds
  * shapes around their own zero, each piece named `material.shape` (the way
  * Shapes.swift groups them); where each shape stands is CourseThings.swift,
  * and this file is that placing, as sums a test can check. Picture draws
- * what this says, in the one grey material until the materials of 2.4 land
- * (the baked colour in the points is not read as colour, as in grey.mat).
+ * what this says in the real materials, grey where one is not ready.
  *
- * Course 1's pack, counted on the real file: 10 pieces, 5,871 points,
- * 7,324 triangles, in 8 shapes - pom, golden, basket (3 pieces), wheel,
- * and awning0 to awning3. There is no lantern shape, cart, jug or cloth in
- * it: a lantern is a flame and a halo of light in CourseThings.swift, and
- * the carts and jugs of the plan belong to other courses' packs. The
- * course has 183 pomegranates, 1 secret, 3 kits, 15 lamps, 7 trampoline
- * plats and 5 ropes; only four awning shapes were baked for its seven
- * trampolines, and the iPhone draws nothing for the other three, so
- * neither does this.
+ * The four real places' packs, counted on the real files (Dec 31): the
+ * same shapes on each - pom, golden, basket (3 pieces), wheel, and an
+ * awning for every trampoline plat (1: awning0-6, 7: awning0-9, 5:
+ * awning0-8, 2: awning0-2). There is no lantern or kit shape in any of
+ * them: a lantern is a flame and a halo of light and a kit a beam in
+ * CourseThings.swift, all three glow balls, and Picture draws them so.
+ * Courses 5 and 7 hide two secrets each; both are drawn.
  */
 object Things {
     /** The shape a piece belongs to: `cloth.awning0` is awning0. */
@@ -77,8 +74,7 @@ object Things {
 
     /**
      * A lantern's flame and halo. There is no shape for them in the pack;
-     * on the iPhone they are balls of glow, and here they are plain boxes
-     * of the same size and place until the glow material lands. [lit] is
+     * they are balls of glow, here as on the iPhone. [lit] is
      * how lit this lantern is, 0 to 1, eased by the caller: a lamp the cat
      * has reached stays lit, and after home they light one after another
      * out from the cat (see [lampLit]).
@@ -108,7 +104,7 @@ object Things {
         item.got || (homeSeconds != null &&
             homeSeconds * 14.0 > kotlin.math.hypot(item.at.x - cat.x, item.at.z - cat.z))
 
-    /** A kit's beam of light: a box here, a ball of glow on the iPhone. */
+    /** A kit's beam of light: a ball of glow, here as on the iPhone. */
     fun beam(item: Course.Item, time: Double): At = At(
         p = D3(item.at.x, item.at.y + 0.5, item.at.z),
         scale = 1.25 + 0.12 * sin(time * 3.0),

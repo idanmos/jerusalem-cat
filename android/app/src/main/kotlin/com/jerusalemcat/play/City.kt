@@ -154,15 +154,29 @@ class CityCamera(at: V3, far: Float, aspect: Float) {
  * Which places the map offers, and in what order, as Game.swift has it.
  * A place is ready when this app can open it: on Android today every
  * course opens in plain boxes (its course file is in the app, and the
- * boxes are tested on all twelve), course 1 also in its real shapes
- * behind volume up, and the free roaming (-1) is not built yet (4.10),
- * so its pin says still being built and does not open.
+ * boxes are tested on all twelve), the four places of [Places.real] also
+ * in their real shapes behind volume up, and the free roaming (-1) is not
+ * built yet (4.10), so its pin says still being built and does not open.
  */
 object Places {
     const val ROAMING = -1
 
     /** The courses this app carries, by number. */
     val built: Set<Int> = (0..11).toSet()
+
+    /**
+     * The places carried in their real shapes too, in the plan's order:
+     * 1, then 7, 5, 2. Their meshes, things, sheets and maps are copied
+     * from ios/Data by the build (copyPlace/copyPictures); every other
+     * course is boxes only until its place joins this set with its files.
+     */
+    val real: Set<Int> = setOf(1, 7, 5, 2)
+
+    /** A real place's sheet of signs and cloths, as World.swift names it. */
+    fun sheet(number: Int): String = "Places/$number"
+
+    /** A real place's painted ground map: Nahlaot's is the shared one. */
+    fun map(number: Int): String = if (number == 1) "ground_map" else "Places/${number}map"
 
     fun ready(number: Int, built: Set<Int> = Places.built): Boolean = number in built
 

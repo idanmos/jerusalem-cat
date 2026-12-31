@@ -116,23 +116,74 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
     private val realMaterials = HashMap<String, Material>()
     private val realPaints = HashMap<String, MaterialInstance>()
 
-    fun makeMaterials(assets: AssetManager, payloads: Map<String, ByteBuffer>, sheet: String = "Places/1") {
+    // The glow balls of a course (a lantern's flame and halo, a kit's beam):
+    // one material, an instance a colour, as CourseThings.swift makes them.
+    // No pack holds a shape for them, on any course, so they are balls.
+    private val glowPaints = HashMap<String, MaterialInstance>()
+
+    fun makeMaterials(
+        assets: AssetManager, payloads: Map<String, ByteBuffer>,
+        sheet: String = "Places/1", map: String = "ground_map",
+    ) {
         for ((name, payload) in payloads) {
-            if (name in realPaints) continue
+            if (name in realPaints || (name == "glow" && glowPaints.isNotEmpty())) continue
             runCatching {
                 val material = Material.Builder().payload(payload, payload.remaining()).build(engine)
+                if (name == "glow") {
+                    // Colour and strength, the iPhone's numbers: flame, halo, beam.
+                    for ((kind, colour) in mapOf(
+                        "flame" to floatArrayOf(3.2f, 1.7f, 0.5f, 1f),
+                        "halo" to floatArrayOf(1.6f, 0.75f, 0.22f, 0.34f),
+                        "beam" to floatArrayOf(1.5f, 1.2f, 0.7f, 0.22f),
+                    )) {
+                        glowPaints[kind] = material.createInstance().apply {
+                            setParameter("glowColor", colour[0], colour[1], colour[2], colour[3])
+                        }
+                    }
+                    realMaterials[name] = material
+                    return@runCatching
+                }
                 val instance = material.createInstance()
-                if (name !in setOf("person", "glow", "shade", "city")) {
+                if (name !in setOf("person", "shade", "city")) {
                     instance.setParameter("look", 1f, 1f, 1f, 1f) // a course in the day
                 }
                 if (name == "plain") instance.setParameter("boxes", 0f)
                 for (sampler in SAMPLERS[name].orEmpty()) {
-                    val pictureName = if (sampler == "sheet") sheet else sampler
+                    val pictureName = when (sampler) {
+                        "sheet" -> sheet
+                        "ground_map" -> map
+                        else -> sampler
+                    }
                     Pictures.bind(instance, sampler, pictureName, picture(assets, pictureName), quality)
                 }
                 realMaterials[name] = material
                 realPaints[name] = instance
             } // a material that will not build or bind leaves its pieces grey
+        }
+    }
+
+    /**
+     * Dresses the materials in one place's own pictures, as `dress` in
+     * World.swift: cloth and sign take its sheet, ground takes its map
+     * (`Places/Nmap`, or `ground_map` for Nahlaot). The last place's sheet
+     * and map are then let go - each is 2048 square, about 22 MB open with
+     * its smaller sizes, and a weak phone cannot keep four places' worth.
+     * The city's sheet stays: the map screen comes back to it. If a picture
+     * will not load, nothing is let go, so no bound texture is destroyed.
+     */
+    fun dress(assets: AssetManager, sheet: String, map: String) {
+        val dressed = runCatching {
+            for (name in listOf("cloth", "sign")) {
+                realPaints[name]?.let { Pictures.bind(it, "sheet", sheet, picture(assets, sheet), quality) }
+            }
+            realPaints["ground"]?.let {
+                Pictures.bind(it, "ground_map", map, picture(assets, map), quality)
+            }
+        }.isSuccess
+        if (!dressed) return
+        val keep = setOf(sheet, map, "Places/city")
+        for (name in pictures.keys.filter { it.startsWith("Places/") && it !in keep }) {
+            pictures.remove(name)?.let { engine.destroyTexture(it) }
         }
     }
 
@@ -152,7 +203,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
 
     // The things of 2.7 in the real place; empty in the boxes.
     private var poms = listOf<Pair<Course.Item, List<Dyn>>>()
-    private var golden: Pair<Course.Item, List<Dyn>>? = null
+    private var goldens = listOf<Pair<Course.Item, List<Dyn>>>() // a course may hide two (5 and 7 do)
     private var lamps = listOf<Triple<Course.Item, Dyn, Dyn>>()
     private var lampLit = DoubleArray(0)
     private var beams = listOf<Pair<Course.Item, Dyn>>()
@@ -380,7 +431,9 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
                 o.at !== itemsAt[i] -> { itemsAt[i] = o.at; put(items[i], Place(o.at, 0.0)) }
             }
         }
-        if (poms.isNotEmpty() || lamps.isNotEmpty() || awnings.isNotEmpty() || baskets.isNotEmpty()) {
+        if (poms.isNotEmpty() || goldens.isNotEmpty() || lamps.isNotEmpty() || beams.isNotEmpty() ||
+            awnings.isNotEmpty() || baskets.isNotEmpty()
+        ) {
             drawThings(run, dt)
         }
         if (placed.isNotEmpty()) {
@@ -437,6 +490,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
         engine.destroyMaterialInstance(paint)
         engine.destroyMaterial(material)
         for (instance in realPaints.values) engine.destroyMaterialInstance(instance)
+        for (instance in glowPaints.values) engine.destroyMaterialInstance(instance)
         for (material in realMaterials.values) engine.destroyMaterial(material)
         engine.destroyMaterialInstance(greyPaint)
         engine.destroyMaterial(greyMaterial)
@@ -454,7 +508,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
         placed.clear()
         culledAt = null
         cullAgain = true
-        poms = emptyList(); golden = null; lamps = emptyList(); beams = emptyList()
+        poms = emptyList(); goldens = emptyList(); lamps = emptyList(); beams = emptyList()
         awnings = emptyList(); baskets = emptyList(); wheels = emptyList()
     }
 
@@ -516,17 +570,22 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
 
         val pomItems = run.course.items.filter { it.kind == Course.Item.Kind.pom }
         poms = pomItems.map { it to make("pom") }
-        golden = run.course.items.firstOrNull { it.kind == Course.Item.Kind.secret }?.let { it to make("golden") }
-        // A lantern has no shape in the pack: flame and halo are boxes of
-        // the glow balls' size until the glow material of 2.4 lands.
-        val flameMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xFF9A3C))
-        val haloMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xB35C1E))
+        goldens = run.course.items.filter { it.kind == Course.Item.Kind.secret }.map { it to make("golden") }
+        // A lantern and a kit have no shape in any pack: on the iPhone they
+        // are balls of glow, and here too when the glow material was made;
+        // the plain boxes of the same size are the way back if it was not.
+        val ballMesh = mesh(Boxes.ball(0xFF9A3C))
+        val boxMeshes = HashMap<Int, Mesh>()
+        fun glowThing(kind: String, colour: Int): Dyn {
+            val paint = glowPaints[kind]
+            return if (paint != null) Dyn(thing(ballMesh, paint))
+            else Dyn(thing(boxMeshes.getOrPut(colour) { mesh(Boxes.one(1.0, 1.0, 1.0, colour)) }))
+        }
         val lampItems = run.course.items.filter { it.kind == Course.Item.Kind.lamp }
-        lamps = lampItems.map { Triple(it, Dyn(thing(flameMesh)), Dyn(thing(haloMesh))) }
+        lamps = lampItems.map { Triple(it, glowThing("flame", 0xFF9A3C), glowThing("halo", 0xB35C1E)) }
         lampLit = DoubleArray(lamps.size)
-        val beamMesh = mesh(Boxes.one(1.0, 1.0, 1.0, 0xE8D9A8))
         beams = run.course.items.filter { it.kind == Course.Item.Kind.kit }
-            .map { it to Dyn(thing(beamMesh)) }
+            .map { it to glowThing("beam", 0xE8D9A8) }
         val tramp = run.course.plats.filter { it.kind == Plat.Kind.tramp }
         awnings = tramp.mapIndexed { i, q -> q to make("awning$i") }
         awningDip = DoubleArray(awnings.size)
@@ -544,7 +603,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
             val at = Things.pom(pair.first, i, time, eye, home)
             for (dyn in pair.second) putAt(dyn, at)
         }
-        golden?.let { (item, dyns) ->
+        for ((item, dyns) in goldens) {
             val at = Things.golden(item, time)
             for (dyn in dyns) putAt(dyn, at)
         }

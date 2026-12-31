@@ -180,6 +180,34 @@ class Boxes {
         /** Around its own middle, to be moved. */
         fun one(halfX: Double, halfY: Double, halfZ: Double, colour: Int) = Boxes().apply { box(0.0, 0.0, 0.0, halfX, -halfZ, halfZ, halfY, halfY, -halfY, -halfY, colour) }
 
+        /**
+         * A ball of radius 1 around its own middle, to be moved and sized by
+         * its transform: the glow balls of CourseThings.swift (a lantern's
+         * flame and halo, a kit's beam), which no `.things` pack holds a
+         * shape for. Each point's normal is its own direction, as the glow
+         * material reads the geometric normal to fade the ball's edge, so
+         * the ball is fine enough that the fade shows no facets: 24 sides
+         * by 16 rings, 720 triangles, against a place's million.
+         */
+        fun ball(colour: Int, sides: Int = 24, rings: Int = 16) = Boxes().apply {
+            fun at(side: Int, ring: Int): D3 {
+                val yaw = 2 * Math.PI * side / sides
+                val pitch = Math.PI * ring / rings // 0 at the top pole, pi at the bottom
+                return D3(sin(pitch) * sin(yaw), cos(pitch), sin(pitch) * cos(yaw))
+            }
+            for (ring in 0 until rings) {
+                for (side in 0 until sides) {
+                    val a = at(side, ring)
+                    val b = at(side + 1, ring)
+                    val c = at(side + 1, ring + 1)
+                    val d = at(side, ring + 1)
+                    // Wound so the face looks out of the ball, as the boxes do.
+                    if (ring > 0) triangle(a, d, b, colour)
+                    if (ring < rings - 1) triangle(b, d, c, colour)
+                }
+            }
+        }
+
         private fun colour(kind: Plat.Kind) = when (kind) {
             Plat.Kind.roof -> 0xD9C3A3
             Plat.Kind.crate -> 0x9C6635

@@ -52,10 +52,10 @@ import kotlin.math.roundToInt
  *
  * Plain boxes are still the default and the frame meter still shows in
  * a run: they are the gate test on the weak phone. Volume up puts the
- * real Nahlaot there instead (course 1 is the one real place in the
- * app; every course opens from its pin in boxes), and volume up again
- * brings the boxes back. The one joystick explanation shows at the
- * start only, and never comes back.
+ * real place there instead where the app carries one (Places.real: 1,
+ * then 7, 5 and 2; every course opens from its pin in boxes), and volume
+ * up again brings the boxes back. The one joystick explanation shows at
+ * the start only, and never comes back.
  */
 class MainActivity : Activity(), Choreographer.FrameCallback {
     private val hands = Hands()
@@ -81,10 +81,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private var result: Result? = null
     private var picked = 0 // what a key or a controller would press now
     private var realPlace = false // boxes first: they are the gate test
-    private var place: Pack? = null // read the first time the real place is chosen, then kept
+    private var place: Pack? = null // the one real place held open, of placeCourse
+    private var placeCourse = -1
     private var catMade = false
+    private var materialsMade = false
     private var furLayers = 10 // the trial of plan 3.2: volume down walks 6, 8, 10, 12
-    private var things: Pack? = null // its things (2.7), read with it
+    private var things: Pack? = null // its things (2.7), read with it, of the same course
     private val quality = QualityChooser() // plan 2.6: chosen by a run, changed between runs
     private var city: City? = null
     private var camera: CityCamera? = null
@@ -102,8 +104,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private val pace = Pace()
     private var wasPhase = Run.Phase.Running
 
-    /** The real shapes are in the app for Nahlaot alone, for now. */
-    private val realShown: Boolean get() = realPlace && course == 1
+    /** The real shapes are in the app for the places of Places.real. */
+    private val realShown: Boolean get() = realPlace && course in Places.real
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -776,10 +778,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     // MARK: a run
 
     /**
-     * The course is read, the first time the materials too, and the first
-     * time the real place is chosen the place as well, away from the main
-     * thread. The place is 14 MB squeezed and 47 MB open, so it is read
-     * only when it is asked for, and then kept for the next time.
+     * The course is read, the first time the materials too, and when the
+     * real place is chosen its place as well, away from the main thread.
+     * A place is 20 to 35 MB squeezed and 62 to 105 MB open, so it is read
+     * only when it is asked for, and only one is kept: asking for another
+     * real place lets the last one go before the next is read, so the
+     * phone never holds two. Restarting the same place reads nothing.
      */
     private fun loadCourse(number: Int) {
         course = number
@@ -796,8 +800,15 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val ticket = ++loads
         val first = picture == null
         val mode = realShown
+        if (mode && placeCourse != number) {
+            // Another place: let the last one go first (above).
+            place = null
+            things = null
+            placeCourse = -1
+        }
         val wantPlace = mode && place == null
         val wantCat = mode && !catMade
+        val wantMaterials = mode && !materialsMade
         val wantThings = mode && things == null
         thread {
             val done = runCatching {
@@ -814,7 +825,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 progress(ticket, 0.45)
                 // Squeezed with bare deflate, as the places are in ios/Data.
                 val loadedPlace = if (wantPlace) {
-                    Pack.open(assets.open("places/1.mesh").use { it.readBytes() }, squeezed = true)
+                    Pack.open(assets.open("places/$number.mesh").use { it.readBytes() }, squeezed = true)
                 } else null
                 progress(ticket, 0.7)
                 Loaded(
@@ -826,9 +837,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     cape = if (wantCat) material("cape") else null,
                     shade = if (wantCat) material("shade") else null,
                     body = if (wantCat) CatBody.open(assets.open("cat.body").use { it.readBytes() }) else null,
-                    materials = if (wantCat) COURSE_MATERIALS.associateWith { material(it) } else null,
+                    materials = if (wantMaterials) COURSE_MATERIALS.associateWith { material(it) } else null,
                     things = if (wantThings) {
-                        Pack.open(assets.open("places/1.things").use { it.readBytes() }, squeezed = true)
+                        Pack.open(assets.open("places/$number.things").use { it.readBytes() }, squeezed = true)
                     } else null,
                 )
             }
@@ -837,12 +848,21 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                 done.onSuccess { loaded ->
                     if (loaded.place != null) place = loaded.place
                     if (loaded.things != null) things = loaded.things
+                    if (mode) placeCourse = number
                     val picture = picture ?: Picture(surface, loaded.plain!!, loaded.grey!!).also { picture = it }
                     if (loaded.body != null) {
                         picture.makeCat(loaded.fur!!, loaded.cape!!, loaded.shade!!, loaded.body, furLayers)
                         catMade = true
                     }
-                    if (loaded.materials != null) picture.makeMaterials(assets, loaded.materials)
+                    if (loaded.materials != null) {
+                        picture.makeMaterials(
+                            assets, loaded.materials,
+                            sheet = Places.sheet(number), map = Places.map(number),
+                        )
+                        materialsMade = true
+                    }
+                    // This place's own sheet and map, and the last place's let go.
+                    if (mode) picture.dress(assets, Places.sheet(number), Places.map(number))
                     picture.applyQuality(level, quality.lowStep)
                     val newRun = Run(loaded.course, picture.aspect, save.steering)
                     picture.show(newRun, if (mode) place else null, if (mode) things else null)
@@ -1066,10 +1086,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     private companion object {
         init { Filament.init() }
-        // Every material course 1 and its things name, measured from the pack heads.
+        // Every material the four real places and their things name,
+        // measured from the pack heads (the same set on 1, 7, 5 and 2),
+        // and glow for the lanterns and kits no pack holds a shape for.
         val COURSE_MATERIALS = listOf(
             "plain", "prop", "wall", "ashlar", "ground", "plaster", "roof", "wood",
             "tiles", "facade", "metal", "glass", "bark", "leaf", "cloth", "sign", "hill",
+            "glow",
         )
     }
 }

@@ -41,6 +41,20 @@ class CityTest {
     }
 
     @Test
+    fun theRealPlacesAreOneThenSevenFiveTwo() {
+        // The plan's order of the places, and the pictures each is dressed
+        // in, as World.swift names them: Nahlaot's map is the shared one.
+        assertEquals(setOf(1, 7, 5, 2), Places.real)
+        for (number in Places.real) assertTrue("$number", Places.ready(number))
+        assertEquals("Places/1", Places.sheet(1))
+        assertEquals("ground_map", Places.map(1))
+        assertEquals("Places/7", Places.sheet(7))
+        assertEquals("Places/7map", Places.map(7))
+        assertEquals("Places/5map", Places.map(5))
+        assertEquals("Places/2map", Places.map(2))
+    }
+
+    @Test
     fun nextIsTheFirstBuiltPlaceNotYetHome() {
         val save = Save()
         assertEquals(Save.order[0], Places.next(save))

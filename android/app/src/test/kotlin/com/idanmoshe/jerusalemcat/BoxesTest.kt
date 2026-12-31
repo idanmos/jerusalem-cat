@@ -32,5 +32,23 @@ class BoxesTest {
         }
     }
 
+    /** The glow ball: every face looks out of it, and every point is on the radius. */
+    @Test
+    fun theBallLooksOut() {
+        val b = Boxes.ball(0xFF9A3C)
+        fun point(i: Int) = D3(b.places[i * 3].toDouble(), b.places[i * 3 + 1].toDouble(), b.places[i * 3 + 2].toDouble())
+        assertTrue(b.corners.isNotEmpty() && b.corners.size % 3 == 0)
+        for (i in 0 until b.places.size / 3) {
+            assertEquals("point $i on the radius", 1.0, kotlin.math.sqrt(dot(point(i), point(i))), 1e-5)
+        }
+        for (t in b.corners.indices step 3) {
+            val (p, q, r) = List(3) { point(b.corners[t + it]) }
+            val u = q - p
+            val v = r - p
+            val turned = D3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x)
+            assertTrue("triangle ${t / 3} looks out", dot(turned, p + q + r) > 0)
+        }
+    }
+
     private fun dot(a: D3, b: D3) = a.x * b.x + a.y * b.y + a.z * b.z
 }

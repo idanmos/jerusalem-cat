@@ -8,15 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Plan 2.7: the shapes of Places/1.things and where CourseThings.swift
- *  puts them, checked against the real course and the real pack. */
+/** Plan 2.7: the shapes of Places/N.things and where CourseThings.swift
+ *  puts them, checked against the real courses and the real packs of the
+ *  four real places (1, then 7, 5, 2). */
 class ThingsTest {
-    private fun course() = Course(
-        File(System.getProperty("shared")!!).resolve("Data/Courses/1.json").readText(),
+    private fun course(number: Int = 1) = Course(
+        File(System.getProperty("shared")!!).resolve("Data/Courses/$number.json").readText(),
     )
 
-    private fun pack() = Pack.open(
-        File(System.getProperty("shared")!!).resolve("Data/Places/1.things").readBytes(),
+    private fun pack(number: Int = 1) = Pack.open(
+        File(System.getProperty("shared")!!).resolve("Data/Places/$number.things").readBytes(),
         squeezed = true,
     )
 
@@ -39,17 +40,38 @@ class ThingsTest {
     }
 
     @Test
-    fun everyAwningTheCourseAsksForWasBaked() {
-        val wanted = Things.wanted(course())
-        assertEquals(183, wanted["pom"])
-        assertEquals(1, wanted["golden"])
-        assertEquals(5, wanted["basket"])
-        assertEquals(5, wanted["wheel"])
-        // Seven trampolines and, since the Dec 31 merge re-baked the pack,
-        // all seven awning shapes are in it.
-        val shapes = pack().pieces.map { Things.shapeOf(it.name) }.toSet()
-        val missing = wanted.keys.filter { it !in shapes }
-        assertEquals(emptyList<String>(), missing)
+    fun everyShapeEachRealCourseAsksForWasBaked() {
+        // Counted on the real courses and packs, Dec 31: pomegranates,
+        // secrets, ropes and trampolines a course. Every awning shape a
+        // course asks for is in its pack, and no pack holds a lantern or
+        // kit shape: those are glow balls, and every course has both.
+        val counted = mapOf(
+            1 to listOf(183, 1, 5, 7),
+            7 to listOf(250, 2, 4, 10),
+            5 to listOf(230, 2, 3, 9),
+            2 to listOf(252, 1, 4, 3),
+        )
+        for ((number, counts) in counted) {
+            val course = course(number)
+            val wanted = Things.wanted(course)
+            assertEquals("course $number pom", counts[0], wanted["pom"])
+            assertEquals("course $number golden", counts[1], wanted["golden"])
+            assertEquals("course $number basket", counts[2], wanted["basket"])
+            assertEquals("course $number wheel", counts[2], wanted["wheel"])
+            assertEquals(
+                "course $number awnings", counts[3],
+                wanted.keys.count { it.startsWith("awning") },
+            )
+            val shapes = pack(number).pieces.map { Things.shapeOf(it.name) }.toSet()
+            assertEquals(
+                "course $number missing shapes",
+                emptyList<String>(), wanted.keys.filter { it !in shapes },
+            )
+            assertTrue("course $number lamps are glow", course.items.any { it.kind == Course.Item.Kind.lamp })
+            assertTrue("course $number kits are glow", course.items.any { it.kind == Course.Item.Kind.kit })
+            assertFalse("course $number pack has no lamp shape", "lamp" in shapes)
+            assertFalse("course $number pack has no kit shape", "kit" in shapes)
+        }
     }
 
     @Test

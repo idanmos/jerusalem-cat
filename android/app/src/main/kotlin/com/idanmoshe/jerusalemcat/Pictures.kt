@@ -14,19 +14,19 @@ import java.nio.ByteBuffer
  * Plan step 2.5, the pictures. The JPEG and PNG files are copied into the
  * APK from ios/Data by the build (copyPictures in app/build.gradle.kts);
  * there is no second copy of them in android/. A name is read exactly as
- * World.swift reads it: `Places/1map`, `ground_map`, `ashlar`, `sky0`.
+ * World.swift reads it: `Places/7map`, `Places/7`, `ground_map`, `ashlar`, `sky0`.
  *
  * First the files as they are, so that everything can be seen to be right;
  * when the build is told to make ASTC (`-PastcPictures=true`), each picture
  * also arrives as a `.astcpack` beside it and that is preferred where the
  * phone can read ASTC, with the JPEG/PNG still there as the way back.
- * Course 1's pictures open to about 131 MB as RGBA with their smaller
- * sizes, and about 28 MB in the ASTC blocks chosen below (measured from
- * the sizes of the real files; see REPORT.md of this lane).
+ * One place's pictures open to well over 100 MB as RGBA with their smaller
+ * sizes - its sheet and map alone are about 45 MB - and a fraction of that
+ * in the ASTC blocks chosen below (measured from the sizes of the real
+ * files). Only the open place's sheet and map are kept (Picture.dress).
  *
- * Nothing here is drawn yet by itself: the materials of plan 2.4 take a
- * picture with [bind]. Until they land, loading is exercised only where a
- * caller asks for it, so the boxes and the grey place pay nothing.
+ * The materials of plan 2.4 take a picture with [bind]; the boxes pay
+ * nothing for any of it.
  */
 object Pictures {
     /**

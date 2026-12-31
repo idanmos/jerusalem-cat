@@ -24,11 +24,16 @@ val copyCourses by tasks.registering(Sync::class) {
     into(assets.resolve("courses"))
 }
 
-// The real shape of course 1, Nahlaot, squeezed as it stands in ios/Data:
-// 14.4 MB in the APK. Course 1 alone for now; the other places join it
-// when they are drawn, and the APK grows by each one (plan, step 5).
+// The real shapes of the four places that are drawn, in the plan's order
+// 1, then 7, 5, 2, squeezed as they stand in ios/Data and read from there
+// only: no second copy is kept in android/. Their meshes and things weigh
+// 119.9 MB together (1: 20.1, 7: 33.5, 5: 31.0, 2: 35.3 MB, measured Dec 31);
+// the next places wait for the asset packs of plan step 5, or the APK
+// passes the 150 MB aim by more than it already does with these four.
 val copyPlace by tasks.registering(Sync::class) {
-    from(shared.resolve("Data/Places")) { include("1.mesh", "1.things") }
+    from(shared.resolve("Data/Places")) {
+        include("1.mesh", "1.things", "7.mesh", "7.things", "5.mesh", "5.things", "2.mesh", "2.things")
+    }
     into(assets.resolve("places"))
 }
 
@@ -101,16 +106,20 @@ val copyCat by tasks.registering(Copy::class) {
 }
 
 // The pictures of plan 2.5, copied from ios/Data as they stand: every JPEG
-// and PNG at its top (the shared stone, ground, sky and the rest), and
-// course 1's own sheet of signs and cloths (its ground map is ground_map). About 11 MB in the APK; open on the phone
-// they are about 131 MB, which is what the ASTC form below is for.
+// and PNG at its top (the shared stone, ground, sky and the rest), and each
+// drawn place's own sheet of signs and cloths and its ground map (course 1
+// has no map of its own: it uses ground_map; 7, 5 and 2 carry Places/Nmap,
+// as World.swift dresses a place). About 18 MB in the APK; open on the
+// phone a sheet and a map alone are about 45 MB with their smaller sizes,
+// which is what the ASTC form below is for. Only the open place's sheet
+// and map are kept on the phone (Picture.dress lets the last place's go).
 val copyPictures by tasks.registering(Sync::class) {
     from(shared.resolve("Data")) {
         include("*.jpg", "*.png")
         exclude("Loading/**")
     }
     from(shared.resolve("Data/Places")) {
-        include("1.jpg") // course 1 has no map of its own: it uses ground_map
+        include("1.jpg", "7.jpg", "7map.png", "5.jpg", "5map.png", "2.jpg", "2map.png")
         into("Places")
     }
     into(assets.resolve("pictures"))
@@ -250,6 +259,10 @@ val pictureFiles: List<Pair<String, File>> = buildList {
         ?.sortedBy { it.name }
         ?.forEach { add(it.nameWithoutExtension to it) }
     add("Places/1" to shared.resolve("Data/Places/1.jpg"))
+    for (course in listOf(7, 5, 2)) {
+        add("Places/$course" to shared.resolve("Data/Places/$course.jpg"))
+        add("Places/${course}map" to shared.resolve("Data/Places/${course}map.png"))
+    }
 }
 
 val astcencGiven = (providers.gradleProperty("ASTCENC").orNull ?: System.getenv("ASTCENC"))?.let { file(it) }
@@ -454,7 +467,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["main"].assets.directories += assets.path
-    androidResources { noCompress += listOf("wav", "mp3") } // sounds open where they lie
+    // Sounds open where they lie; the places are already squeezed with bare
+    // deflate and the pictures are JPEG/PNG, so squeezing them again in the
+    // APK would only cost the build and the install time for no weight.
+    androidResources { noCompress += listOf("wav", "mp3", "mesh", "things", "jpg", "png") }
     testOptions.unitTests.all {
         it.systemProperty("shared", shared.path)
         it.testLogging { showStandardStreams = true; events("passed", "failed") }

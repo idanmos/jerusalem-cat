@@ -15,17 +15,17 @@ class PicturesTest {
     fun numbersAreLinearAndColoursAreSrgb() {
         for (name in listOf(
             "block_n", "dirt_n", "pave_n", "plaster_n", "roof_n", "rtile_n", "wood_n",
-            "ground_map", "ground_light", "Places/1map", "sky0", "clouds",
+            "ground_map", "ground_light", "Places/7map", "Places/5map", "Places/2map", "sky0", "clouds",
         )) assertTrue("$name is numbers", Pictures.isLinear(name))
         for (name in listOf(
             "ashlar", "asph", "block", "dirt", "feathers", "leaves", "pave",
-            "plaster", "props", "roof", "rtile", "wood", "Places/1",
+            "plaster", "props", "roof", "rtile", "wood", "Places/1", "Places/7", "Places/5", "Places/2",
         )) assertFalse("$name is colour", Pictures.isLinear(name))
     }
 
     @Test
     fun blocksByKind() {
-        for (name in listOf("block_n", "rtile_n", "ground_map", "Places/1map", "sky0", "leaves", "feathers", "Places/1")) {
+        for (name in listOf("block_n", "rtile_n", "ground_map", "Places/7map", "sky0", "leaves", "feathers", "Places/1", "Places/7", "Places/5", "Places/2")) {
             assertEquals("$name at 4x4", 4, Pictures.block(name))
         }
         for (name in listOf("ashlar", "block", "dirt", "pave", "plaster", "props", "roof", "rtile", "wood", "clouds", "ground_light", "asph")) {
@@ -38,8 +38,9 @@ class PicturesTest {
         val shared = File(System.getProperty("shared")!!).resolve("Data")
         val names = shared.listFiles()!!
             .filter { it.isFile && (it.extension == "jpg" || it.extension == "png") }
-            .map { it.nameWithoutExtension } + listOf("Places/1")
-        assertEquals(24, names.size)
+            .map { it.nameWithoutExtension } +
+            listOf("Places/1", "Places/7", "Places/7map", "Places/5", "Places/5map", "Places/2", "Places/2map")
+        assertEquals(30, names.size)
         for (name in names) {
             assertTrue("$name has a block", Pictures.block(name) in setOf(4, 6))
         }

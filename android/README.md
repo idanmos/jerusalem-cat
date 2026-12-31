@@ -2,7 +2,7 @@
 
 The native game for Android: Kotlin, drawn by [Filament](https://github.com/google/filament). It reads the same courses as the iPhone game and passes the same recorded runs. The phone to aim at is a weak one, the Xiaomi Redmi 15C. What is done and what is next: **Android** in [TASKS.md](../TASKS.md).
 
-Now it is a trial: course 1, Nahlaot, in plain boxes, and behind volume up the real place with its baked light, surfaces and pictures, the cat with fur in layers, saving, sound and vibration. The boxes are still what it opens with, so the first test on the Xiaomi measures the same thing as before: the stick, the jump and the frames. Nothing here has run on a phone yet (Dec 31).
+Now it is a trial: every course in plain boxes, and behind volume up the real place where the app carries one - courses 1, 7, 5 and 2, in that order - with its baked light, surfaces and pictures, the cat with fur in layers, saving, sound and vibration. The boxes are still what it opens with, so the first test on the Xiaomi measures the same thing as before: the stick, the jump and the frames. Nothing here has run on a phone yet (Dec 31).
 
 ## Play it
 
@@ -10,7 +10,7 @@ Now it is a trial: course 1, Nahlaot, in plain boxes, and behind volume up the r
 - Orange is the cat, red cubes are all there is to collect, grey and brown boxes on the roofs are what it bumps into.
 - At the top: pomegranates, hearts, the pictures drawn in the last second, and the longest wait between two of them in milliseconds.
 - After the house, or without hearts, a touch starts again.
-- Volume up switches between the plain boxes and the real place, and starts the run again; the line at the top says which of the two is on. The boxes are what it opens with. In the real place the surfaces and pictures are bound where they are ready, the cat has fur (volume down walks 6/8/10/12 layers), and the things of the course stand in their real shapes where the pack has them. The first switch to the real place takes a moment: its shapes are read then, and only then.
+- Volume up switches between the plain boxes and the real place, and starts the run again; the line at the top says which of the two is on. The boxes are what it opens with, and on a course whose real place is not in the app yet volume up changes nothing. In a real place the surfaces and its own sheet and ground map are bound, the cat has fur (volume down walks 6/8/10/12 layers), the things of the course stand in their real shapes, and lanterns and kits are balls of glow. The first switch to a real place takes a moment: its shapes are read then, and only then, and only one place is held open at a time.
 
 ## Get the APK
 
@@ -42,4 +42,4 @@ The APK is `app/build/outputs/apk/debug/app-debug.apk`.
 | `main/kotlin/com/idanmoshe/jerusalemcat` | the app: `Run` is a run of sixty steps a second at any rate of the screen, `Boxes` makes the points of the boxes, `Pack` reads a place and turns its points into Filament's, `Picture` is all of Filament, `HandsView` the thumbs |
 | `test` | the 36 recorded runs from `ios/tools/linux/runs`: every place within a centimetre, and the same events and score. Also that no jump is lost on a fast screen, that a run ends, and that every box is seen from outside |
 
-The courses are copied from `ios/Data/Courses` and the shape of course 1 from `ios/Data/Places/1.mesh` when the app is built. Never keep a second copy of them here. The materials in `materials/` are compiled by `matc` into the APK when the app is built; never keep a compiled `.filamat` here either.
+The courses are copied from `ios/Data/Courses` and the shapes, things, sheets and maps of courses 1, 7, 5 and 2 from `ios/Data/Places` when the app is built. Never keep a second copy of them here. Those four places weigh about 128 MB of the APK; the rest wait for asset packs (the plan, step 5). The materials in `materials/` are compiled by `matc` into the APK when the app is built; never keep a compiled `.filamat` here either.

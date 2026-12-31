@@ -21,9 +21,10 @@ from this folder by the build so the `#include`s are found beside the material.
   person; `glow` takes `glowColor` per ball; `shade` and `city` take neither.
 - Its pictures, bound by sampler name. The name is the picture's name in
   `ios/Data` (`block`, `block_n`, `clouds`, ...), except `sheet`, which is the
-  place's own sheet (`Places/1.jpg` on course 1, `city.jpg` for the city), and
-  `ground_map`, which is the place's map (`ground_map.png` on course 1 and in
-  roaming, `Places/<n>map.png` on the other courses). Each `.mat` says at its
+  place's own sheet (`Places/N.jpg` on course N, `city.jpg` for the city), and
+  `ground_map`, which is the place's map (`ground_map.png` on course 1 and
+  in roaming, `Places/Nmap.png` on the other real courses). Picture.dress
+  rebinds both when the place changes and lets the last place's go. Each `.mat` says at its
   head which pictures it wants. Do not draw a material whose pictures are not
   bound yet: fall back to `grey` for that piece.
 - A real `plain` piece wants its own instance with `boxes` left at 0, not the
