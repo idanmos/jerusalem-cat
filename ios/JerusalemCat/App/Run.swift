@@ -251,8 +251,15 @@ final class Run: Stage {
     private func tell() {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
         now.hint = phase == .running ? lesson.now : nil
-        now.run = .init(hearts: max(0, score.hearts), lanterns: score.lanterns, allLanterns: score.lanternsInAll, worth: score.worth, streak: score.flow >= 4 ? score.flow : 0,
-                        warm: score.flow >= 4 ? Int(score.warm * 100) : 0, way: Int(clamp(cat.s / course.long) * 100)
+        now.run = .init(
+            hearts: max(0, score.hearts),
+            lanterns: score.lanterns,
+            allLanterns: score.lanternsInAll,
+            worth: score.worth,
+            streak: score.flow >= 4 ? score.flow : 0,
+            warm: score.flow >= 4 ? Int(score.warm * 100) : 0,
+            way: Int(clamp(cat.s / course.long) * 100)
+        )
         if now != hud { hud = now }
     }
 }

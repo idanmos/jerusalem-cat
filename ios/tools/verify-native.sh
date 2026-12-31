@@ -15,6 +15,7 @@ check python3 ios/tools/audit.py
 check python3 ios/tools/check-fixtures.py
 check python3 ios/tools/native-regressions.py --swift
 app=ios/JerusalemCat
+check xcrun --sdk iphoneos swiftc -frontend -parse -target arm64-apple-ios18.0 "$app"/*/*.swift "$app"/Features/*/*.swift
 if xcrun --sdk macosx swiftc -swift-version 5 -O "$app"/Core/*.swift "$app"/Gameplay/*.swift \
     "$app"/World/*.swift "$app"/Services/Save.swift ios/tools/linux/main.swift -o "$work/play"; then
     check "$work/play" ios/Data/Courses run ios/tools/linux/runs/*.json

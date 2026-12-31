@@ -28,7 +28,13 @@ struct StreetCat {
         var wish = V2.zero
         if fear > 0 { wish = -d / max(near, 0.05) * 0.95 } else if let goal {
             let way = goal - p, far = simd_length(way)
-            if far < 0.3 || clock > 14 { self.goal = nil; clock = 0; wait = .random(in: 15...70) / awake   // midday waits stretch into a nap } else { wish = way / far * clamp(far, 0.3, 0.52) * (0.55 + 0.45 * awake) }
+            if far < 0.3 || clock > 14 {
+                self.goal = nil
+                clock = 0
+                wait = .random(in: 15...70) / awake   // midday waits stretch into a nap
+            } else {
+                wish = way / far * clamp(far, 0.3, 0.52) * (0.55 + 0.45 * awake)
+            }
         } else if clock > wait {
             clock = 0
             let place = walker.place, corners = place.streets.filter { let l = simd_length($0 - p); return l > 3 && l < 12 && simd_length($0) < Place.reach - 4 }
