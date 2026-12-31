@@ -38,12 +38,13 @@ final class World {
     var roamingLook: Look { look }
     var roamingHour: Float { heldHour ?? hour }
     private var heldHour: Float?, clockHeld = false
+    private let day = Machine.asked("CATDAY").flatMap(Int.init) ?? Look.today // the season of this visit
     private var base = Look()                    // the strengths, and the evening, as the game sets them
     private var clock: Task<Void, Never>?
     /// The light as it is now: the game's strengths, and in the roaming the hour and the season.
     private var look: Look {
         var look = base
-        if site == .roaming { look.live = true; look.hour = heldHour ?? hour; look.dayOfYear = Look.today }
+        if site == .roaming { look.live = true; look.hour = heldHour ?? hour; look.dayOfYear = day }
         return look
     }
 
@@ -94,35 +95,38 @@ final class World {
     private func startClock() {
         clock?.cancel()
         clock = Task { [weak self] in
-            var last = Date(), ticks = 0
+            var last = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled else { return }
                 let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
                 guard !clockHeld, heldHour == nil else { continue }
                 hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24)
-                ticks += 1
-                // The sun and its shadows move every tick, so they never step. The materials, which every model
-                // holds a copy of, are told twice a second: the lamps fade over a minute, and nobody sees that step.
-                applyLight(full: ticks % 5 == 0)
+                applyLight()
             }
         }
     }
 
     func apply(_ look: Look) { base = look; applyLight(full: true) }
 
-    private func applyLight(full: Bool) {
+    private var felt = SIMD8<Float>(repeating: 9) // what the models were last told
+    /// The sun, its shadows and the sky move every time, so they never step. The materials, of which every model holds a copy, are told
+    /// only when the hour looks different on them: at noon that is once in many seconds, at sunset twice in one.
+    private func applyLight(full: Bool = false) {
         let look = self.look, course = site != .roaming, colour = look.lightColour
         sun.look(at: .zero, from: look.toLight, relativeTo: nil)
         sun.components.set(DirectionalLightComponent(color: .init(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1), intensity: look.lux))
         sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
-        guard full else { return }
+        if var m = materials["sky"] as? CustomMaterial { m.custom.value = look.forShaders; materials["sky"] = m }
+        sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
+        let change = simd_abs(look.felt - felt)
+        guard full || change.max() > 0.015 else { return }
+        felt = look.felt
         // People, animals and glows carry a pose or a colour of their own in the same four numbers, not the hour.
         let own: Set<String> = ["person", "gazelle", "beast", "glow"]
         for (name, material) in materials where !own.contains(name) {
             if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m }
         }
-        sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
         for m in models where !own.contains(m.material) { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
 
@@ -235,7 +239,6 @@ final class World {
             m.custom.value = look.forShaders
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
-            if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m
         }
@@ -277,7 +280,7 @@ final class World {
     }
 
     private func addSky() {
-        sky.components.set(ModelComponent(mesh: .generateSphere(radius: 7000), materials: [material("sky")]))
+        sky.components.set(ModelComponent(mesh: .generateSphere(radius: 11000), materials: [material("sky")]))
         sky.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(sky)
     }

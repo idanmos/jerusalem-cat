@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import RealityKit
+import simd
 
 /// The light of the sky on everything that does not look at the sun. Sky.floats is written by tools/sky.py from the same photograph as the sky that is seen:
 /// red, green, blue and 1 as Float, 512 by 256. Plain numbers, so no picture format has to be understood.
@@ -24,33 +25,33 @@ enum Sky {
         } catch { return (nil, problems + ["Sky: \(error)"]) }
     }
 
-    /// The sky's light at the roaming's hour: the same photograph turned so its bright side stands where the sun
-    /// stands, dimmed and cooled through twilight to the evening's blue, and warmed when the sun is low. Making
-    /// one is a quarter of an hour of the game at a time (the name says which), so whoever swaps the environment
-    /// in Game can make the next while this one shines, and set `environmentFollowsHour` on the look so the
-    /// shaders do not dim the sky a second time. Until then the roaming dims the day sky in the shaders instead.
+    /// The sky's light at the roaming's hour: the same photograph turned so its bright side stands where the sun stands, blue and dim at
+    /// night, and with the sun's own colour only in the clouds around it. One is made for a quarter of an hour of the game, as bright as
+    /// the brightest minute in it (`strength`), so that the shaders can bring it down to the minute and nothing jumps when the next one comes.
     @MainActor
-    static func light(for look: Look) async -> (light: EnvironmentResource?, problems: [String]) {
+    static func light(for look: Look) async -> (light: EnvironmentResource?, strength: Float, problems: [String]) {
         do {
             let floats = try Files.data("Sky", "floats")
             guard floats.count == wide * high * 16 else { throw Files.Missing.file("Sky.floats") }
-            let daylight = look.daylight, colour = look.lightColour
-            let scale: [Float] = [lerp(0.030, colour.x, daylight), lerp(0.043, colour.y, daylight), lerp(0.080, colour.z, daylight), 1]
+            var ahead = look; ahead.hour += 0.25
+            let sky = look.skyLight.y > ahead.skyLight.y ? look.skyLight : ahead.skyLight, sun = look.lightColour
             let shift = Int(((look.sunBearing - 220) / 360 * Float(wide)).rounded())
-            let turned = await Task.detached(priority: .utility) { Sky.turn(floats, scale: scale, shift: shift) }.value
+            let turned = await Task.detached(priority: .utility) { Sky.turn(floats, sky: sky, sun: sky * V3(1, pow(sun.y, 2.2), pow(sun.z, 2.2)), shift: shift) }.value
             let name = "Hour\(Int(look.hour * 4))-\(look.dayOfYear)"
-            return (try await EnvironmentResource(equirectangular: picture(turned, bits: 32), withName: name), [])
-        } catch { return (nil, ["Sky, hour: \(error)"]) }
+            return (try await EnvironmentResource(equirectangular: picture(turned, bits: 32), withName: name), sky.y, [])
+        } catch { return (nil, 1, ["Sky, hour: \(error)"]) }
     }
 
     /// All pixel work is off the main actor; only RealityKit resource creation is on it.
-    nonisolated private static func turn(_ floats: Data, scale: [Float], shift: Int) -> Data {
+    nonisolated private static func turn(_ floats: Data, sky: V3, sun: V3, shift: Int) -> Data {
         var turned = Data(count: floats.count)
         floats.withUnsafeBytes { from in turned.withUnsafeMutableBytes { to in
             let f = from.bindMemory(to: Float.self), o = to.bindMemory(to: Float.self)
             for y in 0..<high { for x in 0..<wide {
                 let source = ((x - shift) % wide + wide) % wide
-                for c in 0..<4 { o[(y * wide + x) * 4 + c] = c == 3 ? f[(y * wide + source) * 4 + c] : min(f[(y * wide + source) * 4 + c], 3) * scale[c] }
+                let i = (y * wide + source) * 4, j = (y * wide + x) * 4, c = simd_min(V3(f[i], f[i + 1], f[i + 2]), V3(repeating: 3))
+                let near = min(1, max(0, (c.x - 0.9) / 0.9)), lit = c * (sky + (sun - sky) * near) // only what the sun shines through is as bright in red
+                (o[j], o[j + 1], o[j + 2], o[j + 3]) = (lit.x, lit.y, lit.z, 1)
             } }
         } }
         return turned

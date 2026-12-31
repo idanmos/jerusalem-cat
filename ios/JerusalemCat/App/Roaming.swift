@@ -25,7 +25,7 @@ final class Roaming: Stage {
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
     private var word: (line: String, seconds: Float)?
-    private var tour: [[Float]] = [], stop = 0, stay: Float = 0 // pictures of many spots in one visit, in the simulator only
+    private var tour: [[Float]] = [], hours: [Float] = [], stop = 0, stay: Float = 0 // pictures of many spots and hours in one visit, in the simulator only
 
     init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
         returned = returnedBefore
@@ -41,14 +41,15 @@ final class Roaming: Stage {
         self.life = life
         tour = Machine.asked("CATPOS")?.split(separator: ";").map { $0.split(separator: ",").compactMap { Float($0) } }.filter { $0.count == 4 } ?? []
         walker = tour.first.map { Walker(place: place, on: [$0[0], $0[1], $0[2]], yaw: $0[3]) } ?? Walker(place: place, on: life.start, yaw: 0)
-        if let hour = Machine.asked("CATHOUR").flatMap(Float.init) { tools.world.stay(atHour: hour) }
+        hours = Machine.asked("CATHOUR")?.split(separator: ";").compactMap { Float($0) } ?? []
+        if let hour = hours.first { tools.world.stay(atHour: hour) }
         camera = FollowCamera(behind: walker, view)
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
         root.addChild(facade)
         root.addChild(glow)
         hud.allPoms = life.poms.count
-        lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.72, blue: 0.42, alpha: 1), intensity: 0, attenuationRadius: 11))
+        lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.84, blue: 0.66, alpha: 1), intensity: 0, attenuationRadius: 11))
         root.addChild(lampLight)
         greet()
         tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]])
@@ -117,7 +118,7 @@ final class Roaming: Stage {
         for event in life.events { tools.feel.hear(event) }
     }
 
-    private func lightLamp() { lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.lamps * 1800 }
+    private func lightLamp() { lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.beside }
     /// The hour was turned by hand while everything stands still.
     func relight() { lightLamp() }
 
@@ -145,6 +146,7 @@ final class Roaming: Stage {
         guard stay <= 0, stop < tour.count else { return }
         let s = tour[stop]; stay = 3
         walker = Walker(place: walker.place, on: [s[0], s[1], s[2]], yaw: s[3]); camera = FollowCamera(behind: walker, view)
+        if hours.count > 1 { tools.world.stay(atHour: hours[stop % hours.count]) }
         print("TOUR", stop); fflush(stdout); stop += 1
     }
 

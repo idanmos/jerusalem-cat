@@ -128,7 +128,7 @@ final class Game {
         if self.site != site { sceneGeneration += 1 }
         if site != .roaming { hourSky = nil; hourSkyQuarter = -1 }
         self.site = site
-        look.night = site.night; if site != .roaming { look.environmentFollowsHour = false }
+        look.night = site.night; if site != .roaming { look.made = nil }
         if site.night, !eveningTried { eveningTried = true; skies.evening = await Sky.light(evening: true).light }   // made once, kept; a failure is not retried every visit
         evening = site.night
         let from = Date(), base = progress
@@ -389,7 +389,7 @@ final class Game {
             guard site == .roaming, sceneGeneration == generation else { return }
             hourSkyQuarter = quarter // one attempt per quarter, including failures
             problems += attempt.problems
-            if let made = attempt.light { hourSky = made; if !self.look.environmentFollowsHour { self.look.environmentFollowsHour = true } }
+            if let made = attempt.light { hourSky = made; self.look.made = attempt.strength }
         }
     }
 
