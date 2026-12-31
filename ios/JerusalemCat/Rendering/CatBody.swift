@@ -1,0 +1,157 @@
+import Foundation
+import Metal
+import RealityKit
+
+/// Moves the skin and the fur of all the cats on the GPU, straight into their meshes. Fur.metal does the work.
+@MainActor
+final class CatFur {
+    /// One of the parts in cat.body: the hero's skin and fur, then a light body and its eyes for each of the other coats.
+    struct Part {
+        let source: MTLBuffer, points: Int, indices: [UInt32]
+        /// without the triangles that no hair grows from: nose, pads, lips. What Fur.metal and furSurface leave out is not even drawn
+        var furry: [UInt32] {
+            let coat = source.contents().assumingMemoryBound(to: UInt8.self)
+            func bare(_ i: UInt32) -> Bool { coat[Int(i) * 32 + 19] < 15 } // 0.06 of 255, as in furSurface
+            return stride(from: 0, to: indices.count, by: 3).filter { !(bare(indices[$0]) && bare(indices[$0 + 1]) && bare(indices[$0 + 2])) }.flatMap { indices[$0..<$0 + 3] }
+        }
+    }
+    fileprivate struct Setup { var points, first, layers, copies: UInt32; var time, lid: Float; var body: float4x4 } // as FurSetup in Fur.metal
+    let parts: [Part]
+    private let queue: MTLCommandQueue
+    private let grow: MTLComputePipelineState
+
+    init(device: MTLDevice, library: MTLLibrary) throws {
+        guard let queue = device.makeCommandQueue(), let function = library.makeFunction(name: "growFur") else { throw Files.Missing.file("growFur") }
+        self.queue = queue
+        grow = try device.makeComputePipelineState(function: function)
+        parts = try Files.data("cat", "body").withUnsafeBytes { raw in
+            func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
+            let count = u32(4)
+            var at = 8 + count * 8
+            return try (0..<count).map { i in
+                let points = u32(8 + i * 8), n = u32(12 + i * 8), start = at + points * 32
+                guard let source = device.makeBuffer(bytes: raw.baseAddress! + at, length: points * 32) else { throw Files.Missing.file("cat.body") }
+                at = start + n * 4
+                return Part(source: source, points: points, indices: (0..<n).map { raw.loadUnaligned(fromByteOffset: start + $0 * 4, as: UInt32.self) })
+            }
+        }
+    }
+
+    func draw(_ cats: [(body: CatBody, pose: CatPose)], time: Float) {
+        guard !cats.isEmpty, let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return }
+        encoder.setComputePipelineState(grow)
+        let group = grow.threadExecutionWidth // whole groups only, growFur skips what is over: not every simulator can do uneven ones
+        for (body, pose) in cats {
+            encoder.setBytes(pose.skin, length: pose.skin.count * MemoryLayout<float4x4>.stride, index: 1)
+            for coat in body.coats {
+                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.layers), copies: UInt32(coat.copies), time: time, lid: pose.lid, body: pose.body)
+                encoder.setBuffer(coat.part.source, offset: 0, index: 0)
+                encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
+                encoder.setBuffer(coat.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
+                encoder.dispatchThreadgroups(MTLSize(width: (coat.part.points * coat.copies + group - 1) / group, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
+            }
+        }
+        encoder.endEncoding()
+        commands.commit()
+    }
+}
+
+/// One cat that is seen: its skin, layer upon layer of fur, and the shade under its belly.
+@MainActor
+final class CatBody {
+    enum Look { case hero, other(coat: Int) } // coats 1 to 4
+
+    let root = Entity()
+    let layers: Int
+    fileprivate struct Coat { let mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
+    fileprivate private(set) var coats: [Coat] = []
+    private let shade = Entity()
+    private var cape: (mesh: LowLevelMesh, entity: Entity)?
+
+    /// `far`: on a course the cat is a tenth of the screen, and half of the layers look the same
+    init(_ look: Look, fur: CatFur, world: World, far: Bool = false) throws {
+        switch look {
+        case .hero:
+            layers = far ? 15 : 28
+            try add(fur.parts[0], first: 0, copies: 1, shadow: true, world)
+            try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
+            try addCape(world)
+        case .other(let coat):
+            layers = far ? 7 : 12
+            try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
+            try add(fur.parts[2 * coat], first: 1, copies: layers, shadow: false, world)
+            try add(fur.parts[2 * coat + 1], first: 0, copies: 1, shadow: false, world)
+        }
+        shade.components.set(ModelComponent(mesh: .generatePlane(width: 0.6, depth: 0.6), materials: [world.material("shade")]))
+        shade.components.set(DynamicLightShadowComponent(castsShadow: false))
+        root.addChild(shade)
+    }
+
+    /// Puts the shade where the cat is. The body itself is moved by CatFur.draw
+    func place(_ cat: some Mover, size: Float = 1) {
+        let floor = cat.floor([cat.position.x, cat.position.z], below: cat.position.y + 0.1), high = cat.position.y - floor
+        shade.position = V3(cat.position.x, floor + 0.008, cat.position.z) * cat.size
+        shade.orientation = simd_quatf(angle: cat.yaw, axis: [0, 1, 0])
+        shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size * cat.size)
+        shade.isEnabled = high < 0.6 && abs(cat.swing) < 0.05
+    }
+
+    /// The cape is a small cloth, so its points are written here and not on the GPU
+    func wear(_ cloth: Cape) {
+        guard let cape else { return }
+        cape.entity.isEnabled = !cloth.points.isEmpty
+        guard cape.entity.isEnabled else { return }
+        cape.mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
+            let to = to.bindMemory(to: CapePoint.self)
+            for (i, p) in cloth.points.enumerated() { to[i] = CapePoint(place: (p.place.x, p.place.y, p.place.z), normal: (p.normal.x, p.normal.y, p.normal.z), uv: (p.uv.x, p.uv.y)) }
+        }
+    }
+    private struct CapePoint { var place, normal: (Float, Float, Float); var uv: (Float, Float) } // 32 bytes
+    private func addCape(_ world: World) throws {
+        var d = LowLevelMesh.Descriptor()
+        d.vertexCapacity = (Cape.across + 1) * (Cape.along + 1)
+        d.indexCapacity = Cape.indices.count
+        d.indexType = .uint32
+        d.vertexAttributes = [.init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12), .init(semantic: .uv0, format: .float2, offset: 24)]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 32)]
+        let mesh = try LowLevelMesh(descriptor: d)
+        mesh.withUnsafeMutableIndices { to in Cape.indices.withUnsafeBytes { to.copyMemory(from: $0) } }
+        let piece = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
+        mesh.parts.replaceAll([piece])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("cape")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: true))
+        e.isEnabled = false
+        world.watch(e, material: "cape")
+        root.addChild(e)
+        cape = (mesh, e)
+    }
+    // the points are in the world itself, so the box is as large as the city
+    private static let everywhere = BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000])
+
+    private func add(_ part: CatFur.Part, first: Int, copies: Int, shadow: Bool, _ world: World) throws {
+        let indices = first > 0 ? part.furry : part.indices
+        var d = LowLevelMesh.Descriptor()
+        d.vertexCapacity = part.points * copies
+        d.indexCapacity = indices.count * copies
+        d.indexType = .uint32
+        d.vertexAttributes = [ // as FurPoint in Fur.metal
+            .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
+            .init(semantic: .uv0, format: .float2, offset: 24), .init(semantic: .uv1, format: .float2, offset: 32), .init(semantic: .color, format: .float4, offset: 48),
+        ]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
+        let mesh = try LowLevelMesh(descriptor: d)
+        mesh.withUnsafeMutableIndices { to in
+            let to = to.bindMemory(to: UInt32.self), n = indices.count
+            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + indices[k] } }
+        }
+        let piece = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
+        mesh.parts.replaceAll([piece])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("fur")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: shadow))
+        world.watch(e, material: "fur")
+        root.addChild(e)
+        coats.append(Coat(mesh: mesh, part: part, first: first, copies: copies))
+    }
+}
