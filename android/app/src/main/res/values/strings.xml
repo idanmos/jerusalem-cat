@@ -4,5 +4,7 @@
     <string name="status">Pomegranates %1$d   Hearts %2$d\n%3$d frames a second, the slowest %4$d ms</string>
     <string name="home">The cat is home.\nTouch to run again</string>
     <string name="out">No hearts are left.\nTouch to try again</string>
+    <string name="mode_boxes">Plain boxes (volume up for the real place)</string>
+    <string name="mode_real">The real place in grey (volume up for boxes)</string>
     <string name="broken">The game could not start: %1$s</string>
 </resources>

@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Choreographer
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -19,7 +20,10 @@ import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
-/** Course 1 in plain boxes, to feel the steering and to measure the frames. */
+/** Course 1, to feel the steering and to measure the frames. Plain boxes
+ *  first, as the gate test on the weak phone; volume up puts the real place
+ *  there instead, in one grey material, and volume up again brings the
+ *  boxes back. */
 class MainActivity : Activity(), Choreographer.FrameCallback {
     private val hands = Hands()
     private lateinit var surface: SurfaceView
@@ -27,6 +31,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var words: TextView
     private var picture: Picture? = null
     private var run: Run? = null
+    private var realPlace = false // boxes first: they are the gate test
+    private var place: Pack? = null // read the first time the real place is chosen, then kept
+    private var loads = 0 // so a load that was overtaken by a newer one puts nothing in the picture
     private var last = 0L       // the frame before
     private val pace = Pace()
 
@@ -61,29 +68,54 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         words.setPadding(left + edge, (hole?.safeInsetTop ?: 0) + edge, right + edge, 0)
     }
 
-    /** The course is read, and the first time the material too, away from the main thread. */
+    /** The course is read, the first time the materials too, and the first
+     *  time the real place is chosen the place as well, away from the main
+     *  thread. The place is 14 MB squeezed and 47 MB open, so it is read
+     *  only when it is asked for, and then kept for the next time. */
     private fun load() {
         run = null
         words.setText(R.string.loading)
+        val ticket = ++loads
         val first = picture == null
+        val mode = realPlace
+        val wantPlace = mode && place == null
         thread {
             val done = runCatching {
-                // Made in the build from materials/plain.mat; Filament wants it in a direct buffer.
-                val plain = if (first) assets.open("materials/plain.filamat").use { input ->
+                // Made in the build from materials/*.mat; Filament wants them in direct buffers.
+                fun material(name: String) = assets.open("materials/$name.filamat").use { input ->
                     val bytes = input.readBytes()
                     ByteBuffer.allocateDirect(bytes.size).apply { put(bytes); flip() }
-                } else null
-                plain to Course(assets.open("courses/1.json").bufferedReader().use { it.readText() })
+                }
+                Loaded(
+                    plain = if (first) material("plain") else null,
+                    grey = if (first) material("grey") else null,
+                    course = Course(assets.open("courses/1.json").bufferedReader().use { it.readText() }),
+                    // Squeezed with bare deflate, as the places are in ios/Data.
+                    place = if (wantPlace) Pack.open(assets.open("places/1.mesh").use { it.readBytes() }, squeezed = true) else null,
+                )
             }
             runOnUiThread {
-                if (!isDestroyed) done.mapCatching { (plain, course) ->
-                    val picture = picture ?: Picture(surface, plain!!).also { picture = it }
-                    run = Run(course, picture.aspect).also(picture::show)
+                if (!isDestroyed && ticket == loads) done.mapCatching { loaded ->
+                    if (loaded.place != null) place = loaded.place
+                    val picture = picture ?: Picture(surface, loaded.plain!!, loaded.grey!!).also { picture = it }
+                    run = Run(loaded.course, picture.aspect).also { picture.show(it, if (mode) place else null) }
                     hands.takePress()
                 }.onFailure { words.text = getString(R.string.broken, it) }
             }
         }
     }
+
+    /** Volume up: boxes, or the real place in grey. Either way the run starts again. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) {
+            realPlace = !realPlace
+            load()
+        }
+        return true
+    }
+
+    private class Loaded(val plain: ByteBuffer?, val grey: ByteBuffer?, val course: Course, val place: Pack?)
 
     override fun onResume() {
         super.onResume()
@@ -120,7 +152,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         run.update(dt.coerceIn(0.0, 0.1), hands)
         if (picture!!.draw(run, nanos)) pace.drawn(nanos)
         val line = when (run.phase) {
-            Run.Phase.Running -> getString(R.string.status, run.score.poms, run.score.hearts, pace.rate, pace.slowest)
+            Run.Phase.Running -> getString(R.string.status, run.score.poms, run.score.hearts, pace.rate, pace.slowest) +
+                "\n" + getString(if (realPlace) R.string.mode_real else R.string.mode_boxes)
             Run.Phase.Home -> getString(R.string.home)
             Run.Phase.Out -> getString(R.string.out)
         }

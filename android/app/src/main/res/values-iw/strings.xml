@@ -4,5 +4,7 @@
     <string name="status">רימונים %1$d   לבבות %2$d\n%3$d תמונות בשנייה, האיטית ביותר %4$d מ״ש</string>
     <string name="home">החתול הגיע הביתה.\nנוגעים כדי לרוץ שוב</string>
     <string name="out">לא נשארו לבבות.\nנוגעים כדי לנסות שוב</string>
+    <string name="mode_boxes">קופסאות פשוטות (הגברת קול למקום האמיתי)</string>
+    <string name="mode_real">המקום האמיתי באפור (הגברת קול לקופסאות)</string>
     <string name="broken">המשחק לא הצליח להיפתח: %1$s</string>
 </resources>

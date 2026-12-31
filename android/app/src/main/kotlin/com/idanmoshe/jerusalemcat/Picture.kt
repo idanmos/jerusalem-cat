@@ -10,6 +10,7 @@ import com.google.android.filament.IndexBuffer
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.Material
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
@@ -27,8 +28,9 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /** Everything that Filament draws. Made, used and closed on the main thread.
- *  [plain] is the material of the boxes, made in the build from materials/plain.mat. */
-class Picture(surface: SurfaceView, plain: ByteBuffer) {
+ *  [plain] is the material of the boxes and [grey] the one material of a real
+ *  place, both made in the build from materials/plain.mat and materials/grey.mat. */
+class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private class Mesh(val points: VertexBuffer, val corners: IndexBuffer, val box: Box)
 
     // OpenGL, because the material is made for it alone
@@ -39,12 +41,18 @@ class Picture(surface: SurfaceView, plain: ByteBuffer) {
     private val camera = engine.createCamera(EntityManager.get().create())
     private val material = Material.Builder().payload(plain, plain.remaining()).build(engine)
     private val paint = material.createInstance()
+    private val greyMaterial = Material.Builder().payload(grey, grey.remaining()).build(engine)
+    private val greyPaint = greyMaterial.createInstance()
     private val sky = IndirectLight.Builder().irradiance(1, floatArrayOf(0.75f, 0.85f, 1f)).intensity(30_000f).build(engine)
     private val sun = EntityManager.get().create()
     private val helper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
     private var chain: SwapChain? = null
 
     private val meshes = ArrayList<Mesh>()
+    // The points and indices of one piece of a place, refilled piece by piece
+    // while it is put in the picture, so the place is never held twice over.
+    private var scratchPoints: ByteBuffer? = null
+    private var scratchIndices: ByteBuffer? = null
     private val things = ArrayList<Int>()
     private var cat = 0
     private var moving = listOf<Int>()
@@ -82,10 +90,13 @@ class Picture(surface: SurfaceView, plain: ByteBuffer) {
         helper.attachTo(surface)
     }
 
-    /** Puts a run in the picture, in place of the one before. */
-    fun show(run: Run) {
+    /** Puts a run in the picture, in place of the one before. With no [place],
+     *  all that never moves is plain boxes; with one, it is the real shapes of
+     *  the place in the one grey material. The cat, what moves and what is
+     *  collected are boxes either way, for now. */
+    fun show(run: Run, place: Pack? = null) {
         clear()
-        thing(mesh(Boxes.still(run.course)))
+        if (place == null) thing(mesh(Boxes.still(run.course))) else showPlace(place)
         cat = thing(mesh(Boxes.one(0.15, 0.2, 0.3, 0xE67E22)))
         moving = run.moving.map { q -> thing(mesh(Boxes().apply { plat(q, D3.zero, 0.0) })) }
         val pom = mesh(Boxes.one(0.2, 0.2, 0.2, 0xD9382E))
@@ -120,6 +131,8 @@ class Picture(surface: SurfaceView, plain: ByteBuffer) {
         engine.destroyScene(scene)
         engine.destroyMaterialInstance(paint)
         engine.destroyMaterial(material)
+        engine.destroyMaterialInstance(greyPaint)
+        engine.destroyMaterial(greyMaterial)
         engine.destroyCameraComponent(camera.entity)
         EntityManager.get().destroy(sun)
         EntityManager.get().destroy(camera.entity)
@@ -150,11 +163,61 @@ class Picture(surface: SurfaceView, plain: ByteBuffer) {
         transforms.setTransform(transforms.getInstance(entity), m)
     }
 
-    private fun thing(mesh: Mesh): Int {
+    /** One entity a piece, with the corners from its head as its box, so that
+     *  what is not seen is not drawn. Only close pieces cast a shadow, and
+     *  never the ground: that is already in the piece (Pack.Piece.castShadow). */
+    private fun showPlace(place: Pack) {
+        for (piece in place.pieces) {
+            if (piece.pointCount == 0 || piece.indexCount == 0) continue
+            thing(pieceMesh(place, piece), greyPaint, cast = piece.castShadow, receive = true)
+        }
+    }
+
+    private fun pieceMesh(place: Pack, piece: Pack.Piece): Mesh {
+        // The 40 bytes of a point as Pack makes them: place, the quaternion of
+        // the normal and tangent as 4 normalized shorts, uv0, colour, uv1.
+        // The grey material reads none of uv0, colour and uv1 yet (plan 2.3),
+        // but the points carry them, so the buffer says where they lie.
+        val points = VertexBuffer.Builder().vertexCount(piece.pointCount).bufferCount(1)
+            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, Pack.PLACE_AT, Pack.CONVERTED)
+            .attribute(VertexAttribute.TANGENTS, 0, AttributeType.SHORT4, Pack.QUATERNION_AT, Pack.CONVERTED)
+            .normalized(VertexAttribute.TANGENTS)
+            .attribute(VertexAttribute.UV0, 0, AttributeType.FLOAT2, Pack.UV0_AT, Pack.CONVERTED)
+            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, Pack.COLOUR_AT, Pack.CONVERTED)
+            .normalized(VertexAttribute.COLOR)
+            .attribute(VertexAttribute.UV1, 0, AttributeType.FLOAT2, Pack.UV1_AT, Pack.CONVERTED)
+            .build(engine)
+        scratchPoints = room(scratchPoints, piece.pointCount * Pack.CONVERTED)
+        points.setBufferAt(engine, 0, place.points(piece, scratchPoints))
+        val corners = IndexBuffer.Builder().indexCount(piece.indexCount)
+            .bufferType(if (piece.shortIndices) IndexBuffer.Builder.IndexType.USHORT else IndexBuffer.Builder.IndexType.UINT)
+            .build(engine)
+        scratchIndices = room(scratchIndices, piece.indexCount * if (piece.shortIndices) 2 else 4)
+        corners.setBuffer(engine, place.indices(piece, scratchIndices))
+        // Filament takes the points and indices away on its own thread and
+        // reads them there, so the scratch buffers may only be filled again
+        // once that is done. Waiting here, piece by piece, is what makes
+        // reusing them safe; it is paid once, while the place is loaded.
+        engine.flushAndWait()
+        val low = piece.low
+        val high = piece.high
+        val box = Box(
+            (low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2,
+            (high.x - low.x) / 2, (high.y - low.y) / 2, (high.z - low.z) / 2,
+        )
+        return Mesh(points, corners, box).also { meshes += it }
+    }
+
+    /** Room for [bytes] in a scratch buffer, grown when a piece needs more. */
+    private fun room(scratch: ByteBuffer?, bytes: Int): ByteBuffer =
+        if (scratch != null && scratch.capacity() >= bytes) scratch
+        else ByteBuffer.allocateDirect(bytes)
+
+    private fun thing(mesh: Mesh, paint: MaterialInstance = this.paint, cast: Boolean = false, receive: Boolean = false): Int {
         val e = EntityManager.get().create()
         RenderableManager.Builder(1).boundingBox(mesh.box).material(0, paint)
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, mesh.points, mesh.corners)
-            .castShadows(false).receiveShadows(false).build(engine, e)
+            .castShadows(cast).receiveShadows(receive).build(engine, e)
         if (!engine.transformManager.hasComponent(e)) engine.transformManager.create(e)
         scene.addEntity(e)
         things += e

@@ -12,6 +12,14 @@ val copyCourses by tasks.registering(Sync::class) {
     into(assets.resolve("courses"))
 }
 
+// The real shape of course 1, Nahlaot, squeezed as it stands in ios/Data:
+// 14.4 MB in the APK. Course 1 alone for now; the other places join it
+// when they are drawn, and the APK grows by each one (plan, step 5).
+val copyPlace by tasks.registering(Sync::class) {
+    from(shared.resolve("Data/Places")) { include("1.mesh") }
+    into(assets.resolve("places"))
+}
+
 // The materials are made here, by matc from the Filament release of exactly the
 // same version as the library below, and go into the APK as assets. Where matc
 // is: FILAMENT_MATC (a Gradle property or an environment variable), or
@@ -66,7 +74,7 @@ val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat")
         }
     }
 }
-tasks.named("preBuild") { dependsOn(copyCourses, compileMaterials) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, compileMaterials) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"

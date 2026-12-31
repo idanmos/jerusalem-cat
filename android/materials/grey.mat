@@ -1,0 +1,22 @@
+// The one material of a real place, for now: lit, and grey all over.
+// The points of a place carry uv0, colour and uv1 as well, but nothing here
+// reads them yet: the colour is the baked tint and sky light of plan 2.3,
+// not a colour to show as it stands, so it is not fed in as base colour.
+// Only used attributes are listed in requires, and this material uses none
+// beyond the two Filament always wants: position, and tangents for a lit
+// material. When 2.3 reads the baked light, uv0, color and uv1 join the list.
+// Unlike plain.mat, shadowReceiver is not left out: the pieces of a place
+// receive the sun's shadow, and the close ones cast it.
+material {
+    name : Grey,
+    shadingModel : lit,
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = vec4(0.35, 0.35, 0.35, 1.0);
+        material.roughness = 0.9;
+    }
+}
