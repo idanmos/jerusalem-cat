@@ -239,6 +239,7 @@ extension Loose {
             var damping: Float { self == .sign ? 0.2 : 0.15 } // of critical: quiet again in five to eight seconds
         }
         let kind: Kind, anchor: V3, length: Float, yaw: Float
+        var wall: V3?                   // where the iron arm that holds it is fixed
         var swing = V2.zero, speed = V2.zero, asleep = true
         fileprivate var hot: Float = 0  // angles from straight down, x and z
         init(_ kind: Kind, anchor: V3, length: Float, yaw: Float = 0) { (self.kind, self.anchor, self.length, self.yaw) = (kind, anchor, length, yaw) }

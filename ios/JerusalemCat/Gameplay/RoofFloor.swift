@@ -109,7 +109,7 @@ extension RoofFloor {
 
 extension Loose {
     /// The same, first in the free roaming, round the court where the football and the oranges lie:
-    /// a pot and a crate by the wall, a bucket, a jug hanging by the court, washing on two lines by the walls.
+    /// a pot and a crate by the wall, a bucket, a jug and a lamp on iron arms, washing on two lines by the walls.
     /// Life adds these to the balls it already makes; Things draws them from the same shapes file.
     static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], lines: [Line]) {
         func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
@@ -120,8 +120,12 @@ extension Loose {
         if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
         if let p = ground([-5.6, 7.4]) { things.append(.init(.chair, p, yaw: -0.6)) }
         if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
-        if let p = ground([-2.6, -7.6], 1.35) { hanging.append(.init(.jug, anchor: p, length: 0.55)) }
-        if let p = ground([0.6, -11.4], 1.5) { hanging.append(.init(.lamp, anchor: p, length: 0.45)) }
+        for (kind, by, up, length) in [(Hanging.Kind.jug, V2(-5, -10), Float(1.35), Float(0.55)), (.lamp, V2(-4.7, -11.4), 2.3, 0.45)] {
+            guard let wall = place.wall(near: by), let p = ground(wall + simd_normalize(by - wall) * 0.42, up) else { continue }
+            var hung = Hanging(kind, anchor: p, length: length)
+            hung.wall = [wall.x, p.y, wall.y]
+            hanging.append(hung)
+        }
         for (a, b) in [(V2(-5.55, -5.3), V2(-4.2, -3.4)), (V2(-6.3, 9.9), V2(-3.9, 10.2))] {
             if let a = ground(a, Line.high), let b = ground(b, Line.high) { lines.append(.init(from: a, to: b)) }
         }

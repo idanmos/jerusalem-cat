@@ -122,10 +122,21 @@ enum LedgeModels {
         ModelEntity(mesh: .generatePlane(width: 0.23, height: 0.23, cornerRadius: 0.03), materials: [UnlitMaterial(color: .init(red: 1, green: 0.76, blue: 0.36, alpha: 1))])
     }
 
-    /// Iron posts, two ropes and a wooden peg wherever a piece of washing is held.
+    /// Iron posts, two ropes and a wooden peg wherever a piece of washing is held, and the arm of whatever hangs by a wall.
     static func washing(_ loose: Loose) throws -> Entity {
         var batches = [Finish: Batch]()
         let up = V3(0, 1, 0)
+        for hung in loose.hanging {
+            guard let wall = hung.wall else { continue }
+            let long = simd_length(hung.anchor - wall), out = (hung.anchor - wall) / long, side = simd_cross(up, out)
+            func bar(_ a: V3, _ b: V3, _ thick: Float) {
+                let way = simd_normalize(b - a)
+                batches[.iron, default: Batch()].box((a + b) / 2, way * (simd_length(b - a) / 2), simd_cross(side, way) * thick, side * thick)
+            }
+            bar(wall - out * 0.08, hung.anchor + out * 0.03, 0.011)
+            bar(wall - up * 0.3 - out * 0.03, wall + out * long * 0.72, 0.008)
+            batches[.iron, default: Batch()].box(wall - up * 0.15 + out * 0.006, out * 0.008, up * 0.2, side * 0.03)
+        }
         for line in loose.lines {
             let along = simd_normalize(line.to - line.from), side = line.side
             for top in [line.from, line.to] {

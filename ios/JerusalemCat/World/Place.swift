@@ -284,6 +284,8 @@ final class Place {
         if trees.contains(where: { abs($0.base - y) < 1.5 && simd_length($0.at - p) < $0.trunk + r }) { return false }
         return ![V2(0, 0), V2(r, 0), V2(-r, 0), V2(0, r), V2(0, -r)].contains { solid([p.x + $0.x, y, p.y + $0.y]) }
     }
+    /// The nearest point of a house wall.
+    func wall(near p: V2) -> V2? { around([p.x, p.y]).map { Place.nearest(houses[$0].p, p) }.min { $0.distance < $1.distance }?.point }
     /// Is the straight way free?
     func open(from a: V2, to b: V2, wide r: Float) -> Bool {
         let n = max(1, Int(simd_length(b - a) / 0.3))
