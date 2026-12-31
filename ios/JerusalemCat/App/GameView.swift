@@ -34,6 +34,9 @@ struct GameView: View {
                 }
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
                 if game.veiled { Color.night.ignoresSafeArea().transition(.opacity) }
+                #if targetEnvironment(simulator)
+                if Machine.asked("CATSCREEN") == "look" { KitPage() } // the parts of the look, for pictures
+                #endif
             }
             .animation(.easeInOut(duration: 0.6), value: game.screen == .loading)
             .animation(calm ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.28), value: game.screen)

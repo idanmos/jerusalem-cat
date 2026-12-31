@@ -17,7 +17,7 @@ for k, v in catalog.items():
     if re.findall('%lld|%@', k) != re.findall('%lld|%@', he): bad.append(f'the numbers differ: {k}')
     if as_mark(k) not in literals and k not in places: bad.append(f'not used: {k}')
 bad += [f'a place without Hebrew: {k}' for k in places if k not in catalog]
-shown = r'(?:Text|Button|Label|String\(localized:|accessibilityLabel|title:|number\([^,]+,|slider)\s*\(?\s*'
+shown = r'(?:Text|Button|Label|Bilingual|String\(localized:|accessibilityLabel|title:|number\([^,]+,|slider)\s*\(?\s*'
 for f, s in code.items():
     for m in re.findall(shown + r'"((?:[^"\\]|\\.)*)"', marked(s)):
         if re.search('[A-Za-z]{2}', m.replace('%@', '')) and m not in map(as_mark, catalog): bad.append(f'not in the catalog: {m} ({os.path.basename(f)})')

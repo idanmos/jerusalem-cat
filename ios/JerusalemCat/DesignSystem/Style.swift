@@ -134,52 +134,48 @@ struct Paws: View {
 
 // MARK: - buttons
 
-/// What comes next: the one amber button on every screen
+/// What comes next: the one amber plate on every screen
 struct Big: ButtonStyle {
     var picked = false, height: CGFloat?                        // 68 if nothing else is asked for, and less on a phone on its side
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        let high = (height ?? (room.low ? 56 : 68)) * Machine.scale, corner = high * 0.35
-        configuration.label.font(.of(.title2).bold()).fontDesign(.rounded).foregroundStyle(Color.night).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 16).frame(maxWidth: room.line, minHeight: high)
-            .toy(.rect(cornerRadius: corner), down: configuration.isPressed).ring(picked, corner)
+        configuration.label.font(.street(24)).fontDesign(nil).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 18).frame(maxWidth: room.line, minHeight: (height ?? (room.low ? 56 : 68)) * Machine.scale)
+            .enamel(.amber, down: configuration.isPressed).ring(picked, 8).ticks(configuration.isPressed ? 1 : 0)
     }
 }
-/// The others: evening ink with a fine limestone outline
+/// The others: cobalt, unless they lead somewhere that has a colour of its own
 struct Plain: ButtonStyle {
-    var picked = false, height: CGFloat = 50
+    var picked = false, height: CGFloat = 50, colour = Enamel.cobalt
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        let high = height * Machine.scale, corner = high * 0.35
-        configuration.label.font(.of(.headline)).fontDesign(.rounded).foregroundStyle(Color.stone).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 14).frame(maxWidth: room.line, minHeight: high)
-            .overlay { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.stone.opacity(0.24), lineWidth: 1).allowsHitTesting(false) }
-            .toy(.rect(cornerRadius: corner), face: .dusk, under: .nightDeep, deep: 3, down: configuration.isPressed).ring(picked, corner)
+        configuration.label.font(.street(18)).fontDesign(nil).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 16).frame(maxWidth: room.line, minHeight: height * Machine.scale)
+            .enamel(colour, down: configuration.isPressed).ring(picked, 8).ticks(configuration.isPressed ? 1 : 0)
     }
 }
 /// nothing around it, on any device
 struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.pressed(configuration.isPressed) } }
-/// The round buttons over the game, the map and the menus: amber when active
+/// The small square plates over the game, the map and the menus: amber when active
 struct Round: ButtonStyle {
-    var size: CGFloat = 44, on = false, away = false            // away: not seen now, and still felt
+    var size: CGFloat = 44, on = false, away = false, colour = Enamel.cobalt // away: not seen now, and still felt
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size * 0.42 * Machine.scale, weight: .semibold))
-            .foregroundStyle(on ? Color.night : Color.stone)
+            .font(.system(size: size * 0.46 * Machine.scale, weight: .heavy))
             .frame(width: size * Machine.scale, height: size * Machine.scale)
-            .overlay { Circle().strokeBorder(Color.stone.opacity(on ? 0 : 0.3), lineWidth: 1).allowsHitTesting(false) }
-            .toy(.circle, face: on ? .lamp : .night, under: on ? .lampDeep : .nightDeep, deep: 3, down: configuration.isPressed)
+            .enamel(on ? .amber : colour, down: configuration.isPressed).ticks(configuration.isPressed ? 1 : 0)
             .opacity(away ? 0 : 1).padding(5).contentShape(.rect).padding(-5) // a finger may miss it by a little
     }
 }
 extension View {
-    /// Everything that is pressed is a small toy: a face on a darker body, into which it sinks at once under a finger, and springs back.
-    /// Both are opaque: through glass the bushes and lawns turned the buttons green.
-    func toy(_ shape: some InsettableShape, face: Color = .lamp, under: Color = .lampDeep, deep: CGFloat = 5, down: Bool) -> some View {
-        background(face, in: shape).brightness(down ? -0.05 : 0)
-            .scaleEffect(down ? 0.96 : 1).offset(y: down ? deep - 1 : 0)
-            .background { shape.fill(under).scaleEffect(down ? 0.98 : 1).offset(y: deep).shadow(color: Color.night.opacity(0.35), radius: 9, y: 7) }
-            .animation(down ? .easeOut(duration: 0.05) : .spring(duration: 0.34, bounce: 0.55), value: down)
+    /// Tin of any other shape, with its rolled rim. Under a finger it sinks at once, and springs back.
+    /// It is opaque: through glass the bushes and lawns turned the buttons green.
+    func toy(_ shape: some Shape, face: Color = .amberTin, down: Bool = false) -> some View {
+        background {
+            shape.fill(face.shadow(.drop(color: .black.opacity(0.5), radius: down ? 1.5 : 4, y: down ? 1 : 4)))
+                .overlay { shape.stroke(.white.opacity(0.5), lineWidth: 1.5).padding(1.5) }.overlay { shape.stroke(.black.opacity(0.2), lineWidth: 1).padding(5) }
+        }
+        .brightness(down ? -0.07 : 0).offset(y: down ? 3 : 0).animation(down ? .easeOut(duration: 0.05) : .spring(duration: 0.3, bounce: 0.5), value: down)
     }
     /// every button gives way under a finger, and springs back
     fileprivate func pressed(_ now: Bool) -> some View { scaleEffect(now ? 0.92 : 1).brightness(now ? 0.08 : 0).animation(.spring(duration: 0.24, bounce: 0.45), value: now) }
@@ -195,51 +191,35 @@ extension View {
 // MARK: - what the thumbs hold, and what is told over the game
 // Where these are and what they do is in Thumbs, TouchPad, PlayView and SettingsView. Another look for them changes this file only.
 
-/// The one big button. It glows while a jump would land on something.
+/// The one big button. Its rim and bolts are lit while a jump would land on something.
 struct JumpFace: View {
     var size = Thumbs.jump, down = false, near = false
     var body: some View {
-        Drawing.leap.fill(Color.night, style: FillStyle(eoFill: true)).frame(width: size * 0.63, height: size * 0.63).frame(width: size, height: size)
-            .toy(.circle, deep: size * 0.055, down: down)
-            .background { if down { Circle().stroke(Color.lamp.opacity(0.45), lineWidth: 7).padding(-3.5) } else if near { Halo().padding(-4.5).transition(.opacity) } }
-            .animation(.easeOut(duration: 0.2), value: near)
+        Drawing.leap.fill(style: FillStyle(eoFill: true)).frame(width: size * 0.76, height: size * 0.76).frame(width: size, height: size)
+            .enamel(.amber, down: down).overlay { if near && !down { Glow(breathes: true).transition(.opacity) } }.animation(.easeOut(duration: 0.2), value: near)
             .environment(\.layoutDirection, .leftToRight) // a picture, not a word
     }
 }
-private struct Halo: View {
-    @State private var out = false
-    @Environment(\.accessibilityReduceMotion) private var calm
-    var body: some View {
-        Circle().stroke(Color.lamp.opacity(0.5), lineWidth: 9).opacity(out ? 0.45 : 1)
-            .onAppear { if !calm { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { out = true } } }
-    }
-}
-/// The stick: a ring where a thumb may come down, and its knob while one holds it. Each fills the room it is given.
+/// The stick: an enamel hoop where a thumb may come down, and its knob while one holds it. Each fills the room it is given, and its shadow goes beyond.
 struct StickRing: View {
     var held = false
-    var body: some View { Circle().fill(Color.night.opacity(held ? 0.34 : 0.13)).overlay { Circle().strokeBorder(held ? Color.lamp : Color.stone.opacity(0.62), lineWidth: 2) } } // without the dark in it the line is lost on bright stone
+    var body: some View { Image(decorative: "StickRing").resizable().scaledToFit().scaleEffect(140 / 128).brightness(held ? 0.08 : 0) }
 }
-struct StickKnob: View { var body: some View { Circle().fill(Color.stone).shadow(color: Color.night.opacity(0.4), radius: 7, y: 4) } }
+struct StickKnob: View { var body: some View { Image(decorative: "StickKnob").resizable().scaledToFit().scaleEffect(72 / 56) } }
 /// The answer to a short touch, where it was. It grows and goes.
-struct TapRing: View { var body: some View { Circle().strokeBorder(Color.lamp, lineWidth: 4) } }
+struct TapRing: View { var body: some View { Circle().strokeBorder(Color.night.opacity(0.85), lineWidth: 8).overlay { Circle().inset(by: 2).strokeBorder(Color.whiteTin, lineWidth: 4) } } } // white with a dark rim: it is seen on sunlit stone and on asphalt
 
 extension Font {
     /// numbers and titles over the game and the settings
-    static func bold(_ size: CGFloat, heavy: Bool = false) -> Font { .system(size: size * Machine.scale, weight: heavy ? .heavy : .bold) }
+    @MainActor static func bold(_ size: CGFloat, heavy: Bool = false) -> Font { .system(size: size * Machine.scale, weight: heavy ? .heavy : .bold) }
 }
 extension View {
-    /// A number that comes for a moment
-    func badge() -> some View {
-        foregroundStyle(Color.stone).padding(.horizontal, 14).frame(height: Thumbs.pause * Machine.scale)
-            .background(Color.night, in: .capsule).overlay { Capsule().strokeBorder(Color.stone.opacity(0.3), lineWidth: 1) }.shadow(color: Color.night.opacity(0.3), radius: 8, y: 5)
-    }
-    /// The body of the arrow, whose tip points to the right. `strong`: it wants to be seen first.
-    func pointer(strong: Bool) -> some View { background { Drop().fill(strong ? Color.lamp : Color.stone).shadow(color: Color.night.opacity(0.45), radius: 10, y: 5) } }
-    /// A card that is chosen or not
-    func card(_ on: Bool) -> some View {
-        background(on ? Color.lamp.opacity(0.16) : Color.stone.opacity(0.07), in: .rect(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(on ? Color.lamp : Color.stone.opacity(0.16), lineWidth: on ? 2.5 : 1) }
-    }
+    /// A number that comes for a moment, on a small white plate
+    func badge() -> some View { padding(.horizontal, 15).frame(height: Thumbs.pause * Machine.scale).enamel(.white) }
+    /// The body of the arrow, whose tip points to the right: a tin sign, amber when it wants to be seen first and white for the next step
+    func pointer(strong: Bool) -> some View { toy(Drop(), face: strong ? .amberTin : .whiteTin) }
+    /// One of a few large choices, and the one that is chosen is lit
+    func card(_ on: Bool) -> some View { enamel(on ? .cobalt : .grey, ready: on) }
 }
 /// A round drop whose tip points to the right
 private struct Drop: Shape {
@@ -253,43 +233,41 @@ private struct Drop: Shape {
         }
     }
 }
-/// One of a few, side by side, under its name
+/// One of a few, side by side under its name: small plates, and the one that is chosen is lit
 struct FewWays<T: Hashable>: View {
     let name: LocalizedStringKey, all: [(T, LocalizedStringKey)], now: T, pick: (T) -> Void
-    @Namespace private var place
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.of(.headline)).accessibilityHidden(true)
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(name).font(.street(18)).accessibilityHidden(true)
+            HStack(spacing: 9) {
                 ForEach(all, id: \.0) { value, word in
-                    let on = value == now
-                    Button { pick(value) } label: {
-                        Text(word).font(.of(.subheadline).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Color.night : Color.stone)
-                            .frame(maxWidth: .infinity, minHeight: 44 * Machine.scale)
-                            .background { if on { RoundedRectangle(cornerRadius: 14).fill(Color.stone).matchedGeometryEffect(id: 0, in: place) } }
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                    Button { pick(value) } label: { Text(word) }.buttonStyle(Few(on: value == now)).accessibilityAddTraits(value == now ? .isSelected : [])
                 }
             }
-            .padding(5).background(Color.stone.opacity(0.1), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.32, bounce: 0.3), value: now)
             .accessibilityElement(children: .contain).accessibilityLabel(name)
         }
+        .fontDesign(nil)
     }
 }
-/// A switch in amber, as large as a thumb, and the whole row turns it
+private struct Few: ButtonStyle {
+    let on: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.street(16)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 46 * Machine.scale)
+            .enamel(on ? .cobalt : .grey, down: configuration.isPressed, ready: on).contentShape(.rect)
+    }
+}
+/// A breaker of the electricity box, and the whole row turns it
 struct Switch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 16) {
                 configuration.label.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Capsule().fill(configuration.isOn ? Color.lampDeep : Color.stone.opacity(0.24)).frame(width: 54 * Machine.scale, height: 32 * Machine.scale)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Circle().fill(Color.stone).padding(3).shadow(color: .black.opacity(0.25), radius: 2, y: 1) }
+                Breaker(on: configuration.isOn)
             }
-            .frame(minHeight: 60).contentShape(.rect).animation(.spring(duration: 0.28, bounce: 0.35), value: configuration.isOn)
+            .frame(minHeight: 62).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).ticks(configuration.isOn ? 1 : 2, 0.8)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }

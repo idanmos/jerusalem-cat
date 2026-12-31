@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 31 December 2026, evening, by Claude (Opus 5.6). Branch `claude/native-ios-game`. Last source described here: the commit that leaves the retired courses out of the app, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 1 January 2027, 01:30, by Claude (Opus 5.6). Branch `claude/native-ios-game`. All of this work is **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -17,21 +17,25 @@ A native, single-player exploration game seen from a cat's height. Climbing, jum
 
 **Work is in progress.** The solid body, the way up and the first form of a new menu are in. Lanes work side by side on what is left, each in a temporary clone on the same Mac. Only what is committed on this branch counts.
 
-| Lane | What it does | Files it owns |
+| Lane | What it does | State on 1 January, 01:30 |
 |---|---|---|
-| Walls | Close the gap in the roof walls, take out flat sheets and the badly built chair | `Data/Places/roaming.mesh`, new `tools/mend.py` |
-| Models | A real chair, round props, real detail for the steps of the climb | `tools/loose.py`, `loose.things`, `LedgeModels` |
-| Objects | Jump on, walk along and leave every object, roofs too | `solids.py`, `Nahlaot.json`, `Place`, `CourtyardLedges`, `Walker`, `Loose`, `RoofFloor`, `CatPose`, `tools/linux` |
-| Kitten | The whole trip up and home, and what to do next | `Life`, `OtherCat`, `Courtyard`, `Antics`, `World/Album.swift` |
-| Camera | Comfort, people in front of the lens, frames a second | `FollowCamera`, `Surfaces.metal`, how people are drawn |
-| Menu, three lanes | Play and settings; opening, pause and daylight; kitten home, album and map | `Features`, `TouchPad`, `Style`, `Rendering/World.swift`, `Look`, `Sky` |
-| Stone and ground | Block sizes, asphalt lanes, courts of small stones, the real tower behind the houses, glass | parts of `Surfaces.metal`, `ground_map.png` |
-| Street | Dressed frames, bars, shutters, cables, pipes, letter boxes, number plates, street signs with their real names | new `tools/dress.py` |
-| Park | Sharizli Park north of the start, which was an empty paved area | new `tools/park.py` |
+| Walls | The gap in the roof walls, flat sheets (`tools/mend.py`) | First round joined. Second: solar heaters, dishes, hidden faces |
+| Models | The chair, loose things, the climb (`workshop.py`, `loose.py`, `steps.py`) | Joined. Now `court.py`: the walled-up door, garden walls, gates, tree rings |
+| Stone, ground, glass, light | `Surfaces.metal`, `Look.swift`, `streets.py`, `panes.py`, `stones.py` | Joined. Now the open shade of narrow lanes, paler asphalt, lamps at night |
+| Menu: play, settings | `Features/Play`, `Features/Settings`, `Gameplay/Thumbs.swift` | Joined |
+| Menu: the look | `DesignSystem/Street.swift`, `Style.swift`, `tools/street-art.py` | Plates and shutter joined. Now the loading screen |
+| Menu: opening, pause | `Features/Opening`, `Features/Pause` | In work: the shutter with a sun to drag, then the doorway |
+| Menu: home, album, city map | `Features/Home`, `Features/Album`, `Features/Map` | In work, close to done |
+| Objects | Jump on, walk along and leave every object (`solids.py`, `Nahlaot.json`, `Place`, `Walker`, scenario `objects`) | In work |
+| Kitten | The whole trip up and home, and what to do next (`Life`, `OtherCat`, `Courtyard`) | In work |
+| Camera | Comfort, people in front of the lens, frames a second (`FollowCamera`) | In work, close to done |
+| Street | Shutters, cables, pipes, letter boxes, number plates, street signs with their real names (`tools/dress.py`) | In work, close to done |
+| Park | Sharizli Park north of the start (`tools/park.py`) | In work |
+| Cars, plants, winter clothes | `tools/cars.py`, `tools/green.py`, `tools/people.py` | In work |
 
-The last three come from a comparison with photographs of these very lanes and with OpenStreetMap: the cat starts on Einayim LaMishpat street, and the open space north of it is Sharizli Park. The meshes are changed by tools that run in this order: `mend.py`, `cut.py`, `dress.py`, `park.py`, `solids.py`.
+The comparison with photographs of these very lanes and with OpenStreetMap started the last ones: the cat starts on Einayim LaMishpat street, and the open space north of it is Sharizli Park. The mesh is changed by tools that run in this order: `mend.py`, `cut.py`, `dress.py`, `park.py`, `court.py`, `cars.py`, `green.py`, `solids.py`, and `panes.py` last, because it numbers the glass. After them `steps.py` runs again, since its shade comes from the street.
 
-What fails or was not run at `6750c26`, so nobody takes it for green:
+What fails or was not run, so nobody takes it for green:
 
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
@@ -65,6 +69,9 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 | 00:41, 1 January | `6564027` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet. Known: narrow lanes are too dark in the shade |
 | 00:52, 1 January | `84f94d7` | The play screen (pause and meow, numbers that come and leave, one layout for the thumbs) and the settings (one thumb, two thumbs, tilt, sizes, left-handed, quiet screen). The stones of the climb lost their swirls | Scenario `layout`: 16 screens, no fault. `check-models.py`, 16 regression checks, simulator pictures in both languages. One thumb and tilt were not tried on a phone |
 | 00:59, 1 January | `84f94d7` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet |
+| 01:02, 1 January | `3cddd9c` | Keys and a controller reach every row of the settings (`CATKEYS` presses them in the simulator). The scenario `keys` passes again | Simulator pictures in both languages. No real controller |
+| 01:28, 1 January | `46d47b6` | Short documents: what was done until 31 December moved word for word to [HISTORY](HISTORY.md) | Compared line by line, every link checked |
+| 01:35, 1 January | `The look of the menus, first part` | Tin plates, a breaker switch and an iron shutter (`DesignSystem/Street.swift`, drawn by `tools/street-art.py`). Play and settings wear them | `contrast.py`: every pair of words above 4.5. Simulator pictures of five screens. How the ticks feel, iPad, Mac window and phone: not checked |
 
 ### The owner's decisions of this day
 
@@ -77,7 +84,7 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 
 ### Added from outside
 
-The title letters are Frank Ruhl Libre, [SIL Open Font License 1.1](https://github.com/fontef/frankruhllibre), in `ios/Data/Fonts` with its license. No package was added.
+The title letters are Frank Ruhl Libre, [SIL Open Font License 1.1](https://github.com/fontef/frankruhllibre), in `ios/Data/Fonts` with its license. The letters on plates and iron are Rubik, [SIL Open Font License 1.1](https://github.com/googlefonts/rubik), there too. No package was added.
 
 ## Code map
 

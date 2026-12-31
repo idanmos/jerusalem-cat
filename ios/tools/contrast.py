@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contrast of the words on their ground, from DesignSystem/Style.swift.
+"""Contrast of the words on their ground, from DesignSystem/Style.swift and Street.swift.
 
 Every pair that carries words must reach 4.5 (WCAG AA for normal text).
 Painted things (turquoise, pomegranate signs) are listed for the record
@@ -9,13 +9,13 @@ import re
 import sys
 from pathlib import Path
 
-STYLE = Path(__file__).parent.parent / "JerusalemCat/DesignSystem/Style.swift"
+LOOK = [Path(__file__).parent.parent / "JerusalemCat/DesignSystem" / name for name in ("Style.swift", "Street.swift")]
 
 
 def colours():
     found = {}
     pattern = r"(\w+) = Color\(red: ([\d. /]+), green: ([\d. /]+), blue: ([\d. /]+)\)"
-    for name, r, g, b in re.findall(pattern, STYLE.read_text()):
+    for name, r, g, b in re.findall(pattern, ''.join(f.read_text() for f in LOOK)):
         found[name] = tuple(eval(x) for x in (r, g, b))  # numbers and n/255 only, from our own file
     return found
 
@@ -30,7 +30,9 @@ def ratio(a, b):
 
 
 WORDS = [("cobalt", "glazed"), ("clay", "glazed"), ("brick", "glazed"),
-         ("glazed", "cobalt"), ("stone", "night"), ("lamp", "night")]
+         ("glazed", "cobalt"), ("stone", "night"), ("lamp", "night"),
+         ("night", "amberTin"), ("glazed", "cobaltTin"), ("glazed", "turquoiseTin"), ("glazed", "redTin"),
+         ("night", "whiteTin"), ("glazed", "greyTin"), ("stone", "patch")]
 PAINT = [("pomegranate", "glazed"), ("turquoise", "glazed")]
 
 if __name__ == "__main__":

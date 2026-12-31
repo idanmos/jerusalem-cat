@@ -67,7 +67,7 @@ private struct ActButton: View {
                 .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                 .animation(.spring(duration: 0.35, bounce: 0.5), value: doing.sign)
         }
-        .buttonStyle(Round(size: Thumbs.meow, away: away)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+        .buttonStyle(Round(size: Thumbs.meow, away: away, colour: .turquoise)).disabled(Machine.isTV).accessibilityLabel(doing.name)
         .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
     }
     private var doing: (name: LocalizedStringKey, sign: Drawing) {
@@ -105,9 +105,9 @@ private struct Counters: View {
                 .monospacedDigit().environment(\.layoutDirection, .leftToRight).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms)
             }
             .accessibilityElement(children: .ignore).accessibilityLabel("pomegranates").accessibilityValue(Text(verbatim: "\(game.hud.poms)/\(game.hud.allPoms ?? game.hud.poms)"))
-            Passing(value: game.hud.kittens) { Paws(found: game.hud.kittens, spacing: 5).font(.bold(22, heavy: true)).modifier(Bounce(value: game.hud.kittens)) }
+            Passing(value: game.hud.kittens) { Paws(found: game.hud.kittens, spacing: 5, onCeramic: true).font(.bold(22, heavy: true)).modifier(Bounce(value: game.hud.kittens)) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue(Text(verbatim: "\(game.hud.kittens.nonzeroBitCount)/3"))
-            Passing(value: game.hud.golden ? 1 : 0) { Drawing.pomegranate.fill(Color.lamp, style: FillStyle(eoFill: true)).frame(width: 30 * Machine.scale, height: 30 * Machine.scale).modifier(Bounce(value: game.hud.golden ? 1 : 0)).accessibilityElement().accessibilityLabel("Golden pomegranate") } // said only once it is found
+            Passing(value: game.hud.golden ? 1 : 0) { Drawing.pomegranate.fill(Color.lampDeep, style: FillStyle(eoFill: true)).frame(width: 30 * Machine.scale, height: 30 * Machine.scale).modifier(Bounce(value: game.hud.golden ? 1 : 0)).accessibilityElement().accessibilityLabel("Golden pomegranate") } // said only once it is found
         }
         .allowsHitTesting(false)
     }
