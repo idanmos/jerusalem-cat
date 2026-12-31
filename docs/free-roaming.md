@@ -12,7 +12,7 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 |---|---|---|
 | The place | `Data/Places/roaming.mesh`, `Nahlaot.json` (heights each metre, 102 houses, 64 solid things, 137 points of streets) | 128 m wide, the cat goes 46 m from the middle; built and run by Idan on Dec 29 |
 | Weight | | 13 MB on the disk, 40 MB open |
-| The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs. Sits after 3.5 s, lies down after 8.9 s |
+| The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs and the two olive trees to their forks, stands on benches, crates, steps, sills and flower boxes. Sits after 3.5 s, lies down after 8.9 s, only where there is room |
 | What it can do | `Antics.swift`: 4 spots (two rugs, a pot, a cushion) | scratches, pushes, naps |
 | What it finds | `Life.swift`: 51 pomegranates, 3 lost kittens, a golden one | kept in the save |
 | Who is there | 8 people, 4 street cats | people go from door to door and talk; cats wander |
@@ -63,6 +63,8 @@ Below. *Done when* each has a source, is found by walking and not by a sign, and
 ## Being a cat
 
 **Where it may go** *(suggested, after Idan's idea)*: benches, low walls, steps, window sills, bins, parked cars and their warm bonnets, crates, awnings, stairs into courtyards. Climbing a wall is there already; these need a flat top in `Place` and a name, so that the cat knows how to lie on each.
+
+**Dec 31, second round of the solids and up a tree.** Houses, street things and trunks are settled together, round after round, and the body bends, so the nose, the middle, the hind legs, the tail and the kerchief stay out of things even in gaps narrower than the cat; pressed to a wall it slips along it to the open side. People and other cats are solid (`Walker.keepOut(of:)`, to be called from `Life`). The camera is pulled out of anything solid. `tools/solids.py` finds the flat tops that are really drawn (113 discs over crates, door steps, sills, flower boxes and air-conditioner tops, beside the exporter's benches) and the trees that would carry a cat: in reach of the roaming there are two old olives, fork about 1.5 m up, and one cypress with no seat, which stays unclimbable, as do the climbers on the walls. A press facing a trunk climbs it with claws, sideways on the stick walks round it, in the fork it sits and looks about and may wash or lie there; a press facing the trunk comes down backwards, a press facing away jumps. *Not yet:* bins, parked cars and awnings (none are drawn in Nahlaot), a name for each kind of top, and the same test on the courses, whose rules do not change.
 
 **When the player leaves it alone**, by the seconds without a touch:
 
