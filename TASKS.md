@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** ChatGPT (OpenAI), 16:03 UTC. Device reports failed mounts and audio initialization. Reviewing movement and sound lifecycle, checks pending. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -52,7 +52,7 @@ This is the only task list. The first open item under **Next** is the next step.
 
 ### Device follow-up - Nahlaot only
 
-- Changed mount search, standing jump aim and landing response. The prior 38 cm gate and automatic stick release in tests did not cover actual touch behavior. Added 144 Swift prop cases on a flat fixture, including forward input after landing. Python contracts/model (11), audit and fixture validation passed. Swift and device checks pending. No claim of universal support for scenery without colliders. Audio now binds after camera setup and defers loops until listener and emitter are active in the same scene. Reset bird mix on re-entry. 12 Python checks, audit and fixtures passed. Device audio, engine warnings and Swift build unverified. Next: check wall clearance against exported seats.
+- Changed mount search, standing jump aim and landing response. The prior 38 cm gate and automatic stick release in tests did not cover actual touch behavior. Added 144 Swift prop cases on a flat fixture, including forward input after landing. Python contracts/model (11), audit and fixture validation passed. Swift and device checks pending. No claim of universal support for scenery without colliders. Audio now binds after camera setup and defers loops until listener and emitter are active in the same scene. Reset bird mix on re-entry. 12 Python checks, audit and fixtures passed. Device audio, engine warnings and Swift build unverified. The four plank centers sit about 24 cm from walls. Mounting now turns parallel to the seat and checks clearance. 13 Python checks passed including map geometry, plus audit and fixture validation. Swift bench harness now checks nose and heading. Next: verify on Mac and iPhone before any district expansion. Identify unsupported decorative objects in the actual scene before assigning heights.
 
 ## Next, in this order
 

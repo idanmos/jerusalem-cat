@@ -688,6 +688,10 @@ if CommandLine.arguments[2] == "bench" {
                     started = started || walker.mounting
                 }
                 precondition(started && walker.state == .ground && abs(walker.position.y - mid[1] - mid[4]) < 0.03)
+                let facing = V2(-sin(walker.yaw), -cos(walker.yaw))
+                precondition(abs(simd_dot(facing, tangent)) > 0.99)
+                let nose = walker.position + V3(facing.x * 0.30, 0.16, facing.y * 0.30)
+                precondition(!place.blocked(nose))
                 crossings += 1
             }
         }

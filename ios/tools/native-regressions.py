@@ -64,6 +64,32 @@ class Contracts(unittest.TestCase):
         self.assertEqual(centers,4)
         self.assertIn("seat.covers(p)",source("World/Place.swift"))
 
+    def test_wall_backed_seats(self):
+        city = json.loads((APP.parent/"Data/Nahlaot.json").read_text())
+        samples = [s for s in city["solids"] if s[3:] == [.2,.42]]
+        def clearance(x, z):
+            best = math.inf
+            for house in city["houses"]:
+                pts = house["p"]
+                for (ax,az),(bx,bz) in zip(pts,pts[1:]+pts[:1]):
+                    dx,dz = bx-ax,bz-az
+                    t = max(0,min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz or 1)))
+                    best = min(best, math.hypot(x-ax-t*dx,z-az-t*dz))
+            return best
+        checked = 0
+        for mid in samples:
+            ends = [s for s in samples if abs(math.dist(mid[:3], s[:3])-.5)<.01]
+            if len(ends)!=2:
+                continue
+            x,_,z = mid[:3]
+            self.assertLess(clearance(x,z),.30)
+            for end in ends:
+                for reach in [.29,.30,.70]:
+                    self.assertGreater(clearance(x+(end[0]-x)*2*reach,z+(end[2]-z)*2*reach),.14)
+            checked += 1
+        self.assertEqual(checked,4)
+        self.assertIn("place.seatLanding(",source("Gameplay/Walker.swift"))
+
     def test_audio_start_order(self):
         game = source("App/Game.swift")
         feel = source("Services/Feel.swift")

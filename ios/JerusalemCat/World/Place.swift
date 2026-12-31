@@ -41,6 +41,25 @@ final class Place {
         }
     }
     private var seats: [Seat] = []
+
+    /// A wall-backed seat is too shallow to face the wall. Keep the whole
+    /// body on the plank and pick the direction closest to the approach.
+    func seatLanding(at p: V2, top: Float, approach: V2) -> (goal: V3, facing: V2)? {
+        for seat in seats where abs(seat.top - top) < 0.01 && seat.covers(p) {
+            let offset = simd_dot(p - seat.center, seat.axis)
+            let center = seat.center + seat.axis * clamp(offset, -0.40, 0.40)
+            let along = simd_dot(approach, seat.axis)
+            let forward = abs(along) < 0.1 ? offset <= 0 : along > 0
+            let facing = forward ? seat.axis : -seat.axis
+            for distance: Float in [-0.29, 0, 0.30] {
+                let end = center + facing * distance
+                if blocked([end.x, top + 0.16, end.y]) { return nil }
+            }
+            return (V3(center.x, top, center.y), facing)
+        }
+        return nil
+    }
+
     private var props: [Loose.Thing] = []
 
     /// Snapshot before locomotion. Physics still uses floor() so a prop cannot support itself.
