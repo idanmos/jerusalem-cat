@@ -13,6 +13,7 @@ final class CourseThings {
     private var lamps: [(item: Course.Item, flame: Entity, halo: Entity, lit: Float)] = []
     private var awnings: [(plat: Plat, cloth: Entity, dip: Float, speed: Float)] = []
     private var baskets: [(rope: Rope, basket: Entity, wheel: Entity, at: Double)] = []
+    private var cars: [(plat: Plat, body: Entity)] = []     // of the light rail
     private var beams: [(item: Course.Item, entity: Entity)] = []
     private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float, kind: Spark?)] = [], next = 0
     private let ball = MeshResource.generateSphere(radius: 1)
@@ -39,6 +40,7 @@ final class CourseThings {
             return (q, e, 0, 0)
         }
         baskets = course.ropes.map { rope in let b = make("basket"), w = shapes.make("wheel"); b.addChild(w); return (rope, b, w, 0) }
+        cars = course.trains.enumerated().flatMap { n, train in train.cars.enumerated().map { ($1, make("car\(n).\($0)")) } }
         sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1, nil) }
     }
 
@@ -53,6 +55,13 @@ final class CourseThings {
             e.position = V3(SIMD3<Float>(o.at)) + [0, -0.24 + sin(t * 2.4 + k * 0.6) * 0.09, 0]
             e.orientation = simd_quatf(angle: t * 1.4 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
             e.scale = V3(repeating: 4.7 * max(0.01, grow))
+        }
+        for (q, e) in cars {
+            let d = hypot(q.x - eye.x, q.z - eye.z)
+            e.isEnabled = d < 260
+            guard e.isEnabled else { continue }
+            e.position = V3(SIMD3<Float>(D3(q.x, q.bottom, q.z)))
+            e.orientation = simd_quatf(angle: Float(q.yaw), axis: [0, 1, 0]) * simd_quatf(angle: -atan(Float(q.slope)), axis: [1, 0, 0])
         }
         if let (o, e) = golden {
             e.isEnabled = !o.got

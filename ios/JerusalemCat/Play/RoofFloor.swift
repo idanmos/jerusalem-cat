@@ -40,7 +40,8 @@ struct RoofFloor: Footing {
     /// A few oranges on some of the roofs, and a football on others, near the way. The same in every visit.
     static func things(_ course: Course, number: Int) -> Loose {
         var dice = Dice(state: UInt64(number) &* 613 &+ 11), balls: [Loose.Ball] = []
-        let wide = course.plats.enumerated().filter { $0 > 2 && $1.kind == .roof && !$1.side && $1 !== course.goal && $1.train == nil && $1.halfZ > 2.8 && $1.halfX > 2.5 && $1.slope == 0 }.map(\.element)
+        let frames: Set = number == 0 ? [6, 10, 14, 17, 28, 32] : [] // the open roof over the lanes of the market: only beams, a ball would hang in the air
+        let wide = course.plats.enumerated().filter { $0 > 2 && !frames.contains($0) && $1.kind == .roof && !$1.side && $1 !== course.goal && $1.train == nil && $1.halfZ > 2.8 && $1.halfX > 2.5 && $1.slope == 0 }.map(\.element)
         for (i, q) in wide.enumerated() where i % 3 == 1 {
             let ball = i % 2 == 0, lane = course.items.filter { $0.kind == .pom && $0.rope == nil && abs($0.at.y - q.y) < 2 }.map { q.local($0.at.x, $0.at.z) }.filter { abs($0.x) < q.halfX - 1 && abs($0.z) < q.halfZ - 1 }
             let (x0, z0) = lane.isEmpty ? (0, 0) : lane[lane.count / 2]     // where the cat runs: among the pomegranates

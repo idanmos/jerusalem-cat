@@ -38,8 +38,8 @@ struct Passers {
             }
         } }
         let all = paths.reduce(0) { $0 + $1.long }
-        for i in 0..<min(most, Int(all / 30)) {                  // spread over all the paths alike
-            var at = all * (Float(i) + .random(in: 0...1)) / Float(min(most, Int(all / 30))), path = 0
+        for i in 0..<min(most, Int(all / 40)) {                  // spread over all the paths alike
+            var at = all * (Float(i) + .random(in: 0...1)) / Float(min(most, Int(all / 40))), path = 0
             while path < paths.count - 1, at > paths[path].long { at -= paths[path].long; path += 1 }
             var w = Walker(figure: Figure(position: .zero, yaw: 0, size: .random(in: 0.96...1.04)), path: path, at: min(at, paths[path].long), back: .random(),
                            pace: .random(in: 1...1.4), phase: .random(in: 0...6), friendly: .random(in: 0...1) < 0.6)

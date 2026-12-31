@@ -299,7 +299,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lakes" {
 // main <folder of courses> walks <number> : ten minutes of the people on the paths of a park, with a cat that comes by twice
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "walks" {
     let args = CommandLine.arguments
-    var tight = 0, all = Passers(try Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])walks.json")), count: 16)!, bad = 0, jump: Float = 0, off: Float = 0, far = [Float](repeating: 0, count: 16), waved = Set<Int>(), close: Float = 9, spent = 0.0
+    var tight = 0, all = Passers(try Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])walks.json")), count: 32)!, bad = 0, jump: Float = 0, off: Float = 0, far = [Float](repeating: 0, count: 32), waved = Set<Int>(), close: Float = 9, spent = 0.0
     for t in 0..<60 * 600 {
         let was = all.figures, s = Float(t) / 60, cat = was[0].position + V3(s > 100 && s < 110 || s > 300 && s < 310 ? 6 : 70, 5, 0), from = Date()
         all.update(1 / 60, time: s, cat: cat); spent += Date().timeIntervalSince(from)
@@ -325,7 +325,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
-    var passers = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)walks.json"))).flatMap { Passers($0, count: 16) }
+    var passers = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)walks.json"))).flatMap { Passers($0, count: 32) }
     let roofs = RoofFloor(course); var loose = RoofFloor.things(course, number: r.course), fell = 0, knocks = 0, slowest = 0.0, pushed = [Double]()
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
@@ -336,6 +336,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         if !cape.points.isEmpty { o += "cape \(cape.points.count) \(Cape.indices.count)\n"; for p in cape.points { o += "\(p.place.x) \(p.place.y) \(p.place.z) \(p.normal.x) \(p.normal.y) \(p.normal.z) \(p.uv.x) \(p.uv.y)\n" }; o += Cape.indices.map(String.init).joined(separator: " ") + "\n" }
         for i in course.items where !i.got && (i.kind == .pom || i.kind == .secret) && hypot(i.at.x - eye.x, i.at.z - eye.z) > 2.4 { o += "thing \(i.kind == .pom ? "pom" : "golden") \(i.at.x) \(i.at.y - 0.24) \(i.at.z) \(i.at.x) 0 \(i.kind == .pom ? 4.7 : 6)\n" }
         for (i, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() { o += "thing awning\(i) \(q.x) \(q.y) \(q.z) 0 0 1\n" }
+        for (n, train) in course.trains.enumerated() { for (i, q) in train.cars.enumerated() where hypot(q.x - eye.x, q.z - eye.z) < 260 { o += "thing car\(n).\(i) \(q.x) \(q.bottom) \(q.z) \(q.yaw) \(-atan(q.slope)) 1\n" } }
         for l in course.ropes { let q = l.point(l.at); o += "thing basket \(q.x) \(q.y + Runner.hang + l.bob) \(q.z) \(atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z))) 0 1\n" }
         func bird(_ name: String, _ m: float4x4) { o += "bird \(name) "; for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { o += "\(c.x) \(c.y) \(c.z) \(c.w) " }; o += "\n" }
         func bird(_ l: Birds.Look, _ flying: [String], _ standing: [String]) {

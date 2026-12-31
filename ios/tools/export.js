@@ -88,9 +88,9 @@ async function gather({cx, cz}) {
     }
   };
 
-  const ropes = L.fx.filter((f) => f.t === 'line'), awnings = L.fx.filter((f) => f.t === 'awn'), sheet = [];
+  const ropes = L.fx.filter((f) => f.t === 'line'), awnings = L.fx.filter((f) => f.t === 'awn'), cars = L.fx.filter((f) => f.t === 'car'), sheet = [];
   const tileOf = (m) => { const c = m.map.image, i = sheet.indexOf(c); return i < 0 ? sheet.push(c) - 1 : i; };
-  const loose = new Set(course ? [...ropes.map((f) => f.b), ...awnings.map((f) => f.c.m), ...W.npc.all.map((n) => n.body.g)] : W.antics.spots.map((o) => o.m)); // what moves, or what the cat plays with, is no part of the place
+  const loose = new Set(course ? [...ropes.map((f) => f.b), ...awnings.map((f) => f.c.m), ...cars.map((f) => f.m), ...W.npc.all.map((n) => n.body.g)] : W.antics.spots.map((o) => o.m)); // what moves, or what the cat plays with, is no part of the place
 
   const cloths = W.cloths.map(([c]) => [c.m, L.fx.some((f) => f.c === c) ? 'lies' : 'hangs']);
 
@@ -118,7 +118,7 @@ async function gather({cx, cz}) {
     if (course) for (const e of k.at) { const R = min(1.2, wide * hypot(e[0], e[1], e[2])); if (R > .4) solid.push([e[12], e[14], R + .5]); }
     k.at.forEach((e, i) => {
       const d = off(e[12], e[14], e[13]), c = new T.Color(k.tints[i]);
-      if (d > (k.plain ? WOODS + 20 : SMALL)) return;
+      if (d > (k.plain ? WOODS + 20 : SMALL) || name === 'ac' && Math.abs(e[14]) < .5 && e[13] > 8) return; // in Mahane Yehuda the web game hangs twenty coolers in the sky
       for (const [g, m] of d < FULL ? full : d < LIGHT || !k.plain ? light : k.plain) { const mat = typeof m === 'string' ? M[m] : m; add(kindOf(mat), g, at.fromArray(e), {tint: [c.r, c.g, c.b]}); }
     });
   }
@@ -362,6 +362,7 @@ async function gather({cx, cz}) {
   if (course) {
     for (const f of ropes.slice(0, 1)) { f.b.rotation.set(0, 0, 0); thing('basket', partsOf(f.b, f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); f.wh.rotation.set(0, 0, 0); thing('wheel', partsOf(f.wh), new T.Matrix4().makeTranslation(-f.b.position.x, -f.b.position.y, -f.b.position.z)); }
     awnings.forEach((f, i) => thing('awning' + i, [[f.c.m.geometry, I, 'cloth', [1, 1, 1], {tile: tileOf(f.c.m.material)}]], new T.Matrix4().makeTranslation(-f.p.x, -f.p.y, -f.p.z)));
+    for (const f of cars) { const n = L.trains.indexOf(f.car.train); f.m.updateMatrixWorld(true); thing(`car${n}.${f.car.train.cars.indexOf(f.car)}`, partsOf(f.m), f.m.matrixWorld.clone().invert()); } // with all that rides on its roof
     const {LEVELS} = await import('./world.js');
     return pack({herds, ponds, map: LEVELS[__game.lev].of ?? __game.lev, way: way.map((p) => p.map((v) => +v.toFixed(2))), sheet: sheet.map((c) => c.toDataURL('image/png'))});
   }

@@ -47,7 +47,7 @@ final class Run: Stage {
             let herds = Herds(life, course), lakes = WaterBirds(life), bodies = try WildBodies(herds, lakes, tools.world)
             wild = (herds, lakes, bodies); root.addChild(bodies.root)
         }
-        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 16) {
+        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 32) {
             let bodies = try PeopleBodies(tools.world, count: all.figures.count)
             passers = (all, bodies); root.addChild(bodies.root)
         }
