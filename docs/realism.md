@@ -24,7 +24,6 @@ What the eye meets first is on top. Each line is taken off when it is mended, wi
 | 3 Gazelle Valley | about 80 gazelles live there, the game has 23; no tortoises, herons or kingfishers | more herds if the frames allow; a tortoise shelter |
 | 3 Gazelle Valley | water does not answer: no rings around a bird, no splash | rings in `waterSurface` around the birds and the cat |
 | 1, 5, 7 | some laundry runs from blue to red across one cloth | a fault of merging points of different colours, `bake.cpp` |
-| 5 Yemin Moshe | its gardens are brown, and in winter they are green | export and bake it again: `lush` came after it |
 | All places | signs and names of streets were never checked against the real ones | the first step of the round below |
 
 ## Things with weight
