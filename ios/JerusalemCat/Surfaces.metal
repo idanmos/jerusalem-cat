@@ -123,7 +123,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float3 at = p.geometry().world_position();
     float near = (1.0 - smoothstep(1.5, 9.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz))) * fine;
     float3 c, n;
-    bool laidOut = upright > 0.0 && placeOf(p.uniforms().custom_parameter()) < 1.0;
+    bool own = upright > 0.0 && p.geometry().uv1().y < 0.0; // a stone cut by itself (tools/steps.py) brings its own place in the picture
+    bool laidOut = upright > 0.0 && !own && placeOf(p.uniforms().custom_parameter()) < 1.0;
     if (laidOut) {
         Laid l = laid(uv, dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)));
         c = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
@@ -135,7 +136,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     }
     if (near > 0.0) {
         float2 w = uv * 5.3 + 0.37, side = float2(1.0);
-        if (laidOut) { side = fract(w / float2(0.84, 0.22)) * 2.0 - 1.0; w = float2(0.31, 0.185) + abs(side) * float2(0.42, 0.11); } // the longest stone of the picture, to and fro: a small wall inside every stone was seen
+        if (laidOut || own) { side = fract(w / float2(0.84, 0.22)) * 2.0 - 1.0; w = float2(0.31, 0.185) + abs(side) * float2(0.42, 0.11); } // the longest stone of the picture, to and fro: a small wall inside every stone was seen
         float3 d = float3(p.textures().base_color().sample(tiled, w).rgb);
         c *= mix(1.0, 0.45 + dot(d, float3(0.36)), near * 0.6);
         n += float3((float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0) * sign(side), 0.0) * near * 0.45;

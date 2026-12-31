@@ -1,13 +1,14 @@
 import CoreText
 import SwiftUI
 
-/// The cat's name, given by Idan. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
+/// The cat's name. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
 enum Name { static let cat = String(localized: "Tai Lung") }
 
 /// Evening ink for controls, amber for primary intent and limestone for the journal.
 extension Color {
     static let night = Color(red: 0.055, green: 0.08, blue: 0.16), stone = Color(red: 1, green: 0.95, blue: 0.86)
-    static let lamp = Color(red: 1, green: 0.76, blue: 0.36), cape = Color(red: 0.80, green: 0.20, blue: 0.15), capeDark = Color(red: 0.58, green: 0.10, blue: 0.11)
+    static let lamp = Color(red: 1, green: 0.76, blue: 0.36), lampDeep = Color(red: 0.79, green: 0.54, blue: 0.17) // the face of the amber buttons, and the body under it
+    static let dusk = Color(red: 0.15, green: 0.17, blue: 0.24), nightDeep = Color(red: 0.02, green: 0.03, blue: 0.08), cape = Color(red: 0.80, green: 0.20, blue: 0.15), capeDark = Color(red: 0.58, green: 0.10, blue: 0.11)
     static let cobalt = Color(red: 24 / 255, green: 62 / 255, blue: 140 / 255), glazed = Color(red: 247 / 255, green: 244 / 255, blue: 234 / 255), clay = Color(red: 0.36, green: 0.31, blue: 0.24) // the ceramic: its paint, its white, and the words in between
     static let turquoise = Color(red: 38 / 255, green: 150 / 255, blue: 160 / 255), brick = Color(red: 186 / 255, green: 62 / 255, blue: 44 / 255) // painted things only: turquoise words on the glaze would not be read
     static let ginger = Color(red: 0.96, green: 0.55, blue: 0.20), pomegranate = Color(red: 0.95, green: 0.30, blue: 0.30), sea = Color(red: 0.16, green: 0.45, blue: 0.62)
@@ -58,8 +59,10 @@ extension View {
             .background(Color.night.opacity(0.93), in: .capsule)
             .overlay { Capsule().strokeBorder(Color.stone.opacity(0.22), lineWidth: 1).allowsHitTesting(false) }
     }
-    /// what a key or a controller would press now
-    func ring(_ on: Bool, _ corner: CGFloat) -> some View { overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.brick, lineWidth: 3) } } }
+    /// What a key or a controller would press now: brick beside limestone, so that it is seen on light and dark alike.
+    func ring(_ on: Bool, _ corner: CGFloat) -> some View {
+        overlay { if on { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.brick, lineWidth: 3).background { RoundedRectangle(cornerRadius: corner + 3).stroke(Color.stone, lineWidth: 3).padding(-1.5) }.allowsHitTesting(false) } }
+    }
     /// A pause sheet in evening ink. Over the pause menu the cat looks over the top.
     func window(_ low: Bool, cat: Bool = false) -> some View {
         foregroundStyle(Color.stone).padding(low ? 18 : 28)
@@ -133,53 +136,160 @@ struct Paws: View {
 
 /// What comes next: the one amber button on every screen
 struct Big: ButtonStyle {
-    var picked = false
+    var picked = false, height: CGFloat?                        // 68 if nothing else is asked for, and less on a phone on its side
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.title3).bold()).fontDesign(.rounded).foregroundStyle(Color.night)
-            .frame(maxWidth: room.line).padding(.vertical, 15)
-            .background(Color.lamp, in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.stone.opacity(0.5), lineWidth: 1.5).allowsHitTesting(false) }
-            .ring(picked, 14).shadow(color: Color.cobalt.opacity(0.4), radius: 10, y: 4).pressed(configuration.isPressed)
+        let high = (height ?? (room.low ? 56 : 68)) * Machine.scale, corner = high * 0.35
+        configuration.label.font(.of(.title2).bold()).fontDesign(.rounded).foregroundStyle(Color.night).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 16).frame(maxWidth: room.line, minHeight: high)
+            .toy(.rect(cornerRadius: corner), down: configuration.isPressed).ring(picked, corner)
     }
 }
-/// The others: a fine limestone outline
+/// The others: evening ink with a fine limestone outline
 struct Plain: ButtonStyle {
-    var picked = false
+    var picked = false, height: CGFloat = 50
     @Environment(\.room) private var room
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.of(.headline)).fontDesign(.rounded).foregroundStyle(Color.stone)
-            .frame(maxWidth: room.line).padding(.vertical, 12)
-            .background(Color.stone.opacity(0.09), in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.stone.opacity(0.36), lineWidth: 1.5).allowsHitTesting(false) }
-            .ring(picked, 14).pressed(configuration.isPressed)
+        let high = height * Machine.scale, corner = high * 0.35
+        configuration.label.font(.of(.headline)).fontDesign(.rounded).foregroundStyle(Color.stone).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 14).frame(maxWidth: room.line, minHeight: high)
+            .overlay { RoundedRectangle(cornerRadius: corner).strokeBorder(Color.stone.opacity(0.24), lineWidth: 1).allowsHitTesting(false) }
+            .toy(.rect(cornerRadius: corner), face: .dusk, under: .nightDeep, deep: 3, down: configuration.isPressed).ring(picked, corner)
     }
 }
 /// nothing around it, on any device
 struct Bare: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.pressed(configuration.isPressed) } }
-/// The round buttons over the game and the map: amber when active
+/// The round buttons over the game, the map and the menus: amber when active
 struct Round: ButtonStyle {
-    var size: CGFloat = 44, on = false
+    var size: CGFloat = 44, on = false, away = false            // away: not seen now, and still felt
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: size * 0.42 * Machine.scale, weight: .semibold))
             .foregroundStyle(on ? Color.night : Color.stone)
             .frame(width: size * Machine.scale, height: size * Machine.scale)
-            .glass(on)
-            .pressed(configuration.isPressed)
-            .padding(5).contentShape(.rect).padding(-5) // a finger may miss it by a little
+            .overlay { Circle().strokeBorder(Color.stone.opacity(on ? 0 : 0.3), lineWidth: 1).allowsHitTesting(false) }
+            .toy(.circle, face: on ? .lamp : .night, under: on ? .lampDeep : .nightDeep, deep: 3, down: configuration.isPressed)
+            .opacity(away ? 0 : 1).padding(5).contentShape(.rect).padding(-5) // a finger may miss it by a little
     }
 }
 extension View {
+    /// Everything that is pressed is a small toy: a face on a darker body, into which it sinks at once under a finger, and springs back.
+    /// Both are opaque: through glass the bushes and lawns turned the buttons green.
+    func toy(_ shape: some InsettableShape, face: Color = .lamp, under: Color = .lampDeep, deep: CGFloat = 5, down: Bool) -> some View {
+        background(face, in: shape).brightness(down ? -0.05 : 0)
+            .scaleEffect(down ? 0.96 : 1).offset(y: down ? deep - 1 : 0)
+            .background { shape.fill(under).scaleEffect(down ? 0.98 : 1).offset(y: deep).shadow(color: Color.night.opacity(0.35), radius: 9, y: 7) }
+            .animation(down ? .easeOut(duration: 0.05) : .spring(duration: 0.34, bounce: 0.55), value: down)
+    }
     /// every button gives way under a finger, and springs back
     fileprivate func pressed(_ now: Bool) -> some View { scaleEffect(now ? 0.92 : 1).brightness(now ? 0.08 : 0).animation(.spring(duration: 0.24, bounce: 0.45), value: now) }
 
     /// An opaque face keeps the icon legible over the city.
-    @ViewBuilder func glass(_ on: Bool = false) -> some View {
-        // opaque, always: translucent glass drank the green of bushes and lawns,
-        // and the meow button looked green for no reason (Idan's video, Dec 31)
+    func glass(_ on: Bool = false) -> some View {
         background(on ? Color.lamp : Color.night, in: .circle)
             .overlay { Circle().strokeBorder(Color.stone.opacity(on ? 0 : 0.4), lineWidth: 1).allowsHitTesting(false) }
             .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+    }
+}
+
+// MARK: - what the thumbs hold, and what is told over the game
+// Where these are and what they do is in Thumbs, TouchPad, PlayView and SettingsView. Another look for them changes this file only.
+
+/// The one big button. It glows while a jump would land on something.
+struct JumpFace: View {
+    var size = Thumbs.jump, down = false, near = false
+    var body: some View {
+        Drawing.leap.fill(Color.night, style: FillStyle(eoFill: true)).frame(width: size * 0.63, height: size * 0.63).frame(width: size, height: size)
+            .toy(.circle, deep: size * 0.055, down: down)
+            .background { if down { Circle().stroke(Color.lamp.opacity(0.45), lineWidth: 7).padding(-3.5) } else if near { Halo().padding(-4.5).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.2), value: near)
+            .environment(\.layoutDirection, .leftToRight) // a picture, not a word
+    }
+}
+private struct Halo: View {
+    @State private var out = false
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        Circle().stroke(Color.lamp.opacity(0.5), lineWidth: 9).opacity(out ? 0.45 : 1)
+            .onAppear { if !calm { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { out = true } } }
+    }
+}
+/// The stick: a ring where a thumb may come down, and its knob while one holds it. Each fills the room it is given.
+struct StickRing: View {
+    var held = false
+    var body: some View { Circle().fill(Color.night.opacity(held ? 0.34 : 0.13)).overlay { Circle().strokeBorder(held ? Color.lamp : Color.stone.opacity(0.62), lineWidth: 2) } } // without the dark in it the line is lost on bright stone
+}
+struct StickKnob: View { var body: some View { Circle().fill(Color.stone).shadow(color: Color.night.opacity(0.4), radius: 7, y: 4) } }
+/// The answer to a short touch, where it was. It grows and goes.
+struct TapRing: View { var body: some View { Circle().strokeBorder(Color.lamp, lineWidth: 4) } }
+
+extension Font {
+    /// numbers and titles over the game and the settings
+    static func bold(_ size: CGFloat, heavy: Bool = false) -> Font { .system(size: size * Machine.scale, weight: heavy ? .heavy : .bold) }
+}
+extension View {
+    /// A number that comes for a moment
+    func badge() -> some View {
+        foregroundStyle(Color.stone).padding(.horizontal, 14).frame(height: Thumbs.pause * Machine.scale)
+            .background(Color.night, in: .capsule).overlay { Capsule().strokeBorder(Color.stone.opacity(0.3), lineWidth: 1) }.shadow(color: Color.night.opacity(0.3), radius: 8, y: 5)
+    }
+    /// The body of the arrow, whose tip points to the right. `strong`: it wants to be seen first.
+    func pointer(strong: Bool) -> some View { background { Drop().fill(strong ? Color.lamp : Color.stone).shadow(color: Color.night.opacity(0.45), radius: 10, y: 5) } }
+    /// A card that is chosen or not
+    func card(_ on: Bool) -> some View {
+        background(on ? Color.lamp.opacity(0.16) : Color.stone.opacity(0.07), in: .rect(cornerRadius: 22))
+            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(on ? Color.lamp : Color.stone.opacity(0.16), lineWidth: on ? 2.5 : 1) }
+    }
+}
+/// A round drop whose tip points to the right
+private struct Drop: Shape {
+    func path(in r: CGRect) -> Path {
+        let c = CGPoint(x: r.midX, y: r.midY), s = r.width / 2, a = s * 0.5.squareRoot(), tip = CGPoint(x: c.x + s * 2.squareRoot(), y: c.y)
+        return Path { p in
+            p.move(to: CGPoint(x: c.x + a, y: c.y + a))
+            p.addArc(center: c, radius: s, startAngle: .degrees(45), endAngle: .degrees(315), clockwise: false)
+            p.addArc(tangent1End: tip, tangent2End: CGPoint(x: c.x + a, y: c.y + a), radius: s * 0.2)
+            p.closeSubpath()
+        }
+    }
+}
+/// One of a few, side by side, under its name
+struct FewWays<T: Hashable>: View {
+    let name: LocalizedStringKey, all: [(T, LocalizedStringKey)], now: T, pick: (T) -> Void
+    @Namespace private var place
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name).font(.of(.headline)).accessibilityHidden(true)
+            HStack(spacing: 6) {
+                ForEach(all, id: \.0) { value, word in
+                    let on = value == now
+                    Button { pick(value) } label: {
+                        Text(word).font(.of(.subheadline).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Color.night : Color.stone)
+                            .frame(maxWidth: .infinity, minHeight: 44 * Machine.scale)
+                            .background { if on { RoundedRectangle(cornerRadius: 14).fill(Color.stone).matchedGeometryEffect(id: 0, in: place) } }
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(5).background(Color.stone.opacity(0.1), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.32, bounce: 0.3), value: now)
+            .accessibilityElement(children: .contain).accessibilityLabel(name)
+        }
+    }
+}
+/// A switch in amber, as large as a thumb, and the whole row turns it
+struct Switch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 16) {
+                configuration.label.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Capsule().fill(configuration.isOn ? Color.lampDeep : Color.stone.opacity(0.24)).frame(width: 54 * Machine.scale, height: 32 * Machine.scale)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Circle().fill(Color.stone).padding(3).shadow(color: .black.opacity(0.25), radius: 2, y: 1) }
+            }
+            .frame(minHeight: 60).contentShape(.rect).animation(.spring(duration: 0.28, bounce: 0.35), value: configuration.isOn)
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }

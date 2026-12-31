@@ -3,7 +3,7 @@ import SwiftUI
 /// Small pictures of our own for the buttons. Each line is a closed shape on a field of 100 by 100: a smooth curve goes through its points,
 /// "!" marks a sharp corner, and a shape inside another is a hole. Fill them with the even-odd rule.
 enum Drawing: Shape {
-    case leap, meow, scratch, push, nap
+    case leap, meow, scratch, push, nap, home, pomegranate, yarn
 
     func path(in rect: CGRect) -> Path {
         Path { path in
@@ -55,6 +55,18 @@ enum Drawing: Shape {
             "20,72! 36,78 56,72 60,66! 62,72 52,80 36,84 22,79!",
             "20,8! 38,8! 38,13! 28,25! 38,25! 38,30! 20,30! 20,25! 30,13! 20,13!",
             "45,2! 57,2! 57,6! 51,13! 57,13! 57,17! 45,17! 45,13! 51,6! 45,6!"]
+        case .home: [ // a house of the lanes, its door open
+            "50,9! 93,45! 88,51! 82,46! 82,91! 18,91! 18,46! 12,51! 7,45!",
+            "39,91! 39,64! 42,57 50,53 58,57 61,64! 61,91!"]
+        case .pomegranate: [ // with its crown
+            "37,5! 45,14! 50,4! 55,14! 63,5! 61,24! 78,31 90,46 91,63 81,82 65,93 50,95 35,93 19,82 9,63 10,46 22,31 39,24!",
+            "25,48 32,41 36,42 34,48 29,55 27,63 23,64 21,57"]
+        case .yarn: [ // a ball to play with
+            "47,8 74,19 86,46 74,73 47,84 20,73 8,46 20,19",
+            "27,20! 46,33 58,52 63,78! 56,80! 51,56 40,40 21,26!",
+            "50,13! 66,27 76,44 81,60! 83,50! 78,35 69,22 58,14!",
+            "12,38! 25,49 35,64 40,82! 33,80! 28,68 19,54 10,46!",
+            "41,87! 60,91 77,88 92,78! 96,84! 80,95 60,98 40,94!"]
         }
     }
 }

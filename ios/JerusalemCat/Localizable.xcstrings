@@ -1483,6 +1483,17 @@
         }
       }
     },
+    "Pictures a second, in the corner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תמונות בשנייה, בפינה"
+          }
+        }
+      }
+    },
     "Places" : {
       "extractionState" : "manual",
       "localizations" : {

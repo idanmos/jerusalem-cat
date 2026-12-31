@@ -8,7 +8,7 @@ struct SpeedLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.system(size: 10 * Machine.scale)).monospacedDigit().opacity(0.45) // dev numbers, tiny: tap copies, long press tunes
+            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.system(size: 11 * Machine.scale)).monospacedDigit().padding(.horizontal, 9).padding(.vertical, 4).background(Color.night.opacity(0.6), in: .capsule).contentShape(.rect) // tap copies, long press tunes
                 .onTapGesture { Machine.copy(([game.pace.makeReport()] + game.problems).joined(separator: "\n")); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
                 #if !os(tvOS)
                 .onLongPressGesture { tuning.toggle() }
