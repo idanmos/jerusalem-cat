@@ -110,11 +110,11 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | Place | Length | Packed | Notes |
 |---|---|---|---|
 | 1 Nahlaot | 658 m | 20 MB | 62 MB open. Its line and order are the app's own: `tools/winding.js` |
-| 7 Old City | 736 m | 29 MB | 95 MB open |
+| 7 Old City | 889 m | 33 MB | 105 MB open. Its own line, `tools/winding.js` |
 | 5 Yemin Moshe | 634 m | 30 MB | 85 MB open |
 | 2 Ramparts Walk | 814 m | 42 MB | 119 MB open, half of it trees |
 | 3 Gazelle Valley | 905 m | 29 MB | 82 MB open |
-| Free roaming | 92 m across | 40 MB, not packed | |
+| Free roaming | 92 m across | 13 MB | 40 MB open |
 | City map | the whole city | 8 MB | |
 
 Map: © OpenStreetMap contributors (ODbL), Overture Maps Foundation. All credits: [credits.txt](../credits.txt).

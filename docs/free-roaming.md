@@ -10,8 +10,8 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 
 | Part | Where | State |
 |---|---|---|
-| The place | `Data/Nahlaot.mesh`, `Nahlaot.json` (heights each metre, 102 houses, 64 solid things, 137 points of streets) | 128 m wide, the cat goes 46 m from the middle; built and run by Idan on Dec 29 |
-| Weight | | 40 MB on the disk, not packed |
+| The place | `Data/Places/roaming.mesh`, `Nahlaot.json` (heights each metre, 102 houses, 64 solid things, 137 points of streets) | 128 m wide, the cat goes 46 m from the middle; built and run by Idan on Dec 29 |
+| Weight | | 13 MB on the disk, 40 MB open |
 | The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs. Sits after 3.5 s, lies down after 8.9 s |
 | What it can do | `Antics.swift`: 4 spots (two rugs, a pot, a cushion) | scratches, pushes, naps |
 | What it finds | `Life.swift`: 51 pomegranates, 3 lost kittens, a golden one | kept in the save |

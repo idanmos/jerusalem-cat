@@ -9,7 +9,7 @@ final class World {
     /// A place as its files are named: the small city of the map, the free roaming in Nahlaot, or a course by its number in the web game.
     enum Site: Equatable {
         case city, roaming, course(Int)
-        var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Nahlaot", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
+        var mesh: (String, String) { switch self { case .city: ("Places/city", "mesh"); case .roaming: ("Places/roaming", "mesh"); case .course(let n): ("Places/\(n)", "mesh") } }
         var things: (String, String) { switch self { case .city, .roaming: ("Things", "mesh"); case .course(let n): ("Places/\(n)", "things") } }
         /// a place that is not built yet has no shapes
         var ready: Bool { (try? Files.url(mesh.0, mesh.1)) != nil }
@@ -237,7 +237,7 @@ enum Files {
         guard let url = Bundle.main.url(forResource: path.last, withExtension: kind, subdirectory: folder) else { throw Missing.file(name + "." + kind) }
         return url
     }
-    /// The shapes of a course are kept packed.
+    /// The shapes of a place are kept packed.
     static func data(_ name: String, _ kind: String) throws -> Data {
         let data = try Data(contentsOf: url(name, kind), options: .mappedIfSafe)
         return name.hasPrefix("Places/") ? try (data as NSData).decompressed(using: .zlib) as Data : data
