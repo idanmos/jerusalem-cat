@@ -1,6 +1,7 @@
 package com.idanmoshe.jerusalemcat
 
 import com.jerusalemcat.play.Course
+import com.jerusalemcat.play.Hands
 import com.jerusalemcat.play.V2
 import com.jerusalemcat.play.hypot3
 import org.junit.Assert.assertEquals

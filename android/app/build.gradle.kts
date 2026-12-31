@@ -315,7 +315,7 @@ val makeAstcPictures by tasks.registering {
 }
 
 // After makeAstcPictures is declared, so the name resolves.
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, compileMaterials, makeAstcPictures) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copySounds, checkWords, compileMaterials, makeAstcPictures) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"
@@ -333,6 +333,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["main"].assets.directories += assets.path
+    androidResources { noCompress += listOf("wav", "mp3") } // sounds open where they lie
     testOptions.unitTests.all {
         it.systemProperty("shared", shared.path)
         it.testLogging { showStandardStreams = true; events("passed", "failed") }

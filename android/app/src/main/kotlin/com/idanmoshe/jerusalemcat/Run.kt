@@ -3,10 +3,12 @@ package com.idanmoshe.jerusalemcat
 import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.CourseCat
 import com.jerusalemcat.play.D3
+import com.jerusalemcat.play.Hands
 import com.jerusalemcat.play.Pilot
 import com.jerusalemcat.play.Plat
 import com.jerusalemcat.play.Rope
 import com.jerusalemcat.play.Runner
+import com.jerusalemcat.play.Save
 import com.jerusalemcat.play.Score
 import com.jerusalemcat.play.hypot3
 import kotlin.math.hypot
@@ -22,7 +24,7 @@ data class Place(val p: D3, val yaw: Double) {
 }
 
 /** One run of a course: sixty steps a second at any rate of the screen, which shows the moment between the last two. */
-class Run(val course: Course, aspect: Double) {
+class Run(val course: Course, aspect: Double, var steering: Save.Steering = Save.Steering.stick) {
     enum class Phase { Running, Out, Home }
 
     val score = Score(course)
@@ -55,14 +57,32 @@ class Run(val course: Course, aspect: Double) {
     /** The cat first, and then each of [moving]. */
     var seen = now; private set
 
+    /**
+     * What happened since the last picture, for sound and vibration (Feel).
+     * The activity takes them and clears them; the rules do not wait for it.
+     */
+    val heardEvents = mutableListOf<Runner.Event>()
+    val heardNews = mutableListOf<Score.News>()
+
+    /** Where the cat is and how it goes, for the ear. */
+    val catAt: D3 get() = cat.p
+    val catFace: Double get() = cat.face
+    val catSpeed: Double get() = hypot(cat.v.x, cat.v.z)
+    val catOnGround: Boolean get() = cat.state == Runner.State.ground
+
     private fun places() = listOf(Place(cat.p, cat.face)) + moving.map { Place(D3(it.x, it.y, it.z), it.yaw) }
 
-    fun update(dt: Double, hands: Hands) {
+    /**
+     * [leanAside] is how far the phone leans to a side, -1 to 1, when tilt
+     * steers; null when there is no sensor, and then the stick leads, as in
+     * Run.swift. With keys or a controller in hand the stick leads too.
+     */
+    fun update(dt: Double, hands: Hands, leanAside: Float? = null) {
         if (phase != Phase.Running) { ended += dt; return }
         left = min(left + dt, 4 * STEP) // a phone that cannot follow slows the game down
         while (left >= STEP && phase == Phase.Running) {
             left -= STEP
-            step(hands)
+            step(hands, leanAside)
             before = now
             now = places()
         }
@@ -71,11 +91,25 @@ class Run(val course: Course, aspect: Double) {
         camera.update(dt, cat, pilot, seen[0].p)
     }
 
-    private fun step(hands: Hands) {
+    private fun way(hands: Hands, leanAside: Float?): Save.Steering =
+        if (steering == Save.Steering.tilt && (leanAside == null || hands.byDevice)) Save.Steering.stick else steering
+
+    private fun step(hands: Hands, leanAside: Float?) {
+        var push: Pilot.Push? = null
+        var brake = false
+        when (way(hands, leanAside)) {
+            Save.Steering.stick -> push = thumb.push(hands.stick, STEP)
+            Save.Steering.tilt -> push = Pilot.Push(side = (leanAside ?: 0f).toDouble(), ahead = 1.0, place = true)
+            Save.Steering.swipe -> {
+                for (d in hands.takeStrokes()) if (d.y == 0f) pilot.step(d.x.toDouble())
+                brake = hands.down && cat.state == Runner.State.ground
+            }
+        }
         val press = hands.takePress()
-        val wish = pilot.steer(STEP, push = thumb.push(hands.stick, STEP))
+        val wish = pilot.steer(STEP, brake = brake, push = push)
         wish.jump = hands.jumping || press
         wish.press = press
+        wish.dive = steering == Save.Steering.swipe && hands.down && cat.state == Runner.State.air
         val fast = if (cat.state == Runner.State.ground) hypot(cat.v.x, cat.v.z) else 0.0
         val at = cat.p
         val speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
@@ -90,6 +124,8 @@ class Run(val course: Course, aspect: Double) {
             is Runner.Event.Bounce -> { bouncePlat = e.plat; bounces++ }
             else -> {}
         }
+        heardEvents.addAll(cat.events)
+        heardNews.addAll(score.news)
         cat.events.clear()
         score.news.clear()
         if (score.lost) phase = Phase.Out else if (score.home != null) phase = Phase.Home

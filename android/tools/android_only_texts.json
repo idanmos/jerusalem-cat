@@ -1,0 +1,42 @@
+{
+  "broken": {
+    "en": "The game could not start: %1$s",
+    "he": "המשחק לא הצליח להיפתח: %1$s"
+  },
+  "home": {
+    "en": "The cat is home.\nTouch to run again",
+    "he": "החתול הגיע הביתה.\nנוגעים כדי לרוץ שוב"
+  },
+  "loading": {
+    "en": "Loading…",
+    "he": "טוען…"
+  },
+  "out": {
+    "en": "No hearts are left.\nTouch to try again",
+    "he": "לא נשארו לבבות.\nנוגעים כדי לנסות שוב"
+  },
+  "status": {
+    "en": "Pomegranates %1$d   Hearts %2$d\n%3$d frames a second, the slowest %4$d ms",
+    "he": "רימונים %1$d   לבבות %2$d\n%3$d תמונות בשנייה, האיטית ביותר %4$d מ״ש"
+  },
+  "mode_boxes": {
+    "en": "Plain boxes (volume up for the real place)",
+    "he": "קופסאות פשוטות (הגברת קול למקום האמיתי)"
+  },
+  "mode_real": {
+    "en": "The real place (volume up for boxes)",
+    "he": "המקום האמיתי (הגברת קול לקופסאות)"
+  },
+  "quality_low": {
+    "en": "low",
+    "he": "נמוכה"
+  },
+  "quality_middle": {
+    "en": "middle",
+    "he": "בינונית"
+  },
+  "quality_high": {
+    "en": "high",
+    "he": "גבוהה"
+  }
+}
