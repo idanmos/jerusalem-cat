@@ -13,10 +13,11 @@ final class Place {
     }
     struct Wall { let normal: V2, top: Float }
     private struct Ground: Decodable { let x, z: Float; let n: Int; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2] }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]? }
 
     static let reach: Float = 46   // the cat stays this close to the middle
     let streets: [V2]
+    let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
     private let houses: [House]
     private let solids: [[Float]]
@@ -25,7 +26,7 @@ final class Place {
 
     init(_ data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
-        (ground, houses, solids, streets) = (file.ground, file.houses, file.solids, file.streets)
+        (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
         for (i, h) in houses.enumerated() {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)

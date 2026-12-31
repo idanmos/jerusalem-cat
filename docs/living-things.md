@@ -33,7 +33,7 @@ Rules for every kind:
 | Pigeon | `Birds.swift`, `tools/pigeons.py` | pecks, takes off with its flock, comes home when it is quiet. Not on `Npc.swift` yet. Test: `birds` | sees people and other cats too, flies between roofs and squares, drinks, sits on cables |
 | White dove | `Birds.swift` | leads the way, shows a kitten, carries the cat back. It belongs to the game | nothing planned |
 | Street cat, kitten | `OtherCat.swift`, `Troop.swift` | wander, sit, answer a meow, follow | a day of its own, a territory, a favourite place in the sun; bristles, gives way or makes friends; washes, sleeps |
-| Person | `Person.swift`, `tools/people.py`, `personLimbs` and `personSurface` in `Surfaces.metal` (free roaming only, eight people) | strolls, stops, turns to the cat, waves | a home and a destination, a day, errands, meets others, steps aside, bends down to pet, remembers the cat; on the courses there are none |
+| Person | `Person.swift`, `tools/people.py`, `personLimbs` and `personSurface` in `Surfaces.metal` (free roaming only, eight people) | goes from door to door (`Lanes.swift`), in and out of houses, steps aside, talks with a neighbour, turns to the cat and waves, knows a cat it has met | a home of its own, a day by the hour, errands, bends down to pet, memory kept in the save; on the courses there are none |
 | Light rail | `Rail.swift` (rules), not drawn yet | keeps to its track and time | doors, bell, passengers, slowing down with weight |
 | Vehicle | parked only | | drives on the streets that have cars, brakes, waits, gives a short honk; none in Nahlaot's lanes |
 | Baskets, awnings, cloths | `CourseThings.swift` | move by the rules or by the wind | they are things, not figures: see [realism.md](realism.md) |

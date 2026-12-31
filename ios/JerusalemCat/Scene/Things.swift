@@ -48,6 +48,8 @@ final class Things {
         }
         for i in people.indices {
             let p = life.people[i]
+            people[i].entity.isEnabled = p.isOut
+            guard p.isOut else { continue }
             people[i].entity.position = p.position
             people[i].entity.orientation = simd_quatf(angle: p.yaw, axis: [0, 1, 0])
             people[i].entity.scale = V3(repeating: p.size)

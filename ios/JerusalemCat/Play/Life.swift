@@ -13,6 +13,7 @@ struct Life {
     private(set) var kittens: [Kitten]
     private(set) var cats: [StreetCat]
     private(set) var people: [Person]
+    let lanes: Lanes
     private(set) var antics: Antics
     private(set) var events: [Event] = []
     private var trail = Trail(), order: [Int] = []
@@ -32,6 +33,7 @@ struct Life {
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
         func corner() -> V2 { let p = free.popLast() ?? home; free.removeAll { simd_length($0 - p) < 5 }; return p }
         people = file.people.map { Person(at: corner(), place: place, size: $0) }
+        lanes = Lanes(place)
         cats = (0..<4).map { _ in StreetCat(place: place, at: corner()) }
     }
 
@@ -77,8 +79,12 @@ struct Life {
             cats[i].update(dt, hero: hero)
             if cats[i].calls { events.append(.call(cats[i].walker.position, kitten: false)) }
         }
+        // two who meet stop for a word
+        for i in people.indices where people[i].canTalk { for j in people.indices.dropFirst(i + 1) where people[j].canTalk && simd_length(people[i].position - people[j].position) < 1.9 {
+            let time = Float.random(in: 5...11); people[i].talk(to: people[j].position, for: time); people[j].talk(to: people[i].position, for: time); break
+        } }
         for i in people.indices {
-            people[i].update(dt, hero.place, hero: hero.position)
+            people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position })
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
     }
@@ -91,7 +97,7 @@ struct Life {
 
     /// The cat goes around the legs of people and around other cats, not through them.
     private func makeWay(_ hero: inout Walker) {
-        for (p, r) in people.map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
+        for (p, r) in people.filter(\.isOut).map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
             let d = V2(hero.position.x - p.x, hero.position.z - p.z), l = max(simd_length(d), 1e-3)
             if l < r { hero.shift(by: V3(d.x, 0, d.y) / l * (r - l) * 0.5) }
         }

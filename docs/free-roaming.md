@@ -11,16 +11,22 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 | Part | Where | State |
 |---|---|---|
 | The place | `Data/Nahlaot.mesh`, `Nahlaot.json` (heights each metre, 102 houses, 64 solid things, 137 points of streets) | 128 m wide, the cat goes 46 m from the middle; built and run by Idan on Dec 29 |
-| Weight | | 35 MB on the disk, not packed |
+| Weight | | 40 MB on the disk, not packed |
 | The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs. Sits after 3.5 s, lies down after 8.9 s |
 | What it can do | `Antics.swift`: 4 spots (two rugs, a pot, a cushion) | scratches, pushes, naps |
 | What it finds | `Life.swift`: 51 pomegranates, 3 lost kittens, a golden one | kept in the save |
-| Who is there | 8 people, 4 street cats | they wander without a destination |
+| Who is there | 8 people, 4 street cats | people go from door to door and talk; cats wander |
 | Light | one winter afternoon, worked out ahead into every point (`bake.cpp`) | does not change |
 
 ## Written elsewhere
 
-Gemini is writing the logic of the living Nahlaot into Idan's Drive: `Hours`, `Ways`, `Neighbours`, `Residents`, `AlleyCats`, `Leisure`, `Loose`, `Neighbourhood`, `RoamingChecks`. **Nothing of it is here yet, and nobody writes these files in parallel.** When it comes it is material, not finished work: compiled and tested on Linux first, then joined, credited as "written by Gemini, checked and joined by Claude". How things look is made here.
+Gemini wrote the logic of a living Nahlaot (Dec 30, in Idan's Drive): `Hours`, `Ways`, `Neighbours`, `Residents`, `AlleyCats`, `Leisure`, `Loose`, `Neighbourhood`, `RoamingChecks`. On Dec 31 it was compiled on Linux. The documents had lost pieces of lines, which were filled in. Parts 2 to 6 came twice: the later ones fit together, with `Loose` from the earlier ones. Its own checks on the real place:
+
+| Passes | Fails |
+|---|---|
+| a day of 24 residents without anybody in a wall, the same result from the same seed, at 30, 60 and 120 steps a second, things that fall and tip, memory that comes back, 94 µs a step (worst 4.2 ms) | two residents in one point, 21 of 24 still outside at 23:00, cats that move 46% of the time, one of five ways to interrupt a posture, only 11 doors on 29 points of street |
+
+**Joined so far:** only the idea of ways between doors, written anew and smaller (`Lanes.swift`): a net of one-metre squares, and the 52 doors that are really in the walls. `Person.swift` walks between them, at 1.0 to 1.35 m/s, goes in and comes out when the cat is not beside the door, steps aside, stops for a word with a neighbour, and knows a cat it has met twice from further away. Test: `Nahlaot.json life 300`: 1,530 m walked, 35 doors reached, nobody in a wall or nearer than 0.7 m to another. *Not yet:* the hour of the day, what they remember kept in the save, cats with territories, postures, loose things. `Hours`, `Leisure` and `Loose` are the next to take.
 
 ## One world, in pieces
 

@@ -434,6 +434,7 @@ if CommandLine.arguments[2] == "meet" {
         print(spot.kind, cat.position, life.antics.busy)
     }
     // three kittens found, on the way with them; then people in the street
+    let began = Date(); _ = Lanes(place); print("ways worked out in", Date().timeIntervalSince(began) * 1000, "ms")
     var life = try Life(data, place: place), cat = Walker(place: place, on: life.start, yaw: 0), pose = CatPose()
     for k in life.kittens.map(\.walker.position) { cat = Walker(place: place, on: k + [0.2, 0.1, 0.2], yaw: 0); for _ in 0..<60 { life.update(1 / 120, hero: &cat, wish: .zero, press: false, held: false) } }
     cat = Walker(place: place, on: [-4, 0, 4], yaw: 0)
@@ -448,7 +449,7 @@ if CommandLine.arguments[2] == "meet" {
 // the whole of it: a player who wanders, jumps, glides and presses the button, among the people, the cats and the kittens
 if CommandLine.arguments[2] == "life" {
     let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), long = Float(CommandLine.arguments[3])!
-    var life = try Life(data, place: place), cat = Walker(place: place, on: life.start, yaw: 0), pose = CatPose(), wish = V2.zero, count: [String: Int] = [:], t: Float = 0, bad = 0, inside = 0, jerk: Float = 0, spent = 0.0, n = 0, slow = 0.0, fly: Float = 0, catWalk: Float = 0, manWalk: Float = 0, top: Float = 0
+    var life = try Life(data, place: place), cat = Walker(place: place, on: life.start, yaw: 0), pose = CatPose(), wish = V2.zero, count: [String: Int] = [:], t: Float = 0, bad = 0, inside = 0, jerk: Float = 0, spent = 0.0, n = 0, slow = 0.0, fly: Float = 0, catWalk: Float = 0, manWalk: Float = 0, close: Float = 99, top: Float = 0
     let dt: Float = 1 / 60
     // each kitten and play thing once by hand, then wander
     var visits = life.kittens.map(\.walker.position) + [life.golden.at] + life.antics.spots.map { V3($0.front.x, $0.at.y, $0.front.y) + [0.3, 0, 0.3] }, stay: Float = 0
@@ -464,14 +465,14 @@ if CommandLine.arguments[2] == "life" {
         let took = -from.timeIntervalSinceNow; spent += took; slow = max(slow, took)
         if cat.gliding { fly += dt }
         for e in life.events { let k = "\(e)".prefix { $0 != "(" }; if case .antic(let a) = e { count["\("\(a)".prefix { $0 != "(" })", default: 0] += 1 } else { count[String(k), default: 0] += 1 } }
-        for (i, p) in life.people.enumerated() { manWalk += simd_length(p.position - old[i]); if place.solid(p.position + [0, 0.5, 0]) { inside += 1 }; jerk = max(jerk, simd_length(p.position - old[i])) }
+        for (i, p) in life.people.enumerated() { manWalk += simd_length(p.position - old[i]); if place.solid(p.position + [0, 0.5, 0]) { inside += 1 }; if p.isOut { for q in life.people[(i + 1)...] where q.isOut { close = min(close, simd_length(p.position - q.position)) } }; jerk = max(jerk, simd_length(p.position - old[i])) }
         for (i, c) in life.cats.enumerated() { catWalk += simd_length(c.walker.position - oldCats[i]); if place.solid(c.walker.position + [0, 0.35, 0]) { inside += 1 } }
         for (i, k) in life.kittens.enumerated() where oldKittens[i].0 && k.found && n > 2400 { top = max(top, simd_length(k.walker.position - oldKittens[i].1)) }
         let all = [pose] + life.kittens.map(\.pose) + life.cats.map(\.pose)
         if all.contains(where: { !($0.body.place.y + $0.skin[7].place.x + $0.skin[24].place.y).isFinite }) { bad += 1 }
         t += dt; n += 1
     }
-    print("nan \(bad) in walls \(inside) | \(count.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) | taken \(life.taken) of \(life.poms.count), found \(life.found) | glide \(fly) s, people walked \(manWalk) m, cats \(catWalk) m | biggest step of a person \(jerk), of a kitten \(top) | \(spent / Double(n) * 1e6) us, worst \(slow * 1e6)")
+    print("nan \(bad) in walls \(inside) | \(count.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) | taken \(life.taken) of \(life.poms.count), found \(life.found) | glide \(fly) s, people walked \(manWalk) m, reached \(life.people.reduce(0) { $0 + $1.arrived }) of \(life.lanes.doors.count) doors, never nearer than \(close) m to each other, cats \(catWalk) m | biggest step of a person \(jerk), of a kitten \(top) | \(spent / Double(n) * 1e6) us, worst \(slow * 1e6)")
     exit(0)
 }
 // walks up to the middle of every wall in reach, climbs it and looks where the cat ends: is every roof one that can be reached?
@@ -509,7 +510,7 @@ func scene(_ eye: V3, _ look: V3, _ cats: [(coat: Int, pose: CatPose)], _ life: 
         thing("spot\(i)", s.at, s.yaw, 0, s.size); let p = life.antics.place(ofPot: i)
         if s.kind == .pot, !life.antics.pots[i].broken { thing("pot\(i)", s.at + V3(sin(s.yaw) * p.back, p.height, cos(s.yaw) * p.back) * s.size, s.yaw, p.tip, s.size) }
     }
-    for (i, p) in life.people.enumerated() where simd_length(p.position - eye) < 40 { text += "person body\(i) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
+    for (i, p) in life.people.enumerated() where p.isOut && simd_length(p.position - eye) < 40 { text += "person body\(i) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
     return text
 }
 
