@@ -4,7 +4,7 @@ import simd
 /// What there is to do and to meet in the place: pomegranates, three lost kittens, a golden one up high, street cats, people, and the things a cat plays with.
 struct Life {
     private struct File: Decodable { let start: V3, poms: [V3], kittens: [V3], golden: V3, people: [Float], spots: [Antics.Spot] }
-    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event), hit(Loose.Hit) }
+    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event), hit(Loose.Hit), knock(Loose.Knock) }
     struct Pom { var at: V3, taken = false }
 
     let start: V3
@@ -31,7 +31,9 @@ struct Life {
         antics = Antics(file.spots)
         // a football in the court, and oranges that fell off the crate at the wall
         let lying: [(Loose.Kind, V2)] = [(.football, [-1.5, -9]), (.orange, [-5.5, 7.9]), (.orange, [-5.1, 8.5]), (.orange, [-6.1, 7.6]), (.orange, [-4.7, 7.7]), (.orange, [-5.7, 7.2])]
-        loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) })
+        let dress = Loose.roamingDressing(place) // what hangs and what tips, first in the roaming (TASKS Next 5)
+        loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) },
+                      things: dress.things, hanging: dress.hanging, cloths: dress.cloths)
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
@@ -93,7 +95,7 @@ struct Life {
         }
         loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })
         loose.tidy(hero.position)
-        events += loose.hits.map { .hit($0) }
+        events += loose.hits.map { .hit($0) }; events += loose.knocks.map { .knock($0) }
     }
 
     /// What the hero turns its head to.
@@ -102,11 +104,9 @@ struct Life {
         return others.filter { simd_length($0 - p) < 5 }.min { simd_length($0 - p) < simd_length($1 - p) }
     }
 
-    /// The cat goes around the legs of people and around other cats, not through them.
+    /// The cat goes around the legs of people and around other cats, not through them:
+    /// the whole body keeps out, nose first (Walker.keepOut), not only its middle.
     private func makeWay(_ hero: inout Walker) {
-        for (p, r) in people.filter(\.isOut).map({ ($0.position, Float(0.3)) }) + cats.map({ ($0.walker.position, Float(0.2)) }) where abs(p.y - hero.position.y) < 0.6 {
-            let d = V2(hero.position.x - p.x, hero.position.z - p.z), l = max(simd_length(d), 1e-3)
-            if l < r { hero.shift(by: V3(d.x, 0, d.y) / l * (r - l) * 0.5) }
-        }
+        hero.keepOut(of: people.filter(\.isOut).map { ($0.position, Float(0.24)) } + cats.map { ($0.walker.position, Float(0.18)) })
     }
 }

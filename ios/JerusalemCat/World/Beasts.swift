@@ -67,7 +67,6 @@ struct Beasts {
     }
 
     private func live(_ b: inout Beast, _ s: Senses, _ dt: Double, _ course: Course) {
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         let near = s.far(b.legs.p), pace = Beasts.pace[b.kind]!, aside = b.legs.aside(s.cat)
         b.mind.pass(dt); b.seen -= dt
         var low = 0.0
@@ -87,11 +86,11 @@ struct Beasts {
             if b.mind.clock > 5 || near > b.yard.r + 24 { b.seen = 7 + b.dice.roll() * 6; b.mind.enter(.eat) }
         }
         let looks = b.mind.state == .look
-        b.down += (low - b.down) * ease(1.8)
-        b.look += ((looks && abs(aside) < 1.7 ? aside : 0) - b.look) * ease(2.5)
-        b.up += ((looks ? 1 : 0) - b.up) * ease(1.7)
-        b.gait += (min(1, b.legs.speed / (pace.top * 0.5)) - b.gait) * ease(6)
+        b.down += (low - b.down) * ease(1.8, dt)
+        b.look += ((looks && abs(aside) < 1.7 ? aside : 0) - b.look) * ease(2.5, dt)
+        b.up += ((looks ? 1 : 0) - b.up) * ease(1.7, dt)
+        b.gait += (min(1, b.legs.speed / (pace.top * 0.5)) - b.gait) * ease(6, dt)
         b.phase = (b.phase + b.legs.speed * dt * pace.stride / b.size).truncatingRemainder(dividingBy: 2 * .pi)
-        b.legs.p.y += (Beasts.floor([b.legs.p.x, b.legs.p.z], b.kind, course) - b.legs.p.y) * ease(12)
+        b.legs.p.y += (Beasts.floor([b.legs.p.x, b.legs.p.z], b.kind, course) - b.legs.p.y) * ease(12, dt)
     }
 }

@@ -47,7 +47,6 @@ struct WaterBird {
     /// Answers whether it starts to flee
     mutating func live(_ s: Senses, _ course: Course) -> Bool {
         let dt = s.dt, near = s.far(p), was = p
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         mind.pass(dt)
         var fled = false, under = 0.0, tip = 0.0
         if mind.state != .flee, mind.state != .dive, near < 6, s.catRuns || near < 3 {
@@ -73,10 +72,10 @@ struct WaterBird {
         if course.water(p.x, p.z) == nil { legs.p = was; goal = place(); if mind.state == .flee { goal = far(from: s.cat) } } // the shore, or a stone of the way
         let runs = mind.state == .flee && legs.speed > 1.6
         beat = runs ? beat + dt * 2 * .pi * 7 : 0
-        deep += (under - deep) * ease(under > deep ? 14 : 7)
-        pitch += ((runs ? 0.32 : tip) - pitch) * ease(12)
+        deep += (under - deep) * ease(under > deep ? 14 : 7, dt)
+        pitch += ((runs ? 0.32 : tip) - pitch) * ease(12, dt)
         bob += dt * legs.speed * 2 * .pi / 0.22 // a coot nods with every stroke of its feet
-        look += ((near < 14 && abs(legs.aside(s.cat)) < 2 ? clamp(legs.aside(s.cat), -1.2, 1.2) : mind.state == .rest ? sin(mind.clock * 0.9) * 0.8 : 0) - look) * ease(4)
+        look += ((near < 14 && abs(legs.aside(s.cat)) < 2 ? clamp(legs.aside(s.cat), -1.2, 1.2) : mind.state == .rest ? sin(mind.clock * 0.9) * 0.8 : 0) - look) * ease(4, dt)
         legs.p.y = level - deep + (runs ? 0.07 + 0.02 * sin(beat) : 0.008 * sin(s.time * 1.7 + p.x))
         return fled
     }

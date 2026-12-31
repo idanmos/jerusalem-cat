@@ -89,7 +89,6 @@ struct Gazelle {
 
     mutating func live(_ s: Senses, meadow m: (Int, SIMD2<Double>), alarm: Double, _ course: Course) {
         let dt = s.dt, near = s.far(p), home = m.1 + place
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         mind.pass(dt)
         if !flees, meadow != m.0, alarm < 6 - nerve { mind.enter(.flee); meadow = m.0 }
         var low = 0.0
@@ -111,15 +110,15 @@ struct Gazelle {
             jump(dt)
         }
         let speed = legs.speed, aside = legs.aside(s.cat)
-        down += (low - down) * ease(mind.state == .graze ? 2.5 : 7)
-        look += ((mind.state == .watch && abs(aside) < 2.2 ? clamp(aside, -1.6, 1.6) : 0) - look) * ease(5)
-        gait += ((speed < 2.2 ? min(1, speed / 0.6) : 1 + min(1, (speed - 2.2) / 3)) - gait) * ease(12)
+        down += (low - down) * ease(mind.state == .graze ? 2.5 : 7, dt)
+        look += ((mind.state == .watch && abs(aside) < 2.2 ? clamp(aside, -1.6, 1.6) : 0) - look) * ease(5, dt)
+        gait += ((speed < 2.2 ? min(1, speed / 0.6) : 1 + min(1, (speed - 2.2) / 3)) - gait) * ease(12, dt)
         let long = lerp(6.4, 1.6, clamp(gait - 1)) / size // so that a foot on the ground stays where it is
         phase = (phase + speed * dt * long * (up > 0 ? 0.35 : 1)).truncatingRemainder(dividingBy: 2 * .pi)
         let half = 0.35 * size, ax = sin(legs.yaw) * half, az = cos(legs.yaw) * half
         let slope = atan2(course.height(p.x - ax, p.z - az) - course.height(p.x + ax, p.z + az), 2 * half)
         legs.p.y = course.height(p.x, p.z) + up
-        pitch += (slope * 0.7 + (up > 0 ? rise * 0.05 : 0) - pitch) * ease(10)
+        pitch += (slope * 0.7 + (up > 0 ? rise * 0.05 : 0) - pitch) * ease(10, dt)
     }
 
     /// In flight a gazelle leaves the ground every few strides, and now and then goes straight up. It is thrown up, and falls.

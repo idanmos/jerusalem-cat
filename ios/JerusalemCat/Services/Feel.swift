@@ -127,6 +127,9 @@ final class Feel {
         case .call(let p, let kitten): play(kitten ? "mew" : "meow", kitten ? 0 : -4, at: p)
         case .foot(let p): play("shoe", -14, at: p)
         case .hit(let hit): play("push", (hit.kind == .football ? -8 : -20) + Double(min(6, hit.speed * 2)), at: hit.at); if hit.kind == .football { tap(min(0.6, hit.speed * 0.15), 0.2) }
+        case .knock(let k): // clay clinks, wood thuds, plastic rattles, metal rings; a break is a crash
+            if k.broke { play("crash", -3, at: k.at); tap(0.8, 0.4) }
+            else { play(k.material == .wood ? "push" : k.material == .metal ? "bell5" : "claws", -16 + Double(min(9, k.speed * 3)), at: k.at) }
         case .antic(.scratch): play("scratch", -6); tap(0.45, 0.85)
         case .antic(.push): play("push", -6); tap(0.3, 0.3)
         case .antic(.crash(let p)): play("crash", -2, at: p); tap(0.9, 0.6)

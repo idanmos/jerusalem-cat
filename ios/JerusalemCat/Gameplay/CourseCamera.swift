@@ -30,23 +30,22 @@ struct CourseCamera {
 
     /// `shown`: where the cat is seen, when that is not where the rules have it
     mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot, shown: D3? = nil) {
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
-        tall = lerp(tall, upright(aspect), ease(7)); wide = lerp(wide, Self.field(aspect), ease(7))
+        tall = lerp(tall, upright(aspect), ease(7, dt)); wide = lerp(wide, Self.field(aspect), ease(7, dt))
         let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
         // capped at 0.85 rad/s: the view swings round gently, never to a side profile (Idan, Dec 31)
-        turning = lerp(turning, clamp(d * 1.6, -0.85, 0.85), ease(3.5))
+        turning = lerp(turning, clamp(d * 1.6, -0.85, 0.85), ease(3.5, dt))
         yaw += turning * dt
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
         let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, haste = p.y < cat.ground - 1 ? 9.0 : 6.0
         for _ in 0..<2 { climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2; height += climb * dt / 2 } // starts and stops softly, also where the next roof is a storey higher
-        distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.9 : 0) + cat.gather * 0.75 + (cat.gliding ? 0.8 : 0), ease(2))
-        lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6))
+        distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.9 : 0) + cat.gather * 0.75 + (cat.gliding ? 0.8 : 0), ease(2, dt))
+        lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6, dt))
         let s = sin(yaw), c = cos(yaw)
-        off = lerp(off, pilot.side?.off ?? 0, ease(22)); middle = lerp(middle, off * 0.38, ease(5))
+        off = lerp(off, pilot.side?.off ?? 0, ease(22, dt)); middle = lerp(middle, off * 0.38, ease(5, dt))
         if let q = pilot.side { across = [q.x, q.z] }
         let to = across * clamp(off - middle, -2.6, 2.6) - shift, long = hypot(to.x, to.y)
-        shift += to * min(ease(22), 9 * dt / max(long, 1e-9)) // where the way itself jumps aside, as after a fall, the picture only glides there
+        shift += to * min(ease(22, dt), 9 * dt / max(long, 1e-9)) // where the way itself jumps aside, as after a fall, the picture only glides there
         let x = p.x - shift.x, z = p.z - shift.y
         position = [x + s * distance, max(height + lerp(4.3, 5.9, tall) + lift, cat.ground + 0.6), z + c * distance] // never under the roof it follows
         target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
@@ -76,8 +75,8 @@ struct CourseCamera {
             for _ in 0..<7 { let mid = (lo + hi) / 2; if blocked(p + (position - p) * mid) { hi = mid } else { lo = mid } }
             position = p + (position - p) * lo + D3(0, (1 - lo) * 1.6, 0) // closer and a little higher, still looking at the cat
         }
-        lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4))
-        rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4))
+        lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4, dt))
+        rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4, dt))
         push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
         position.y -= kick
         tilt = -lean * 0.014 - turning * 0.035

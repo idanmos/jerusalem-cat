@@ -8,9 +8,12 @@ final class Things {
     private let shapes: Shapes
     private var poms: [Entity] = [], pots: [Entity?] = []
     private let people: PeopleBodies
-    private var golden = Entity(), balls: [Entity] = []
+    private var golden = Entity(), balls: [Entity] = [], looseThings: [Entity] = [], looseHanging: [Entity] = []
+    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int)] = []
+    private let world: World
 
     init(world: World, life: Life) throws {
+        self.world = world
         shapes = try Shapes(world, .roaming)
         people = try PeopleBodies(world, count: life.people.count)
         func make(_ name: String, on parent: Entity? = nil) -> Entity { let e = shapes.make(name); (parent ?? root).addChild(e); return e }
@@ -24,6 +27,10 @@ final class Things {
         }
         let round = try Shapes(world, file: "Places/loose", "things")
         balls = life.loose.balls.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
+        // what tips, what hangs and the washing, first in the roaming; a missing shape draws nothing, as on a course
+        looseThings = life.loose.things.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
+        looseHanging = life.loose.hanging.map { let e = round.make("hanging-" + $0.kind.rawValue); root.addChild(e); return e }
+        for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i)) } }
         root.addChild(people.root)
     }
 
@@ -45,6 +52,60 @@ final class Things {
             pot.orientation = simd_quatf(angle: p.tip, axis: [1, 0, 0])
         }
         for (i, ball) in life.loose.balls.enumerated() { balls[i].position = ball.at; balls[i].orientation = ball.turned }
+        for (e, thing) in zip(looseThings, life.loose.things) {
+            let shown = thing.shown
+            e.isEnabled = !thing.broken && simd_length(shown.at - near) < 40
+            if e.isEnabled { e.position = shown.at; e.orientation = shown.turned }
+        }
+        for (e, hung) in zip(looseHanging, life.loose.hanging) {
+            let shown = hung.shown
+            e.isEnabled = simd_length(shown.at - near) < 40
+            if e.isEnabled { e.position = shown.at; e.orientation = shown.turned }
+        }
+        for made in clothMeshes { writeCloth(made.mesh, made.entity, life.loose.cloths[made.cloth], near: near) }
         people.show(life.people.map(\.figure), from: near)
+    }
+
+    // MARK: cloth, point by point, as on a course (CourseThings) but at the cat's real size
+    private struct ClothPoint { var place, normal: (Float, Float, Float); var uv, uv1: (Float, Float); var colour: (Float, Float, Float, Float); var pad: (Float, Float) }
+    private func clothMesh(_ cloth: Loose.Cloth) throws -> (LowLevelMesh, Entity) {
+        var d = LowLevelMesh.Descriptor()
+        d.vertexCapacity = cloth.points.count
+        d.indexCapacity = cloth.indices.count * 2
+        d.indexType = .uint32
+        d.vertexAttributes = [
+            .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
+            .init(semantic: .uv0, format: .float2, offset: 24), .init(semantic: .uv1, format: .float2, offset: 32),
+            .init(semantic: .color, format: .float4, offset: 48),
+        ]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
+        let mesh = try LowLevelMesh(descriptor: d)
+        var both: [UInt32] = cloth.indices
+        for k in stride(from: 0, to: cloth.indices.count, by: 3) { both += [cloth.indices[k], cloth.indices[k + 2], cloth.indices[k + 1]] }
+        mesh.withUnsafeMutableIndices { to in both.withUnsafeBytes { to.copyMemory(from: $0) } }
+        mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-60, -10, -60], max: [60, 30, 60]))])
+        let e = Entity()
+        e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("plain")]))
+        e.components.set(DynamicLightShadowComponent(castsShadow: true))
+        root.addChild(e)
+        return (mesh, e)
+    }
+    private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near: V3) {
+        entity.isEnabled = simd_length(cloth.middle - near) < 40
+        guard entity.isEnabled else { return }
+        let n = cloth.across + 1, tint = V3(sqrt(cloth.colour.x), sqrt(cloth.colour.y), sqrt(cloth.colour.z))
+        mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
+            let to = to.bindMemory(to: ClothPoint.self)
+            for k in cloth.points.indices {
+                let i = k % n, j = k / n
+                let a = cloth.points[j * n + min(i + 1, cloth.across)] - cloth.points[j * n + max(i - 1, 0)]
+                let b = cloth.points[min(j + 1, cloth.down) * n + i] - cloth.points[max(j - 1, 0) * n + i]
+                let p = cloth.points[k], normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
+                let shade: Float = i % 2 == 0 ? 1 : 0.88
+                to[k] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
+                                   uv: (Float(i) / Float(cloth.across), Float(j) / Float(cloth.down)), uv1: (0.12, 0),
+                                   colour: (tint.x * shade, tint.y * shade, tint.z * shade, 1), pad: (0, 0))
+            }
+        }
     }
 }

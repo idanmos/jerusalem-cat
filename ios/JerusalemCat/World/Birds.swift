@@ -63,13 +63,12 @@ struct Dove {
         let goal = carries ? hero + Dove.hold : way + [sin(t * 0.8) * 1.7, 2.9 + sin(t * 1.3) * 0.35, cos(t * 0.8) * 1.2], d = goal - p
         if !here || hypot3(d.x, d.y, d.z) > 45 { (p, v, here) = (goal, .zero, true) }
         else { v += d * (dt * (carries ? 160 : 9)); v *= exp(-dt * (carries ? 15 : 4.2)); p += v * dt }
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         let speed = hypot(v.x, v.z), to = speed > 0.6 ? atan2(-v.x, -v.z) : yaw, spin = clamp(atan2(sin(to - yaw), cos(to - yaw)) * 5, -3.4, 3.4)
         yaw += spin * dt
-        bank = lerp(bank, clamp(spin * 0.24, -0.7, 0.7), ease(6))
-        climb = lerp(climb, v.y, ease(4))
-        beat = lerp(beat, carries ? 1.15 : climb < -0.4 && speed > 4 ? 0.12 : clamp(0.55 + climb * 0.12 + (speed < 3 ? 0.45 : 0), 0.4, 1.1), ease(5))
-        pitch = lerp(pitch, clamp(climb * 0.05 + (speed < 3 ? 0.42 : 0.06), -0.35, 0.6), ease(5))
+        bank = lerp(bank, clamp(spin * 0.24, -0.7, 0.7), ease(6, dt))
+        climb = lerp(climb, v.y, ease(4, dt))
+        beat = lerp(beat, carries ? 1.15 : climb < -0.4 && speed > 4 ? 0.12 : clamp(0.55 + climb * 0.12 + (speed < 3 ? 0.45 : 0), 0.4, 1.1), ease(5, dt))
+        pitch = lerp(pitch, clamp(climb * 0.05 + (speed < 3 ? 0.42 : 0.06), -0.35, 0.6), ease(5, dt))
         phase = (phase + dt * (carries ? 34 : 25)).truncatingRemainder(dividingBy: 2 * .pi)
     }
 
@@ -97,12 +96,11 @@ struct Pigeon {
     /// Answers whether it is the first of its flock to take fright.
     mutating func update(_ dt: Double, time: Double, hero: D3, alarm: Double) -> Bool {
         let t = time + seed, near = hypot(hero.x - p.x, hero.z - p.z), quiet = hypot(hero.x - home.x, hero.z - home.z) > 13
-        func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         clock += dt
         switch state {
         case .peck:
             let mood = sin(t * 1.3), off = p - home
-            pitch = lerp(pitch, mood > 0.6 ? -0.85 * abs(sin(t * 7)) : 0, ease(16))
+            pitch = lerp(pitch, mood > 0.6 ? -0.85 * abs(sin(t * 7)) : 0, ease(16, dt))
             if mood < -0.7, hypot3(off.x, off.y, off.z) < (Pigeon.room - 0.65) / 2 { p += [-sin(yaw) * dt * 0.4, 0, -cos(yaw) * dt * 0.4] }
             else if mood > 0.97 { yaw += dt * 2 }
             if alarm > 0, alarm < Pigeon.alarm - nerve {
@@ -119,15 +117,15 @@ struct Pigeon {
         case .home:
             let d = home - p, far = hypot3(d.x, d.y, d.z)
             if far < 0.25 { (p, v, state, clock) = (home, .zero, .peck, 0); return false }
-            v += (d * (min(9, 1 + far * 0.9) / far) - v) * ease(2.5)
+            v += (d * (min(9, 1 + far * 0.9) / far) - v) * ease(2.5, dt)
             if far < 9, !quiet { v.y = 4; (state, clock) = (.fly, 0) }
         }
         p += v * dt
         phase = (phase + dt * 34).truncatingRemainder(dividingBy: 2 * .pi)
         let to = atan2(-v.x, -v.z), spin = atan2(sin(to - yaw), cos(to - yaw))
-        yaw += spin * ease(9)
-        bank = lerp(bank, clamp(spin * 2, -0.6, 0.6), ease(6))
-        pitch = lerp(pitch, clamp(v.y * 0.13 + (hypot(v.x, v.z) < 3 ? 0.35 : 0), -0.3, 0.7), ease(8)) // up on its tail when it starts and when it lands
+        yaw += spin * ease(9, dt)
+        bank = lerp(bank, clamp(spin * 2, -0.6, 0.6), ease(6, dt))
+        pitch = lerp(pitch, clamp(v.y * 0.13 + (hypot(v.x, v.z) < 3 ? 0.35 : 0), -0.3, 0.7), ease(8, dt)) // up on its tail when it starts and when it lands
         return false
     }
 

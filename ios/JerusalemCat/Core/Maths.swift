@@ -10,6 +10,9 @@ func smooth(_ a: Float, _ b: Float, _ v: Float) -> Float { let t = clamp((v - a)
 
 /// How much of the way to go in `dt` seconds, so that the pace is the same at 60 and at 120 pictures a second.
 func ease(_ rate: Float, _ dt: Float) -> Float { 1 - exp(-rate * dt) }
+func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+func clamp(_ v: Double, _ low: Double = 0, _ high: Double = 1) -> Double { min(high, max(low, v)) }
+func ease(_ rate: Double, _ dt: Double) -> Double { 1 - exp(-rate * dt) }
 
 /// The angle from `a` to `b`, the short way around.
 func turn(from a: Float, to b: Float) -> Float { atan2(sin(b - a), cos(b - a)) }

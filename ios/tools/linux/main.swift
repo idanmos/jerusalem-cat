@@ -591,21 +591,46 @@ if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }
     let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }
     var up = 0, down = 0, tried = 0
-    for k in stride(from: 1, to: all.count, by: 3) {
-        let s = all[k], c = V2(s[0], s[2]), along = V2(all[k + 1][0], all[k + 1][2]) - c, side = V2(along.y, -along.x) * 2
-        for n in [side, -side] where place.open(c + n * 1.3, wide: 0.15) {
+    for s in all { // every standable disc: bench, low wall, step, sill, crate; success is its own top, not a fixed height
+        let c = V2(s[0], s[2]), top = s[1] + s[4]
+        for a in [Float(0), .pi / 2, .pi, 3 * .pi / 2] {
+            let n = V2(sin(a), cos(a))
+            guard place.open(c + n * 1.3, wide: 0.15) else { continue }
             tried += 1; var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), pose = CatPose(), t: Float = 0, on = false
-            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = cat.position.y > s[1] + 0.38 && cat.state == .ground; on = on || there
+            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = cat.position.y > top - 0.05 && cat.state == .ground; on = on || there
                 cat.move(1 / 60, wish: there ? .zero : d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); pose.update(1 / 60, cat, act: .init(loaf: t > 5)); t += 1 / 60 }
-            if on, cat.position.y > s[1] + 0.38 { up += 1; if up == 1 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5) + V3(along.x, 0, along.y) * 1.1, cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
-            for _ in 0..<60 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < s[1] + 0.2 { down += 1 }
+            if on { up += 1; if up == 1 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
+            for _ in 0..<90 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < top - 0.15 { down += 1 }
+            break // one open side per disc is the proof; the solid test walks every side
         }
     }
-    print("benches \(all.count / 3), from \(tried) sides: up and lying there \(up), down again \(down)", up == tried && down == tried ? "PASS" : "FAIL"); exit(0)
+    print("standable \(all.count), tried \(tried): up and lying there \(up), down again \(down)", tried > 0 && up == tried && down == tried ? "PASS" : "FAIL"); exit(0)
+}
+// up every carrying tree, sit in the fork, down backwards: play <json> tree <folder>
+if CommandLine.arguments[2] == "tree" {
+    var bad = 0
+    for tree in place.trees {
+        var done = false
+        for a in stride(from: Float(0), to: 2 * .pi, by: .pi / 4) where !done {
+            let n = V2(sin(a), cos(a)), from = tree.at + n * (tree.trunk + 0.55)
+            guard place.open(from, wide: 0.2) else { continue }
+            var cat = Walker(place: place, at: from, yaw: atan2(n.x, n.y)), t: Float = 0, perched = false
+            while t < 14 { // toward the trunk and press; in the fork, press facing it again to come down backwards
+                let d = tree.at - V2(cat.position.x, cat.position.z), l = max(simd_length(d), 0.01)
+                if cat.perched { perched = true }
+                cat.move(1 / 60, wish: d / l, press: cat.state == .ground && (perched ? t > 8 : l < tree.trunk + 0.6), held: false); t += 1 / 60
+                if perched, t > 8, cat.state == .ground, cat.position.y < tree.base + 0.3 { done = true; break }
+            }
+            if perched { print("tree at", tree.at, "fork", tree.fork, "perched, down again", done); if !done { bad += 1 } }
+        }
+        if !done { print("FAIL tree at", tree.at, "never perched and came down"); bad += 1 }
+    }
+    print(place.trees.count, "carrying trees", bad == 0 && !place.trees.isEmpty ? "PASS" : "FAIL"); exit(bad == 0 && !place.trees.isEmpty ? 0 : 1)
 }
 // things that roll: play <json> loose <folder>
 if CommandLine.arguments[2] == "loose" {
     var bad = 0; func check(_ name: String, _ ok: Bool, _ note: String) { print(ok ? "PASS" : "FAIL", name, note); if !ok { bad += 1 } }
+    for r in Loose.selfTest() { check(r.name, r.ok, r.note) } // pendulum, tip, friction, clay break, laundry peg, awning settle
     let far = Walker(place: place, on: [0, 0, 40], yaw: 0), court = V2(-2, -14), y = place.ground(court)
     // a fall: how high it comes back
     for kind in Loose.Kind.allCases {

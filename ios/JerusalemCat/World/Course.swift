@@ -2,8 +2,6 @@ import Foundation
 
 typealias D3 = SIMD3<Double>
 
-func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
-func clamp(_ v: Double, _ low: Double = 0, _ high: Double = 1) -> Double { min(high, max(low, v)) }
 func hypot3(_ a: Double, _ b: Double, _ c: Double) -> Double { (a * a + b * b + c * c).squareRoot() }
 /// Chance that falls the same way every time
 struct Dice { var state: UInt64; mutating func roll() -> Double { state = state &* 6364136223846793005 &+ 1442695040888963407; return Double(state >> 33) / Double(1 << 31) } }
