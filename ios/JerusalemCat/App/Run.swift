@@ -20,6 +20,7 @@ final class Run: Stage {
     private var loose: Loose, balls: [Entity] = []
     private let roofs: RoofFloor
     private var wild: (herds: Herds, lakes: WaterBirds, bodies: WildBodies)?
+    private var zoo: (beasts: Beasts, bodies: BeastBodies)?
     private var passers: (all: Passers, bodies: PeopleBodies)? // people on the paths of a park
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
@@ -46,6 +47,10 @@ final class Run: Stage {
         if let life = try? JSONDecoder().decode(Wild.self, from: Files.data("Courses/\(number)life", "json")) {
             let herds = Herds(life, course), lakes = WaterBirds(life), bodies = try WildBodies(herds, lakes, tools.world)
             wild = (herds, lakes, bodies); root.addChild(bodies.root)
+        }
+        if let yards = try? JSONDecoder().decode([Beasts.Yard].self, from: Files.data("Courses/\(number)yards", "json")) {
+            let beasts = Beasts(yards, course), bodies = try BeastBodies(beasts, tools.world)
+            zoo = (beasts, bodies); root.addChild(bodies.root)
         }
         if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 32) {
             let bodies = try PeopleBodies(tools.world, count: all.figures.count)
@@ -171,6 +176,10 @@ final class Run: Stage {
             wild!.bodies.show(wild!.herds, wild!.lakes, from: camera.position) { home || camera.mayShow($0) }
             if let at = wild!.herds.start { tools.feel.hooves(at) }
             if let at = wild!.lakes.fright { tools.feel.flutter(at) }
+        }
+        if zoo != nil {
+            zoo!.beasts.update(Senses(dt: dt, time: time, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 2), course)
+            zoo!.bodies.show(zoo!.beasts, from: camera.position) { home || camera.mayShow($0) }
         }
         if passers != nil {
             passers!.all.update(Float(dt), time: Float(time), cat: V3(SIMD3<Float>(cat.p)))

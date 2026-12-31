@@ -92,3 +92,7 @@ Each is a commit and a push of its own.
 ## People in the parks (Dec 31)
 
 `Play/Passers.swift`: up to 32 people on the real footpaths beside courses 3, 8 and 9 (`Data/Courses/<n>walks.json`, made by `tools/walks.js` from the map). They go on from path to path, keep to the right and at arm's length, and stop to look and wave when the cat runs by. The bodies are the eight of Nahlaot (`Scene/PeopleBodies.swift`, shared with the free roaming). Check: `play Courses walks 9`. The streets below the roofs of the other courses are still empty: their pavements are not in the data as paths.
+
+## The zoo (Dec 31)
+
+`tools/beasts.py` sculpts the Asian elephant, giraffe, plains zebra, white rhino and greater flamingo in their real sizes; `beastLimbs` and `beastSurface` move and paint them. `Play/Beasts.swift`: each kind lives in its yard (`Data/Courses/10yards.json`, from the web game), eats, walks over to somewhere else, looks at the cat that runs by, keeps a body's length from the others; flamingos wade by the shore. Check: `play Courses zoo 10`. Which species the real zoo keeps today, and which yard is whose, was not checked against the zoo's own map yet. Missing: what they do through the day, their voices, a lion and the other kinds.

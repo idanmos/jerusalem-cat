@@ -515,6 +515,114 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     finish(p, s, float4(1.0));
 }
 
+// ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
+// custom_parameter: x where in the step the legs are, y how much it walks, z the elephant's trunk from hanging 0 to raised 1, w how low the head is (0...511) * 8 + its turn + 4
+// for each kind, as height and place along the body: neck, middle of the neck, nape, tail; fore: shoulder, elbow, wrist, foot; hind: hip, knee, hock, foot
+constant float2 JOINTS[60] = {
+    float2(1.85, -0.95), float2(1.95, -1.20), float2(2.00, -1.30), float2(1.80, 1.26), float2(1.65, -0.60), float2(1.02, -0.62), float2(0.56, -0.60), float2(0.14, -0.61), float2(1.55, 0.78), float2(0.98, 0.72), float2(0.52, 0.92), float2(0.14, 0.90),
+    float2(2.55, -0.62), float2(3.45, -1.10), float2(4.18, -1.42), float2(2.32, 0.87), float2(2.30, -0.50), float2(1.62, -0.53), float2(1.02, -0.54), float2(0.24, -0.54), float2(2.05, 0.58), float2(1.50, 0.58), float2(0.98, 0.82), float2(0.24, 0.76),
+    float2(1.05, -0.42), float2(1.34, -0.74), float2(1.54, -0.92), float2(1.12, 0.69), float2(1.00, -0.42), float2(0.68, -0.40), float2(0.42, -0.41), float2(0.12, -0.41), float2(1.02, 0.46), float2(0.70, 0.40), float2(0.47, 0.60), float2(0.12, 0.54),
+    float2(1.20, -0.75), float2(1.12, -1.00), float2(1.05, -1.20), float2(1.30, 1.13), float2(1.10, -0.60), float2(0.64, -0.60), float2(0.37, -0.58), float2(0.12, -0.59), float2(1.05, 0.72), float2(0.66, 0.68), float2(0.42, 0.84), float2(0.12, 0.80),
+    float2(0.91, -0.10), float2(1.08, -0.26), float2(1.385, -0.20), float2(0.90, 0.17), float2(0.80, 0.03), float2(0.70, 0.03), float2(0.42, 0.055), float2(0.03, 0.03), float2(0.80, 0.03), float2(0.70, 0.03), float2(0.42, 0.055), float2(0.03, 0.03)};
+constant float4 BOWS[5] = {float4(-0.12, -0.05, 0.10, 0.24), float4(-0.50, -0.25, 0.45, 0.27), float4(-1.45, -0.30, 0.62, 0.40), float4(-0.42, -0.10, 0.22, 0.27), float4(-1.55, -0.85, 0.35, 0.30)}; // how far neck, middle and nape bend to eat, and how far the legs swing
+static float3 bent(float3 v, float2 joint, float place, float a) { return around(v, float3(0.0, joint.x, joint.y), place, a); }
+static float3 beastBone(float3 v, float place, float bone, float4 pose, float t, int kind) {
+    if (bone < 1.5) return v;
+    int j = kind * 12;
+    float4 bow = BOWS[kind];
+    float ph = pose.x, walk = pose.y, down = floor(pose.w / 8.0) / 511.0, look = fmod(pose.w, 8.0) - 4.0;
+    if (bone > 21.5 || bone < 4.5) {
+        if (bone > 21.5) { // the trunk curls more and more towards its tip, and is never quite still
+            float up = pose.z, sway = 0.10 * sin(t * 0.9 + ph), curl = up * 0.95 + sway + down * 0.18 * sin(t * 1.3 + ph * 2.0);
+            if (bone > 23.5) v = around(v, float3(0.0, 0.70, -2.07), place, curl * 1.2 - 0.3 * down);
+            if (bone > 22.5) v = around(v, float3(0.0, 1.22, -2.05), place, curl);
+            v = around(v, float3(0.0, 1.75, -1.92), place, curl * 0.8);
+        }
+        if (bone > 3.5) { v = bent(v, JOINTS[j + 2], place, down * bow.z + 0.03 * sin(t * 2.1 + ph) * down); float3 n = float3(0.0, JOINTS[j + 2].x, JOINTS[j + 2].y); v = spinY(v - n * place, look * 0.45) + n * place; }
+        if (bone > 2.5) v = bent(v, JOINTS[j + 1], place, down * bow.y);
+        v = bent(v, JOINTS[j], place, down * bow.x + 0.03 * sin(ph * 2.0) * walk);
+        float3 n = float3(0.0, JOINTS[j].x, JOINTS[j].y);
+        return spinY(v - n * place, look * 0.25 * (1.0 - down)) + n * place;
+    }
+    if (bone < 5.5) { float3 n = float3(0.0, JOINTS[j + 3].x, JOINTS[j + 3].y); return kind == 4 ? v : spinZ(v - n * place, 0.22 * sin(t * 1.7 + ph)) + n * place; }
+    float leg = floor((bone - 6.0) / 4.0), part = bone - 6.0 - leg * 4.0, side = fmod(leg, 2.0);
+    bool fore = leg < 1.5;
+    int k = j + (fore ? 4 : 8);
+    float a = ph + side * 3.1416 + (fore ? 0.0 : kind == 1 ? 0.5 : 1.6), swing = sin(a) * bow.w * walk, bend = max(0.0, cos(a)) * walk * (kind == 0 || kind == 3 ? 0.5 : 0.75);
+    bool back = !fore || kind == 4;                          // the hock, and a wader's ankle, fold the other way
+    if (part > 2.5) v = bent(v, JOINTS[k + 3], place, bend * 0.5);
+    if (part > 1.5) v = bent(v, JOINTS[k + 2], place, back && kind != 0 ? -bend * 1.1 : bend * 1.1);
+    if (part > 0.5) v = bent(v, JOINTS[k + 1], place, back ? bend * 0.7 : -bend * 0.35);
+    return bent(v, JOINTS[k], place, -swing);
+}
+[[visible]] void beastLimbs(realitykit::geometry_parameters p) {
+    float4 pose = p.uniforms().custom_parameter();
+    int kind = int(p.geometry().color().g * 255.0 / 40.0 + 0.5);
+    float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
+    float3 v = p.geometry().model_position(), n = p.geometry().normal(), to = beastBone(v, 1.0, first, pose, t, kind), up = beastBone(n, 0.0, first, pose, t, kind);
+    if (k > 0.0) { to = mix(to, beastBone(v, 1.0, second, pose, t, kind), k); up = mix(up, beastBone(n, 0.0, second, pose, t, kind), k); }
+    p.geometry().set_model_position_offset(to - v);
+    p.geometry().set_normal(normalize(up));
+}
+/// How far a point is from the line between two patches of a giraffe
+static float patches(float2 p) {
+    float2 i = floor(p), f = p - i;
+    float a = 9.0, b = 9.0;
+    for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) {
+        float2 g = float2(float(x), float(y)), h = i + g;
+        float d = length(g + 0.15 + 0.7 * float2(chance(h), chance(h + 17.3)) - f);
+        if (d < a) { b = a; a = d; } else b = min(b, d);
+    }
+    return b - a;
+}
+[[visible]] void beastSurface(realitykit::surface_parameters p) {
+    float2 uv = p.geometry().uv0();
+    float4 made = p.geometry().color();
+    float3 n = p.geometry().normal(), c;
+    float z = uv.x, y = uv.y, x = abs(p.geometry().uv1().x), part = floor(made.r * 255.0 / 40.0 + 0.5), rough = 0.88, wet = 0.0;
+    int kind = int(made.g * 255.0 / 40.0 + 0.5);
+    float along = kind == 0 ? 1.0 : kind == 3 ? 1.2 : 3.0, fine = noise(float2(z * 90.0 + x * 60.0, y * 210.0 + x * 80.0) * (kind == 0 || kind == 3 ? 0.35 : 1.0)) - 0.5, patch = noise(float2(z + x, y - x * 0.6) * 5.0 * along) - 0.5;
+    if (part < 0.5) {
+        if (kind == 0 || kind == 3) { // a bare skin in folds, dusty on the back, darker where it is worn and wet below
+            float folds = noise(float2(z * 26.0 + patch * 3.0, y * 13.0)) * noise(float2(z * 11.0, y * 38.0 + x * 20.0 + patch * 4.0));
+            c = kind == 0 ? float3(0.150, 0.132, 0.118) : float3(0.225, 0.203, 0.178);
+            c = mix(c, float3(0.28, 0.225, 0.165), 0.32 * smoothstep(0.1, 0.9, n.y) + 0.35 * (1.0 - smoothstep(0.05, 0.55, y)));
+            c *= 0.72 + 0.62 * folds + patch * 0.35 + fine * 0.22;
+            if (kind == 0) c = mix(c, float3(0.30, 0.185, 0.150) * (0.85 + fine * 0.5), 0.45 * smoothstep(-1.75, -1.95, z) * smoothstep(0.45, 0.62, noise(float2(x * 34.0, y * 22.0)))); // the pink freckles of an old trunk
+        } else if (kind == 1) {
+            float size = y > 2.75 && z < -0.5 ? 8.5 : y < 1.4 ? 9.5 : 6.2, gap = patches(float2(z + x * 0.35, y * 0.92 + x * 0.25) * size), leg = smoothstep(0.75, 1.15, y), face = smoothstep(-1.46, -1.58, z);
+            float3 pale = float3(0.62, 0.47, 0.30), spot = mix(float3(0.285, 0.130, 0.050), float3(0.175, 0.078, 0.032), noise(float2(z, y) * 6.0));
+            float on = smoothstep(0.075, 0.135, gap + fine * 0.03) * leg * (1.0 - face * 0.85) * smoothstep(-0.95, -0.45, n.y + 0.6 * smoothstep(1.2, 1.7, y));
+            c = mix(pale, spot, on);
+            c = mix(c, float3(0.24, 0.115, 0.05), smoothstep(0.012, 0.004, x) * smoothstep(0.2, 0.7, n.z) * step(2.7, y)); // the short mane
+            c = mix(c, float3(0.30, 0.20, 0.13), smoothstep(-1.86, -1.98, z)); c = mix(c, float3(0.05, 0.03, 0.02), smoothstep(4.505, 4.53, y));
+            c *= 1.0 + fine * 0.28 + patch * 0.1;
+        } else if (kind == 2) {
+            float3 white = float3(0.72, 0.68, 0.61), black = float3(0.026, 0.021, 0.019);
+            float w = patch * 1.6, turn = smoothstep(0.12, 0.42, z + (0.95 - y) * 0.35), neck = smoothstep(-0.36, -0.52, z), leg = 1.0 - smoothstep(0.66, 0.80, y), face = smoothstep(-0.93, -1.02, z);
+            float s = sin(mix(z * 52.0 + (y - 0.9) * 5.0, (y * 0.94 - z * 0.42) * 40.0, turn) + w);            // upright on the trunk, lying down over the haunch
+            s = mix(s, sin((z * 0.78 - y * 0.62) * 58.0 + w), neck); s = mix(s, sin(y * 84.0 + x * 12.0 + w * 1.4), leg); s = mix(s, sin((y * 0.75 - z * 0.66) * 96.0 + x * 150.0 + w), face);
+            c = mix(black, white, smoothstep(-0.12, 0.16, s + fine * 0.35));
+            c = mix(c, black * 1.3, smoothstep(0.034, 0.024, length(float2(z + 1.078, y - 1.508))) * step(0.04, x));
+            c = mix(c, white * 0.95, smoothstep(-0.55, -0.9, n.y) * step(0.6, y) * (1.0 - face)); c = mix(c, black * 1.4, smoothstep(1.285, 1.235, y) * face);
+            c *= 1.0 + fine * 0.2;
+        } else {
+            c = mix(float3(0.80, 0.60, 0.555), float3(0.78, 0.40, 0.345), saturate(0.55 * noise(float2(z * 60.0, y * 24.0)) + 0.35 * smoothstep(0.90, 0.80, y) + 0.4 * step(0.055, x) * noise(float2(z * 30.0, y * 90.0))));
+            c = mix(c, float3(0.045, 0.03, 0.03), smoothstep(0.835, 0.815, y - (z - 0.05) * 0.22) * step(0.045, x) * step(0.04, z) * step(0.74, y)); // the black edge of the folded wing
+            c = mix(c, float3(0.74, 0.215, 0.20), step(y, 0.735)); c = mix(c, float3(0.80, 0.52, 0.47), smoothstep(-0.262, -0.275, z) * step(1.3, y)); c *= 0.92 + fine * 0.22;
+        }
+    }
+    else if (part < 1.5) { c = mix(float3(0.016, 0.009, 0.006), float3(0.20, 0.24, 0.29), smoothstep(0.25, 0.95, n.y) * 0.7); if (kind == 4) c = float3(0.62, 0.50, 0.20); wet = 1.0; }
+    else if (part < 2.5) { c = (kind == 3 ? float3(0.135, 0.115, 0.092) : float3(0.034, 0.027, 0.022)) * (0.8 + 0.5 * noise(float2(z * 40.0 + x * 90.0, y * (kind == 3 ? 8.0 : 60.0)))); rough = 0.6; }
+    else { c = float3(0.60, 0.53, 0.41) * (y < 0.2 ? 0.55 : 1.0) * (0.85 + 0.3 * noise(float2(z * 9.0, y * 30.0))); rough = 0.42; }
+    Skin s;
+    s.color = c;
+    s.sky = made.a * (0.60 + 0.40 * smoothstep(-0.6, 0.6, n.y));
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    s.rough = mix(rough, 0.12, wet);
+    s.smooth = true;
+    finish(p, s, float4(1.0));
+}
 // ---- the sky: a photograph, brighter than the screen where the sun is
 [[visible]] void skySurface(realitykit::surface_parameters p) {
     float3 v = normalize(p.geometry().model_position());

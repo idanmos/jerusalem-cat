@@ -296,6 +296,25 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lakes" {
     let ok = dives.count > 4 && fled > 0 && fast > 3 && fast < 6 && dry == 0
     print(ok ? "PASS" : "FAIL"); exit(ok ? 0 : 1)
 }
+// main <folder of courses> zoo <number> : five minutes of the animals in their yards, with a cat that runs by the first of them
+if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "zoo" {
+    let args = CommandLine.arguments, course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3]).json")))
+    let yards = try JSONDecoder().decode([Beasts.Yard].self, from: Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(args[3])yards.json")))
+    var zoo = Beasts(yards, course), out = 0, jump = 0.0, looked = Set<Int>(), walked = [Double](repeating: 0, count: zoo.all.count), close: [Beasts.Kind: Double] = [:], bad = 0
+    for t in 0..<60 * 300 {
+        let s = Double(t) / 60, y = yards[Int(s / 40) % yards.count], was = zoo.all.map(\.legs.p)
+        zoo.update(Senses(dt: 1 / 60, time: s, cat: [y.x + y.r + 6, 3, y.z], catRuns: s.truncatingRemainder(dividingBy: 40) > 30), course)
+        for (i, b) in zoo.all.enumerated() {
+            let d = hypot(b.legs.p.x - was[i].x, b.legs.p.z - was[i].z); walked[i] += d; jump = max(jump, d)
+            if hypot(b.legs.p.x - b.yard.x, b.legs.p.z - b.yard.z) > b.yard.r - 1 { out += 1 }
+            if b.mind.state == .look { looked.insert(i) }
+            if !b.legs.p.x.isFinite || !b.legs.p.y.isFinite { bad += 1 }
+            if t % 60 == 0 { for c in zoo.all[(i + 1)...] where c.kind == b.kind { close[b.kind] = min(close[b.kind] ?? 99, hypot(b.legs.p.x - c.legs.p.x, b.legs.p.z - c.legs.p.z)) } }
+        }
+    }
+    print("\(zoo.all.count) animals of \(yards.map(\.n).reduce(0, +)), \(looked.count) looked at the cat, walked \(Int(walked.min()!)) to \(Int(walked.max()!)) m, longest step \(jump), outside their yard \(out), nan \(bad), closest \(close.map { "\($0.key.rawValue) \(($0.value * 10).rounded() / 10)" }.joined(separator: ", "))")
+    exit(out == 0 && bad == 0 && jump < 0.2 ? 0 : 1) // one that is far away thinks every eighth picture
+}
 // main <folder of courses> walks <number> : ten minutes of the people on the paths of a park, with a cat that comes by twice
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "walks" {
     let args = CommandLine.arguments
@@ -326,6 +345,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
     var passers = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)walks.json"))).flatMap { Passers($0, count: 32) }
+    var zoo = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)yards.json"))).flatMap { try? JSONDecoder().decode([Beasts.Yard].self, from: $0) }.map { Beasts($0, course) }
     let roofs = RoofFloor(course); var loose = RoofFloor.things(course, number: r.course), fell = 0, knocks = 0, slowest = 0.0, pushed = [Double]()
     func write(_ eye: D3, _ look: D3) throws {
         var o = "\(eye.x) \(eye.y) \(eye.z) \(look.x) \(look.y) \(look.z)\n"
@@ -348,6 +368,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         for p in birds.pigeons where hypot(p.p.x - eye.x, p.p.z - eye.z) < 60 { bird(p.look, ["fly.\(p.coat)"], ["stand.\(p.coat)"]) }
         for b in loose.balls where hypot(Double(b.at.x * CourseCat.size) - eye.x, Double(b.at.z * CourseCat.size) - eye.z) < 60 { bird(b.kind.rawValue, float4x4(b.turned, at: b.at * CourseCat.size) * float4x4(scale: V3(repeating: CourseCat.size))) }
         for (i, p) in (passers?.figures ?? []).enumerated() where hypot(Double(p.position.x) - eye.x, Double(p.position.z) - eye.z) < 75 { o += "person body\(i % 8) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
+        for b in zoo?.all ?? [] where hypot(b.legs.p.x - eye.x, b.legs.p.z - eye.z) < 170 { let l = b.seenAs; o += "\(b.kind == .gazelle ? "gazelle female" : "beast " + b.kind.rawValue) \(l.p.x) \(l.p.y) \(l.p.z) \(l.yaw) 0 \(l.size) \(l.pose.x) \(l.pose.y) \(l.pose.z) \(l.pose.w)\n" }
         if let l = living { o += wildLines(l.0, l.1, near: eye) }
         try o.write(toFile: args[4] + "/run\(shot).pose", atomically: true, encoding: .utf8); shot += 1
     }
@@ -377,6 +398,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         let view = atan2(camera.position.x - camera.target.x, camera.position.z - camera.target.z)
         for k in kits { k.update(1 / 60, hero: cat, trail: steps, view: view, home: false) }
         birds.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + slack, kitten: kits.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 15 }?.item.at)
+        zoo?.update(Senses(dt: 1 / 60, time: Double(t) / 60, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 2), course)
         passers?.update(1 / 60, time: Float(t) / 60, cat: V3(SIMD3<Float>(cat.p)))
         if living != nil { let s = Senses(dt: 1 / 60, time: Double(t) / 60, cat: cat.p, catRuns: hypot(cat.v.x, cat.v.z) > 3); living!.0.update(s, course); living!.1.update(s, course); if living!.0.start != nil { stampedes.append(String(format: "%.1f", Double(t) / 60)) } }
         if birds.fright != nil { frights.append(String(format: "%.1f", Double(t) / 60)) }

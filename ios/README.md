@@ -100,6 +100,7 @@ node ios/tools/cat.mjs                                                # the cat'
 node ios/tools/birds.mjs                                              # the white dove
 python3 ios/tools/pigeons.py                                          # the pigeons of the roofs
 python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
+python3 ios/tools/beasts.py                                           # elephant, giraffe, zebra, rhino and flamingo of the zoo
 python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
 HUMAN=<folder> python3 ios/tools/people.py                            # eight people of Nahlaot; tools/human.py says where the human base comes from
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
@@ -120,6 +121,7 @@ Needs numpy, Pillow and a C++ compiler. A course takes a minute or two.
 | 8 Mount Scopus | 752 m | 50 MB | 133 MB open, over half of it trees: the heaviest, lighten it first; people on its paths |
 | 4 Jaffa Street | 890 m | 21 MB | 67 MB open; seven trains of the light rail, people beside the rails |
 | 0 Mahane Yehuda | 658 m | 19 MB | 63 MB open; one train |
+| 10 Biblical Zoo | 916 m | 47 MB | 127 MB open; 43 animals in their yards, visitors on the paths |
 | Free roaming | 92 m across | 13 MB | 40 MB open |
 | City map | the whole city | 8 MB | |
 

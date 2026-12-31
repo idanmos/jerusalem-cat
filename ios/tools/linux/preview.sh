@@ -19,6 +19,6 @@ if not place: # the free roaming, and what is beside it
     os.makedirs(sys.argv[3], exist_ok=True); open(sys.argv[3] + '/Nahlaot.mesh', 'wb').write(zlib.decompress(open(sys.argv[1] + '/Places/roaming.mesh', 'rb').read(), -15)); [shutil.copy(sys.argv[1] + '/' + f, sys.argv[3]) for f in ('Things.mesh', 'cat.body', 'Nahlaot.json')]
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
-    for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'pigeons.things', 'gazelles.things', 'waterbirds.things'):
+    for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'pigeons.things', 'gazelles.things', 'beasts.things', 'waterbirds.things'):
         if os.path.exists(f'{sys.argv[1]}/Places/{f}'): open(f'{sys.argv[3]}/{f}', 'wb').write(zlib.decompress(open(f'{sys.argv[1]}/Places/{f}', 'rb').read(), -15))
 P

@@ -132,6 +132,7 @@ final class World {
             ("shade", "shadeSurface", Pictures()),
             ("person", "personSurface", Pictures()),
             ("gazelle", "gazelleSurface", Pictures()),
+            ("beast", "beastSurface", Pictures()),
             ("cloth", "clothSurface", Pictures()),
             ("cape", "capeSurface", Pictures()),
             ("sign", "signSurface", Pictures()),
@@ -140,7 +141,7 @@ final class World {
         ]
         await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
-            let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
+            let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "beast": "beastLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
             do { m = try CustomMaterial(surfaceShader: .init(named: shader, in: library), geometryModifier: moves, lightingModel: ["sky", "shade", "glow", "city"].contains(name) ? .unlit : .lit) }
             catch { problems.append("\(shader): \(error)"); continue }
