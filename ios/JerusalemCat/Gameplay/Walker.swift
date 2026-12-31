@@ -83,9 +83,11 @@ struct Walker: Mover {
             for (along, wide) in [(Float(-0.2), Float(0.09)), (0, Walker.radius), (0.21, 0.09)] {
                 let ahead = V2(-sin(yaw), -cos(yaw)), end = V2(position.x, position.z) + ahead * along
                 for (at, r) in bodies where position.y < at.y + 1.1 && position.y > at.y - 0.6 {
-                    let d = end - V2(at.x, at.z), l = max(simd_length(d), 1e-3), out = r + wide - l
+                    let d = end - V2(at.x, at.z), l = simd_length(d), out = r + wide - l
                     guard out > 0 else { continue }
-                    let push = d / l * out
+                    // Coincident centres have no normal; choose the cat's side rather than a zero push.
+                    let normal = l > 1e-5 ? d / l : V2(-cos(yaw), sin(yaw))
+                    let push = normal * out
                     moved = max(moved, out)
                     if along != 0 {
                         let side = V2(-cos(yaw), sin(yaw))

@@ -59,6 +59,9 @@ final class World {
 
     /// Opens a place. The one before it is let go first, so that the memory never holds two.
     func open(_ site: Site, _ look: Look, progress: (Double) -> Void) async throws {
+        clock?.cancel(); clock = nil
+        clockHeld = false
+        culledAt = V3(repeating: 1e6)
         root.removeChild(still)
         still = Entity()
         models.removeAll()
@@ -91,7 +94,8 @@ final class World {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled else { return }
                 let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
-                if !clockHeld, heldHour == nil { hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24) }
+                guard !clockHeld, heldHour == nil else { continue }
+                hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24)
                 ticks += 1
                 // The sun and its shadows move every tick, so they never step. The materials, which every model
                 // holds a copy of, are told twice a second: the lamps fade over a minute, and nobody sees that step.
@@ -113,6 +117,7 @@ final class World {
         for (name, material) in materials where !own.contains(name) {
             if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m }
         }
+        sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
         for m in models where !own.contains(m.material) { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
 
@@ -283,12 +288,30 @@ struct Pack: Sendable {
         pieces = try data.withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
             func v3(_ at: Int) -> V3 { V3(raw.loadUnaligned(fromByteOffset: at, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 4, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 8, as: Float.self)) }
-            let heads = (0..<u32(4)).map { 8 + $0 * 64 }, points = 8 + heads.count * 64, indices = points + heads.reduce(0) { $0 + u32($1 + 28) } * Pack.point
+            let count = u32(4)
+            // Do not trust the header before any unsafe reads or allocation.
+            guard count <= (raw.count - 8) / 64 else { throw Wrong.file }
+            let points = 8 + count * 64
+            let heads = (0..<count).map { 8 + $0 * 64 }
+            let pointCapacity = (raw.count - points) / Pack.point
+            var pointCount = 0
+            for h in heads {
+                let n = u32(h + 28)
+                guard n <= pointCapacity - pointCount else { throw Wrong.file }
+                pointCount += n
+            }
+            let indices = points + pointCount * Pack.point
+            let indexCapacity = (raw.count - indices) / 4
             return try heads.map { h in
-                let p = points + u32(h + 24) * Pack.point, i = indices + u32(h + 32) * 4
-                let piece = Piece(name: String(decoding: raw[h..<h + 24].prefix { $0 != 0 }, as: UTF8.self), points: p..<p + u32(h + 28) * Pack.point, indices: i..<i + u32(h + 36) * 4, low: v3(h + 40), high: v3(h + 52))
-                guard piece.indices.upperBound <= raw.count else { throw Wrong.file }
-                return piece
+                let p0 = u32(h + 24), pn = u32(h + 28)
+                let i0 = u32(h + 32), n = u32(h + 36)
+                guard p0 <= pointCount, pn <= pointCount - p0,
+                      i0 <= indexCapacity, n <= indexCapacity - i0,
+                      n % 3 == 0 else { throw Wrong.file }
+                let low = v3(h + 40), high = v3(h + 52)
+                guard (0..<3).allSatisfy({ low[$0].isFinite && high[$0].isFinite && low[$0] <= high[$0] }) else { throw Wrong.file }
+                let p = points + p0 * Pack.point, i = indices + i0 * 4
+                return Piece(name: String(decoding: raw[h..<h + 24].prefix { $0 != 0 }, as: UTF8.self), points: p..<p + pn * Pack.point, indices: i..<i + n * 4, low: low, high: high)
             }
         }
     }

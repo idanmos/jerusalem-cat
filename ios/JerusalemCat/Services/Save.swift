@@ -99,7 +99,7 @@ struct Save: Codable, Equatable {
         guard let data = try? Data(contentsOf: file) else { var new = Save(); new.steering = first; return new }
         if let save = try? JSONDecoder().decode(Save.self, from: data) { return save }
         try? data.write(to: file.appendingPathExtension("broken"))
-        return Save()
+        var new = Save(); new.steering = first; return new
     }
     func store(_ file: URL = file) throws { try JSONEncoder().encode(self).write(to: file, options: .atomic) }
 }

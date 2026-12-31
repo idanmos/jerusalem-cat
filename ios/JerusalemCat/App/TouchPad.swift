@@ -47,7 +47,7 @@ struct TouchPad: UIViewRepresentable {
         private var shape = CGSize.zero
         var touched: () -> Void = {}
         var quiet = false { didSet { dress() } }
-        var mode = Mode.roam { didSet { dress() } }
+        var mode = Mode.roam { didSet { if mode != oldValue { cancelTouches() }; dress() } }
         private func dress() { [ring, knob, button].forEach { $0.isHidden = quiet || mode == .swipe || mode == .tilt } }
         // strokes, as swipe.js of the web game
         private var finger: UITouch?, from = CGPoint.zero, last = Stroke.none, pressed = Date.distantPast
@@ -111,7 +111,7 @@ struct TouchPad: UIViewRepresentable {
                 if low, p.x < bounds.width * 0.5, !jobs.values.contains(.stick) {
                     jobs[t] = .stick; home = CGPoint(x: min(max(p.x, 60), bounds.width - 60), y: min(max(p.y, 60), bounds.height - 60)); ring.center = home; knob.center = home; full = false; tick.prepare() // the whole ring on the picture
                 } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
-                    jobs[t] = .jump; jump(); press(true)
+                    if !jobs.values.contains(.jump) { jobs[t] = .jump; jump(); press(true) }
                 } else { jobs[t] = .look }
             }
         }
@@ -138,13 +138,21 @@ struct TouchPad: UIViewRepresentable {
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end(touches) }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { end(touches) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if let finger, touches.contains(finger) { cancelTouches() } else { end(touches) }
+        }
+
+        private func cancelTouches() {
+            finger = nil; last = .none; pressed = .distantPast
+            jobs.removeAll(); hands.finger = Hands.Held()
+            full = false; ring.center = rest; knob.center = rest; press(false)
+        }
 
         // MARK: one finger
 
         private func put(_ t: UITouch) {
             finger = t; from = t.location(in: self); last = .none
-            if mode == .tilt { return hop() }
+            if mode == .tilt { touch(); return }
             // a finger that stays in place this long is no stroke, so the jump need not wait for it to lift
             Task { [weak self] in try? await Task.sleep(for: .seconds(0.075)); if let self, self.finger === t { self.touch() } }
         }

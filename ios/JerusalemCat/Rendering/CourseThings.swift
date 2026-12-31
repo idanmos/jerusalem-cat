@@ -265,9 +265,9 @@ final class CourseThings {
         d.vertexAttributes = [
             .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
             .init(semantic: .uv0, format: .float2, offset: 24), .init(semantic: .uv1, format: .float2, offset: 32),
-            .init(semantic: .color, format: .float4, offset: 48),
+            .init(semantic: .color, format: .float4, offset: 40), // after two float3s and two float2s
         ]
-        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<ClothPoint>.stride)]
         let mesh = try LowLevelMesh(descriptor: d)
         var both: [UInt32] = cloth.indices
         for k in stride(from: 0, to: cloth.indices.count, by: 3) { both += [cloth.indices[k], cloth.indices[k + 2], cloth.indices[k + 1]] }

@@ -44,6 +44,7 @@ struct Skin {
 constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
 constant float3 LAMPWARM = float3(1.90, 1.15, 0.55);       // the colour of a lamp's light on stone
 constant float DAY_LOOK = 1.611307;                        // the baked afternoon, for surfaces whose custom_parameter is a pose (people, animals)
+static float placeOf(float4 look) { return floor(look.w); } // only the integer stores the mode
 static float sunHeightOf(float4 look) { float code = fract(look.w) * 3600000.0; return clamp((code - floor(code / 1000.0) * 1000.0 - 50.0) / 450.0 - 1.0, -1.0, 1.0); }
 static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 / 1000.0) / 10.0; } // degrees from north
 static float3 sunDirOf(float4 look) { float b = sunBearingOf(look) * 0.0174533, s = sunHeightOf(look), c = sqrt(max(0.0, 1.0 - s * s)); return float3(c * sin(b), s, -c * cos(b)); }
@@ -98,7 +99,7 @@ static Skin lit(realitykit::surface_parameters p, float3 color) {
 static Skin stone(realitykit::surface_parameters p, float bump, float upright, float fine) {
     float2 uv = p.geometry().uv0();
     float3 at = p.geometry().world_position();
-    float near = smoothstep(9.0, 1.5, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz)) * fine;
+    float near = (1.0 - smoothstep(1.5, 9.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz))) * fine;
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     float3 n = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), bump);
     if (near > 0.0) {
@@ -138,7 +139,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c = mix(c, c * 1.18 + 0.02, frame * 0.7);
         float shut = step(r3, 0.42);
         float3 inside = mix(float3(0.02, 0.026, 0.032), r2 < 0.5 ? float3(0.30, 0.28, 0.23) : float3(0.10, 0.16, 0.17), shut);
-        inside *= 1.0 - 0.6 * smoothstep(0.45, 0.0, w.y - f.y); // the thickness of the wall throws its shade
+        inside *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.45, w.y - f.y)); // the thickness of the wall throws its shade
         c = mix(c, inside, open);
         s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
@@ -155,7 +156,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float3 at = p.geometry().world_position();
     float2 q = at.xz;
     auto clouds = [&](float2 q) { return float2(p.textures().ambient_occlusion().sample(soft, q / 64.0).rg); }; // as in weather: one layer, and three
-    bool course = p.uniforms().custom_parameter().w > 0.5; // there the map's place and the light come with the points
+    bool course = placeOf(p.uniforms().custom_parameter()) >= 1.0; // there the map's place and the light come with the points
     float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
     float green = course ? p.geometry().uv1().y : 0.0;     // of the whole place, or, below zero, only where the map is all garden
@@ -163,9 +164,9 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     k += float3(0.0, 0.12, 0.10);
     k.g += (0.5 - k.r) * 0.2 * clouds(q * 0.3).x;
     k /= dot(k, float3(1.0));
-    float home = course ? 0.0 : smoothstep(75.0, 55.0, length(q)); // the alleys here are paved with stone
+    float home = course ? 0.0 : (1.0 - smoothstep(55.0, 75.0, length(q))); // the alleys here are paved with stone
     k = mix(k, float3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
-    float near = smoothstep(7.0, 1.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
+    float near = (1.0 - smoothstep(1.0, 7.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz)));
     float3 soil = float3(p.textures().base_color().sample(tiled, q / 3.6).rgb) * mix(float3(0.82, 0.72, 0.58), float3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, clouds(q * 0.35).y));
     if (green > 0.0) {
         float3 lawn = mix(float3(0.21, 0.47, 0.11), float3(0.44, 0.58, 0.21), smoothstep(0.42, 0.75, clouds(q * 0.05 + 7.0).y * 0.6 + clouds(q * 0.6).y * 0.4));
@@ -514,10 +515,10 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
         if (head > 0.0) {
             float down = saturate((-z - 0.49) / 0.10), ridge = y - (0.950 - down * 0.066), wide = mix(0.030, 0.0125, down);
             float3 h = mix(back * float3(1.15, 0.92, 0.75), back, smoothstep(0.0, 0.3, down));
-            float stripe = smoothstep(wide * 0.62, wide * 0.74, x) * (1.0 - smoothstep(wide * 1.02, wide * 1.15, x + max(0.0, -ridge - 0.02) * 0.5)) * smoothstep(-0.478, -0.492, z);
+            float stripe = smoothstep(wide * 0.62, wide * 0.74, x) * (1.0 - smoothstep(wide * 1.02, wide * 1.15, x + max(0.0, -ridge - 0.02) * 0.5)) * (1.0 - smoothstep(-0.492, -0.478, z));
             h = mix(h, white, stripe * 0.92);
             float line = -ridge - mix(0.026, 0.014, down);
-            h = mix(h, dark * 1.8, 0.85 * smoothstep(0.0, 0.004, line) * (1.0 - smoothstep(0.009, 0.014, line)) * smoothstep(-0.496, -0.508, z));
+            h = mix(h, dark * 1.8, 0.85 * smoothstep(0.0, 0.004, line) * (1.0 - smoothstep(0.009, 0.014, line)) * (1.0 - smoothstep(-0.508, -0.496, z)));
             h = mix(h, mix(pale, back, 0.4), smoothstep(-0.505, -0.485, z) * smoothstep(0.026, 0.032, x));
             h = mix(h, white, smoothstep(0.018, 0.030, line - 0.022 * smoothstep(-0.52, -0.46, z) + hair * 0.004));
             h = mix(h, dark * 1.6, 0.8 * (1.0 - smoothstep(0.006, 0.014, length(float2(x, (z + 0.558) * 0.8)))) * step(0.875, y)); // the spot above the nose
@@ -616,28 +617,28 @@ static float patches(float2 p) {
             c = kind == 0 ? float3(0.150, 0.132, 0.118) : float3(0.225, 0.203, 0.178);
             c = mix(c, float3(0.28, 0.225, 0.165), 0.32 * smoothstep(0.1, 0.9, n.y) + 0.35 * (1.0 - smoothstep(0.05, 0.55, y)));
             c *= 0.72 + 0.62 * folds + patch * 0.35 + fine * 0.22;
-            if (kind == 0) c = mix(c, float3(0.30, 0.185, 0.150) * (0.85 + fine * 0.5), 0.45 * smoothstep(-1.75, -1.95, z) * smoothstep(0.45, 0.62, noise(float2(x * 34.0, y * 22.0)))); // the pink freckles of an old trunk
+            if (kind == 0) c = mix(c, float3(0.30, 0.185, 0.150) * (0.85 + fine * 0.5), 0.45 * (1.0 - smoothstep(-1.95, -1.75, z)) * smoothstep(0.45, 0.62, noise(float2(x * 34.0, y * 22.0)))); // the pink freckles of an old trunk
         } else if (kind == 1) {
-            float size = y > 2.75 && z < -0.5 ? 8.5 : y < 1.4 ? 9.5 : 6.2, gap = patches(float2(z + x * 0.35, y * 0.92 + x * 0.25) * size), leg = smoothstep(0.75, 1.15, y), face = smoothstep(-1.46, -1.58, z);
+            float size = y > 2.75 && z < -0.5 ? 8.5 : y < 1.4 ? 9.5 : 6.2, gap = patches(float2(z + x * 0.35, y * 0.92 + x * 0.25) * size), leg = smoothstep(0.75, 1.15, y), face = (1.0 - smoothstep(-1.58, -1.46, z));
             float3 pale = float3(0.62, 0.47, 0.30), spot = mix(float3(0.285, 0.130, 0.050), float3(0.175, 0.078, 0.032), noise(float2(z, y) * 6.0));
             float on = smoothstep(0.075, 0.135, gap + fine * 0.03) * leg * (1.0 - face * 0.85) * smoothstep(-0.95, -0.45, n.y + 0.6 * smoothstep(1.2, 1.7, y));
             c = mix(pale, spot, on);
-            c = mix(c, float3(0.24, 0.115, 0.05), smoothstep(0.012, 0.004, x) * smoothstep(0.2, 0.7, n.z) * step(2.7, y)); // the short mane
-            c = mix(c, float3(0.30, 0.20, 0.13), smoothstep(-1.86, -1.98, z)); c = mix(c, float3(0.05, 0.03, 0.02), smoothstep(4.505, 4.53, y));
+            c = mix(c, float3(0.24, 0.115, 0.05), (1.0 - smoothstep(0.004, 0.012, x)) * smoothstep(0.2, 0.7, n.z) * step(2.7, y)); // the short mane
+            c = mix(c, float3(0.30, 0.20, 0.13), (1.0 - smoothstep(-1.98, -1.86, z))); c = mix(c, float3(0.05, 0.03, 0.02), smoothstep(4.505, 4.53, y));
             c *= 1.0 + fine * 0.28 + patch * 0.1;
         } else if (kind == 2) {
             float3 white = float3(0.72, 0.68, 0.61), black = float3(0.026, 0.021, 0.019);
-            float w = patch * 1.6, turn = smoothstep(0.12, 0.42, z + (0.95 - y) * 0.35), neck = smoothstep(-0.36, -0.52, z), leg = 1.0 - smoothstep(0.66, 0.80, y), face = smoothstep(-0.93, -1.02, z);
+            float w = patch * 1.6, turn = smoothstep(0.12, 0.42, z + (0.95 - y) * 0.35), neck = (1.0 - smoothstep(-0.52, -0.36, z)), leg = 1.0 - smoothstep(0.66, 0.80, y), face = (1.0 - smoothstep(-1.02, -0.93, z));
             float s = sin(mix(z * 52.0 + (y - 0.9) * 5.0, (y * 0.94 - z * 0.42) * 40.0, turn) + w);            // upright on the trunk, lying down over the haunch
             s = mix(s, sin((z * 0.78 - y * 0.62) * 58.0 + w), neck); s = mix(s, sin(y * 84.0 + x * 12.0 + w * 1.4), leg); s = mix(s, sin((y * 0.75 - z * 0.66) * 96.0 + x * 150.0 + w), face);
             c = mix(black, white, smoothstep(-0.12, 0.16, s + fine * 0.35));
-            c = mix(c, black * 1.3, smoothstep(0.034, 0.024, length(float2(z + 1.078, y - 1.508))) * step(0.04, x));
-            c = mix(c, white * 0.95, smoothstep(-0.55, -0.9, n.y) * step(0.6, y) * (1.0 - face)); c = mix(c, black * 1.4, smoothstep(1.285, 1.235, y) * face);
+            c = mix(c, black * 1.3, (1.0 - smoothstep(0.024, 0.034, length(float2(z + 1.078, y - 1.508)))) * step(0.04, x));
+            c = mix(c, white * 0.95, (1.0 - smoothstep(-0.9, -0.55, n.y)) * step(0.6, y) * (1.0 - face)); c = mix(c, black * 1.4, (1.0 - smoothstep(1.235, 1.285, y)) * face);
             c *= 1.0 + fine * 0.2;
         } else {
-            c = mix(float3(0.80, 0.60, 0.555), float3(0.78, 0.40, 0.345), saturate(0.55 * noise(float2(z * 60.0, y * 24.0)) + 0.35 * smoothstep(0.90, 0.80, y) + 0.4 * step(0.055, x) * noise(float2(z * 30.0, y * 90.0))));
-            c = mix(c, float3(0.045, 0.03, 0.03), smoothstep(0.835, 0.815, y - (z - 0.05) * 0.22) * step(0.045, x) * step(0.04, z) * step(0.74, y)); // the black edge of the folded wing
-            c = mix(c, float3(0.74, 0.215, 0.20), step(y, 0.735)); c = mix(c, float3(0.80, 0.52, 0.47), smoothstep(-0.262, -0.275, z) * step(1.3, y)); c *= 0.92 + fine * 0.22;
+            c = mix(float3(0.80, 0.60, 0.555), float3(0.78, 0.40, 0.345), saturate(0.55 * noise(float2(z * 60.0, y * 24.0)) + 0.35 * (1.0 - smoothstep(0.80, 0.90, y)) + 0.4 * step(0.055, x) * noise(float2(z * 30.0, y * 90.0))));
+            c = mix(c, float3(0.045, 0.03, 0.03), (1.0 - smoothstep(0.815, 0.835, y - (z - 0.05) * 0.22)) * step(0.045, x) * step(0.04, z) * step(0.74, y)); // the black edge of the folded wing
+            c = mix(c, float3(0.74, 0.215, 0.20), step(y, 0.735)); c = mix(c, float3(0.80, 0.52, 0.47), (1.0 - smoothstep(-0.275, -0.262, z)) * step(1.3, y)); c *= 0.92 + fine * 0.22;
         }
     }
     else if (part < 1.5) { c = mix(float3(0.016, 0.009, 0.006), float3(0.20, 0.24, 0.29), smoothstep(0.25, 0.95, n.y) * 0.7); if (kind == 4) c = float3(0.62, 0.50, 0.20); wet = 1.0; }
@@ -662,25 +663,25 @@ static float patches(float2 p) {
     float2 uv = float2(fract(0.5968 + turn / 6.2831853), (90.0 - max(up, -2.0)) / 93.516);
     float3 c = pow(float3(p.textures().emissive_color().sample(framed, uv, level(0.0)).rgb), float3(2.2));
     c = min(c / max(1.0 - c, float3(0.03)), float3(14.0)) * 1.5;
-    if (look.w > 1.5) { // the evening course: the same clouds after sunset, a last light low in the west, and stars between them
+    if (placeOf(look) == 2.0) { // the evening course: the same clouds after sunset, a last light low in the west, and stars between them
         float cloud = saturate(dot(c, float3(0.2)) * 0.8), west = atan2(sin(turn), cos(turn));
         float2 q = float2(turn * 57.3, up) * 1.7;
-        float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+        float star = smoothstep(0.985, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
         c = mix(float3(0.040, 0.055, 0.110), float3(0.013, 0.022, 0.054), smoothstep(2.0, 48.0, up)) + float3(0.030, 0.034, 0.046) * cloud * cloud
           + float3(0.16, 0.062, 0.026) * exp(-max(up, 0.0) * 0.16) * exp(-west * west * 0.8) + star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55;
-        p.surface().set_emissive_color(half3(mix(c, DUSK, smoothstep(4.0, 0.2, up) * 0.6)));
+        p.surface().set_emissive_color(half3(mix(c, DUSK, (1.0 - smoothstep(0.2, 4.0, up)) * 0.6)));
         return;
     }
     float daylight = daylightOf(look), darkness = darknessOf(look), height = sunHeightOf(look);
     float3 sun = sunDirOf(look);
     float cloud = saturate(dot(c, float3(0.2)) * 0.8);
-    if (look.w < 0.5) c = min(c, float3(1.3)); // the roaming: the photograph's sun gives way to the real one below
+    if (placeOf(look) == 0.0) c = min(c, float3(1.3)); // the roaming: the photograph's sun gives way to the real one below
     c *= mix(float3(0.012, 0.018, 0.040), float3(1.0), daylight);
     // the last light where the sun stands at the horizon, east at dawn and west at dusk, gone by full day and night
     float horizon = exp(-pow(height / 0.09, 2.0));
     float towards = pow(max(dot(normalize(float3(v.x, 0.0, v.z)), normalize(float3(sun.x, 0.0, sun.z))), 0.0), 3.0);
     c += float3(0.55, 0.22, 0.07) * horizon * towards * exp(-max(up, 0.0) * 0.10);
-    if (look.w < 0.5) {
+    if (placeOf(look) == 0.0) {
         float disc = smoothstep(0.99985, 0.99995, dot(v, sun)) * smoothstep(-0.01, 0.02, height);
         c += (mix(float3(1.0, 0.42, 0.18), float3(1.0, 0.93, 0.84), smoothstep(0.0, 0.6, height)) * disc * 6.0
               + float3(1.0, 0.75, 0.5) * pow(max(dot(v, sun), 0.0), 180.0) * 0.35 * daylight) * (1.0 - cloud * 0.7);
@@ -693,9 +694,9 @@ static float patches(float2 p) {
         c += float3(0.75, 0.82, 0.95) * crescent * darkness * 1.2 * (1.0 - cloud * 0.7);
     }
     float2 q = float2(turn * 57.3, up) * 1.7;
-    float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+    float star = smoothstep(0.985, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
     c += star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55 * darkness;
-    p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), smoothstep(5.0, 0.4, up) * 0.75)));
+    p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), (1.0 - smoothstep(0.4, 5.0, up)) * 0.75)));
 }
 
 // the eyes are balls in the skin of the head; `o` is the way from the middle of the ball
@@ -707,7 +708,7 @@ static Skin eye(float3 rest, float3 iris) {
     float r = length(q), a = atan2(q.y, q.x);
     float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 + chance(float2(floor(a * 57.0), 2.0)) * 0.5;
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
-    c = mix(c, float3(0.78, 0.62, 0.2), smoothstep(0.5, 0.28, r) * 0.55) * mix(0.75, 1.15, smoothstep(0.5, -0.5, q.y));
+    c = mix(c, float3(0.78, 0.62, 0.2), (1.0 - smoothstep(0.28, 0.5, r)) * 0.55) * mix(0.75, 1.15, (1.0 - smoothstep(-0.5, 0.5, q.y)));
     c *= smoothstep(0.9, 1.14, length(q / float2(0.17, 0.5))) * 0.985 + 0.015; // in the sun the pupil is a slit
     c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
     if (o.z > -0.05) c = float3(0.08, 0.045, 0.03);
@@ -715,7 +716,7 @@ static Skin eye(float3 rest, float3 iris) {
     s.color = c;
     s.rough = 0.08;
     s.smooth = true;
-    s.glow = c * 0.22 + smoothstep(0.17, 0.11, length(q - float2(0.2, 0.27))) * 0.8;
+    s.glow = c * 0.22 + (1.0 - smoothstep(0.11, 0.17, length(q - float2(0.2, 0.27)))) * 0.8;
     return s;
 }
 

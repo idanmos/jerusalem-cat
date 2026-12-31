@@ -18,6 +18,7 @@ final class Game {
     private(set) var screen = Screen.loading { didSet { if screen != oldValue { picked = 0 } } }
     private(set) var progress = 0.0                        // of the loading, 0 to 1
     private(set) var problems: [String] = []
+    @ObservationIgnored private var sharedProblems: [String] = []
     private(set) var hud = Hud()
     private(set) var word: String?                        // a line in the middle of the screen, for a moment
     private(set) var result: Result?
@@ -31,13 +32,14 @@ final class Game {
     @ObservationIgnored private var skyShown: EnvironmentResource?
     @ObservationIgnored private var eveningTried = false
     private(set) var hourHeld = false                 // roaming: staying in the hour one likes
-    @ObservationIgnored private var hourSky: EnvironmentResource?
+    private var hourSky: EnvironmentResource?
     @ObservationIgnored private var hourSkyQuarter = -1, hourSkyMaking = false
+    @ObservationIgnored private var sceneGeneration = 0
     /// Called on every RealityView update: the environment is set only when it actually
     /// changes. Setting the skybox every frame regenerates its lighting every frame -
     /// the hang, the energy and the kill of Dec 31.
     func light(_ content: inout RealityViewCameraContent) {
-        guard let sky = site == .roaming ? (hourSky ?? skies.day) : evening ? skies.evening : skies.day, sky !== skyShown else { return }
+        guard let sky = site == .roaming ? (hourSky ?? skies.day) : evening ? (skies.evening ?? skies.day) : skies.day, sky !== skyShown else { return }
         skyShown = sky
         content.environment = .skybox(sky)
     }
@@ -51,7 +53,7 @@ final class Game {
     @ObservationIgnored private var tools: Tools?
     @ObservationIgnored private var stage: (any Stage)?
     private let scene = Entity(), eye = Entity(), tilt = Tilt()
-    @ObservationIgnored private var field: Float = 0
+    @ObservationIgnored private var field: Float = 0, nearClip: Float = 0
     @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
     @ObservationIgnored private var updates: EventSubscription?
@@ -81,7 +83,7 @@ final class Game {
             if let light { content.environment = .skybox(light); skies.day = light }
             feel.controller = { [input] in input.rumble }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
-            problems = dark + feel.problems
+            sharedProblems = dark + feel.problems + world.takeProblems()
             pace.mark("shared", since: from)
             choose(next)
             try await open(.city)
@@ -94,6 +96,8 @@ final class Game {
         guard let world, let tools else { return }
         if let stage { scene.removeChild(stage.root) }
         stage = nil
+        if self.site != site { sceneGeneration += 1 }
+        if site != .roaming { hourSky = nil; hourSkyQuarter = -1 }
         self.site = site
         look.night = site.night; if site != .roaming { look.environmentFollowsHour = false }
         if site.night, !eveningTried { eveningTried = true; skies.evening = await Sky.light(evening: true).light }   // made once, kept; a failure is not retried every visit
@@ -108,7 +112,7 @@ final class Game {
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
-        problems = world.takeProblems() // this place only, not every place since launch
+        problems = sharedProblems + world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile
@@ -129,7 +133,7 @@ final class Game {
     // MARK: what the buttons do
 
     func play(_ site: World.Site) {
-        guard site.ready else { return }
+        guard screen != .loading, site.ready else { return }
         hands.letGo(); word = nil; result = nil
         progress = 0; screen = .loading
         Task { do { try await open(site); begin() } catch { screen = .failed("\(error)") } }
@@ -144,6 +148,7 @@ final class Game {
     func pause() { if screen == .playing { screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); world?.holdClock(false); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
+        guard screen != .loading else { return }
         rest(); world?.holdClock(false); tilt.stop(); word = nil; progress = 0; screen = .loading
         Task { do { try await open(.city); screen = .map } catch { screen = .failed("\(error)") } }
     }
@@ -263,12 +268,15 @@ final class Game {
         let quarter = Int(world.roamingHour * 4) % 96
         guard quarter != hourSkyQuarter, !hourSkyMaking else { return }
         hourSkyMaking = true
-        let look = world.roamingLook
+        let look = world.roamingLook, generation = sceneGeneration
         Task { [weak self] in
-            let made = await Sky.light(for: look).light
+            let attempt = await Sky.light(for: look)
             guard let self else { return }
             hourSkyMaking = false
-            if let made { hourSky = made; hourSkyQuarter = quarter; if !self.look.environmentFollowsHour { self.look.environmentFollowsHour = true } }
+            guard site == .roaming, sceneGeneration == generation else { return }
+            hourSkyQuarter = quarter // one attempt per quarter, including failures
+            problems += attempt.problems
+            if let made = attempt.light { hourSky = made; if !self.look.environmentFollowsHour { self.look.environmentFollowsHour = true } }
         }
     }
 
@@ -278,7 +286,8 @@ final class Game {
 
     private func look(through stage: any Stage) {
         let now = stage.eye
-        if now.field != field { field = now.field; eye.components.set(PerspectiveCameraComponent(near: stage is Run ? 0.25 : 0.05, far: 12000, fieldOfViewInDegrees: field)) }
+        let near: Float = stage is Run ? 0.25 : 0.05
+        if now.field != field || near != nearClip { field = now.field; nearClip = near; eye.components.set(PerspectiveCameraComponent(near: near, far: 12000, fieldOfViewInDegrees: field)) }
         eye.look(at: now.target, from: now.position, relativeTo: nil)
         world?.look(from: now.position)
         if now.tilt != 0 { eye.orientation = eye.orientation * simd_quatf(angle: now.tilt, axis: [0, 0, 1]) }

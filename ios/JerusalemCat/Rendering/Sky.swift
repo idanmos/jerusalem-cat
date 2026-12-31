@@ -37,17 +37,23 @@ enum Sky {
             let daylight = look.daylight, colour = look.lightColour
             let scale: [Float] = [lerp(0.030, colour.x, daylight), lerp(0.043, colour.y, daylight), lerp(0.080, colour.z, daylight), 1]
             let shift = Int(((look.sunBearing - 220) / 360 * Float(wide)).rounded())
-            var turned = Data(count: floats.count)
-            floats.withUnsafeBytes { from in turned.withUnsafeMutableBytes { to in
-                let f = from.bindMemory(to: Float.self), o = to.bindMemory(to: Float.self)
-                for y in 0..<high { for x in 0..<wide {
-                    let source = ((x - shift) % wide + wide) % wide
-                    for c in 0..<4 { o[(y * wide + x) * 4 + c] = c == 3 ? f[(y * wide + source) * 4 + c] : min(f[(y * wide + source) * 4 + c], 3) * scale[c] }
-                } }
-            } }
+            let turned = await Task.detached(priority: .utility) { Sky.turn(floats, scale: scale, shift: shift) }.value
             let name = "Hour\(Int(look.hour * 4))-\(look.dayOfYear)"
             return (try await EnvironmentResource(equirectangular: picture(turned, bits: 32), withName: name), [])
         } catch { return (nil, ["Sky, hour: \(error)"]) }
+    }
+
+    /// All pixel work is off the main actor; only RealityKit resource creation is on it.
+    nonisolated private static func turn(_ floats: Data, scale: [Float], shift: Int) -> Data {
+        var turned = Data(count: floats.count)
+        floats.withUnsafeBytes { from in turned.withUnsafeMutableBytes { to in
+            let f = from.bindMemory(to: Float.self), o = to.bindMemory(to: Float.self)
+            for y in 0..<high { for x in 0..<wide {
+                let source = ((x - shift) % wide + wide) % wide
+                for c in 0..<4 { o[(y * wide + x) * 4 + c] = c == 3 ? f[(y * wide + source) * 4 + c] : min(f[(y * wide + source) * 4 + c], 3) * scale[c] }
+            } }
+        } }
+        return turned
     }
 
     /// 512x256 RGBA floats, dimmed and blued, alpha kept. Bounded work: 524,288 numbers.
