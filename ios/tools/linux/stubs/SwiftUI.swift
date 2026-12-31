@@ -34,12 +34,12 @@ public struct TitleAndIconLabelStyle {}; extension TitleAndIconLabelStyle { publ
 public struct Slider: View { public init(value: Binding<Float>, in: ClosedRange<Float>) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct LocalizedStringKey: ExpressibleByStringInterpolation { public init(_ s: String) {}; public init(stringLiteral: String) {}; public init(stringInterpolation: StringInterpolation) {}; public struct StringInterpolation: StringInterpolationProtocol { public init(literalCapacity: Int, interpolationCount: Int) {}; public mutating func appendLiteral(_ s: String) {}; public mutating func appendInterpolation(_ s: String) {}; public mutating func appendInterpolation<F: FormatStyle>(_ v: F.FormatInput, format: F) where F.FormatOutput == String {} } }
 public struct Text: View { public init(_ k: LocalizedStringKey) {}; public init(verbatim: String) {}; @_disfavoredOverload public init<S: StringProtocol>(_ s: S) {}; public func monospacedDigit() -> Text { self }; public func font(_ f: Font?) -> Text { self }; public typealias Body = Never; public var body: Never { return fatalError() } }
-public struct Font { public enum TextStyle { case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2 }; public static func system(_ s: TextStyle) -> Font { Font() };  public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), title3 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { Font() }; public struct Weight { public static let semibold = Weight(), regular = Weight() } }
+public struct Font { public enum TextStyle { case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2 }; public static func system(_ s: TextStyle) -> Font { Font() };  public static let caption = Font(), footnote = Font(), headline = Font(), title = Font(), title2 = Font(), title3 = Font(), largeTitle = Font(), callout = Font(); public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { Font() }; public struct Weight { public static let heavy = Weight(), semibold = Weight(), regular = Weight() } }
 public protocol ShapeStyle {}; public struct Color: ShapeStyle, View { init() {}; public init(red: Double, green: Double, blue: Double) {}; public init(white: Double) {}; public static let white = Color(), black = Color(), red = Color(), orange = Color(), yellow = Color(), clear = Color(); public func opacity(_ d: Double) -> Color { self }; public typealias Body = Never; public var body: Never { return fatalError() } }
 extension ShapeStyle where Self == Color { public static var white: Color { Color() }; public static var black: Color { Color() }; public static var red: Color { Color() }; public static var orange: Color { Color() }; public static var yellow: Color { Color() } }
 public protocol Shape { func path(in rect: CGRect) -> Path }; extension Shape { public func path(in rect: CGRect) -> Path { Path { _ in } } }; public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat = 0) {} }; public struct Rectangle: Shape { public init() {} }; public struct Circle: Shape { public init() {} }; public struct Capsule: Shape { public init() {} }; extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
 extension Shape { @MainActor public func fill<S: ShapeStyle>(_ s: S) -> Any_ { Any_() }; @MainActor public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> Any_ { Any_() } }
-extension Shape { @MainActor public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> Any_ { Any_() } }
+extension InsettableShape { @MainActor public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> Any_ { Any_() } }
 extension Shape where Self == Circle { public static var circle: Circle { Circle() } }
 extension Shape where Self == Rectangle { public static var rect: Rectangle { Rectangle() } }
 public enum CGLineCap { case butt, round, square }; public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, dash: [CGFloat] = []) {} }
@@ -111,3 +111,24 @@ extension View { public func accessibilityValue(_ k: LocalizedStringKey) -> Any_
 extension View { public func id<T: Hashable>(_ i: T) -> Any_ { Any_() } }
 @MainActor public final class UIHostingController<V: View>: UIViewController { public init(rootView: V) { super.init() }; public var safeAreaRegions = SafeAreaRegions() } // no Mac
 public struct SafeAreaRegions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue } }
+public struct ContentTransition { public static func numericText(countsDown: Bool = false) -> ContentTransition { ContentTransition() } }
+extension AnyTransition { public static let identity = AnyTransition() }
+extension View {
+  public func contentTransition(_ t: ContentTransition) -> Any_ { Any_() }
+  public func fontDesign(_ design: Font.Design?) -> Any_ { Any_() }
+  public func task(priority: TaskPriority = .userInitiated, _ action: @escaping @MainActor @Sendable () async -> Void) -> Any_ { Any_() }
+}
+extension Font { public enum Design { case `default`, serif, rounded, monospaced } }
+public protocol InsettableShape: Shape { associatedtype InsetShape: InsettableShape; func inset(by amount: CGFloat) -> InsetShape }
+extension RoundedRectangle: InsettableShape { public func inset(by amount: CGFloat) -> RoundedRectangle { self } }
+extension Circle: InsettableShape { public func inset(by amount: CGFloat) -> Circle { self } }
+extension Capsule: InsettableShape { public func inset(by amount: CGFloat) -> Capsule { self } }
+extension Path { public mutating func addLine(to: CGPoint) {}; public mutating func addQuadCurve(to: CGPoint, control: CGPoint) {} }
+public struct RadialGradient: ShapeStyle { public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {} }
+extension AnyTransition { public static func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyTransition { AnyTransition() }; public static func scale(scale: CGFloat, anchor: UnitPoint) -> AnyTransition { AnyTransition() } }
+extension Font { public func weight(_ w: Weight) -> Font { self } }
+extension View {
+  public func brightness(_ amount: Double) -> Any_ { Any_() }
+  public func accessibilityHidden(_ hidden: Bool) -> Any_ { Any_() }
+  public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> Any_ { Any_() }
+}

@@ -76,8 +76,8 @@ struct TouchPad: UIViewRepresentable {
             v.isUserInteractionEnabled = false
             return v
         }
-        /// a cat in a leap, on the same glass as the other buttons (Round.swift)
-        private struct Leap: View { var body: some View { Drawing.leap.fill(.white, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass() } }
+        /// a cat in a leap, on the same glass as the other buttons (Style.swift)
+        private struct Leap: View { var body: some View { Drawing.leap.fill(Color.stone, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass() } }
         private func press(_ down: Bool) {
             UIView.animate(withDuration: down ? 0.06 : 0.3, delay: 0, usingSpringWithDamping: down ? 1 : 0.5, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
                 self.button.transform = down ? CGAffineTransform(scaleX: 0.84, y: 0.84) : .identity

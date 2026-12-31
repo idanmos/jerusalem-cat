@@ -10,6 +10,7 @@ final class Game {
     enum Screen: Equatable {
         case loading, map, playing, paused, out, result, failed(String)
         /// on a television: the remote is the system's here, and Back leaves the game
+        var isMenu: Bool { self == .paused || self == .out || self == .result } // a window over the still picture of the game
         var isTop: Bool { switch self { case .loading, .map, .failed: true; default: false } }
     }
     struct Result { let score: Score, first, best: Bool }
