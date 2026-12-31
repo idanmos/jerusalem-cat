@@ -426,6 +426,27 @@ var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
 let start = V2(-4, 6)
 
+// the seam between Nahlaot and the market, walked: play <json> seam. From the middle of Nahlaot
+// north over Agrippas Street and in by Etz Hayim Street, with no loading screen: the same Walker,
+// the same Place. Waypoints are the seam of tools/export.js, less the middle of Nahlaot (100, 232).
+if CommandLine.arguments[2] == "seam" {
+    let seam: [V2] = [[0, 0], [-3, -36], [-3, -72], [-12, -86], [-23, -100], [-24, -118], [-48, -127], [-71, -132], [-75, -160], [-81, -198], [-108, -207], [-126, -208], [-127, -248], [-114, -274]]
+    var cat = Walker(place: place, at: seam[0], yaw: 0), next = 1, t: Float = 0, stuck: Float = 0, deep: Float = 0, sunk: Float = 0
+    while next < seam.count, t < 900 {
+        let p = V2(cat.position.x, cat.position.z), to = seam[next] - p, far = simd_length(to)
+        if far < 2.5 { next += 1; continue }
+        let wish = to / far
+        stuck = cat.speed < 0.4 && cat.state == .ground ? stuck + 1 / 60 : 0
+        cat.move(1 / 60, wish: wish, press: stuck > 1.2, held: false)
+        if stuck > 1.2 { stuck = 0 }
+        deep = max(deep, place.depth(cat.position + [0, 0.2, 0]))
+        sunk = max(sunk, place.floor(p, below: cat.position.y + 0.1) - cat.position.y)
+        t += 1 / 60
+    }
+    print("seam: reached \(next - 1) of \(seam.count - 1) waypoints in \(t) s, ended at \(cat.position), deepest in a wall \(deep) m, sunk \(sunk) m, bounds \(place.bounds)")
+    exit(next == seam.count ? 0 : 1)
+}
+
 // a jump seen from the side, picture by picture: play <json> jump <wish 0...1> <folder> <times...>
 if CommandLine.arguments[2] == "jump" {
     let push = Float(CommandLine.arguments[3])!, times = CommandLine.arguments[5...].map { Float($0)! }
