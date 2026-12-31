@@ -59,7 +59,7 @@ final class PeopleBodies {
     }
 
     /// One blink: shut and open again in about 0.22 s, every 2.6 to 5.2 s, never two people together.
-    /// A person blinks some 15 to 20 times a minute at rest, less while walking and looking about.
+    /// A person blinks some 12 to 23 times a minute, less while walking and looking about.
     private func blink(_ i: Int, _ p: Figure, step: Float, near: Bool, now: Double) {
         let lids = all[i].lids
         let period = 2.6 + Double((i * 37) % 10) * 0.29
