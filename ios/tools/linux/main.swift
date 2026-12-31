@@ -448,6 +448,36 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")
+    let facade = CourtyardLedges()
+    place.ledges = facade
+    let landings = facade.tops.map { CourtyardLedges.center($0) }
+    let street = landings[0] + V3(CourtyardLedges.out.x,0,CourtyardLedges.out.y) * 0.73
+    for hz in [20, 30, 60, 120] {
+        let dt = 1 / Float(hz)
+        var cat = Walker(place: place, at: V2(street.x,street.z), yaw: 0)
+        var camera = FollowCamera(behind: cat)
+        for (index, goal) in (landings + Array(landings.dropLast().reversed())).enumerated() {
+            let aim = simd_normalize(V2(goal.x-cat.position.x, goal.z-cat.position.z))
+            let up = index > 0 && index < landings.count
+            // Alternate a centered jump and an aimed jump on the way up.
+            let wish: V2 = up && index % 2 == 1 ? .zero : aim
+            for frame in 0..<hz {
+                cat.move(dt, wish: wish, press: index > 0 && frame == 0, held: false, playerStick: wish)
+                cat.keepOut(of: [])
+                camera.update(dt, cat)
+                precondition(camera.position.x.isFinite && camera.position.y.isFinite && camera.position.z.isFinite)
+                precondition(cat.state != .climb, "Skipped a ledge via wall climb")
+                precondition(!place.blocked(cat.position + V3(0,0.15,0)), "Body inside facade")
+            }
+            precondition(cat.state == .ground && simd_length(cat.position-goal) < 0.025,
+                         "Courtyard step \(index) at \(hz) Hz: \(cat.position), expected \(goal)")
+            cat.move(dt, wish: .zero, press: false, held: false, playerStick: .zero)
+        }
+        for _ in 0..<hz {
+            cat.move(dt, wish: CourtyardLedges.out, press: false, held: false, playerStick: CourtyardLedges.out)
+        }
+        precondition(cat.state == .ground && cat.position.y < 0.2)
+    }
     var life = try Life(Data(contentsOf: file), place: place)
     guard let target = life.rooftopKitten, target == 1 else { fatalError("Check the target against the authored roof") }
     let roof = life.kittens[target].walker.position

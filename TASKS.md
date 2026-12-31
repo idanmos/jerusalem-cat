@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** ChatGPT (OpenAI), 16:31 UTC. Authoring and testing courtyard roof access, device pass pending. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** ChatGPT (OpenAI), 16:31 UTC. Courtyard traversal implemented, updating the Markdown handoff. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -59,6 +59,11 @@ This is the only task list. The first open item under **Next** is the next step.
 - Core mechanic, release blocker. Replaced the timer-only stop for compact surfaces with input release, a new jump or a deliberate turn. Pass the original stick through the camera transform separately. Use the plank rather than extended disk edges, check four support points, align to a stable prop, revalidate on ascent and handle free-jump touchdown. Include the last frame's height for fast falls. Hold the fork on both tagged trees. Roof traversal remains a separate controller.
 - Ran 15 Python checks including 364 planar approach cases (24 out of reach at 0.74 m before adjustment), audit and fixture validation. Shell syntax and Swift delimiter checks passed. No Swift compiler, Apple SDK, replay execution or device test here. A numerical projection is not proof of visual contact.
 - Mac gate: run `sh ios/tools/verify-native.sh`. The bench harness now holds input past the former brake, tests separation after reversal, movable physics, removed support and four free jumps. Inspect roof diagnostics separately, as the roof sweep prints counts and exits successfully even for missed walls. On device check each end, middle, both gaps, angled run-up, repeated jump, release and re-engage, chair back, box, tank, tree fork and roof edge. Review body, feet and camera with the rendered mesh. Keep the district closed to expansion until confirmed.
+
+### Courtyard facade prototype - ChatGPT (OpenAI), 31 December 2026
+
+- Added eight supports on the west elevation of the existing kitten house. Sources: ios/Data/Nahlaot.json footprint (8.1,6) to (6.4,-21.1), roof 7.821 and rim 0.395, ios/Data/Life.json kitten 1. The architecture added to this elevation is fictional, not verified by on-site photography. 7 static material batches, no measured GPU time. Follow camera, collision and visible surfaces share the layout. The existing direct climb remains available.
+- 16 Python checks passed including 1,616 center trajectory samples against data, plus audit, fixture validation and Swift delimiter checks. Mac Swift round trip at 20/30/60/120 Hz added but not executed. Neither Xcode nor device validation available here. Next: handoff documentation and the native verification gate.
 
 ## Next, in this order
 

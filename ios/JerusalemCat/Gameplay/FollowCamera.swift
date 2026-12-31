@@ -43,7 +43,15 @@ struct FollowCamera {
         }
         held = max(0, held - dt); settling = max(0, settling - dt)
         var free = room(yaw), want: Float = 0
-        if held <= 0 {
+        let ledge = place.ledges?.surface(V2(p.x, p.z))
+        let onFacade = ledge.map { abs($0.height - p.y) < 0.10 } ?? false
+        if held <= 0 && onFacade {
+            // From the alley, the upper and lower neighbors stay in view.
+            // A manual drag always takes priority.
+            let out = CourtyardLedges.out
+            want = clamp(turn(from: yaw, to: atan2(out.x, out.y)) * 2.6, -1.65, 1.65)
+            pitch += (0.13 - pitch) * ease(4, dt)
+        } else if held <= 0 {
             let d = turn(from: yaw, to: cat.yaw)
             want = sin(d) * (abs(d) > 2.7 ? 0.2 : 1) * clamp(cat.speed / 3) * 1.7
             if free < 1 { let left = room(yaw + 0.7), right = room(yaw - 0.7); if max(left, right) > free { want = want * 0.3 + (left > right ? 1 : -1) * (1 - free) * 1.8 } }

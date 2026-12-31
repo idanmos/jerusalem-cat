@@ -181,6 +181,51 @@ class Contracts(unittest.TestCase):
         for name in ("hourSkyQuarter", "hourSkyMaking", "field", "nearClip"):
             self.assertRegex(source("App/Game.swift"), rf"@ObservationIgnored private var {name}\b")
 
+    def test_courtyard_ascent(self):
+        data = json.loads((APP.parent/"Data/Nahlaot.json").read_text())
+        code = source("World/CourtyardLedges.swift")
+        stops = [(kind,*map(float,fields.split(","))) for kind,fields in
+                 re.findall(r"Top\(\.(\w+),([^)]*)\)",code)]
+        self.assertEqual(len(stops),9)
+        self.assertEqual(stops[-1][0],"roof")
+        facade = next(h for h in data["houses"] if [8.1,6] in h["p"] and [6.4,-21.1] in h["p"])
+        rim = facade["top"]+facade["rim"]
+        self.assertEqual(stops[-1][2],facade["top"])
+        length = math.hypot(1.7,27.1)
+        def point(u,d):
+            return 8.1-(1.7*u+27.1*d)/length, 6+(-27.1*u+1.7*d)/length
+        def smooth(a,b,t):
+            t = min(1,max(0,(t-a)/(b-a)))
+            return t*t*(3-2*t)
+        def center(s):
+            return (s[1],-.72 if s[0]=="roof" else s[3]/2,s[2])
+        for s in stops[:-1]:
+            self.assertGreater(min(s[3:5]),.60)
+        # Sample both directions, including the actual roof parapet.
+        pairs = list(zip(stops,stops[1:]))
+        for left,right in pairs+[(b,a) for a,b in pairs]:
+            u,d,y = center(left)
+            v,e,z = center(right)
+            self.assertLessEqual(math.hypot(v-u,e-d),1.62)
+            self.assertLessEqual(abs(z-y),1.18)
+            crest = 8.39 if min(d,e)<0 else max(y,z)+.16
+            for i in range(101):
+                t = i/100
+                f = smooth(.24,.87,t)
+                a,b = u+(v-u)*f,d+(e-d)*f
+                h = y+(crest-y)*smooth(0,.43,t)
+                h += (z-h)*smooth(.73,1,t)
+                if -.24 <= b <= 0:
+                    self.assertGreater(h,rim+.02)
+                x,q = point(a,b)
+                for obj in data["solids"]:
+                    if obj[1]+(obj[4] if len(obj)>4 else 1.3) > h+.001:
+                        self.assertGreater(math.hypot(x-obj[0],q-obj[2]),obj[3]+.14)
+                for kind,pos,top,depth,width,thickness in stops[:-1]:
+                    if abs(a-pos) < width/2 and 0 < b < depth:
+                        self.assertTrue(h>=top-.001 or h+.28<top-thickness,(a,b,h,kind))
+        self.assertIn("LedgeModels.make(ledges)",source("App/Roaming.swift"))
+
     def test_courtyard_route_data(self):
         data = APP.parent / "Data"
         life = json.loads((data / "Life.json").read_text())

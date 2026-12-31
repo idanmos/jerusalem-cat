@@ -1,0 +1,115 @@
+import Foundation
+import RealityKit
+import simd
+
+/// Static facade, batched by finish. No per-frame mesh rebuilding.
+@MainActor
+enum LedgeModels {
+    private enum Finish: CaseIterable {
+        case limestone, sand, oak, iron, enamel, teal, canvas
+        var rgb: V3 {
+            switch self {
+            case .limestone: [0.86, 0.77, 0.60]
+            case .sand: [0.66, 0.54, 0.41]
+            case .oak: [0.46, 0.26, 0.13]
+            case .iron: [0.14, 0.18, 0.19]
+            case .enamel: [0.77, 0.76, 0.68]
+            case .teal: [0.12, 0.40, 0.40]
+            case .canvas: [0.95, 0.85, 0.66]
+            }
+        }
+    }
+    private struct Batch {
+        var vertices = [V3](), normals = [V3](), indices = [UInt32]()
+        mutating func quad(_ p: V3, _ a: V3, _ b: V3) {
+            let i = UInt32(vertices.count)
+            let n = simd_normalize(simd_cross(a,b))
+            vertices += [p-a-b, p+a-b, p+a+b, p-a+b]
+            normals += [n,n,n,n]
+            indices += [i,i+1,i+2,i,i+2,i+3]
+        }
+        mutating func box(_ p: V3, _ x: V3, _ y: V3, _ z: V3) {
+            quad(p+x,y,z); quad(p-x,z,y)
+            quad(p+y,z,x); quad(p-y,x,z)
+            quad(p+z,x,y); quad(p-z,y,x)
+        }
+    }
+
+    static func make(_ facade: CourtyardLedges) throws -> Entity {
+        var batches = [Finish: Batch]()
+        let a = CourtyardLedges.along, o = CourtyardLedges.out
+        let along = V3(a.x,0,a.y), inward = V3(-o.x,0,-o.y), up = V3(0,1,0)
+        for top in facade.tops where top.kind != .roof {
+            let w = top.width, d = top.depth, h = top.thickness
+            // Local height zero is always the collision plane. Depth starts at the wall.
+            func part(_ finish: Finish, _ u: Float, _ y: Float, _ depth: Float,
+                      _ width: Float, _ height: Float, _ length: Float, roll: Float = 0) {
+                let p = CourtyardLedges.point(top.along + u, depth, top.height + y)
+                let x = (along * cos(roll) + up * sin(roll)) * (width / 2)
+                let vertical = (up * cos(roll) - along * sin(roll)) * (height / 2)
+                batches[finish, default: Batch()].box(p,x,vertical,inward * (length / 2))
+            }
+            switch top.kind {
+            case .bench:
+                for i in 0..<4 {
+                    part(i == 1 ? .limestone : .sand, (Float(i)-1.5)*w/4, -0.28, d/2, w/4-0.008, 0.38, d-0.09)
+                }
+                part(.limestone,0,-0.055,d/2,w,0.11,d)
+                part(.sand,0,-0.10,d-0.008,w-0.025,0.015,0.016)
+            case .sill:
+                part(.limestone,0,-0.05,d/2,w,0.10,d)
+                part(.sand,0,-0.13,d/2,w-0.08,0.06,d-0.04)
+                for sign: Float in [-1,1] {
+                    let u = sign*w*0.31
+                    part(.sand,u,-0.24,0.22,0.13,0.16,0.44)
+                    part(.limestone,u,-0.37,0.11,0.11,0.10,0.22)
+                }
+            case .canopy:
+                // A flat timber shade with a striped cloth cover and a short valance.
+                for i in 0..<9 {
+                    let u = (Float(i)-4)*w/9
+                    let dye: Finish = i.isMultiple(of: 2) ? .teal : .canvas
+                    part(dye,u,-0.012,d/2,w/9,0.024,d)
+                    part(dye,u,-0.082,d-0.012,w/9-0.002,0.12,0.024)
+                }
+                part(.oak,0,-0.062,d/2,w-0.04,h-0.024,d-0.04)
+                for sign: Float in [-1,1] {
+                    part(.iron,sign*w*0.36,-0.122,d/2,0.045,0.045,d)
+                    part(.iron,sign*w*0.36,-0.23,0.034,0.045,0.34,0.068)
+                }
+            case .condenser:
+                part(.enamel,0,-h/2,d/2,w,h,d)
+                part(.iron,-0.15,-0.29,d+0.008,0.49,0.49,0.016)
+                for i in 0..<16 {
+                    let angle = Float(i) * .pi / 8
+                    part(.enamel,-0.15+0.21*cos(angle),-0.29+0.21*sin(angle),d+0.023,
+                         0.017,0.086,0.016,roll: angle)
+                }
+                for i in -4...4 {
+                    part(.sand,-0.15,-0.29+Float(i)*0.045,d+0.034,0.46,0.01,0.01)
+                    part(.iron,0.30,-0.32+Float(i)*0.033,d+0.004,0.22,0.012,0.008)
+                }
+                part(.teal,0.30,-0.095,d+0.006,0.22,0.05,0.012)
+                for sign: Float in [-1,1] { part(.iron,sign*0.33,-h-0.025,d/2,0.05,0.05,d) }
+            case .roof: break
+            }
+        }
+        let root = Entity()
+        for finish in Finish.allCases {
+            guard let batch = batches[finish] else { continue }
+            var descriptor = MeshDescriptor()
+            descriptor.positions = MeshBuffers.Positions(batch.vertices)
+            descriptor.normals = MeshBuffers.Normals(batch.normals)
+            descriptor.primitives = .triangles(batch.indices)
+            let mesh = try MeshResource.generate(from: [descriptor])
+            let c = finish.rgb
+            let material = SimpleMaterial(color: .init(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1),
+                                          roughness: 0.85, isMetallic: finish == .iron)
+            let e = Entity()
+            e.components.set(ModelComponent(mesh: mesh, materials: [material]))
+            e.components.set(DynamicLightShadowComponent(castsShadow: true))
+            root.addChild(e)
+        }
+        return root
+    }
+}

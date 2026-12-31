@@ -20,6 +20,9 @@ final class Roaming: Stage {
     init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
+        let ledges = CourtyardLedges()
+        place.ledges = ledges
+        let facade = try LedgeModels.make(ledges)
         if life.rooftopKitten != nil && !returnedBefore {
             word = (String(localized: "A kitten on the roof. Meow in the courtyard to call it."), 4)
         }
@@ -32,6 +35,7 @@ final class Roaming: Stage {
         camera = FollowCamera(behind: walker, view)
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
+        root.addChild(facade)
         hud.allPoms = life.poms.count
         lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.72, blue: 0.42, alpha: 1), intensity: 0, attenuationRadius: 11))
         root.addChild(lampLight)

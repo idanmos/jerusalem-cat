@@ -42,10 +42,12 @@ final class Place {
     }
     private var seats: [Seat] = []
     private var seatSamples = Set<Int>()
+    var ledges: CourtyardLedges?
     struct Landing {
         let goal: V3, facing: V2
         let compact: Bool
         var clearance: Float = 0
+        var crest: Float? = nil
     }
 
     /// A wall-backed seat is too shallow to face the wall. Keep the whole
@@ -209,6 +211,7 @@ final class Place {
     /// The highest thing to stand on that is not above `y`.
     func floor(_ p: V2, below y: Float) -> Float {
         var best = ground(p)
+        if let top = ledges?.surface(p), top.height <= y { best = max(best, top.height) }
         for seat in seats where seat.top > best && seat.top <= y && seat.covers(p) { best = seat.top }
         for i in around(p) where houses[i].top - 3 < y && houses[i].full + 4 > best && Place.inside(houses[i].p, p) {
             let roof = roof(houses[i], p)
@@ -231,6 +234,9 @@ final class Place {
     func depth(_ p: V3) -> Float {
         let q = V2(p.x, p.z)
         var deep: Float = 0
+        if let top = ledges?.surface(q), p.y < top.height, p.y > top.height - top.thickness {
+            deep = min(top.height - p.y, p.y - top.height + top.thickness)
+        }
         for i in around(q) where houses[i].full > p.y && houses[i].top > p.y && Place.inside(houses[i].p, q) { deep = max(deep, Place.nearest(houses[i].p, q).distance) }
         for i in things(q) { let s = solids[i]; if p.y > s[1] - 0.5, p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) } }
         for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork { deep = max(deep, t.trunk - simd_length(t.at - q)) }
@@ -274,6 +280,22 @@ final class Place {
                 p.x += n.x * out; p.z += n.y * out
                 moved = true
                 if !onRoof, hit == nil || h.full > hit!.top { hit = Wall(normal: n, top: h.full) }
+            }
+            // Block the exposed edge of a slab, leaving space to pass beneath it.
+            if let ledges, p.x > 5, p.x < 10, p.z > -5, p.z < 7 {
+                let q = CourtyardLedges.local([p.x, p.z])
+                for top in ledges.tops where top.kind != .roof && p.y < top.height - step
+                    && p.y + 0.26 > top.height - top.thickness {
+                    let u = q.x - top.along
+                    let dx = top.width / 2 + radius - abs(u)
+                    let dz = top.depth + radius - q.y
+                    guard dx > 0, dz > 0, q.y >= 0 else { continue }
+                    let normal = dx < dz ? CourtyardLedges.along * (u < 0 ? -1 : 1) : CourtyardLedges.out
+                    let shift = normal * min(dx, dz)
+                    p.x += shift.x
+                    p.z += shift.y
+                    moved = true
+                }
             }
             for i in things([p.x, p.z]) {
                 let s = solids[i]

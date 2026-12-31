@@ -55,6 +55,7 @@ struct Walker: Mover {
     private struct Hop {
         let start, goal: V3
         let compact: Bool, clearance: Float
+        var crest: Float? = nil
         let duration: Float, initialYaw: Float, yawChange: Float
         var elapsed: Float = 0
     }
@@ -165,15 +166,18 @@ struct Walker: Mover {
             }
         }
         if state == .ground, tree == nil, amount > 0.12 || asked > 0, crouch == nil, landingBrake == 0,
-           let target = landing(aim, deliberate: asked > 0) {
+           let target = landing(aim, deliberate: asked > 0, standing: amount <= 0.12, player: playerStick != nil) {
             let rise = target.goal.y - position.y
             approach = aim
             if target.compact, let stick = playerStick, simd_length(stick) > 0.12 {
                 mountInput = stick / simd_length(stick)
             } else { mountInput = nil }
             let direction = atan2(-target.facing.x, -target.facing.y)
+            let duration: Float = target.crest == nil
+                ? 0.14 + 0.17 * (rise + target.clearance) + 0.08 * simd_length(target.goal - position)
+                : 0.35 + 0.14 * abs(rise) + 0.06 * simd_length(target.goal - position)
             activeHop = Hop(start: position, goal: target.goal, compact: target.compact, clearance: target.clearance,
-                            duration: 0.14 + 0.17 * (rise + target.clearance) + 0.08 * simd_length(target.goal - position),
+                            crest: target.crest, duration: duration,
                             initialYaw: yaw, yawChange: turn(from: yaw, to: direction))
             state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
             events.append(.jump)
@@ -281,7 +285,9 @@ struct Walker: Mover {
     }
 
     /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
-    private func landing(_ way: V2, deliberate: Bool) -> Place.Landing? {
+    private func landing(_ way: V2, deliberate: Bool, standing: Bool, player: Bool) -> Place.Landing? {
+        if player, let landing = place.ledges?.landing(from: position, aim: way, press: deliberate,
+                                                      standing: standing, place: place) { return landing }
         if let target = place.furnitureLanding(from: position, approach: way, deliberate: deliberate) {
             return target
         }
@@ -326,10 +332,19 @@ struct Walker: Mover {
         let t = clamp(h.elapsed / h.duration)
         let settling = abs(h.start.y - h.goal.y) < 0.02
         let travel: Float = settling ? 0 : (h.compact ? 0.46 : 0.28)
-        let p = h.start + (h.goal - h.start) * smooth(travel, 1, t)
+        let horizontal = h.crest == nil ? smooth(travel, 1, t) : smooth(0.24, 0.87, t)
+        let p = h.start + (h.goal - h.start) * horizontal
         let lift = smooth(0, h.compact ? 0.50 : 0.72, t)
         let extra = h.clearance * lift * (1 - smooth(0.80, 1, t))
-        let y = lerp(h.start.y, h.goal.y, lift) + extra + (settling ? 0 : 0.075 * sin(Float.pi * t))
+        let y: Float
+        if let crest = h.crest {
+            // Lift before crossing the lip, clear the parapet in either direction,
+            // then lower the paws only after they are above the destination.
+            let up = lerp(h.start.y, crest, smooth(0, 0.43, t))
+            y = lerp(up, h.goal.y, smooth(0.73, 1, t))
+        } else {
+            y = lerp(h.start.y, h.goal.y, lift) + extra + (settling ? 0 : 0.075 * sin(Float.pi * t))
+        }
         var next = V3(p.x, y, p.z)
         let goal = V2(h.goal.x, h.goal.z)
         let support = floor(goal, below: h.goal.y + 0.04)
