@@ -28,7 +28,8 @@ final class World {
     private var materials: [String: any Material] = [:]
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
-    private var models: [(entity: Entity, material: String)] = []
+    private var models: [(entity: Entity, material: String, middle: V3, far: Bool)] = [] // far: a chunk baked far from the way, culled by distance in look(from:)
+    private var culledAt = V3(repeating: 1e6)
     // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the baked afternoon and kept while
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
     // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
@@ -119,10 +120,22 @@ final class World {
     func birds() throws -> (dove: Shapes, pigeons: Shapes) { if let flock { return flock }; let made = (dove: try Shapes(self, file: "Places/birds", "things"), pigeons: try Shapes(self, file: "Places/pigeons", "things")); flock = made; return made }
 
     /// Lets something that moves share the light settings.
-    func watch(_ entity: Entity, material: String) { models.append((entity, material)) }
+    func watch(_ entity: Entity, material: String) { models.append((entity, material, .zero, false)) }
 
-    /// The sky is around the eye, wherever in the city it is.
-    func look(from eye: V3) { sky.position = eye }
+    /// The sky is around the eye, wherever in the city it is. Far leaf, bark and grass
+    /// chunks (Mount Scopus and the zoo are mostly trees) sleep beyond 220 m with
+    /// hysteresis, so their cost is not paid across the whole place; near chunks and
+    /// everything else always draw. Re-checked only after the eye moves 10 m.
+    func look(from eye: V3) {
+        sky.position = eye
+        guard site != .city, simd_length(eye - culledAt) > 10 else { return }
+        culledAt = eye
+        for m in models where m.far && ["leaf", "bark", "grass"].contains(m.material) {
+            let away = simd_length(V2(m.middle.x - eye.x, m.middle.z - eye.z))
+            if m.entity.isEnabled, away > 240 { m.entity.isEnabled = false }
+            else if !m.entity.isEnabled, away < 200 { m.entity.isEnabled = true }
+        }
+    }
 
     // MARK: - what things are made of
 
@@ -239,7 +252,7 @@ final class World {
         entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
         entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && !["ground", "grass", "water"].contains(piece.material)))
         still.addChild(entity)
-        models.append((entity, piece.material))
+        models.append((entity, piece.material, (piece.low + piece.high) / 2, !piece.close))
     }
 
     private func addSky() {
