@@ -73,8 +73,31 @@ int main(int argc, char **av) {
   }
   Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();
   // the light
-  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; const bool EVENING = place && string(place) == "11"; if (EVENING) sunLight = vec3(.48f, .68f, 1.f) * 1.655f * .075f; vec4 look4(EVENING ? 3.4f : 1.f, 1, 1, EVENING ? 2 : place ? 1 : 0);
-  auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); q.custom = look4; skySurface({&q}); return d.y < 0 ? mix(q.oGlow, EVENING ? vec3(.004f, .004f, .005f) : vec3(.153f, .117f, .065f), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
+  // The light. Without HOUR it is the baked afternoon (or the evening of course 11). With HOUR=<solar time> and
+  // DAYOFYEAR=<1..365, 365 by default> it is the roaming's living light at that hour, worked out as Look.swift
+  // works it out: Jerusalem's sun, the lamps, the moon. Keep the two in step.
+  vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; const bool EVENING = place && string(place) == "11";
+  auto packed = [](float bearing, float height) { return (floorf(fmodf(fmodf(bearing, 360.f) + 360.f, 360.f) * 10.f) * 1000.f + floorf((glm::clamp(height, -1.f, 1.f) + 1.f) / 2.f * 900.f) + 50.f) / 3600000.f; };
+  vec4 look4(1.f, 1, 1, (place ? 1.f : 0.f) + packed(220.f, .454f)); float daylight = 1;
+  if (EVENING) { sunLight = vec3(.48f, .68f, 1.f) * 1.655f * .075f; look4 = vec4(3.4f, 1, 1, 2.f + packed(220.f, -.2f)); daylight = 0; }
+  if (const char *h = getenv("HOUR")) {
+    float hour = atof(h), doy = getenv("DAYOFYEAR") ? atof(getenv("DAYOFYEAR")) : 365.f;
+    float lat = 31.7767f * 3.14159265f / 180.f, decl = -23.44f * cosf(6.2831853f / 365.f * (doy + 10.f)) * 3.14159265f / 180.f, ang = 15.f * (hour - 12.f) * 3.14159265f / 180.f;
+    float s = sinf(lat) * sinf(decl) + cosf(lat) * cosf(decl) * cosf(ang);
+    float bearing = fmodf(atan2f(sin(ang), cos(ang) * sin(lat) - tan(decl) * cos(lat)) + 3.14159265f, 6.2831853f) * 180.f / 3.14159265f; if (bearing < 0) bearing += 360.f;
+    auto smooth = [](float lo, float hi, float v) { return glm::smoothstep(lo, hi, v); };
+    daylight = smooth(-.10f, .08f, s); float lamps = 1.f - smooth(-.07f, .05f, s), dark = 1.f - smooth(-.28f, .01f, s);
+    float strength = smooth(-.02f, .09f, s) * glm::min(1.18f, .55f + .99f * s);
+    float lux = strength * (1.f - dark) + .075f * dark;
+    float b = (bearing + 180.f * dark) * 3.14159265f / 180.f, alt = asinf(glm::clamp(s, -1.f, 1.f)) * (1.f - dark) + .663f * dark;
+    SUNV = vec3(cosf(alt) * sinf(b), sinf(alt), -cosf(alt) * cosf(b));
+    vec3 day = s < .454f ? mix(vec3(1, .42f, .18f), vec3(1, .81f, .61f), smooth(0.f, .454f, s)) : mix(vec3(1, .81f, .61f), vec3(1, .93f, .84f), smooth(.454f, .95f, s));
+    vec3 colour = mix(day, vec3(.72f, .84f, 1.f), dark); sunLight = colour * colour * 1.655f * lux;
+    float walls = (.25f * daylight + .75f * strength) * (1.f - lamps) + .5f * lamps;
+    look4 = vec4(walls, glm::mix(.045f, 1.f, daylight), glm::mix(.55f, 1.f, daylight), (place ? 1.f : 0.f) + packed(bearing, s));
+    fprintf(stderr, "hour %.2f day %.0f: sun height %.3f bearing %.0f daylight %.2f lamps %.2f dark %.2f lux %.3f walls %.3f sky %.3f\n", hour, doy, s, bearing, daylight, lamps, dark, lux, walls, look4.y);
+  }
+  auto sky = [&](vec3 d) { realitykit::Values q; q.model = d; q.glow = pic("sky0"); q.custom = look4; skySurface({&q}); return d.y < 0 ? mix(q.oGlow, mix(vec3(.004f, .004f, .005f), vec3(.153f, .117f, .065f), daylight), glm::smoothstep(0.f, -.07f, d.y)) : q.oGlow; };
   vec3 sh[9] = {}; auto basis = [](vec3 n, float *b) { b[0] = .282095f; b[1] = .488603f * n.y; b[2] = .488603f * n.z; b[3] = .488603f * n.x; b[4] = 1.092548f * n.x * n.y; b[5] = 1.092548f * n.y * n.z; b[6] = .315392f * (3 * n.z * n.z - 1); b[7] = 1.092548f * n.x * n.z; b[8] = .546274f * (n.x * n.x - n.y * n.y); };
   auto on = [](vec3 p) { return 4e-6f + 1.5e-6f * (abs(p.x) + abs(p.y) + abs(p.z)); }; // far from zero a number is less exact, and the next look must start behind this face
   const int N = 20000; for (int i = 0; i < N; i++) { float y = 1 - 2 * (i + .5f) / N, r = sqrt(1 - y * y), a = i * 2.399963f; vec3 d(r * cos(a), y, r * sin(a)); vec3 c = glm::min(sky(d), vec3(6)); float b[9]; basis(d, b); for (int k = 0; k < 9; k++) sh[k] += c * b[k] * (12.56637f / N); }
