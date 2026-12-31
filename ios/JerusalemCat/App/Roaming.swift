@@ -56,7 +56,7 @@ final class Roaming: Stage {
         let thumb = hands.stick == .zero ? lean ?? .zero : hands.stick
         let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
-        life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour)
+        life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour, stick: thumb)
         tools.feel.sing(hour: tools.world.roamingHour)   // dawn chorus, night silence
         let lamps = tools.world.roamingLook.lamps
         lampLight.position = walker.position + [0, 2.2, 0]

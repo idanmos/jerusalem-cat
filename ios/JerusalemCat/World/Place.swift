@@ -41,23 +41,81 @@ final class Place {
         }
     }
     private var seats: [Seat] = []
+    private var seatSamples = Set<Int>()
+    struct Landing {
+        let goal: V3, facing: V2
+        let compact: Bool
+        var clearance: Float = 0
+    }
 
     /// A wall-backed seat is too shallow to face the wall. Keep the whole
     /// body on the plank and pick the direction closest to the approach.
-    func seatLanding(at p: V2, top: Float, approach: V2) -> (goal: V3, facing: V2)? {
-        for seat in seats where abs(seat.top - top) < 0.01 && seat.covers(p) {
-            let offset = simd_dot(p - seat.center, seat.axis)
-            let center = seat.center + seat.axis * clamp(offset, -0.40, 0.40)
-            let along = simd_dot(approach, seat.axis)
-            let forward = abs(along) < 0.1 ? offset <= 0 : along > 0
-            let facing = forward ? seat.axis : -seat.axis
-            for distance: Float in [-0.29, 0, 0.30] {
-                let end = center + facing * distance
-                if blocked([end.x, top + 0.16, end.y]) { return nil }
+    func furnitureLanding(from start: V3, approach: V2, deliberate: Bool, touchdown: Float? = nil) -> Landing? {
+        let here = V2(start.x, start.z)
+        let reach: Float = deliberate ? 0.94 : 0.82
+        var best: Landing?
+        var nearest: Float = touchdown == nil ? reach + 0.001 : 0.245
+        func consider(_ center: V2, top: Float, axis: V2, width: Float, clearance: Float = 0) {
+            let delta = center - here
+            let distance = simd_length(delta)
+            let toward = simd_dot(delta, approach)
+            guard distance < nearest, touchdown != nil || toward > 0.01,
+                  abs(delta.x * approach.y - delta.y * approach.x) <= width,
+                  abs(walkingFloor(center, below: top + 0.05) - top) < 0.015 else { return }
+            let facing = simd_dot(axis, approach) < -0.001 ? -axis : axis
+            guard supportsPaws(at: center, top: top, facing: facing) else { return }
+            for d: Float in [-0.29, 0, 0.30] {
+                let end = center + facing * d
+                if blocked([end.x, top + 0.16, end.y]) { return }
             }
-            return (V3(center.x, top, center.y), facing)
+            nearest = distance
+            best = Landing(goal: V3(center.x, top, center.y), facing: facing, compact: true, clearance: clearance)
         }
-        return nil
+        for seat in seats {
+            let rise = seat.top - start.y
+            let delta = seat.center - here
+            guard simd_dot(delta, delta) < 2.1 else { continue }
+            if let level = touchdown {
+                guard abs(seat.top - level) < 0.01, seat.covers(here) else { continue }
+            } else if rise <= 0.14 || rise > 0.56 { continue }
+            let axis = seat.axis
+            let normal = V2(-axis.y, axis.x)
+            let across = simd_dot(approach, normal)
+            let depth = simd_dot(delta, normal)
+            let along = simd_dot(approach, axis)
+            // Project onto the plank, including oblique approaches at either end.
+            let t = abs(across) > 0.1 ? clamp(depth / across, 0, reach) : reach
+            let offset = clamp((touchdown == nil ? t : 0) * along - simd_dot(delta, axis), -0.40, 0.40)
+            let facing = abs(along) < 0.001 && offset > 0 ? -axis : axis
+            consider(seat.center + axis * offset, top: seat.top, axis: facing, width: 0.34)
+        }
+        for prop in props {
+            guard let height = prop.supportHeight else { continue }
+            let top = prop.at.y + height, rise = top - start.y
+            let center = V2(prop.at.x, prop.at.z), delta = center - here
+            guard simd_dot(delta, delta) <= reach * reach else { continue }
+            if let level = touchdown {
+                guard abs(top - level) < 0.01 else { continue }
+            } else if rise <= 0.14 || rise > (deliberate ? 1.2 : 1.0) { continue }
+            // Across the chair, clear of its back. Along the long axis of a crate.
+            let axis = prop.kind == .tank ? approach : V2(cos(prop.yaw), -sin(prop.yaw))
+            // From behind, the paws must also clear the slatted chair back.
+            let behind = simd_dot(delta, V2(sin(prop.yaw), cos(prop.yaw))) > 0.12
+            let clearance: Float = prop.kind == .chair && behind ? 0.40 : 0
+            consider(center, top: top, axis: axis, width: prop.kind.half.x + 0.05, clearance: clearance)
+        }
+        return best
+    }
+
+    /// Check the four paw pads, not just the projection of the belly.
+    func supportsPaws(at center: V2, top: Float, facing: V2) -> Bool {
+        let side = V2(-facing.y, facing.x) * 0.055
+        for offset: Float in [-0.12, 0.12] {
+            let row = center + facing * offset
+            if abs(walkingFloor(row + side, below: top + 0.04) - top) > 0.045 ||
+               abs(walkingFloor(row - side, below: top + 0.04) - top) > 0.045 { return false }
+        }
+        return true
     }
 
     private var props: [Loose.Thing] = []
@@ -105,6 +163,11 @@ final class Place {
                 return abs(s[1] - mid[1]) < 0.01 && abs(simd_length(d) - 0.5) < 0.01 ? d : nil
             }
             if offsets.count == 2, simd_length(offsets[0] + offsets[1]) < 0.01 {
+                for (index, sample) in solids.enumerated() where sample.count >= 5 && sample[3] == 0.2 && sample[4] == 0.42 {
+                    if abs(sample[1] - mid[1]) < 0.01 && simd_length(V2(sample[0], sample[2]) - center) < 0.51 {
+                        seatSamples.insert(index)
+                    }
+                }
                 seats.append(Seat(center: center, axis: offsets[0] / simd_length(offsets[0]), top: mid[1] + mid[4]))
             }
         }
@@ -151,7 +214,7 @@ final class Place {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
-        for i in things(p) { let s = solids[i]; if s.count > 4, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
+        for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }

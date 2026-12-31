@@ -683,15 +683,27 @@ if CommandLine.arguments[2] == "bench" {
                 let dt = 1 / Float(hz)
                 var walker = Walker(place: place, at: gap + outward * 0.55, yaw: atan2(outward.x, outward.y))
                 var started = false
-                for _ in 0..<hz {
-                    walker.move(dt, wish: started ? .zero : -outward, press: false, held: false)
+                var settled: V3?
+                for _ in 0..<(2 * hz) {
+                    walker.move(dt, wish: -outward, press: false, held: false, playerStick: [0,-1])
+                    walker.keepOut(of: [])
                     started = started || walker.mounting
+                    if started && walker.state == .ground && settled == nil { settled = walker.position }
+                    if let landed = settled {
+                        precondition(simd_length(walker.position - landed) < 0.01)
+                        precondition(abs(simd_dot(V2(landed.x, landed.z) - gap, outward)) < 0.02)
+                    }
                 }
                 precondition(started && walker.state == .ground && abs(walker.position.y - mid[1] - mid[4]) < 0.03)
                 let facing = V2(-sin(walker.yaw), -cos(walker.yaw))
                 precondition(abs(simd_dot(facing, tangent)) > 0.99)
                 let nose = walker.position + V3(facing.x * 0.30, 0.16, facing.y * 0.30)
                 precondition(!place.blocked(nose))
+                // A deliberate reversal must still leave the plank.
+                for _ in 0..<hz {
+                    walker.move(dt, wish: outward, press: false, held: false, playerStick: [0,1])
+                }
+                precondition(walker.position.y < mid[1] + 0.20)
                 crossings += 1
             }
         }
@@ -711,21 +723,55 @@ if CommandLine.arguments[2] == "bench" {
                     var cat = Walker(place: flat, at: outward * distance, yaw: angle)
                     let dt = 1 / Float(hz)
                     var landed = false
+                    var loose = Loose([], things: [object])
+                    let stick: V2 = tap ? .zero : [0,-1]
                     for frame in 0..<hz {
-                        cat.move(dt, wish: tap ? .zero : -outward, press: frame == 0 && (tap || kind == .tank), held: false)
+                        flat.setSupports(loose.things)
+                        cat.move(dt, wish: tap ? .zero : -outward, press: frame == 0 && tap, held: false, playerStick: stick)
+                        loose.update(dt, flat, hero: cat, mounting: cat.mounting)
                         if cat.state == .ground && abs(cat.position.y - object.supportHeight!) < 0.01 {
                             landed = true
                             break
                         }
                     }
                     precondition(landed)
-                    for _ in 0..<(hz / 8) { cat.move(dt, wish: -outward, press: false, held: false) }
+                    for _ in 0..<(2 * hz) {
+                        flat.setSupports(loose.things)
+                        cat.move(dt, wish: tap ? .zero : -outward, press: false, held: false, playerStick: stick)
+                        loose.update(dt, flat, hero: cat, mounting: cat.mounting)
+                        precondition(simd_length(V2(cat.position.x, cat.position.z)) < 0.01)
+                        precondition(loose.things[0].at == object.at)
+                    }
                     precondition(abs(cat.position.y - object.supportHeight!) < 0.01)
-                    for _ in 0..<hz { cat.move(dt, wish: outward, press: false, held: false) }
+                    for _ in 0..<hz { cat.move(dt, wish: outward, press: false, held: false, playerStick: [0,1]) }
                     precondition(cat.position.y < 0.02 && !cat.mounting)
                 }
             }
         }
+    }
+    // Free jump, no assist on takeoff. Add a crate under the descending cat.
+    for hz in [20, 30, 60, 120] {
+        flat.setSupports([])
+        var jumper = Walker(place: flat, at: .zero, yaw: 0)
+        var contacts = 0, caught = false
+        for frame in 0..<(2 * hz) {
+            if jumper.position.y > 0.4 { flat.setSupports([Loose.Thing(.crate, .zero)]) }
+            jumper.move(1 / Float(hz), wish: .zero, press: frame == 0, held: true, playerStick: .zero)
+            caught = caught || jumper.mounting
+            for event in jumper.events { if case .land = event { contacts += 1 } }
+        }
+        precondition(caught && contacts == 1 && jumper.state == .ground && abs(jumper.position.y - 0.32) < 0.01)
+    }
+    // Removing a support must cancel the mount, even with the stick held.
+    let chair = Loose.Thing(.chair, .zero)
+    for removeAt in [3, 40] {
+        flat.setSupports([chair])
+        var walker = Walker(place: flat, at: [0, 0.6], yaw: 0)
+        for frame in 0..<100 {
+            if frame == removeAt { flat.setSupports([]) }
+            walker.move(1 / 60, wish: [0,-1], press: false, held: false, playerStick: [0,-1])
+        }
+        precondition(!walker.mounting && walker.state == .ground && walker.position.y < 0.01)
     }
     for kind in Loose.Thing.Kind.allCases {
         let prop = Loose.Thing(kind, V3(-4, place.ground([-4, 6]), 6))
@@ -778,7 +824,7 @@ if CommandLine.arguments[2] == "tree" {
             var started = false, seatedFrames = 0, requestedDown = false, descended = false
             for _ in 0..<840 {
                 let d = tree.at - V2(cat.position.x, cat.position.z), l = max(simd_length(d), 0.01)
-                let up = !started && cat.state == .ground && l < tree.trunk + 0.46
+                let up = !started && cat.state == .ground && l < tree.trunk + 0.64
                 if up { started = true }
                 if cat.perched {
                     guard l < tree.seat, abs(cat.position.y - tree.base - tree.fork) < 0.1 else { break }
@@ -786,8 +832,8 @@ if CommandLine.arguments[2] == "tree" {
                 } else if seatedFrames > 0 && !requestedDown { break }
                 let down = seatedFrames == 61 && !requestedDown
                 if down { requestedDown = true }
-                let wish: V2 = (seatedFrames == 0 || down) ? d / l : .zero
-                cat.move(1 / 60, wish: wish, press: up || down, held: false)
+                let wish: V2 = seatedFrames < 50 || down ? d / l : .zero
+                cat.move(1 / 60, wish: wish, press: up || down, held: false, playerStick: wish)
                 if requestedDown && cat.state == .climb && cat.velocity.y < 0 { descended = true }
                 if descended && cat.state == .ground && cat.position.y < tree.base + 0.3 { done = true; break }
             }

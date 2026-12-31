@@ -88,7 +88,61 @@ class Contracts(unittest.TestCase):
                     self.assertGreater(clearance(x+(end[0]-x)*2*reach,z+(end[2]-z)*2*reach),.14)
             checked += 1
         self.assertEqual(checked,4)
-        self.assertIn("place.seatLanding(",source("Gameplay/Walker.swift"))
+        self.assertIn("place.furnitureLanding(",source("Gameplay/Walker.swift"))
+
+    def test_seat_edges_and_approach(self):
+        # Numeric mirror of the projection, independent of the Swift harness.
+        city = json.loads((APP.parent / "Data/Nahlaot.json").read_text())
+        seats = [s for s in city["solids"] if s[3:] == [.2,.42]]
+        place = source("World/Place.swift")
+        self.assertIn("where !seatSamples.contains(i)",place)
+        reach = float(re.search(r"let reach: Float = deliberate .* : ([0-9.]+)", place)[1])
+        self.assertIn("supportsPaws(at: center",place)
+        cases = 0
+        for mid in seats:
+            ends = [s for s in seats if abs(math.dist(mid[:3],s[:3])-.5)<.01]
+            if len(ends)!=2:
+                continue
+            dx,dz = ends[0][0]-mid[0],ends[0][2]-mid[2]
+            length = math.hypot(dx,dz)
+            dx,dz = dx/length,dz/length
+            for offset in [-.68,-.50,-.25,0,.25,.50,.68]:
+                for angle in range(-60,61,10):
+                    a = math.radians(angle)
+                    # Approach from 55 cm away, aimed at this point on the plank.
+                    x = offset - math.sin(a)*.55
+                    z = .55*math.cos(a)
+                    t = min(reach,z/math.cos(a))
+                    goal = min(.40,max(-.40,x+t*math.sin(a)))
+                    self.assertLessEqual(math.hypot(goal-x,z),reach)
+                    self.assertLessEqual(abs((goal-x)*math.cos(a)-z*math.sin(a)),.34)
+                    self.assertGreater((goal-x)*math.sin(a)+z*math.cos(a),.01)
+                    for paw in [-.12,.12]:
+                        for side in [-.055,.055]:
+                            px = (goal+paw)*dx-side*dz
+                            pz = (goal+paw)*dz+side*dx
+                            self.assertLess(abs(px*dx+pz*dz),.72)
+                            self.assertLess(abs(px*dz-pz*dx),.20)
+                    cases += 1
+        self.assertEqual(cases,364)
+
+    def test_touch_hold_and_fast_fall(self):
+        walker = source("Gameplay/Walker.swift")
+        self.assertIn("previousY + 0.02",walker)
+        self.assertIn("simd_dot(stick, original)",walker)
+        # A full stick formerly walked off even from the center of a chair.
+        for hz in [20,30,60,120]:
+            v = x = 0
+            for frame in range(hz):
+                if frame/hz >= .18:
+                    v += (4.8-v)*(1-math.exp(-7.5/hz))
+                    x += v/hz
+            self.assertGreater(x,.22)
+            for cm in range(1,81):
+                previous = cm/100
+                current = previous-16/hz
+                if current <= 0:
+                    self.assertGreaterEqual(max(current+.5,previous+.02),0)
 
     def test_audio_start_order(self):
         game = source("App/Game.swift")
@@ -105,7 +159,9 @@ class Contracts(unittest.TestCase):
     def test_mount_reach(self):
         walker = source("Gameplay/Walker.swift")
         self.assertIn("landing(aim, deliberate:", walker)
-        self.assertIn("landingBrake = 0.18", walker)
+        self.assertIn("holdingSeat = h.compact && mountInput != nil", walker)
+        self.assertIn("stick: thumb",source("App/Roaming.swift"))
+        self.assertIn("stick ?? wish",source("World/Life.swift"))
         self.assertNotIn("way * 0.38, below: ceiling", walker)
         first, stride = map(float, re.search(r"way \* \(([0-9.]+) \+ Float\(i\) \* ([0-9.]+)", walker).groups())
         # Conservative inscribed circle on the narrowest crate. Even a rotated

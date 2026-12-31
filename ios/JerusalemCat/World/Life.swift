@@ -64,13 +64,13 @@ struct Life {
 
     mutating func tickCourtyard(_ seconds: Float) { courtyard.tick(seconds) }
 
-    mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool, hour: Float = 14.4) {
+    mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool, hour: Float = 14.4, stick: V2? = nil) {
         events.removeAll(keepingCapacity: true)
         if antics.busy, simd_length(wish) > 0.3 || press { antics.stop() }
         let own = antics.update(dt, &hero)
         events += antics.events.map { .antic($0) }
         hero.place.setSupports(loose.things)
-        hero.move(dt, wish: own ?? wish, press: own == nil && press, held: held)
+        hero.move(dt, wish: own ?? wish, press: own == nil && press, held: held, playerStick: own == nil ? (stick ?? wish) : nil)
         makeWay(&hero)
         trail.add(dt, hero)
 

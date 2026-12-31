@@ -21,7 +21,7 @@ if xcrun --sdk macosx swiftc -swift-version 5 -O "$app"/Core/*.swift "$app"/Game
     check "$work/play" ios/Data/Courses run ios/tools/linux/runs/*.json
     check "$work/play" ios/Data/Courses lesson ios/tools/linux/runs/*.json
     check "$work/play" ios/Data/City.json map "$work" lying
-    for scenario in keys cape tree bench solid courtyard; do
+    for scenario in keys cape tree bench solid roofs courtyard; do
         check "$work/play" ios/Data/Nahlaot.json "$scenario" "$work"
     done
 else

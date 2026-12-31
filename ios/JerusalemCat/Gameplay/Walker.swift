@@ -54,11 +54,15 @@ struct Walker: Mover {
     private var soar = false               // a second press, in the air: it glides until it lands
     private struct Hop {
         let start, goal: V3
+        let compact: Bool, clearance: Float
         let duration: Float, initialYaw: Float, yawChange: Float
         var elapsed: Float = 0
     }
     private var activeHop: Hop?
     private var approach = V2.zero
+    // The camera can turn during flight. Track the player's unrotated stick.
+    private var mountInput: V2?
+    private var holdingSeat = false
     private var landingBrake: Float = 0
     var mounting: Bool { activeHop != nil }
     private var tree: Place.Tree?          // the tree it climbs, or sits in
@@ -114,13 +118,43 @@ struct Walker: Mover {
     mutating func halt() { velocity = .zero; events.removeAll() }
 
     /// `wish` is the way to go on the ground, up to 1 long. `held` is whether the jump button is down.
-    mutating func move(_ dt: Float, wish: V2, press: Bool, held: Bool) {
+    mutating func move(_ dt: Float, wish: V2, press: Bool, held: Bool, playerStick: V2? = nil) {
         events.removeAll(keepingCapacity: true)
         asked = press ? Stick.buffer : max(0, asked - dt)
         let amount = min(1, simd_length(wish)), way = amount > 0.05 ? wish / simd_length(wish) : .zero
-        if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
+        if state == .climb {
+            climb(dt, amount: amount, way: way, press: press)
+            if perched, let stick = playerStick, simd_length(stick) > 0.12 {
+                mountInput = stick / simd_length(stick)
+                holdingSeat = true
+            }
+            return
+        }
 
+        if let original = mountInput {
+            let stick = playerStick ?? .zero
+            let magnitude = simd_length(stick)
+            if press || magnitude <= 0.12 || simd_dot(stick, original) < 0.70 * magnitude {
+                mountInput = nil
+                holdingSeat = false
+                landingBrake = 0
+            }
+        }
         if activeHop != nil { advanceHop(dt); return }
+        if holdingSeat {
+            let y = floor([position.x, position.z], below: position.y + 0.04)
+            let here = V2(position.x, position.z)
+            let facing = V2(-sin(yaw), -cos(yaw))
+            if abs(y - position.y) < 0.04, perched || place.supportsPaws(at: here, top: y, facing: facing) {
+                position.y = y
+                velocity = .zero
+                return
+            }
+            // The object moved or tipped. Lose support immediately.
+            holdingSeat = false
+            mountInput = nil
+            state = .air
+        }
         // A touch player often releases the stick to tap jump. Aim along the face then.
         let aim = amount > 0.12 ? way : V2(-sin(yaw), -cos(yaw))
         if landingBrake > 0 {
@@ -134,8 +168,12 @@ struct Walker: Mover {
            let target = landing(aim, deliberate: asked > 0) {
             let rise = target.goal.y - position.y
             approach = aim
+            if target.compact, let stick = playerStick, simd_length(stick) > 0.12 {
+                mountInput = stick / simd_length(stick)
+            } else { mountInput = nil }
             let direction = atan2(-target.facing.x, -target.facing.y)
-            activeHop = Hop(start: position, goal: target.goal, duration: 0.14 + 0.17 * rise,
+            activeHop = Hop(start: position, goal: target.goal, compact: target.compact, clearance: target.clearance,
+                            duration: 0.14 + 0.17 * (rise + target.clearance) + 0.08 * simd_length(target.goal - position),
                             initialYaw: yaw, yawChange: turn(from: yaw, to: direction))
             state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
             events.append(.jump)
@@ -153,9 +191,9 @@ struct Walker: Mover {
         // up a tree: a press facing a trunk that would carry it, with its claws as on a wall;
         // and from the fork, a press facing the trunk again is the way down backwards.
         // A press facing away is a jump, down to the ground.
-        if asked > 0, grounded, amount > 0.2, let t = tree ?? place.tree(near: V2(position.x, position.z), reach: 0.5) {
+        if asked > 0, grounded, amount > 0.2, let t = tree ?? place.tree(near: V2(position.x, position.z), reach: 0.74) {
             let to = t.at - V2(position.x, position.z), l = max(simd_length(to), 0.01)
-            if simd_dot(way, to / l) > 0.35, perched || (tree == nil && l < t.trunk + 0.48 && t.fork > 0.8) {
+            if simd_dot(way, to / l) > 0.35, perched || (tree == nil && l < t.trunk + 0.74 && t.fork > 0.8) {
                 // perched requires .ground, so capture it before entering .climb.
                 descending = perched
                 asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero
@@ -188,6 +226,7 @@ struct Walker: Mover {
         if leaving > 0 { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
         // in small slices, so that at a run the head never sweeps through a corner between two pictures
+        let previousY = position.y
         let slices = max(1, min(4, Int((speed * dt / 0.03).rounded(.up))))
         var shove = V2.zero
         for _ in 0..<slices {
@@ -209,17 +248,43 @@ struct Walker: Mover {
             }
         }
 
-        let floor = place.walkingFloor([position.x, position.z], below: position.y + Walker.step)
+        // A drop from a seat is a fall, never a grounded blend through the edge.
+        // At 20 Hz a fast fall can travel 80 cm, beyond the old 50 cm query.
+        let ceiling = max(position.y + Walker.step, previousY + 0.02)
+        let floor = place.walkingFloor([position.x, position.z], below: ceiling)
         if state == .ground {
-            if floor < position.y - Walker.step { state = .air; velocity.y = 0 } else { position.y = lerp(position.y, floor, ease(18, dt)); velocity.y = 0 }
+            if floor < position.y - 0.14 {
+                state = .air
+                velocity.y = 0
+            } else {
+                position.y = floor > position.y ? floor : lerp(position.y, floor, ease(18, dt))
+                velocity.y = 0
+            }
         } else if velocity.y <= 0, position.y <= floor + 0.02 {
+            // A free jump can also arrive here without the assisted takeoff.
+            // Catch only a compact surface that the feet crossed from above.
+            if let stick = playerStick, previousY >= floor - 0.02,
+               let seat = place.furnitureLanding(from: position, approach: aim, deliberate: false, touchdown: floor) {
+                let direction = atan2(-seat.facing.x, -seat.facing.y)
+                position.y = floor
+                if simd_length(stick) > 0.12 { mountInput = stick / simd_length(stick) }
+                activeHop = Hop(start: position, goal: seat.goal, compact: true, clearance: 0,
+                                duration: 0.14, initialYaw: yaw, yawChange: turn(from: yaw, to: direction))
+                events.append(.land(-velocity.y))
+                velocity = .zero
+                gliding = false; soar = false; wall = nil
+                return
+            }
             events.append(.land(-velocity.y))
             position.y = floor; velocity.y = 0; state = .ground; gliding = false; soar = false
         }
     }
 
     /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
-    private func landing(_ way: V2, deliberate: Bool) -> (goal: V3, facing: V2)? {
+    private func landing(_ way: V2, deliberate: Bool) -> Place.Landing? {
+        if let target = place.furnitureLanding(from: position, approach: way, deliberate: deliberate) {
+            return target
+        }
         let here = V2(position.x, position.z)
         let ceiling = position.y + (deliberate ? 1.2 : 0.5)
         // The previous single 38 cm gate missed close seats and let a running
@@ -227,33 +292,31 @@ struct Walker: Mover {
         let side = V2(-way.y, way.x) * 0.055
         let inset = way * 0.09
         let count = deliberate ? 5 : 3
-        var fallback: (goal: V3, facing: V2)?
         for i in 0..<count {
             let p = here + way * (0.16 + Float(i) * 0.18)
             let top = floor(p, below: ceiling)
             guard top > position.y + 0.14, top <= ceiling else { continue }
             guard abs(floor(p + side, below: ceiling) - top) < 0.06,
                   abs(floor(p - side, below: ceiling) - top) < 0.06 else { continue }
-            if let seat = place.seatLanding(at: p, top: top, approach: way),
-               simd_length(V2(seat.goal.x, seat.goal.z) - here) <= 0.8 { return seat }
             let nose = p + way * 0.30
             guard !place.blocked([nose.x, top + 0.2, nose.y]),
                   !place.blocked([p.x, top + 0.12, p.y]) else { continue }
             let goal = V3(p.x, top, p.y)
-            if fallback == nil { fallback = (goal, way) }
             let deeper = p + inset
             if abs(floor(deeper + inset, below: ceiling) - top) < 0.05,
                abs(floor(deeper, below: ceiling) - top) < 0.05,
                abs(floor(deeper + side, below: ceiling) - top) < 0.05,
                abs(floor(deeper - side, below: ceiling) - top) < 0.05,
+               place.supportsPaws(at: deeper, top: top, facing: way),
                !place.blocked([nose.x + inset.x, top + 0.2, nose.y + inset.y]) {
-                return (V3(deeper.x, top, deeper.y), way)
+                return Place.Landing(goal: V3(deeper.x, top, deeper.y), facing: way, compact: false)
             }
             // Prefer support under front and rear paws over the very first lip.
             if abs(floor(p - inset, below: ceiling) - top) < 0.05,
-               abs(floor(p + inset, below: ceiling) - top) < 0.05 { return (goal, way) }
+               abs(floor(p + inset, below: ceiling) - top) < 0.05,
+               place.supportsPaws(at: p, top: top, facing: way) { return Place.Landing(goal: goal, facing: way, compact: false) }
         }
-        return fallback
+        return nil
     }
 
     /// Rise before advancing the chest. Recheck the support in case it moved.
@@ -261,14 +324,20 @@ struct Walker: Mover {
         guard var h = activeHop else { return }
         h.elapsed += dt
         let t = clamp(h.elapsed / h.duration)
-        let p = h.start + (h.goal - h.start) * smooth(0.28, 1, t)
-        let y = lerp(h.start.y, h.goal.y, smooth(0, 0.72, t)) + 0.075 * sin(Float.pi * t)
+        let settling = abs(h.start.y - h.goal.y) < 0.02
+        let travel: Float = settling ? 0 : (h.compact ? 0.46 : 0.28)
+        let p = h.start + (h.goal - h.start) * smooth(travel, 1, t)
+        let lift = smooth(0, h.compact ? 0.50 : 0.72, t)
+        let extra = h.clearance * lift * (1 - smooth(0.80, 1, t))
+        let y = lerp(h.start.y, h.goal.y, lift) + extra + (settling ? 0 : 0.075 * sin(Float.pi * t))
         var next = V3(p.x, y, p.z)
         let goal = V2(h.goal.x, h.goal.z)
         let support = floor(goal, below: h.goal.y + 0.04)
         _ = place.push(&next, radius: Walker.radius, step: Walker.step)
-        if abs(support - h.goal.y) > 0.05 || simd_length(V2(next.x - p.x, next.z - p.z)) > 0.02 {
-            activeHop = nil; velocity = .zero
+        let finalYaw = h.initialYaw + h.yawChange
+        let unstable = h.compact && !place.supportsPaws(at: goal, top: h.goal.y, facing: V2(-sin(finalYaw), -cos(finalYaw)))
+        if unstable || abs(support - h.goal.y) > 0.05 || simd_length(V2(next.x - p.x, next.z - p.z)) > 0.02 {
+            activeHop = nil; mountInput = nil; velocity = .zero
             return
         }
         velocity = (next - position) / max(dt, 0.0001)
@@ -278,9 +347,10 @@ struct Walker: Mover {
         if t >= 1 {
             position.y = support
             activeHop = nil; state = .ground; velocity = .zero; asked = 0
-            // Give the thumb time to release before walking off a narrow seat.
-            landingBrake = 0.18
-            events.append(.land(0.8))
+            // A held approach is one action. Release, turn or jump to leave.
+            holdingSeat = h.compact && mountInput != nil
+            landingBrake = h.compact ? 0 : 0.18
+            if !settling { events.append(.land(0.8)) }
         }
     }
 
