@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** nobody. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** ChatGPT (OpenAI), 16:24 UTC. Investigating incomplete mounts, support loss and held input. Device report received, tests pending. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
