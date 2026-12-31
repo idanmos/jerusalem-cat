@@ -134,7 +134,6 @@ struct PlayView: View {
                 #if !os(tvOS)
                 .onLongPressGesture { tuning.toggle() }
                 #endif
-            if !game.problems.isEmpty { Text("Not loaded (touch the speed line to copy): \(game.problems.joined(separator: " · "))").lineLimit(4).padding(6).background(.red.opacity(0.6)) }
             #if !os(tvOS)
             if tuning {
                 Group { slider("Sun", \.sun); slider("Light from the walls", \.walls); slider("Sky", \.sky); slider("Haze", \.haze) }

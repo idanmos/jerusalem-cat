@@ -21,8 +21,8 @@ struct CityCamera {
 
     init(_ at: V3, far: Float, aspect: Float) { (target, goal, self.far, goalFar, self.aspect) = (at, at, far, far, aspect); goalFar = usual }
 
-    private var usual: Float { aspect > 1 ? 16 : 24 }
-    private var reach: ClosedRange<Float> { 4...(aspect > 1 ? 28 : 46) } // a wide picture would see past the end of the city
+    private var usual: Float { aspect > 1 ? 24 : 36 } // Idan: more zoomed out, more of the city at once
+    private var reach: ClosedRange<Float> { 4...(aspect > 1 ? 40 : 60) } // a wide picture would see past the end of the city
     /// on a wide picture the words stand on the left, so a place is looked at to the right of them
     private var aside: Float { aspect > 1 ? 0.17 * 2 * half * goalFar * aspect : 0 }
 

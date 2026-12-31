@@ -90,7 +90,8 @@ extension RoofFloor {
             }
         }
         // the awnings themselves, as cloth pinned round their frames; the throw is the rules', unchanged
-        for q in course.plats.filter({ $0.kind == .tramp }).prefix(6) {
+        let canvas: [V3] = [[0.62, 0.52, 0.38], [0.55, 0.42, 0.32], [0.48, 0.52, 0.44], [0.58, 0.46, 0.42], [0.44, 0.48, 0.52]] // faded canvas against the stone, never neon
+        for (n, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() {
             let across = 10, down = 6
             var grid: [V3] = [], pinned: [Bool] = []
             for j in 0...down { for i in 0...across {
@@ -99,7 +100,7 @@ extension RoofFloor {
                 grid.append([Float(w.x / k), Float((q.y + q.slope * z) / k), Float(w.z / k)])
                 pinned.append(i == 0 || j == 0 || i == across || j == down)
             } }
-            cloths.append(.init(.awning, grid: grid, across: across, down: down, pinned: pinned))
+            cloths.append(.init(.awning, grid: grid, across: across, down: down, pinned: pinned, colour: canvas[n % canvas.count]))
         }
         return Loose([], things: things, hanging: hanging, cloths: cloths)
     }

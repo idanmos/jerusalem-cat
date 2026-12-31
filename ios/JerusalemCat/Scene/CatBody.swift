@@ -116,8 +116,8 @@ final class CatBody {
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 32)]
         let mesh = try LowLevelMesh(descriptor: d)
         mesh.withUnsafeMutableIndices { to in Cape.indices.withUnsafeBytes { to.copyMemory(from: $0) } }
-        let part = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
-        mesh.parts.replaceAll([part])
+        let piece = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
+        mesh.parts.replaceAll([piece])
         let e = Entity()
         e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("cape")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: true))
@@ -145,8 +145,8 @@ final class CatBody {
             let to = to.bindMemory(to: UInt32.self), n = indices.count
             for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + indices[k] } }
         }
-        let part = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
-        mesh.parts.replaceAll([part])
+        let piece = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
+        mesh.parts.replaceAll([piece])
         let e = Entity()
         e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("fur")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: shadow))

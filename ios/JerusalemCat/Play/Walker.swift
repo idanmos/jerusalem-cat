@@ -38,7 +38,7 @@ struct Walker: Mover {
     // A real cat: 25 cm at the shoulder, five metres a second at a run. The jump on the run is that of the web game (roam.js):
     // 1.3 metres high, 0.8 seconds long. From standing it is a hop of 75 cm.
     static let run: Float = 4.8, jump: Float = 5.9, hop: Float = 4.5, rise: Float = 13, fall: Float = 17, cape: Float = 2.3
-    static let radius: Float = 0.14, step: Float = 0.24, climbing: Float = 3.6, tallest: Float = 14
+    static let radius: Float = 0.14, step: Float = 0.5, // a bench, a low statue base: stepped up, not blocked climbing: Float = 3.6, tallest: Float = 14
 
     let place: Place
     private(set) var position: V3
@@ -127,7 +127,7 @@ struct Walker: Mover {
             }
         }
         if let t = tree, state != .climb, position.y < t.base + t.fork - 0.35 { tree = nil } // it has left the fork
-        if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.8, wall.top - position.y < Walker.tallest {
+        if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.45, wall.top - position.y < Walker.tallest {
             asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero; events.append(.climb); return
         }
         if asked > 0, grace > 0, crouch == nil { asked = 0; crouch = grounded ? lerp(0.075, 0.03, clamp(speed / 3)) : 0 }

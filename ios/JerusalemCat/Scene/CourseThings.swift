@@ -42,8 +42,13 @@ final class CourseThings {
                 lamps.append((o, flame, halo, 0))
             }
         }
+        let canvas: [(Double, Double, Double)] = [(0.62, 0.52, 0.38), (0.55, 0.42, 0.32), (0.48, 0.52, 0.44), (0.58, 0.46, 0.42), (0.44, 0.48, 0.52)]
         awnings = course.plats.filter { $0.kind == .tramp }.enumerated().map { i, q in
             let e = make("awning\(i)")
+            // the baked awning is neon green; faded canvas instead, one shared material per tone
+            if var model = e.components[ModelComponent.self] { let c = canvas[i % canvas.count]
+                model.materials = [SimpleMaterial(color: .init(red: CGFloat(c.0), green: CGFloat(c.1), blue: CGFloat(c.2), alpha: 1), roughness: 0.92, isMetallic: false)]
+                e.components.set(model) }
             e.position = V3(SIMD3<Float>(D3(q.x, q.y, q.z)))
             return (q, e, 0, 0)
         }
@@ -194,6 +199,8 @@ final class CourseThings {
         root.addChild(e)
         return (mesh, e)
     }
+    /// Canvas stripes: every other band a little paler, as woven cloth in the sun.
+    private func stripe(_ i: Int, _ tint: V3) -> (Float, Float, Float, Float) { let k: Float = i % 2 == 0 ? 1 : 0.78; return (tint.x * k, tint.y * k, tint.z * k, 1) }
     private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near eye: D3) {
         let middle = cloth.middle * CourseCat.size
         entity.isEnabled = hypot(middle.x - Float(eye.x), middle.z - Float(eye.z)) < 70
@@ -208,7 +215,7 @@ final class CourseThings {
                 let p = cloth.points[k] * CourseCat.size, normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
                 to[k] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
                                    uv: (Float(i) / Float(cloth.across), Float(j) / Float(cloth.down)), uv1: (0.12, 0),
-                                   colour: (tint.x, tint.y, tint.z, 1), pad: (0, 0))
+                                   colour: stripe(i, tint), pad: (0, 0))
             }
         }
     }
