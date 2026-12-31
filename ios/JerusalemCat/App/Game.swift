@@ -43,7 +43,9 @@ final class Game {
     @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
     @ObservationIgnored private var updates: EventSubscription?
-    @ObservationIgnored private var stillFor: Float = 0, resting = false, lastChosen = World.Site.course(1) // a screen at rest draws less
+    @ObservationIgnored private var stillFor: Float = 0 // a screen at rest draws less
+    @ObservationIgnored private var resting = false
+    @ObservationIgnored private var lastChosen = World.Site.course(1)
 
     // MARK: opening
 

@@ -149,3 +149,4 @@ public struct Canvas: View {
   public init(_ draw: @escaping (inout GraphicsContext, CGSize) -> Void) {}
   public typealias Body = Never; public var body: Never { return fatalError() }
 }
+extension Path { public init(_ rect: CGRect) {} }
