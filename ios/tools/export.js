@@ -514,7 +514,7 @@ const BOUNDS = [-58, 150, -58, 280];   // west, east, north, south: the market, 
 const MARKET = [-64, 64, -74, 96];     // inside this, the market's shapes stand; outside, Nahlaot's
 
 function join(nahlaot, market) {
-  const soupOf = (r) => Object.fromEntries(r.soup.map(([k, d]) => [k, new Float32Array(Buffer.from(d, 'base64').buffer)]));
+  const soupOf = (r) => Object.fromEntries(r.soup.map(([k, d]) => { const q = Buffer.from(d, 'base64'); return [k, new Float32Array(q.buffer, q.byteOffset, q.length / 4)]; }));
   const a = soupOf(nahlaot), b = soupOf(market), kinds = [...new Set([...Object.keys(a), ...Object.keys(b)])];
   const inside = (x, z) => x > MARKET[0] && x < MARKET[1] && z > MARKET[2] && z < MARKET[3];
   const soup = kinds.map((k) => {
