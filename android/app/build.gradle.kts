@@ -60,13 +60,17 @@ val compileMaterials = fileTree(rootDir.resolve("materials")) { include("*.mat")
     val made = assets.resolve("materials/${source.nameWithoutExtension}.filamat")
     tasks.register("compile${source.nameWithoutExtension.replaceFirstChar { it.uppercase() }}Material") {
         inputs.file(source)
+        inputs.dir(rootDir.resolve("materials")) // the .glsl a material includes
         outputs.file(made)
         outputs.upToDateWhen { false } // small, and a mistake must never hide behind an old file
         doLast {
             made.parentFile.mkdirs()
             // Mobile OpenGL only, as the app asks Filament for OpenGL alone.
             // A .mat with a mistake makes matc fail, and that fails the build.
+            // Run in materials/ so a material's #include "finish.glsl" and its kin
+            // are found beside it, whichever way matc looks for them.
             val run = ProcessBuilder(matc().path, "-p", "mobile", "-a", "opengl", "-o", made.path, source.path)
+                .directory(rootDir.resolve("materials"))
                 .redirectErrorStream(true).start()
             val said = run.inputStream.readBytes().decodeToString()
             if (said.isNotBlank()) println(said)

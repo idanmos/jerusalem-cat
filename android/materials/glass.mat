@@ -1,0 +1,25 @@
+// glassSurface in Surfaces.metal: dark, smooth, and in the evening somebody is
+// home in some of the panes, chosen by where in the world the pane stands.
+// No picture. The tint is not read, as in the Metal.
+material {
+    name : glass,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look }
+    ],
+    requires : [ color, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = lit(vec3(0.02, 0.025, 0.03));
+    s.plainNormal = true;
+    s.rough = 0.06;
+    s.glow = vec3(1.0, 0.60, 0.27) * (1.0 - day(materialParams.look))
+           * step(0.45, chance(floor(getUserWorldPosition() * 0.42) + 3.0)) * 0.55;
+    finish(material, s, materialParams.look);
+}
+}

@@ -1,0 +1,28 @@
+// The small city of the map screen. All of its light was worked out ahead
+// (tools/city.cpp), and it comes out of the haze at its edges. citySurface in
+// Surfaces.metal, unlit. uv1.x over 0.5 is land, whose colour is on the sheet;
+// the rest carry their colour squared in the points, color.a is how far out of
+// the haze it stands.
+// Picture: sheet, here ios/Data/city.jpg (sRGB, clamped, linear, mipmaps).
+material {
+    name : city,
+    shadingModel : unlit,
+    flipUV : false,
+    parameters : [
+        { type : sampler2d, precision : high, name : sheet }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+
+void material(inout MaterialInputs material) {
+    vec4 c = getColor();
+    bool land = getUV1().x > 0.5;
+    vec3 light = (land ? texture(materialParams_sheet, getUV0()).rgb : c.rgb * c.rgb) * 2.5;
+    prepareMaterial(material);
+    material.baseColor = vec4(0.0, 0.0, 0.0, 1.0);
+    material.emissive = vec4(mix(HAZE, light, c.a), 0.0);
+}
+}

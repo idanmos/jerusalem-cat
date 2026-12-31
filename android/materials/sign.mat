@@ -1,0 +1,23 @@
+// Signs on the sheet of the place. signSurface in Surfaces.metal; the tint is not
+// read, as in the Metal. Picture: sheet, as in cloth.mat.
+material {
+    name : sign,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : sheet }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = lit(texture(materialParams_sheet, getUV0()).rgb);
+    s.plainNormal = true;
+    s.rough = 0.6;
+    finish(material, s, materialParams.look);
+}
+}

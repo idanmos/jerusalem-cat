@@ -1,0 +1,48 @@
+// Leaves: they let the low sun through, and the wind moves them. leafSurface and
+// leafWind in Surfaces.metal. Holes are cut at CUT (0.42) by the masked blending
+// from the picture's alpha, where the Metal discards; drawn from both sides.
+// Picture: leaves (ios/Data/leaves.png, sRGB with alpha, repeat, linear,
+// anisotropy 8). The wind reads the model place: a leaf piece is baked in world
+// place, so the two are the same there; a placed thing would sway in its own phase.
+material {
+    name : leaf,
+    shadingModel : lit,
+    blending : masked,
+    maskThreshold : 0.42,
+    doubleSided : true,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : leaves }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        float t = getUserTime().x;
+        vec3 at = getPosition().xyz;
+        float a = t * 1.35 + at.x * 0.22 + at.z * 0.27;
+        float gust = 0.55 + 0.45 * sin(t * 0.37 + at.x * 0.03);
+        float flutter = sin(t * 7.0 + dot(at, vec3(5.0, 3.0, 4.0)));
+        vec3 sway = vec3(sin(a) + 0.4 * sin(a * 2.7 + at.y * 2.0),
+                         0.25 * sin(a * 1.9 + at.x),
+                         cos(a * 0.9) + 0.4 * sin(a * 3.1 + at.x * 2.0));
+        material.worldPosition.xyz += sway * 0.05 * gust
+            + vec3(flutter, flutter * 0.6, -flutter) * 0.012 * gust;
+    }
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    vec4 c = texture(materialParams_leaves, getUV0());
+    Skin s = lit(c.rgb * tint());
+    s.alpha = c.a;  // masked blending cuts under CUT, as discard_fragment did
+    float through = cube(max(dot(-getWorldViewVector(), SUN), 0.0));
+    s.glow = s.color * vec3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(materialParams.look);
+    s.rough = 0.86;
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}

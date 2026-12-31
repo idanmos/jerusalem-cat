@@ -1,0 +1,100 @@
+// People. personSurface and personLimbs in Surfaces.metal, whole.
+// The limbs move in the vertex block; uv1.y carries which limb a point belongs
+// to (0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right
+// leg), the blend of two limbs and the child's mark, as in the Metal.
+// pose is the custom_parameter of the Metal: x where in the step the legs are,
+// y how far they step, z a wave of the hand, w turn of the head, set per person.
+// There is no look: the Metal finishes a person with float4(1.0), and so does this.
+// uv0 is side and height on the resting body, uv1.x the kind of surface
+// (skin, cloth, hair, shoes, eyes, knitting). No picture.
+material {
+    name : person,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, precision : high, name : pose }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+vertex {
+    vec3 spinX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
+    vec3 spinY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
+    vec3 spinZ(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
+    // place: 1 for a point of a grown person, less for a child's, 0 for a direction
+    vec3 limb(vec3 v, float place, float l, vec4 pose, float t) {
+        float ph = pose.x, st = pose.y, wave = pose.z;
+        if (l > 0.5 && l < 1.5) { vec3 o = vec3(0.0, 1.5, 0.02) * place; v = spinY(v - o, pose.w) + o; }
+        else if (l > 1.5 && l < 5.5) {
+            bool right = l > 3.5;
+            float side = right ? 1.0 : -1.0, k = right ? wave : 0.0;
+            vec3 shoulder = vec3(side * 0.145, 1.37, 0.012) * place;
+            vec3 elbow = vec3(side * 0.196, 1.125, 0.012) * place;
+            float up = mix(-side * sin(ph) * 0.42 * st, 2.75, k);
+            float bend = mix(0.12 + st * (0.22 + 0.16 * max(0.0, -side * sin(ph))), 0.35, k);
+            if (mod(l, 2.0) > 0.5) { v = spinX(v - elbow, bend); if (right) v = spinZ(v, sin(t * 8.0 + ph) * 0.45 * wave); v += elbow; }
+            v = spinX(v - shoulder, up) + shoulder;
+        }
+        else if (l > 5.5) {
+            float a = ph + (l < 7.5 ? 0.0 : 3.14159);
+            vec3 hip = vec3(0.0, 0.9, 0.0) * place, knee = vec3(0.0, 0.5, 0.004) * place;
+            if (mod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.06 + 0.85 * max(0.0, cos(a))) * st) + knee;
+            v = spinX(v - hip, sin(a) * 0.42 * st) + hip;
+        }
+        if (l < 5.5) v = spinY(v, sin(ph) * 0.07 * st);  // the shoulders turn against the legs
+        v.y -= place * 0.03 * st * abs(sin(ph));
+        return v;
+    }
+    void materialVertex(inout MaterialVertexInputs material) {
+        vec4 pose = materialParams.pose;
+        float t = getUserTime().x, tag = material.uv1.y + 0.5;
+        float size = tag > 65536.0 ? 0.72 : 1.0;  // a child is marked by one more bit
+        tag = mod(tag, 65536.0);
+        float k = floor(tag / 1024.0) / 63.0;
+        float second = floor(mod(tag, 1024.0) / 32.0), first = floor(mod(tag, 32.0));
+        // The limb sum is in model place, as in the Metal. The normal comes back
+        // from the world to the model by the transpose, which is the inverse while
+        // the person's turn is a plain rotation; a scaled person would bend it.
+        mat3 toWorld = mat3(getWorldFromModelMatrix());
+        vec3 v = getPosition().xyz;
+        vec3 n = normalize(transpose(toWorld) * material.worldNormal);
+        vec3 to = limb(v, size, first, pose, t), up = limb(n, 0.0, first, pose, t);
+        if (k > 0.0) { to = mix(to, limb(v, size, second, pose, t), k); up = mix(up, limb(n, 0.0, second, pose, t), k); }
+        material.worldPosition.xyz += toWorld * (to - v);
+        material.worldNormal = normalize(toWorld * up);
+    }
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    highp vec2 q = getUV0();
+    float kind = getUV1().x + 0.5;
+    vec3 n = getWorldGeometricNormalVector(), c = tint();
+    Skin s = makeSkin(c);
+    s.sky = getColor().a * (0.62 + 0.38 * smoothstep(-0.6, 0.6, n.y));
+    s.plainNormal = true;
+    s.rough = 0.9;
+    if (kind < 1.0) {  // blood under the skin: the edge of the light is warm
+        s.rough = 0.52;
+        float edge = dot(n, SUN);
+        s.glow = c * vec3(0.85, 0.22, 0.12) * 0.16
+               * smoothstep(-0.35, 0.05, edge) * (1.0 - smoothstep(0.05, 0.5, edge)) * s.sky;
+        c *= 1.0 + 0.10 * (noise(q * 260.0) - 0.5);
+    }
+    else if (kind < 2.0) c *= 0.93 + 0.14 * noise(vec2(q.x * 900.0, q.y * 320.0)) + 0.06 * (noise(q * 14.0) - 0.5);
+    else if (kind < 3.0) { float hair = noise(vec2(q.x * 620.0 + 9.0 * noise(q * 30.0), q.y * 60.0)); c *= 0.62 + 0.76 * hair; s.rough = 0.66; }
+    else if (kind < 4.0) s.rough = 0.42;
+    else if (kind < 5.0) {
+        float r = length(vec2(abs(q.x) - 0.0305, q.y - 1.6185));
+        c = mix(c * (0.7 + 0.8 * smoothstep(0.0025, 0.0055, r)), vec3(0.70, 0.66, 0.62), smoothstep(0.0056, 0.0064, r));
+        c *= smoothstep(0.0022, 0.0029, r) * (1.0 - 0.45 * smoothstep(0.0, 0.007, q.y - 1.6185));
+        c += vec3(0.55) * (1.0 - smoothstep(0.0008, 0.0014, length(vec2(abs(q.x) - 0.0322, q.y - 1.6208))));  // a spark of the sky
+        s.rough = 0.12;
+    }
+    else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
+    s.color = c;
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    finish(material, s, vec4(1.0));
+}
+}

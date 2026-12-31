@@ -1,0 +1,33 @@
+// A soft ball of light: flames, sparks, the shine of what is looked for.
+// glowSurface in Surfaces.metal; glowColor is its colour and strength, the
+// custom_parameter of the Metal, set per ball (CourseThings.glow on the iPhone).
+// Lit, not unlit as on the iPhone, only so the normal is there to read: baseColor
+// is black and reflectance 0, so nothing is lit and only the emissive shows.
+// The emissive is multiplied by the opacity here because transparent blending
+// in Filament is premultiplied. No depth written. No picture.
+material {
+    name : glow,
+    shadingModel : lit,
+    blending : transparent,
+    depthWrite : false,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : glowColor }
+    ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+void material(inout MaterialInputs material) {
+    float facing = clamp(dot(normalize(getWorldGeometricNormalVector()),
+                             normalize(getWorldViewVector())), 0.0, 1.0);
+    float opacity = clamp(facing * facing * facing * materialParams.glowColor.w, 0.0, 1.0);
+    material.normal = vec3(0.0, 0.0, 1.0);
+    prepareMaterial(material);
+    material.baseColor = vec4(0.0, 0.0, 0.0, opacity);
+    material.emissive = vec4(materialParams.glowColor.rgb * opacity, 0.0);
+    material.roughness = 1.0;
+    material.metallic = 0.0;
+    material.reflectance = 0.0;
+    material.ambientOcclusion = 0.0;
+}
+}

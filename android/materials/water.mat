@@ -1,0 +1,30 @@
+// The lakes and the brooks of a park: still, dark green water that mirrors the
+// sky, and more of it the further one looks. waterSurface in Surfaces.metal.
+// Picture: clouds (ios/Data/clouds.png, raw, soft sampler as in weather.glsl).
+material {
+    name : water,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, name : clouds }
+    ],
+    requires : [ color, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+vec2 many(vec2 q) { return texture(materialParams_clouds, q / 64.0).rg - 0.5; }
+
+void material(inout MaterialInputs material) {
+    highp vec2 q = getUserWorldPosition().xz;
+    highp float t = getUserTime().x;
+    highp float dist = length(getWorldPosition() - getWorldCameraPosition());
+    vec2 wave = many(q * 1.7 + t * vec2(0.5, 0.32)) + many(q.yx * 3.9 - t * vec2(0.6, -0.45)) * 0.7;
+    Skin s = lit(mix(vec3(0.030, 0.046, 0.026), vec3(0.058, 0.066, 0.036), many(q * 0.16).y + 0.5));
+    s.bump = normalize(vec3(wave.x, -wave.y, 0.0) * 0.16 / (1.0 + dist * 0.03) + vec3(0.0, 0.0, 1.0));
+    s.rough = 0.05 + min(dist * 0.0012, 0.12);
+    finish(material, s, materialParams.look);
+}
+}

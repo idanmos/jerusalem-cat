@@ -1,0 +1,29 @@
+// Ashlar: the same wall shading on its own picture. wallSurface: stone() in Surfaces.metal, through stone.glsl and weather.glsl.
+// Pictures: ashlar (ios/Data/ashlar.jpg, sRGB), block_n (ios/Data/block_n.png, raw),
+// clouds (ios/Data/clouds.png, raw). Base and normal repeat with anisotropy 8,
+// clouds repeat without (see weather.glsl).
+material {
+    name : ashlar,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : ashlar },
+        { type : sampler2d, precision : high, name : block_n },
+        { type : sampler2d, name : clouds }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+#include "weather.glsl"
+#define STONE_BASE materialParams_ashlar
+#define STONE_NORMAL materialParams_block_n
+#include "stone.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = stone(1.0, 1.0, 1.0);
+    finish(material, s, materialParams.look);
+}
+}

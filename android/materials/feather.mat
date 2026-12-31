@@ -1,0 +1,33 @@
+// Feathers: white on their sheet, coloured by the points. The low sun shines
+// through the wings. featherSurface in Surfaces.metal; holes cut at CUT by the
+// masked blending, both sides, as leaf.mat.
+// Picture: feathers (ios/Data/feathers.png, sRGB with alpha, repeat, linear,
+// anisotropy 8).
+material {
+    name : feather,
+    shadingModel : lit,
+    blending : masked,
+    maskThreshold : 0.42,
+    doubleSided : true,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : feathers }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    vec4 c = texture(materialParams_feathers, getUV0());
+    Skin s = lit(c.rgb * tint());
+    s.alpha = c.a;
+    float through = max(dot(-getWorldGeometricNormalVector(), SUN), 0.0);
+    s.glow = s.color * vec3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky * day(materialParams.look);
+    s.rough = 0.8;
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}

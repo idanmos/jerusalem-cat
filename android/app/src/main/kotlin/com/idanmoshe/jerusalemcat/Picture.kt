@@ -40,7 +40,16 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     private val view = engine.createView()
     private val camera = engine.createCamera(EntityManager.get().create())
     private val material = Material.Builder().payload(plain, plain.remaining()).build(engine)
-    private val paint = material.createInstance()
+    private val paint = material.createInstance().apply {
+        // plain.mat is the real plain surface and the boxes in one: boxes = 1 keeps
+        // the boxes exactly as they were, look is the light of a course in the day
+        // (x light from the walls, y sky, z haze, w 1 a course; see finish.glsl).
+        // Every real material instance wants the same look set on it, and its
+        // pictures bound by name, before it is drawn: an unset look is all zeroes,
+        // which is no bounce and no haze, not the day.
+        setParameter("look", 1f, 1f, 1f, 1f)
+        setParameter("boxes", 1f)
+    }
     private val greyMaterial = Material.Builder().payload(grey, grey.remaining()).build(engine)
     private val greyPaint = greyMaterial.createInstance()
     private val sky = IndirectLight.Builder().irradiance(1, floatArrayOf(0.75f, 0.85f, 1f)).intensity(30_000f).build(engine)
@@ -64,7 +73,8 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
     val aspect get() = width.toDouble() / height
 
     init {
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.92f, 0.8f).intensity(90_000f).direction(0.573f, -0.454f, -0.683f).build(engine, sun)
+        // The sun of World.swift: colour (1, 0.81, 0.61), towards (-0.573, 0.454, 0.683).
+        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.81f, 0.61f).intensity(90_000f).direction(0.573f, -0.454f, -0.683f).build(engine, sun)
         scene.addEntity(sun)
         scene.indirectLight = sky
         view.scene = scene
@@ -226,16 +236,23 @@ class Picture(surface: SurfaceView, plain: ByteBuffer, grey: ByteBuffer) {
 
     private fun mesh(b: Boxes): Mesh {
         val count = b.places.size / 3
-        val bytes = ByteBuffer.allocateDirect(count * 32).order(ByteOrder.nativeOrder())
+        // 48 bytes a point: place, the normal as a quaternion, colour, then uv0 and
+        // uv1, which the boxes do not use but plain.mat requires, as a real piece
+        // carries them (Pack.CONVERTED is the same parts in 40 bytes, with the
+        // quaternion as shorts). The zeroes are never read while boxes = 1.
+        val bytes = ByteBuffer.allocateDirect(count * 48).order(ByteOrder.nativeOrder())
         for (i in 0 until count) {
             for (k in 0..2) bytes.putFloat(b.places[i * 3 + k])
             for (k in 0..3) bytes.putFloat(b.normals[i * 4 + k])
             for (k in 0..3) bytes.put(b.colours[i * 4 + k])
+            repeat(4) { bytes.putFloat(0f) } // uv0, uv1
         }
         val points = VertexBuffer.Builder().vertexCount(count).bufferCount(1)
-            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 32)
-            .attribute(VertexAttribute.TANGENTS, 0, AttributeType.FLOAT4, 12, 32)
-            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 28, 32).normalized(VertexAttribute.COLOR)
+            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 48)
+            .attribute(VertexAttribute.TANGENTS, 0, AttributeType.FLOAT4, 12, 48)
+            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 28, 48).normalized(VertexAttribute.COLOR)
+            .attribute(VertexAttribute.UV0, 0, AttributeType.FLOAT2, 32, 48)
+            .attribute(VertexAttribute.UV1, 0, AttributeType.FLOAT2, 40, 48)
             .build(engine)
         points.setBufferAt(engine, 0, bytes.flip())
         val order = ByteBuffer.allocateDirect(b.corners.size * 4).order(ByteOrder.nativeOrder())

@@ -1,0 +1,30 @@
+// Roof tiles. tileSurface: stone() in Surfaces.metal, through stone.glsl and weather.glsl.
+// Pictures: rtile (ios/Data/rtile.jpg, sRGB), rtile_n (ios/Data/rtile_n.png, raw),
+// clouds (ios/Data/clouds.png, raw). Base and normal repeat with anisotropy 8,
+// clouds repeat without (see weather.glsl).
+material {
+    name : tiles,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : rtile },
+        { type : sampler2d, precision : high, name : rtile_n },
+        { type : sampler2d, name : clouds }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+#include "weather.glsl"
+#define STONE_BASE materialParams_rtile
+#define STONE_NORMAL materialParams_rtile_n
+#include "stone.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = stone(1.3, 0.0, 0.5);
+    s.rough = 0.78;
+    finish(material, s, materialParams.look);
+}
+}

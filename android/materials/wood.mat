@@ -1,0 +1,27 @@
+// Old paint over wood. woodSurface in Surfaces.metal; uv0 is read turned (yx).
+// Pictures: wood (ios/Data/wood.jpg, sRGB), wood_n (ios/Data/wood_n.png, raw),
+// both repeat with anisotropy 8.
+material {
+    name : wood,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : wood },
+        { type : sampler2d, precision : high, name : wood_n }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    highp vec2 uv = getUV0().yx;
+    vec3 c = texture(materialParams_wood, uv).rgb;
+    Skin s = lit(tint() * (0.45 + dot(c, vec3(0.42))));
+    s.bump = bumpFrom(texture(materialParams_wood_n, uv).rgb, 0.8);
+    s.rough = 0.72;
+    finish(material, s, materialParams.look);
+}
+}

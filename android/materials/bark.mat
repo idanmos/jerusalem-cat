@@ -1,0 +1,26 @@
+// barkSurface in Surfaces.metal: the dirt picture read as bark, stretched three
+// times round the trunk. Pictures: dirt (ios/Data/dirt.jpg, sRGB),
+// dirt_n (ios/Data/dirt_n.png, raw), both repeat with anisotropy 8.
+material {
+    name : bark,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : dirt },
+        { type : sampler2d, precision : high, name : dirt_n }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    highp vec2 uv = getUV0() * vec2(3.0, 1.0);
+    vec3 c = texture(materialParams_dirt, uv).rgb;
+    Skin s = lit(vec3(0.125, 0.107, 0.088) * (0.2 + dot(c, vec3(0.85))));
+    s.bump = bumpFrom(texture(materialParams_dirt_n, uv).rgb, 2.4);
+    finish(material, s, materialParams.look);
+}
+}

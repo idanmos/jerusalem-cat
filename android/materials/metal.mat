@@ -1,0 +1,22 @@
+// metalSurface in Surfaces.metal. No picture.
+material {
+    name : metal,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look }
+    ],
+    requires : [ color, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = lit(tint());
+    s.plainNormal = true;
+    s.rough = 0.42;
+    s.metal = 0.7;
+    finish(material, s, materialParams.look);
+}
+}

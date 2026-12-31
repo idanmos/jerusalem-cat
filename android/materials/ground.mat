@@ -1,0 +1,73 @@
+// The street: soil, asphalt and paving from the painted map, light from its own
+// picture. groundSurface in Surfaces.metal, whole: the roaming branch (look.w 0,
+// the map placed by world place, ground_light for sky and bounce) and the course
+// branch (look.w 1 or 2, uv0 is the place on the map, color.a and uv1.x are the
+// baked sky and bounce, uv1.y the green of the whole place).
+// Pictures, by their ios/Data names: dirt (dirt.jpg, sRGB, the soil and the grain),
+// pave_n (pave_n.png, raw, the slab bumps), ground_light (ground_light.png, raw,
+// clamped), pave (pave.jpg, sRGB, the slabs), asph (asph.jpg, sRGB, the road),
+// clouds (clouds.png, raw, soft), ground_map (the place's map, ground_map.png for
+// course 1 and roaming, Places/<n>map.png for the other courses, raw, clamped).
+// Tiled ones repeat with anisotropy 8, clouds without.
+material {
+    name : ground,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : dirt },
+        { type : sampler2d, precision : high, name : pave_n },
+        { type : sampler2d, name : ground_light },
+        { type : sampler2d, precision : high, name : pave },
+        { type : sampler2d, precision : high, name : asph },
+        { type : sampler2d, name : clouds },
+        { type : sampler2d, precision : high, name : ground_map }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+vec2 clouds(vec2 q) { return texture(materialParams_clouds, q / 64.0).rg; }  // as in weather: one layer, and three
+
+void material(inout MaterialInputs material) {
+    highp vec3 at = getUserWorldPosition();
+    highp vec2 q = at.xz;
+    bool course = materialParams.look.w > 0.5;  // there the map's place and the light come with the points
+    highp vec3 k = texture(materialParams_ground_map, course ? getUV0() : (q + vec2(240.0, 308.0)) / 561.0).rgb;
+    k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523;  // the map is a picture, its weights are straight
+    float green = course ? getUV1().y : 0.0;  // of the whole place, or, below zero, only where the map is all garden
+    if (green < 0.0) green = smoothstep(0.92, 0.98, k.g);
+    k += vec3(0.0, 0.12, 0.10);
+    k.g += (0.5 - k.r) * 0.2 * clouds(q * 0.3).x;
+    k /= dot(k, vec3(1.0));
+    float home = course ? 0.0 : 1.0 - smoothstep(55.0, 75.0, length(q));  // the alleys here are paved with stone
+    k = mix(k, vec3(k.r * 0.12, k.g * 0.55, k.b + k.r * 0.88 + k.g * 0.45), home);
+    highp float close = 1.0 - smoothstep(1.0, 7.0, length(getWorldPosition() - getWorldCameraPosition()));
+    vec3 soil = texture(materialParams_dirt, q / 3.6).rgb
+        * mix(vec3(0.82, 0.72, 0.58), vec3(0.4, 0.46, 0.24), smoothstep(0.3, 0.7, clouds(q * 0.35).y));
+    if (green > 0.0) {
+        vec3 lawn = mix(vec3(0.21, 0.47, 0.11), vec3(0.44, 0.58, 0.21),
+                        smoothstep(0.42, 0.75, clouds(q * 0.05 + 7.0).y * 0.6 + clouds(q * 0.6).y * 0.4));
+        soil = mix(soil, texture(materialParams_dirt, q / 3.6).rgb * lawn, green);
+    }
+    vec3 road = texture(materialParams_asph, q * 0.31).rgb * 0.62 * (0.8 + 0.35 * clouds(q * 0.23).y);
+    highp vec2 w = q * 0.42;
+    vec3 slab = texture(materialParams_pave, w).rgb * vec3(1.22, 1.06, 0.86) * (0.78 + 0.36 * clouds(q * 0.17 + 3.0).y);
+    vec3 grain = texture(materialParams_dirt, q * 1.9).rgb;
+    slab *= mix(1.0, 0.55 + dot(grain, vec3(0.30)), 0.5 + 0.4 * close);  // each stone is worn in its own way
+    slab *= 0.86 + 0.28 * chance(floor(w * vec2(10.0, 5.0)));
+    vec3 n = bumpFrom(texture(materialParams_pave_n, w).rgb, 1.3 * k.b);
+    n += vec3(grain.rg - grain.gb, 0.0) * 0.5 * close;
+    vec4 light = texture(materialParams_ground_light, q / 124.0 + 0.5);
+    float here = step(max(abs(q.x), abs(q.y)), 61.5);
+    Skin s = makeSkin(soil * k.g + road * k.r + slab * k.b);
+    s.bump = n;
+    s.rough = mix(0.93, 0.78, k.b);
+    s.sky = mix(0.85, light.r * light.r, here);
+    s.back = mix(0.08, light.g * light.g, here);
+    if (course) { s.sky = getColor().a; s.back = getUV1().x; }
+    finish(material, s, materialParams.look);
+}
+}

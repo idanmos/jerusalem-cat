@@ -1,0 +1,29 @@
+// The hills beyond. hillSurface in Surfaces.metal: no baked light in the points,
+// sky 1 and back 0, only the haze of finish() over them.
+// Picture: clouds (ios/Data/clouds.png, raw, soft sampler as in weather.glsl).
+material {
+    name : hill,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, name : clouds }
+    ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+
+void material(inout MaterialInputs material) {
+    highp vec2 q = getUserWorldPosition().xz;
+    float a = texture(materialParams_clouds, q * 0.004 / 64.0).g;
+    float b = texture(materialParams_clouds, (q * 0.021 + 5.0) / 64.0).g;
+    float e = texture(materialParams_clouds, q * 0.09 / 64.0).g;
+    Skin s = makeSkin(mix(vec3(0.40, 0.35, 0.25), vec3(0.55, 0.48, 0.36), b));
+    s.color = mix(s.color, vec3(0.11, 0.14, 0.075),
+                  smoothstep(0.44, 0.6, a * 0.6 + b * 0.25 + e * 0.22)) * (0.75 + 0.5 * e);
+    s.rough = 1.0;
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}

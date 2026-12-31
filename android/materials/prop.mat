@@ -1,0 +1,23 @@
+// Props on a sheet of pictures. propSurface in Surfaces.metal.
+// Picture: props (ios/Data/props.jpg, sRGB, repeat, linear, anisotropy 8).
+material {
+    name : prop,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : sampler2d, precision : high, name : props }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = lit(texture(materialParams_props, getUV0()).rgb * tint());
+    s.rough = 0.7;
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}

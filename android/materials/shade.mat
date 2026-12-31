@@ -1,0 +1,25 @@
+// The shade under the belly, which the sky's light cannot reach. shadeSurface in
+// Surfaces.metal, unlit and transparent, no depth written. The model place comes
+// through a variable, as the fragment has no other way to it. No picture.
+material {
+    name : shade,
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    variables : [ modelPosition ],
+    flipUV : false,
+    variantFilter : [ skinning, ssr, stereo ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.modelPosition = getPosition();
+    }
+}
+fragment {
+void material(inout MaterialInputs material) {
+    float d = length(variable_modelPosition.xz * vec2(1.0, 0.62)) / 0.13;
+    prepareMaterial(material);
+    material.baseColor = vec4(0.0, 0.0, 0.0, 0.55 * pow(clamp(1.0 - d, 0.0, 1.0), 1.6));
+    material.emissive = vec4(0.0, 0.0, 0.0, 0.0);
+}
+}

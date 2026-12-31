@@ -1,18 +1,35 @@
-// The one material of the plain boxes: lit, and its colour is in the points.
-// The variants no box needs are left out, so it is made sooner and is smaller.
-// Dynamic lighting and fog are not named: Filament 1.82 has no such variants
-// to leave out. The sun is a directional light, so that one stays.
+// Small things, and the plain boxes. plainSurface in Surfaces.metal: the tint alone,
+// roughness 0.62, and uv1.y is a lamp that lights in the evening.
+// The boxes are the same material with boxes set to 1 by Picture: their colour is
+// already linear and their alpha is 1, not a sky, so they keep the exact shading
+// they had before the real place (baseColor from the points, roughness 0.8, no
+// haze, no bounce). A real plain piece leaves boxes at 0 and gains the baked light.
+// No picture.
 material {
-    name : Plain,
+    name : plain,
     shadingModel : lit,
-    requires : [ color ],
-    variantFilter : [ shadowReceiver, skinning, vsm, ssr, stereo ]
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look },
+        { type : float, name : boxes }
+    ],
+    requires : [ color, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
 }
-
 fragment {
-    void material(inout MaterialInputs material) {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    if (materialParams.boxes > 0.5) {
         prepareMaterial(material);
         material.baseColor = getColor();
         material.roughness = 0.8;
+        return;
     }
+    Skin s = lit(tint());
+    s.plainNormal = true;
+    s.rough = 0.62;
+    s.glow = s.color * getUV1().y * (1.0 - day(materialParams.look)) * vec3(5.0, 3.6, 2.2);  // a lamp
+    finish(material, s, materialParams.look);
+}
 }

@@ -1,0 +1,37 @@
+// Grass and reeds: each blade is a triangle, darker at its root. The low sun
+// shines through it. grassSurface and grassWind in Surfaces.metal; uv1.y is how
+// high above the root. Both sides. No picture. The wind reads the model place,
+// as in leaf.mat.
+material {
+    name : grass,
+    shadingModel : lit,
+    doubleSided : true,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look }
+    ],
+    requires : [ color, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        float t = getUserTime().x, high = material.uv1.y;
+        vec3 at = getPosition().xyz;
+        float gust = 0.5 + 0.5 * sin(t * 0.5 - at.x * 0.09 + at.z * 0.05);
+        float a = t * 2.1 - at.x * 0.6 + at.z * 0.35;  // gusts cross the meadow
+        material.worldPosition.xyz += vec3(1.0, 0.0, 0.45) * high
+            * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0));
+    }
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    Skin s = lit(tint());
+    float through = cube(max(dot(-getWorldViewVector(), SUN), 0.0));
+    s.glow = s.color * vec3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky * day(materialParams.look);
+    s.rough = 0.8;
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}

@@ -1,0 +1,36 @@
+// Feathers that lie on each other like tiles, for the birds that tools/sculpt.py
+// makes. plumageSurface in Surfaces.metal. uv0: the row and the place in it;
+// uv1: how clear they are, and how wet it shines. No picture.
+material {
+    name : plume,
+    shadingModel : lit,
+    flipUV : false,
+    parameters : [
+        { type : float4, name : look }
+    ],
+    requires : [ color, uv0, uv1 ],
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+fragment {
+#include "finish.glsl"
+#include "lit.glsl"
+void material(inout MaterialInputs material) {
+    highp vec2 q = getUV0(), how = getUV1();
+    float row = floor(q.x), at = fract(q.x);
+    float side = fract(q.y + 0.5 * mod(abs(row), 2.0)) - 0.5;
+    float tip = at + side * side * 1.6;  // how far along its feather a dot is; past the tip the next row begins
+    float shade = tip < 1.0 ? tip : tip - 1.0;
+    float vane = noise(vec2(side * 46.0, q.x * 3.0)) - 0.5;
+    Skin s = lit(tint());
+    float down = noise(vec2(q.y * 9.0, q.x * 2.2)) - 0.5;
+    s.color *= 1.0 + how.x * (0.34 * (0.5 - shade) + 0.20 * vane
+               - 0.20 * (1.0 - smoothstep(0.0, 0.30, shade)))
+             + 0.22 * down * (1.0 - smoothstep(0.3, 0.6, how.y));
+    s.color = mix(s.color, vec3(0.22, 0.26, 0.31),
+                  smoothstep(0.75, 1.0, how.y)
+                  * smoothstep(0.25, 0.95, getWorldGeometricNormalVector().y) * 0.7);  // the sky in an eye
+    s.rough = mix(0.58, 0.14, clamp(how.y, 0.0, 1.0));
+    s.plainNormal = true;
+    finish(material, s, materialParams.look);
+}
+}
