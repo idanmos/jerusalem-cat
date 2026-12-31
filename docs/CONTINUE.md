@@ -70,8 +70,10 @@ What fails or was not run, so nobody takes it for green:
 | 00:52, 1 January | `84f94d7` | The play screen (pause and meow, numbers that come and leave, one layout for the thumbs) and the settings (one thumb, two thumbs, tilt, sizes, left-handed, quiet screen). The stones of the climb lost their swirls | Scenario `layout`: 16 screens, no fault. `check-models.py`, 16 regression checks, simulator pictures in both languages. One thumb and tilt were not tried on a phone |
 | 00:59, 1 January | `84f94d7` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet |
 | 01:02, 1 January | `3cddd9c` | Keys and a controller reach every row of the settings (`CATKEYS` presses them in the simulator). The scenario `keys` passes again | Simulator pictures in both languages. No real controller |
-| 01:28, 1 January | `46d47b6` | Short documents: what was done until 31 December moved word for word to [HISTORY](HISTORY.md) | Compared line by line, every link checked |
-| 01:35, 1 January | `The look of the menus, first part` | Tin plates, a breaker switch and an iron shutter (`DesignSystem/Street.swift`, drawn by `tools/street-art.py`). Play and settings wear them | `contrast.py`: every pair of words above 4.5. Simulator pictures of five screens. How the ticks feel, iPad, Mac window and phone: not checked |
+| 01:20, 1 January | `46d47b6` | Short documents: what was done until 31 December moved word for word to [HISTORY](HISTORY.md) | Compared line by line, every link checked |
+| 01:24, 1 January | `3e03ca6` | Tin plates, a breaker switch and an iron shutter (`DesignSystem/Street.swift`, drawn by `tools/street-art.py`). Play and settings wear them | `contrast.py`: every pair of words above 4.5. Simulator pictures of five screens. How the ticks feel, iPad, Mac window and phone: not checked |
+| 01:28, 1 January | `3e03ca6` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet |
+| 01:40, 1 January | `Lanes in the shade` | Every wall in the shade was half as light as it should be: the half of the sky that a wall can see was counted twice. Asphalt is pale with dust | `tools/light.py`: the street in the sun is 3.1 to 3.8 times as light as in open shade (a photograph of a lane gives about 4). Simulator pictures at 8:42, 10, 12, 16 and 21. The walled lane is still a little darker than on photographs. No frame time measured |
 
 ### The owner's decisions of this day
 

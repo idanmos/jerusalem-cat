@@ -82,13 +82,13 @@ struct Look: Equatable {
     /// The light of the whole sky beside a clear noon's, which is 1. An open shade is lit by this alone, so it is cool. After sunset it is
     /// blue for as long as the twilight lasts. While the sun is low the eye opens up for the shade, and so does this.
     var skyLight: V3 {
-        let night = V3(0.065, 0.090, 0.155), dusk = V3(0.24, 0.32, 0.50), day = V3(repeating: 1.4 - 0.2 * smooth(0.1, 0.5, sunHeight))
+        let night = V3(0.065, 0.090, 0.155), dusk = V3(0.24, 0.32, 0.50), day = V3(repeating: 1.15 - 0.15 * smooth(0.1, 0.5, sunHeight))
         return night + (dusk - night) * (1 - darkness) + (day - dusk) * daylight
     }
 
     // A white surface that faces a light of 2145.7 lux comes out as white on the screen
     var lux: Float {
-        let strength = night ? 0.075 : live ? sunStrength * (1 - darkness) + 0.12 * darkness : 1
+        let strength = night ? 0.075 : live ? 1.34 * sunStrength * (1 - darkness) + 0.12 * darkness : 1
         return 1.655 * 2145.7 * sun * strength
     }
     /// A lamp's light that goes with the cat after dark, in lumens: the lanes have no lamps of their own yet, and the player has to find the cat.

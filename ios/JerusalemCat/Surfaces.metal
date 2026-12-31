@@ -88,11 +88,22 @@ static float3 weather(realitykit::surface_parameters p, float3 c, float3 at, flo
     return mix(c, c * float3(1.05, 0.97, 0.86), smoothstep(0.35, 0.75, many(q * 0.31 + 20.0)));
 }
 
+// The roaming, whose sun moves. An upright wall sees half of the sky at most, and the sky's light on it counts only that half already: it was taken
+// twice, so every wall was half as light as it should be. From wall to wall the light goes on down a lane, and the eye opens up for the shade.
+// What comes back was worked out for one afternoon: a wall that looks away from the sun looks at one that stands in it.
+static void inShade(realitykit::surface_parameters p, thread Skin &s) {
+    float4 look = p.uniforms().custom_parameter();
+    if (placeOf(look) >= 1.0) return;
+    float3 n = p.geometry().normal();
+    s.sky = pow(saturate(s.sky / (0.5 + 0.5 * max(n.y, 0.0))), 0.55);
+    s.back *= 1.0 + 3.0 * daylightOf(look) * max(-dot(n.xz, sunDirOf(look).xz), 0.0);
+}
 static Skin lit(realitykit::surface_parameters p, float3 color) {
     Skin s;
     s.color = color;
     s.sky = p.geometry().color().a;
     s.back = p.geometry().uv1().x;
+    inShade(p, s);
     return s;
 }
 
@@ -128,7 +139,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     if (laidOut) {
         Laid l = laid(uv, dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)));
         c = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
-        c *= mix(float3(0.62, 0.57, 0.50), float3(1.0), smoothstep(-0.1, 0.7, (1.0 - uv.y) * 3.0 + (l.tone - 1.0) * 1.2)); // damp and mud at the foot, stone by stone
+        c *= mix(float3(0.72, 0.67, 0.60), float3(1.0), smoothstep(-0.1, 0.5, (1.0 - uv.y) * 3.0 + (l.tone - 1.0) * 1.2)); // damp and mud at the foot, stone by stone
         n = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), bump) * float3(l.turn, 1.0, 1.0);
     } else {
         c = float3(p.textures().base_color().sample(tiled, uv).rgb);
@@ -141,7 +152,9 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c *= mix(1.0, 0.45 + dot(d, float3(0.36)), near * 0.6);
         n += float3((float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0) * sign(side), 0.0) * near * 0.45;
     }
-    Skin s = lit(p, weather(p, c * tint(p), at, upright));
+    float3 t = tint(p);
+    if (laidOut) t.g = min(t.g, t.r * 0.88); // on every photograph the stone here has clearly more red than green, and some houses were olive
+    Skin s = lit(p, weather(p, c * t, at, upright));
     s.bump = n;
     return s;
 }
@@ -331,7 +344,7 @@ static Floor pavers(float2 q, float2 fine, float2 cloud) {
 static float2 onMap(float2 q) { return (q + float2(240.0, 308.0)) / 561.0; }
 static Floor asphalt(realitykit::surface_parameters p, float2 q, float2 gx, float2 gy, float f, float2 cloud, float2 small, float strip) { // strip: how far in from the seam of a long patch, painted in the map
     Floor s;
-    s.color = float3(p.textures().emissive_color().sample(tiled, q * 0.31, gradient2d(gx * 0.31, gy * 0.31)).rgb) * float3(1.75, 1.62, 1.52) * (0.78 + 0.44 * cloud.y);
+    s.color = float3(p.textures().emissive_color().sample(tiled, q * 0.31, gradient2d(gx * 0.31, gy * 0.31)).rgb) * float3(2.78, 2.50, 2.20) * (0.78 + 0.44 * cloud.y); // old, and pale with dust
     float2 cell = float2(3.1, 5.3), id = floor(q / cell);
     float a = chance(id * 0.37 + 0.5), b = fract(a * 57.0), c = fract(a * 311.0), e = fract(a * 1713.0);
     float2 size = float2(mix(0.25, 1.1, b * b), mix(0.4, 2.2, c)), past = abs(q - (id + 0.5) * cell - (float2(e, b) - 0.5) * (cell - 2.0 * size)) - size;
@@ -385,6 +398,7 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     skin.rough = s.rough;
     skin.sky = mix(0.85, light.r * light.r, here);
     skin.back = mix(0.08, light.g * light.g, here);
+    inShade(p, skin);
     return skin;
 }
 // ---- the street: soil, asphalt and paving from the painted map (custom), light from its own picture (roughness)
