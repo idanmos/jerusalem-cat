@@ -52,7 +52,7 @@ This is the only task list. The first open item under **Next** is the next step.
 
 ### Device follow-up - Nahlaot only
 
-- Changed mount search, standing jump aim and landing response. The prior 38 cm gate and automatic stick release in tests did not cover actual touch behavior. Added 144 Swift prop cases on a flat fixture, including forward input after landing. Python contracts/model (11), audit and fixture validation passed. Swift and device checks pending. No claim of universal support for scenery without colliders. Next: audio startup, then device verification.
+- Changed mount search, standing jump aim and landing response. The prior 38 cm gate and automatic stick release in tests did not cover actual touch behavior. Added 144 Swift prop cases on a flat fixture, including forward input after landing. Python contracts/model (11), audit and fixture validation passed. Swift and device checks pending. No claim of universal support for scenery without colliders. Audio now binds after camera setup and defers loops until listener and emitter are active in the same scene. Reset bird mix on re-entry. 12 Python checks, audit and fixtures passed. Device audio, engine warnings and Swift build unverified. Next: check wall clearance against exported seats.
 
 ## Next, in this order
 

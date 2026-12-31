@@ -15,6 +15,12 @@ final class Feel {
     var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
     private var hum: AudioPlaybackController?
     private var purring = false, begun = false
+    private weak var listener: Entity?
+    private var birdsPending = false
+    private var ready: Bool {
+        guard let listener, listener.isActive, air.isActive, let scene = listener.scene else { return false }
+        return air.scene === scene
+    }
     private weak var root: Entity?
     private var singers: [Entity] = []
     private var size: Float = 1, ears = V3.zero                 // on a course all is larger than life and further away: sounds are brought as much closer to the ear
@@ -22,12 +28,13 @@ final class Feel {
     /// Birds sing from the trees of a place that is about as large as life. On a course they are in the wind.
     func birds(at trees: [V3]) {
         for singer in singers { singer.stopAllAudio(); singer.isEnabled = false; root?.removeChild(singer) }   // stopped before they leave the scene
+        sungQuarter = -1
+        birdsPending = !trees.isEmpty
         singers = trees.enumerated().map { i, tree in
             let bird = Entity()
             bird.position = tree
             bird.components.set(SpatialAudioComponent(gain: -4 - Double(i) * 3))
             root?.addChild(bird)
-            if let song = sounds["birds"] { let voice = bird.playAudio(song); voice.seek(to: .seconds(i * 7)); keep(voice) }
             return bird
         }
     }
@@ -75,12 +82,26 @@ final class Feel {
         }
     }
 
-    /// The song and the wind. Not before the scene is on the screen: until then there is no ear in it, and they stay silent.
-    func begin() {
-        guard !begun else { return }
-        begun = true
-        if let song = sounds["music"] { let voice = air.playAudio(song); voice.gain = -21; keep(voice) }
-        if let wind = sounds["wind"] { let voice = air.playAudio(wind); voice.gain = -26; keep(voice) }
+    /// Wait one scene update after binding. Inactive frames never consume startup.
+    func begin(listener eye: Entity) {
+        guard !begun || birdsPending else { return }
+        if listener !== eye { listener = eye; return }
+        guard ready else { return }
+        if !begun {
+            if let song = sounds["music"] { let voice = air.playAudio(song); voice.gain = -21; keep(voice) }
+            if let wind = sounds["wind"] { let voice = air.playAudio(wind); voice.gain = -26; keep(voice) }
+            begun = true
+        }
+        if birdsPending, singers.allSatisfy({ $0.isActive && $0.scene === eye.scene }) {
+            birdsPending = false
+            if let song = sounds["birds"] {
+                for (i, bird) in singers.enumerated() {
+                    let voice = bird.playAudio(song)
+                    voice.seek(to: .seconds(i * 7))
+                    keep(voice)
+                }
+            }
+        }
     }
 
     func update(_ cat: some Mover, _ pose: CatPose, purring content: Bool, eye: V3 = .zero) {
@@ -167,7 +188,7 @@ final class Feel {
     }
 
     private func play(_ name: String, _ gain: Double, at p: V3) {
-        guard let sound = sounds[name] else { return }
+        guard begun, ready, let sound = sounds[name] else { return }
         turn = (turn + 1) % others.count
         others[turn].position = near(p)
         let voice = others[turn].playAudio(sound); voice.gain = min(0, gain); keep(voice)
@@ -177,7 +198,7 @@ final class Feel {
     func rest() { stopPurr() }
 
     private func play(_ name: String, _ gain: Double) {
-        guard let sound = sounds[name] else { return }
+        guard begun, ready, let sound = sounds[name] else { return }
         let voice = source.playAudio(sound); voice.gain = min(0, gain); keep(voice)
     }
 
@@ -193,6 +214,7 @@ final class Feel {
 
     // a purr: 25 beats a second that swell with the breath
     private func startPurr() {
+        guard begun, ready else { return }
         purring = true
         if let sound = sounds["purr"] { hum = source.playAudio(sound); hum?.gain = -10 }
         guard let engine else { return }

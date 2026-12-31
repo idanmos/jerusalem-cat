@@ -71,7 +71,6 @@ final class Game {
         content.camera = .virtual
         content.add(scene)
         content.add(eye)
-        content.audioListener = eye
         updates = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in self?.update(Float(event.deltaTime)) }
         do {
             guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else { throw Files.Missing.file("Metal") }
@@ -89,6 +88,10 @@ final class Game {
             pace.mark("shared", since: from)
             choose(next)
             try await open(.city)
+            // The camera component is installed by look(). Bind only after setup,
+            // even if no loading-frame update arrived during settle().
+            if let stage { look(through: stage) }
+            content.audioListener = eye
             pace.loaded(in: Date().timeIntervalSince(from))
             screen = .map
         } catch { screen = .failed("\(error)") }
@@ -234,7 +237,7 @@ final class Game {
     private func update(_ delta: Float) {
         guard let stage else { return }
         if screen == .loading { wake(); look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
-        tools?.feel.begin()
+        tools?.feel.begin(listener: eye)
         // A screen at rest draws less: the map untouched with its camera arrived, or a pause menu.
         // A touch, a new place picked, or any other screen wakes it at once.
         let quiet = screen == .paused || screen == .out || screen == .result || (screen == .map && (stage as? CityMap)?.resting == true && chosen == lastChosen)

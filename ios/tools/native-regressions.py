@@ -64,6 +64,18 @@ class Contracts(unittest.TestCase):
         self.assertEqual(centers,4)
         self.assertIn("seat.covers(p)",source("World/Place.swift"))
 
+    def test_audio_start_order(self):
+        game = source("App/Game.swift")
+        feel = source("Services/Feel.swift")
+        self.assertLess(game.index("try await open(.city)"), game.index("content.audioListener = eye"))
+        self.assertIn("feel.begin(listener: eye)", game)
+        self.assertNotIn(".playAudio(", feel[:feel.index("func begin(listener eye:")])
+        begin = feel[feel.index("func begin(listener eye:"):feel.index("func update(")]
+        self.assertLess(begin.index("guard ready"), begin.index("air.playAudio"))
+        self.assertLess(begin.index("air.playAudio"), begin.index("begun = true"))
+        self.assertIn("listener.isActive", feel)
+        self.assertIn("air.scene === scene", feel)
+
     def test_mount_reach(self):
         walker = source("Gameplay/Walker.swift")
         self.assertIn("landing(aim, deliberate:", walker)
