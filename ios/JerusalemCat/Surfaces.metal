@@ -349,32 +349,66 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
 static float3 spinY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 static float3 spinZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
-static float3 limb(float3 v, float place, float l, float4 pose, float t) { // place: 1 for a point, 0 for a direction
+static float3 limb(float3 v, float place, float l, float4 pose, float t) { // place: 1 for a point of a grown person, less for a child's, 0 for a direction
     float ph = pose.x, st = pose.y, wave = pose.z;
-    if (l > 0.5 && l < 1.5) { float3 o = float3(0.0, 1.5, 0.0) * place; v = spinY(v - o, pose.w) + o; }
+    if (l > 0.5 && l < 1.5) { float3 o = float3(0.0, 1.5, 0.02) * place; v = spinY(v - o, pose.w) + o; }
     else if (l > 1.5 && l < 5.5) {
         bool right = l > 3.5;
         float side = right ? 1.0 : -1.0, k = right ? wave : 0.0;
-        float3 shoulder = float3(side * 0.19, 1.4, 0.0) * place, elbow = float3(side * 0.222, 1.12, 0.0) * place;
-        float up = mix(-side * sin(ph) * 0.5 * st, 2.75, k), bend = mix(0.14 + 0.3 * st, 0.35, k);
+        float3 shoulder = float3(side * 0.145, 1.37, 0.012) * place, elbow = float3(side * 0.196, 1.125, 0.012) * place;
+        float up = mix(-side * sin(ph) * 0.42 * st, 2.75, k), bend = mix(0.12 + st * (0.22 + 0.16 * max(0.0, -side * sin(ph))), 0.35, k);
         if (fmod(l, 2.0) > 0.5) { v = spinX(v - elbow, bend); if (right) v = spinZ(v, sin(t * 8.0 + ph) * 0.45 * wave); v += elbow; }
         v = spinX(v - shoulder, up) + shoulder;
     }
     else if (l > 5.5) {
         float a = ph + (l < 7.5 ? 0.0 : 3.14159);
-        float3 hip = float3(0.0, 0.92, 0.0) * place, knee = float3(0.0, 0.5, 0.0) * place;
-        if (fmod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.08 + 0.85 * max(0.0, cos(a))) * st) + knee;
-        v = spinX(v - hip, sin(a) * 0.5 * st) + hip;
+        float3 hip = float3(0.0, 0.9, 0.0) * place, knee = float3(0.0, 0.5, 0.004) * place;
+        if (fmod(l, 2.0) > 0.5) v = spinX(v - knee, -(0.06 + 0.85 * max(0.0, cos(a))) * st) + knee;
+        v = spinX(v - hip, sin(a) * 0.42 * st) + hip;
     }
-    v.y -= place * 0.035 * st * abs(sin(ph));
+    if (l < 5.5) v = spinY(v, sin(ph) * 0.07 * st); // the shoulders turn against the legs
+    v.y -= place * 0.03 * st * abs(sin(ph));
     return v;
 }
 [[visible]] void personLimbs(realitykit::geometry_parameters p) {
     float4 pose = p.uniforms().custom_parameter();
-    float t = p.uniforms().time(), l = p.geometry().uv0().x;
-    float3 v = p.geometry().model_position();
-    p.geometry().set_model_position_offset(limb(v, 1.0, l, pose, t) - v);
-    p.geometry().set_normal(limb(p.geometry().normal(), 0.0, l, pose, t));
+    float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, size = tag > 65536.0 ? 0.72 : 1.0; // a child is marked by one more bit
+    tag = fmod(tag, 65536.0);
+    float k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
+    float3 v = p.geometry().model_position(), n = p.geometry().normal(), to = limb(v, size, first, pose, t), up = limb(n, 0.0, first, pose, t);
+    if (k > 0.0) { to = mix(to, limb(v, size, second, pose, t), k); up = mix(up, limb(n, 0.0, second, pose, t), k); }
+    p.geometry().set_model_position_offset(to - v);
+    p.geometry().set_normal(normalize(up));
+}
+// skin, cloth, hair, shoes, eyes and knitting (tools/people.py). uv0: side and height on the resting body
+[[visible]] void personSurface(realitykit::surface_parameters p) {
+    float2 q = p.geometry().uv0();
+    float kind = p.geometry().uv1().x + 0.5;
+    float3 n = p.geometry().normal(), c = tint(p);
+    Skin s;
+    s.sky = p.geometry().color().a * (0.62 + 0.38 * smoothstep(-0.6, 0.6, n.y));
+    s.smooth = true;
+    s.rough = 0.9;
+    if (kind < 1.0) { // blood under the skin: the edge of the light is warm
+        s.rough = 0.52;
+        float edge = dot(n, SUN);
+        s.glow = c * float3(0.85, 0.22, 0.12) * 0.16 * smoothstep(-0.35, 0.05, edge) * (1.0 - smoothstep(0.05, 0.5, edge)) * s.sky;
+        c *= 1.0 + 0.10 * (noise(q * 260.0) - 0.5);
+    }
+    else if (kind < 2.0) c *= 0.93 + 0.14 * noise(float2(q.x * 900.0, q.y * 320.0)) + 0.06 * (noise(q * 14.0) - 0.5);
+    else if (kind < 3.0) { float hair = noise(float2(q.x * 620.0 + 9.0 * noise(q * 30.0), q.y * 60.0)); c *= 0.62 + 0.76 * hair; s.rough = 0.66; }
+    else if (kind < 4.0) s.rough = 0.42;
+    else if (kind < 5.0) {
+        float r = length(float2(abs(q.x) - 0.0305, q.y - 1.6185));
+        c = mix(c * (0.7 + 0.8 * smoothstep(0.0025, 0.0055, r)), float3(0.70, 0.66, 0.62), smoothstep(0.0056, 0.0064, r));
+        c *= smoothstep(0.0022, 0.0029, r) * (1.0 - 0.45 * smoothstep(0.0, 0.007, q.y - 1.6185));
+        c += float3(0.55) * (1.0 - smoothstep(0.0008, 0.0014, length(float2(abs(q.x) - 0.0322, q.y - 1.6208)))); // a spark of the sky
+        s.rough = 0.12;
+    }
+    else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
+    s.color = c;
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    finish(p, s, float4(1.0));
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
 // custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
@@ -479,14 +513,6 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
     finish(p, s, float4(1.0));
-}
-[[visible]] void personSurface(realitykit::surface_parameters p) {
-    auto out = p.surface();
-    out.set_base_color(half3(tint(p)));
-    out.set_roughness(half(0.82));
-    out.set_metallic(half(0.0));
-    out.set_specular(half(0.35));
-    out.set_emissive_color(half3(tint(p) * WARM * 0.1));
 }
 
 // ---- the sky: a photograph, brighter than the screen where the sun is

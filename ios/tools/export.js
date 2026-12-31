@@ -324,20 +324,7 @@ async function gather({cx, cz}) {
   const corner = [...streets].sort((p, q) => hypot(q[0] - start[0], q[1] - start[1]) - hypot(p[0] - start[0], p[1] - start[1])).find(([x, z]) => kittens.every((o) => hypot(o[0] - x, o[2] - z) > 15));
   kittens.push([corner[0], corner[2], corner[1]]);
   const golden = roofs.filter((q) => kittens.every((o) => away(o, q.at) > 6)).at(-1).at;
-  // people: the parts of the game's people, each in colours of their own. The limb goes along as the first texture number
-  const {readModels} = await import('./world.js'), {bin} = await import('./cat.js'), P = readModels(await bin('people')), rgb = (h) => new T.Color(h).toArray(), pick = (l) => l[floor(any() * l.length)];
-  const SKIN = [0xe8b894, 0xd9a27a, 0xc48a62, 0xa06c48, 0x6e4a34, 0xefc6a6], HAIR = [0x1c1512, 0x2c1f18, 0x4a3222, 0x77543a, 0x9a9490], TOP = [0xf2efe8, 0x3e6c94, 0x8f2f2c, 0x4a6b4c, 0xd8b45a, 0x2a2e36, 0xb9c4cc, 0xc97b5a, 0x5e4a72, 0x7fa3a0], LOW = [0x2a3550, 0x23262c, 0x6b5f4c, 0x8c8576, 0x3b4a63], EXTRA = [0x2f6b4a, 0xb2402f, 0x274a78, 0x1b1c20, 0xd9d3c4, 0x9a6a3a];
-  const people = [];
-  for (let i = 0; i < 8; i++) {
-    const woman = i % 2 === 0, wear = ['person', woman ? 'long_hair' : 'short_hair'], skin = rgb(pick(SKIN)), top = rgb(TOP[(i * 3 + 1) % TOP.length]), sleeves = any() < .6;
-    if (woman && any() < .5) wear.push('skirt');
-    if (any() < .4) wear.push('shopping'); else if (any() < .4) wear.push('backpack');
-    if (!woman && any() < .35) wear.push('kippa'); else if (any() < .25) wear.push('brim_hat');
-    const paint = {skin, top, low: rgb(pick(LOW)), hair: rgb(pick(HAIR)), extra: rgb(pick(EXTRA)), shoe: [.035, .03, .028], fix: [1, 1, 1], sleeve: sleeves ? top : skin}, list = [];
-    for (const w of wear) for (const [part, g0] of Object.entries(P[w])) { const [limb, colour] = part.split('_'), g = g0.clone(), n = g.attributes.position.count; g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2).fill(+limb), 2)); list.push([g, I, 'person', paint[colour]]); }
-    soup.person = []; thing('body' + i, list);
-    people.push({size: +(.92 + any() * .12).toFixed(3)});
-  }
+  const people = Array.from({length: 8}, () => ({size: +(.92 + any() * .12).toFixed(3)})); // their shapes: tools/people.py
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
   return {...pack({centre: [cx, cz], way: [[cx, cz]], ground: {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, streets: L.streets.filter(([x, z]) => hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
 }

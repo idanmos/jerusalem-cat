@@ -29,11 +29,11 @@ Rules for every kind:
 | Kind | Files | Today | Still lacks |
 |---|---|---|---|
 | Mountain gazelle | `Herds.swift`, `WildBodies.swift`, `tools/gazelles.py` (on `tools/sculpt.py`), `gazelleLimbs` and `gazelleSurface` in `Surfaces.metal` | grazes, watches, wanders, flees with its herd; five herds: mothers with young, males alone, a lone male; runs in the evening by itself; leaps fall as things fall. Test: `herds 3` | males that chase each other, a mother that calls her young, drinking at the brook, lying down |
-| Ferruginous duck, coot | `WaterBirds.swift`, `tools/waterbirds.mjs` | swims, rests, dives, runs over the water from the cat. Test: `lakes 3` | rings and splashes on the water, preening, ducks that keep together as a pair |
+| Ferruginous duck, coot | `WaterBirds.swift`, `tools/waterbirds.py` | swims, rests, dives, runs over the water from the cat. Test: `lakes 3` | rings and splashes on the water, preening, ducks that keep together as a pair |
 | Pigeon | `Birds.swift`, `tools/birds.mjs` | pecks, takes off with its flock, comes home when it is quiet. Not on `Npc.swift` yet. Test: `birds` | sees people and other cats too, flies between roofs and squares, drinks, sits on cables |
 | White dove | `Birds.swift` | leads the way, shows a kitten, carries the cat back. It belongs to the game | nothing planned |
 | Street cat, kitten | `OtherCat.swift`, `Troop.swift` | wander, sit, answer a meow, follow | a day of its own, a territory, a favourite place in the sun; bristles, gives way or makes friends; washes, sleeps |
-| Person | `Person.swift` (free roaming only, eight people) | strolls, stops, turns to the cat, waves | a home and a destination, a day, errands, meets others, steps aside, bends down to pet, remembers the cat; on the courses there are none |
+| Person | `Person.swift`, `tools/people.py`, `personLimbs` and `personSurface` in `Surfaces.metal` (free roaming only, eight people) | strolls, stops, turns to the cat, waves | a home and a destination, a day, errands, meets others, steps aside, bends down to pet, remembers the cat; on the courses there are none |
 | Light rail | `Rail.swift` (rules), not drawn yet | keeps to its track and time | doors, bell, passengers, slowing down with weight |
 | Vehicle | parked only | | drives on the streets that have cars, brakes, waits, gives a short honk; none in Nahlaot's lanes |
 | Baskets, awnings, cloths | `CourseThings.swift` | move by the rules or by the wind | they are things, not figures: see [realism.md](realism.md) |
@@ -45,6 +45,9 @@ Rules for every kind:
 **The way it is made:** `tools/sculpt.py` melts a handful of bones and muscles into one skin and gives each point the two bones that carry it. An animal is then one page of numbers (`tools/gazelles.py`), and the next ones use the same tool.
 
 1. [x] **Gazelle** (Dec 31): one skin over 22 bones, 18,000 to 21,000 faces, 1 MB for the three of them. A back that bends and stretches along its whole length in a gallop while the head stays steady, eyes set in their lids, two-toed hooves, elbow and hock and fetlock of their own, a coat painted by its place on the body: flank band, white rump, the two stripes of the face. Drawn from the side, front, back and close to the face. *Not done:* held beside photographs, since no picture source could be opened from here; the proportions are from written descriptions. Cost on a device not known: before it was 5,000 faces each.
+2. [x] **Ferruginous duck and coot** (Dec 31): a sculpted body, head and bill, folded wings that open to right and left wings of real feathers rows, white under the tail, the coot's white shield and red eye. Drawn from the side and from above; `lakes 3` passes.
+
+**People** (Dec 31, `tools/people.py`): eight people of Nahlaot, each one skin over ten bones: head with nose, lips, lids and ears, hands with fingers, clothes as skins of their own with folds. 25,000 to 31,000 faces each, 3.7 MB for all. `life` and `meet` pass. *Not good enough yet:* close to the face they still look like figures and not like photographs; the hair is one solid shape; they hold their shoulders stiffly.
 
 Wanted, for each:
 

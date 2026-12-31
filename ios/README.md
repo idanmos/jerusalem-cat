@@ -96,6 +96,7 @@ node ios/tools/cat.mjs                                                # the cat'
 node ios/tools/birds.mjs                                              # the dove and the pigeons
 python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
 python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
+python3 ios/tools/people.py                                           # eight people of Nahlaot
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```

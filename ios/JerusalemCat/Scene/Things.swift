@@ -20,8 +20,10 @@ final class Things {
             (e.position, e.scale, e.orientation) = (spot.at, V3(repeating: spot.size), simd_quatf(angle: spot.yaw, axis: [0, 1, 0]))
             pots.append(!shapes.has("pot\(i)") ? nil : make("pot\(i)", on: e))
         }
+        let bodies = try Shapes(world, file: "Places/people", "things")
         for i in life.people.indices {
-            let e = make("body\(i)")
+            let e = bodies.make("body\(i % 8)")
+            root.addChild(e)
             guard let model = e.children.first, let material = world.material("person") as? CustomMaterial else { continue }
             people.append((e, model, material))
         }

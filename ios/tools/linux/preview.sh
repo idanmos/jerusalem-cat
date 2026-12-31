@@ -14,6 +14,7 @@ place = sys.argv[4] if len(sys.argv) > 4 else None
 im = Image.open(f'{sys.argv[1]}/Places/{place}.jpg').convert('RGBA') if place else Image.new('RGBA', (2, 2)); open(sys.argv[2] + '/sheet.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
 if place and os.path.exists(f'{sys.argv[1]}/Places/{place}map.png'):
     im = Image.open(f'{sys.argv[1]}/Places/{place}map.png').convert('RGBA'); open(sys.argv[2] + '/ground_map.raw', 'wb').write(struct.pack('2i', *im.size) + im.tobytes())
+open(sys.argv[2] + '/people.things', 'wb').write(zlib.decompress(open(sys.argv[1] + '/Places/people.things', 'rb').read(), -15))
 if place:
     os.makedirs(sys.argv[3], exist_ok=True); shutil.copy(sys.argv[1] + '/cat.body', sys.argv[3])
     for f in (f'{place}.mesh', f'{place}.things', 'birds.things', 'gazelles.things', 'waterbirds.things'):

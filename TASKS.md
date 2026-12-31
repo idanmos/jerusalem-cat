@@ -13,7 +13,7 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
    - [ ] Draw six moments of each recorded run (`view`, then the previewer) and look: gazelles from the way, birds from the side, the dam around the raised pond, reeds, the thin new grass (163,000 triangles, thin it further if it costs frames).
    - [ ] A picture for Idan.
 2. [ ] **All animals, in every place, more realistic** (Idan, Dec 30: "תהפוך את הצבאים ובכלל כל החיות ליותר ריאליסטיות", "לכל חיה בכל מקום"). It comes before the free roaming. [docs/living-things.md](docs/living-things.md), "How the animals look".
-   Then **people** and **trees** (Idan, Dec 30, playing: "האנשים לא נראים אמיתיים, העצים גם לא", neither looks real). And the cape of a sitting cat: today it lies at the neck like a small crumpled scarf.
+   Done: gazelle, ducks and coots, a first round of people. Left: pigeons, street cats, **trees**, and faces and hair of people from close by (Idan, Dec 30, playing: "האנשים לא נראים אמיתיים, העצים גם לא", neither looks real). And the cape of a sitting cat: today it lies at the neck like a small crumpled scarf.
 
    Together with it, as Idan asked on Dec 30 ("תעשה הכל ביחד", do it all together; "הכל אמור להיות הרבה יותר יפה ולא בנאלי", everything much more beautiful and not banal). The lists are Claude's suggestion:
    - [ ] **Nahlaot to the full bar**, with pictures for Idan, and then the other places by the same measure: doors, shutters, balconies, pots, laundry, cables, signs, steps, worn edges, plants in corners, light and shade between the houses. Today there are bare walls with dark rectangles for windows, and a wide empty pavement.
