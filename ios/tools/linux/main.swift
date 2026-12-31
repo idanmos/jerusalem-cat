@@ -488,6 +488,23 @@ if CommandLine.arguments[2] == "life" {
     print("nan \(bad) in walls \(inside) | \(count.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) | taken \(life.taken) of \(life.poms.count), found \(life.found) | glide \(fly) s, people walked \(manWalk) m, reached \(life.people.reduce(0) { $0 + $1.arrived }) of \(life.lanes.doors.count) doors, never nearer than \(close) m to each other, cats \(catWalk) m | biggest step of a person \(jerk), of a kitten \(top) | \(spent / Double(n) * 1e6) us, worst \(slow * 1e6)")
     exit(0)
 }
+// up on every bench and off again: play <json> bench <folder>
+if CommandLine.arguments[2] == "bench" {
+    struct Map: Decodable { let solids: [[Float]] }
+    let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }
+    var up = 0, down = 0, tried = 0
+    for k in stride(from: 1, to: all.count, by: 3) {
+        let s = all[k], c = V2(s[0], s[2]), along = V2(all[k + 1][0], all[k + 1][2]) - c, side = V2(along.y, -along.x) * 2
+        for n in [side, -side] where place.open(c + n * 1.3, wide: 0.15) {
+            tried += 1; var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), pose = CatPose(), t: Float = 0, on = false
+            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = cat.position.y > s[1] + 0.38 && cat.state == .ground; on = on || there
+                cat.move(1 / 60, wish: there ? .zero : d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); pose.update(1 / 60, cat, act: .init(loaf: t > 5)); t += 1 / 60 }
+            if on, cat.position.y > s[1] + 0.38 { up += 1; if up == 1 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5) + V3(along.x, 0, along.y) * 1.1, cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
+            for _ in 0..<60 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < s[1] + 0.2 { down += 1 }
+        }
+    }
+    print("benches \(all.count / 3), from \(tried) sides: up and lying there \(up), down again \(down)", up == tried && down == tried ? "PASS" : "FAIL"); exit(0)
+}
 // things that roll: play <json> loose <folder>
 if CommandLine.arguments[2] == "loose" {
     var bad = 0; func check(_ name: String, _ ok: Bool, _ note: String) { print(ok ? "PASS" : "FAIL", name, note); if !ok { bad += 1 } }

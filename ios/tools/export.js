@@ -221,7 +221,7 @@ async function gather({cx, cz}) {
   const rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const PAINT = [[.12, .22, .27], [.10, .19, .15], [.25, .17, .10], [.33, .31, .27], [.09, .17, .24]], STONE = [[.93, .82, .64], [.87, .76, .55], [.96, .88, .74], [.83, .70, .48], [.90, .78, .61], [.78, .67, .47]];
   let windows = 0, doors = 0;
-  const sills = [], stands = [], roll = {pots: 0, climbers: 0, boxes: 0, coolers: 0, gas: 0, benches: 0}; // what is put on the ground beside the walls: [x, y, z, radius]
+  const sills = [], stands = [], roll = {pots: 0, climbers: 0, boxes: 0, coolers: 0, gas: 0, benches: 0}; // what is put on the ground beside the walls: [x, y, z, radius, and its height if a cat can stand on it]
   // Leaves and flowers at (u, y, d) of a wall: `V` leads from there to the world. They spread over a ball, or up a wall.
   const green = (V, n, r, spot, size, kind, bloom) => {
     for (let i = 0; i < n; i++) {
@@ -275,7 +275,7 @@ async function gather({cx, cz}) {
       roll.gas++; const tube = new T.CylinderGeometry(.155, .155, 1.0, 14), cap = new T.SphereGeometry(.155, 14, 5, 0, 6.2832, 0, 1.5708), neck = new T.CylinderGeometry(.06, .06, .16, 10);
       for (const s of [-.18, .18]) { const p = V(u + s, land(u + s), .22), M4 = (y, k = 1) => new T.Matrix4().makeScale(1, k, 1).setPosition(p[0], p[1] + y, p[2]), c = [.36, .37, .36]; add('metal', tube, M4(.53), {tint: c}); add('metal', cap, M4(1.03, .7), {tint: c}); add('metal', neck, M4(1.2), {tint: [.25, .25, .24]}); stands.push([p[0], p[1], p[2], .17]); }
       box('metal', u - .2, u + .2, g + 1.38, g + 1.40, .02, .04, [.45, .28, .16]); box('metal', u + .18, u + .20, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]); box('metal', u - .20, u - .18, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]);
-    } else if (what < .44) { roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
+    } else if (what < .44) { roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2, .42]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
     else if (what < .58) { box('metal', u - .28, u + .28, g + .55, g + 1.35, 0, .2, [.50, .49, .44]); box('metal', u - .005, u + .005, g + .58, g + 1.32, .2, .204, [.15, .15, .14]); box('metal', u + .05, u + .08, g + .9, g + 1.0, .2, .22, [.1, .1, .1]); box('metal', u - .02, u + .02, g + 1.35, lo + fh - .2, .0, .03, [.12, .12, .12]); }
     else if (what < .80) { pot(V, land, u, .26, .8 + .4 * r(), r); if (r() < .6) pot(V, land, u + .48, .24, .6 + .3 * r(), r); }
   };

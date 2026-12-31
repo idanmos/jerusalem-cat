@@ -20,7 +20,7 @@ final class Place {
     let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
     private let houses: [House]
-    private let solids: [[Float]]
+    private let solids: [[Float]]                    // what stands in the street: place, radius, and for a bench its height
     private var net: [SIMD2<Int32>: [Int]] = [:]
     private let cell: Float = 12
 
@@ -50,6 +50,7 @@ final class Place {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
+        for s in solids where s.count > 4 && s[1] + s[4] <= y && s[1] + s[4] > best && simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } // a bench
         return best
     }
 
@@ -89,7 +90,7 @@ final class Place {
             }
             if !moved { break }
         }
-        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + 1.3 {
+        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] - step : 1.3) {
             let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
             if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out }
         }
