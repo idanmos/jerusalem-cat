@@ -1,6 +1,8 @@
 # Tasks: the native game
 
-**Working now:** ChatGPT (OpenAI), finishing the direction review and agent reading guide. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+> **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
+
+**Working now:** nobody. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -43,6 +45,8 @@ This is the only task list. The first open item under **Next** is the next step.
 - Requested vertical slice, Nahlaot (ChatGPT). Implemented, static checks only. In free roaming, meow on foot within 2.4 m of the start before finding the nearest rooftop kitten. Follow its answer, steer toward a wall and jump, meet the kitten and return together to the starting court. Meow again for a short camera-relative bearing. Pause and restart for another attempt. Check the album, previous saves, muted play, RTL, portrait and landscape, controller, frame pacing and cue visibility on device. Data sources are ios/Data/Life.json and Nahlaot.json. No geography, course scores or course files changed. Six Python checks, 169 localized strings, contrast and shell syntax passed. Added the courtyard Swift scenario to verify-native.sh. No Swift compiler or Xcode here, so build, scenario, replays and device results are pending. Existing Next order stays in force.
 
 - Xcode build follow-up (ChatGPT). Split the two multi-binding @ObservationIgnored declarations in Game.swift identified by the four compiler diagnostics. Preserved all four initial values. Seven Python checks including the added binding check and the static audit passed. Xcode confirmation pending.
+
+- ChatGPT documented the design review, source comparisons, 35-line course inventory, courtyard playtest, risks and review checklist in docs/GAME_DIRECTION.md. Linked from AGENTS and TASKS. Checked local link targets and course data. Recommendations are not approved changes. No runtime changes in this documentation step.
 
 ## Next, in this order
 

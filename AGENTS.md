@@ -1,5 +1,7 @@
 # Instructions for every agent on this branch
 
+> **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
+
 Read this first, whoever you are: an AI agent or a person. **This branch, `claude/native-ios-game`, is the home of the native game**: its code, tasks and plan are managed here and nowhere else.
 
 | You want | It is in |
