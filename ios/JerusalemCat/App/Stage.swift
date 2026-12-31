@@ -31,7 +31,7 @@ struct Eye {
 
 /// The arrow to what comes next: which picture it wears, and where its target lies from the middle of the screen (Eye.seen).
 struct Mark: Equatable {
-    enum Kind { case step, kitten, home, golden, corner }
+    typealias Kind = Guide.Kind
     let kind: Kind, at: V2
     var inside: Bool { max(abs(at.x), abs(at.y)) <= 1 }
 }

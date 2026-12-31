@@ -18,8 +18,8 @@ final class Roaming: Stage {
     private var over: Float = 0        // how far the eye has gone from the player's view to the shot, 0 to 1
     private var home: Float = 0        // seconds since both came home
     var marks = true                   // paws on the steps, and the arrow to them
-    private(set) var pointer: (kind: Mark.Kind, at: V3)?
-    private var told: (kind: Mark.Kind, at: V3, left: Float)?, asked: Float?, idle: Float = 0, aside: Float = 0
+    private(set) var pointer: Guide.Goal?
+    private var guide = Guide()
     private let lampLight = Entity()   // one real light at dusk, carried with the cat like the evening course's
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
@@ -69,7 +69,7 @@ final class Roaming: Stage {
     /// The opening: the cat sits on a roof, and the place lives on below it.
     func wait() { shot = .opening; word = nil; put(OpeningShot.spot, yaw: OpeningShot.yaw) }
     /// Down to the start of every visit.
-    func arrive() { shot = .follow; put(life.start, yaw: 0); greet() }
+    func arrive() { shot = .follow; put(life.start, yaw: 0); guide = Guide(); greet() }
     /// The eye goes over to both cats at home, and back to the player.
     func look(home on: Bool) { shot = on ? .home : .follow; home = 0 }
 
@@ -132,32 +132,12 @@ final class Roaming: Stage {
         return lastShot
     }
 
-    /// What the arrow points to: whoever answered a call, the next step when it is out of the picture, the way home.
-    /// A player who found nothing for a while is shown what comes next, for a moment.
-    private func point(_ dt: Float, _ step: V3?) {
-        idle += dt
-        for event in life.events {
-            switch event {
-            case .call(let at, kitten: true): told = (.kitten, at, 2.4); asked = nil; idle = 0
-            case .kitten, .golden, .pom: idle = 0
-            default: break
-            }
-        }
-        if let left = asked { asked = left - dt; if left < 0 { asked = nil; tell(what: life.wish(from: walker.position)) } }
-        if idle > 40 { idle = 0; tell(what: life.wish(from: walker.position)) }
-        if let t = told { told = t.left > dt ? (t.kind, t.at, t.left - dt) : nil }
-        let far = step.map { !eye.seen($0, aspect: aspect).inside } ?? false
-        aside = min(0.6, max(0, aside + (far ? dt : -2 * dt)))
-        pointer = if shot != .follow { nil }
-            else if let told { (told.kind, told.at) }
-            else if marks, let step, aside > 0.5 || (pointer?.kind == .step && aside > 0) { (.step, step) }
-            else if step == nil, life.courtyard.phase == .returning { (.home, life.start + [0, 0.3, 0]) }
-            else { nil }
-    }
-    private func tell(what wish: Wish?) {
-        guard let wish else { return }
-        let kind: Mark.Kind = switch wish.kind { case .kitten: .kitten; case .home: .home; case .golden: .golden; case .corner: .corner }
-        told = (kind, wish.at, 2.4)
+    /// Whether the arrow is on the screen, and where to.
+    private func point(_ dt: Float, _ step: (at: V3, climbing: Bool)?) {
+        let far = step.map { !eye.seen($0.at, aspect: aspect).inside } ?? false
+        guide.update(dt, events: life.events, wish: life.wish(from: walker.position), step: marks ? step?.at : nil, climbing: step?.climbing ?? false, far: far,
+                     home: life.courtyard.phase == .returning ? life.start + [0, 0.3, 0] : nil)
+        pointer = shot == .follow ? guide.goal : nil
     }
 
     private func travel(_ dt: Float) {
@@ -168,8 +148,8 @@ final class Roaming: Stage {
         print("TOUR", stop); fflush(stdout); stop += 1
     }
 
-    /// Lights the tile of the next step, until the kitten was brought home once. Gives back where that step is.
-    private func showNext() -> V3? {
+    /// Lights the tile of the next step, until the kitten was brought home once. Gives back where that step is, and whether the cat is on its way.
+    private func showNext() -> (at: V3, climbing: Bool)? {
         let phase = life.courtyard.phase, down = phase == .returning
         let next = returned || phase == .home ? nil : walker.place.ledges?.next(from: walker.position, down: down)
         glow.isEnabled = next != nil && marks
@@ -179,7 +159,7 @@ final class Roaming: Stage {
         glow.orientation = simd_quatf(angle: atan2(out.x, out.y), axis: [0, 1, 0])
         glow.scale = V3(repeating: 1 + 0.12 * beat)
         glow.components.set(OpacityComponent(opacity: 0.35 + 0.6 * beat))
-        return CourtyardLedges.center(next)
+        return (CourtyardLedges.center(next), down || next.kind != .bench)
     }
 
     /// All that is seen of the cats and the things. Cats far away are moved only every third picture.
@@ -220,7 +200,7 @@ final class Roaming: Stage {
     func act() {
         if life.press(walker) { return }
         pose.meow(); tools.feel.meow()
-        hud.calls += 1; hud.call = eye.seen(walker.position + [0, 0.3, 0], aspect: aspect); asked = 1; idle = 0
+        hud.calls += 1; hud.call = eye.seen(walker.position + [0, 0.3, 0], aspect: aspect); guide.ask()
     }
 }
 
@@ -231,6 +211,4 @@ extension Eye {
 private extension V2 { var inside: Bool { max(abs(x), abs(y)) <= 1 } }
 
 // Stand-ins until the rules bring their own.
-struct Wish: Equatable { enum Kind { case kitten, home, golden, corner }; let kind: Kind, at: V3 }
-extension Life { func wish(from p: V3) -> Wish? { golden.taken ? nil : Wish(kind: .golden, at: golden.at) } }
 extension Walker { func reaches(_ way: V2) -> Bool { false } }

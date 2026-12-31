@@ -147,7 +147,8 @@ class Contracts(unittest.TestCase):
     def test_audio_start_order(self):
         game = source("App/Game.swift")
         feel = source("Services/Feel.swift")
-        self.assertLess(game.index("try await open(.city)"), game.index("content.audioListener = eye"))
+        start = game[game.index("func start("):]   # whichever place is opened first, the listener comes after it
+        self.assertLess(start.index("try await open("), start.index("content.audioListener = eye"))
         self.assertIn("feel.begin(listener: eye)", game)
         self.assertNotIn(".playAudio(", feel[:feel.index("func begin(listener eye:")])
         begin = feel[feel.index("func begin(listener eye:"):feel.index("func update(")]
