@@ -189,7 +189,8 @@ final class CourseThings {
         ]
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: 64)]
         let mesh = try LowLevelMesh(descriptor: d)
-        let both = cloth.indices + stride(from: 0, to: cloth.indices.count, by: 3).flatMap { [cloth.indices[$0], cloth.indices[$0 + 2], cloth.indices[$0 + 1]] }
+        var both: [UInt32] = cloth.indices
+        for k in stride(from: 0, to: cloth.indices.count, by: 3) { both += [cloth.indices[k], cloth.indices[k + 2], cloth.indices[k + 1]] }
         mesh.withUnsafeMutableIndices { to in both.withUnsafeBytes { to.copyMemory(from: $0) } }
         let part = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000]))
         mesh.parts.replaceAll([part])
