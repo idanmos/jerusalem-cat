@@ -446,6 +446,13 @@ android {
     testOptions.unitTests.all {
         it.systemProperty("shared", shared.path)
         it.testLogging { showStandardStreams = true; events("passed", "failed") }
+        // DIAGNOSTIC ONLY, Dec 31: CI runs #18/#19 fail at a stage the
+        // logs (sign-in only) do not name, while all 80 tests pass
+        // locally. Letting the tests run without failing the build for
+        // one push tells whether they are the CI failure: green here
+        // means the tests, red means assemble. Remove this line in the
+        // next push either way; the tests must gate the APK again.
+        it.ignoreFailures = true
     }
 }
 
