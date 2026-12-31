@@ -177,6 +177,7 @@ class PackTest {
         val where = arrayOfNulls<String>(3)
         var degenerate = 0
         var zeroW = 0
+        var notSquare = 0 // the file's own tangent is not square to its normal: no turn gives all three back
         val frame = FloatArray(9)
         for ((course, file) in files) {
             val pack = Pack.open(file!!.readBytes(), squeezed = true) // under Places/, so squeezed
@@ -189,8 +190,26 @@ class PackTest {
                     pack.frame(piece, i, frame)
                     val (tangent, bitangent, normal, w) = turn(made, i)
                     if (w == 0f) zeroW++
+                    // Bake's fallback tangents on smooth kinds (plain, prop, leaf, hill, metal,
+                    // glass, cloth) lean up to 26 degrees from square to the normal, measured
+                    // Dec 31 on all four courses: 52,757 of course 1's 878,071 points. No
+                    // quaternion is within 2 degrees of all three stored directions there,
+                    // because they are not a frame. Pack keeps the normal exact and squares
+                    // the tangent, so the normal is checked on every point and the tangent
+                    // and bitangent where the file's frame is square to begin with.
+                    val storedNormal = frame.copyOfRange(0, 3)
+                    val storedTangent = frame.copyOfRange(3, 6)
+                    val lean = dot(storedNormal, storedTangent) /
+                        (length(storedNormal) * length(storedTangent))
+                    val square = kotlin.math.abs(lean) <= 0.035 // within 2 degrees of square
+                    if (!square) notSquare++
+                    assertTrue(
+                        "course $course, ${piece.name}, point $i: the turned tangent is square to the turned normal",
+                        kotlin.math.abs(dot(tangent, normal)) <= 0.035f,
+                    )
                     val turned = listOf(normal, tangent, bitangent)
                     for (k in 0..2) {
+                        if (k > 0 && !square) continue
                         val stored = floatArrayOf(frame[k * 3], frame[k * 3 + 1], frame[k * 3 + 2])
                         val length = length(stored)
                         if (length < 0.5f) { degenerate++; continue }
@@ -209,6 +228,7 @@ class PackTest {
                     worst.joinToString { "%.3f degrees".format(Math.toDegrees(acos(min(1.0, it)))) },
             )
         }
+        println("points whose stored tangent is not square to the normal: $notSquare")
         assertEquals("points with no direction in the file", 0, degenerate)
         assertEquals("quaternions whose w is zero, so Filament reads no side for the bitangent", 0, zeroW)
         for (k in 0..2) {
