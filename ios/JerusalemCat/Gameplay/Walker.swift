@@ -38,7 +38,7 @@ struct Walker: Mover {
     // A real cat: 25 cm at the shoulder, five metres a second at a run. The jump on the run is that of the web game (roam.js):
     // 1.3 metres high, 0.8 seconds long. From standing it is a hop of 75 cm.
     static let run: Float = 4.8, jump: Float = 5.9, hop: Float = 4.5, rise: Float = 13, fall: Float = 17, cape: Float = 2.3
-    static let radius: Float = 0.14, step: Float = 0.5, climbing: Float = 3.6, tallest: Float = 14 // step: a bench or statue base is stepped up, not blocked
+    static let radius: Float = 0.14, step: Float = 0.24, climbing: Float = 3.6, tallest: Float = 14 // step: a stair. Anything taller is hopped onto, so it stays solid for the nose
 
     let place: Place
     private(set) var position: V3
@@ -230,15 +230,16 @@ struct Walker: Mover {
         if leaving > 0 { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
         // in small slices, so that at a run the head never sweeps through a corner between two pictures
-        let previousY = position.y
+        let previousY = position.y, fall = min(0, velocity.y) * dt
         let slices = max(1, min(4, Int((speed * dt / 0.03).rounded(.up))))
         var shove = V2.zero
         for _ in 0..<slices {
-            position += velocity * (dt / Float(slices))
+            position += V3(velocity.x, max(0, velocity.y), velocity.z) * (dt / Float(slices))
             wall = place.push(&position, radius: Walker.radius, step: Walker.step)
             let ends = keepOut()                                    // it stops when its nose is there, not its middle
             wall = wall ?? ends.wall; shove += ends.shove
         }
+        position.y += fall // last, so a roof it falls onto is never taken for a wall
         if let n = wall?.normal { let into = velocity.x * n.x + velocity.z * n.y; if into < 0 { velocity.x -= n.x * into; velocity.z -= n.y * into } }
         // pressed against something and still asking to go that way: slip along it towards the open side,
         // as a cat does, instead of standing nose to the wall
@@ -288,7 +289,7 @@ struct Walker: Mover {
     private func landing(_ way: V2, deliberate: Bool, standing: Bool, player: Bool) -> Place.Landing? {
         if player, let landing = place.ledges?.landing(from: position, aim: way, press: deliberate,
                                                       standing: standing, place: place) { return landing }
-        if let target = place.furnitureLanding(from: position, approach: way, deliberate: deliberate) {
+        if let target = place.furnitureLanding(from: position, approach: way, deliberate: deliberate, speed: speed) {
             return target
         }
         let here = V2(position.x, position.z)
@@ -297,7 +298,7 @@ struct Walker: Mover {
         // chest hit movable furniture before the next low-frame-rate update.
         let side = V2(-way.y, way.x) * 0.055
         let inset = way * 0.09
-        let count = deliberate ? 5 : 3
+        let count = deliberate ? 5 + Int(speed * 0.62) : 3 // at a run it leaps from further away
         for i in 0..<count {
             let p = here + way * (0.16 + Float(i) * 0.18)
             let top = floor(p, below: ceiling)

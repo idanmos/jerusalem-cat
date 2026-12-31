@@ -15,11 +15,13 @@ import json, struct, sys, zlib
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
+from scipy.spatial import ConvexHull
 
 mesh_mode = sys.argv[1] == '--mesh'
 raw, out = sys.argv[2:4] if mesh_mode else sys.argv[1:3]
 file = out + '/Nahlaot.json'
 place = json.load(open(file))
+place['solids'] = [s[:4] if s[3] == .11 else s for s in place['solids']]   # posts of an earlier run get their height again below
 g = place['ground']
 H = np.array(g['h']).reshape(g.get('m', g['n']), g['n'])   # a rectangle when the place is two places joined
 STEP = g.get('step', 1)
@@ -188,9 +190,9 @@ place['trees'] = trees
 place['solids'] = [s for s in place['solids'] if not any(np.hypot(s[0] - t[0], s[2] - t[2]) < t[3] * .95 and len(s) <= 4 for t in trees)]
 
 # ---- standable tops, tiled with discs of 16 cm (the benches of the exporter are 20 cm and stay)
-place['solids'] = [s for s in place['solids'] if not (len(s) > 4 and s[3] < .19)]  # discs of an earlier run of this tool
+place['solids'] = [s for s in place['solids'] if not (len(s) > 4 and s[3] != .2)]  # discs of an earlier run of this tool
 have = [(s[0], s[2]) for s in place['solids'] if len(s) > 4]
-discs = []
+discs, carry = [], []
 for p in all_patches:
     h = p['y'] - float(ground(*p['at']))
     thin = min(p['wide'], p['deep'])
@@ -198,14 +200,37 @@ for p in all_patches:
     if thin < .16 and not (p['area'] >= .1 and thin >= .09 and h > .5): continue   # a sill is narrow, and still a seat
     if inside_house(*p['at']): continue                                          # a roof, a crate of the houses: already there
     cells = p['cells']
+    carry.append(p)
+    if thin > 1:                                                                 # a well, a wide step: rounds inside its outline until it is covered
+        edges = ConvexHull(cells).equations
+        room = -(cells @ edges[:, :2].T + edges[:, 2]).max(1)                     # how far each spot is from the edge
+        covers = np.hypot(*(cells[:, None] - cells).transpose(2, 0, 1)) < np.where(room > .12, room + .07, 0)[:, None]
+        left = np.ones(len(cells), bool)
+        while (covers & left).sum(1).max() > len(cells) * .005:
+            k = (covers & left).sum(1).argmax(); left &= ~covers[k]
+            x, z = cells[k]; gy = float(ground(x, z))
+            discs.append([round(float(x), 3), round(gy, 3), round(float(z), 3), round(float(room[k]), 2), round(p['y'] - gy, 3)])
+        continue
     axis = np.linalg.svd(cells - p['at'], full_matrices=False)[2][0]
     along = (cells - p['at']) @ axis
-    for t in np.arange(along.min() + .1, along.max() - .05, .3):
+    middle = max(p['wide'], p['deep']) < .6                                       # the seat of a chair holds one cat
+    for t in [0] if middle else np.arange(along.min() + .1, along.max() - .05, .3):
         at = p['at'] + axis * t
         if np.min(np.hypot(*(cells - at).T)) > .12 or inside_house(*at): continue
-        if any(np.hypot(at[0] - x, at[1] - z) < .3 for x, z in have + [(d[0], d[2]) for d in discs]): continue
+        if any(np.hypot(at[0] - x, at[1] - z) < .29 for x, z in have + [(d[0], d[2]) for d in discs]): continue
         gy = float(ground(*at)); hh = p['y'] - gy
         if .12 < hh < 1.4: discs.append([round(float(at[0]), 3), round(gy, 3), round(float(at[1]), 3), .16, round(float(hh), 3)])
 place['solids'] += discs
+
+# ---- a post at the edge of such a top ends there too, unless what is drawn goes on more than a stair above it
+corners = np.concatenate([p.reshape(-1, 3) for name, p, _ in drawn if name not in SOFT])
+lowered = 0
+for s in place['solids']:
+    if s[3] != .11: continue
+    above = corners[np.hypot(corners[:, 0] - s[0], corners[:, 2] - s[2]) < .16][:, 1]
+    levels = [p['y'] for p in carry if np.min(np.hypot(*(p['cells'] - [s[0], s[2]]).T)) < .12
+              and not ((above > p['y'] + .26) & (above < s[1] + 1.6)).any()]
+    if levels: s.append(round(max(levels) - s[1], 3)); lowered += 1
+print(f'{lowered} posts end at the top they stand beside')
 print(f'{len(discs)} standable discs, {len(trees)} trees that carry, {len(place["solids"])} solids in all')
 json.dump(place, open(file, 'w'), separators=(',', ':'))

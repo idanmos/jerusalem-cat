@@ -52,9 +52,9 @@ final class Place {
 
     /// A wall-backed seat is too shallow to face the wall. Keep the whole
     /// body on the plank and pick the direction closest to the approach.
-    func furnitureLanding(from start: V3, approach: V2, deliberate: Bool, touchdown: Float? = nil) -> Landing? {
+    func furnitureLanding(from start: V3, approach: V2, deliberate: Bool, speed: Float = 0, touchdown: Float? = nil) -> Landing? {
         let here = V2(start.x, start.z)
-        let reach: Float = deliberate ? 0.94 : 0.82
+        let reach: Float = deliberate ? 0.94 + speed * 0.11 : 0.82 // at a run it leaps from further away
         var best: Landing?
         var nearest: Float = touchdown == nil ? reach + 0.001 : 0.245
         func consider(_ center: V2, top: Float, axis: V2, width: Float, clearance: Float = 0) {
@@ -105,6 +105,18 @@ final class Place {
             let behind = simd_dot(delta, V2(sin(prop.yaw), cos(prop.yaw))) > 0.12
             let clearance: Float = prop.kind == .chair && behind ? 0.40 : 0
             consider(center, top: top, axis: axis, width: prop.kind.half.x + 0.05, clearance: clearance)
+        }
+        // A sill: stand where the body fits beside the house, and along it.
+        if deliberate || touchdown != nil {
+            for i in things(here) where solids[i].count > 4 && solids[i][4] > Walker.step && !seatSamples.contains(i) {
+                let s = solids[i], top = s[1] + s[4], rise = top - start.y
+                guard touchdown.map({ abs(top - $0) < 0.01 }) ?? (rise > 0.14 && rise < 1.4) else { continue }
+                var stand = V3(s[0], top, s[2])
+                push(&stand, radius: Walker.radius, step: Walker.step)
+                var beside = stand
+                guard let n = push(&beside, radius: Walker.radius + 0.1, step: Walker.step)?.normal else { continue }
+                consider([stand.x, stand.z], top: top, axis: [-n.y, n.x], width: 0.25)
+            }
         }
         return best
     }
@@ -272,7 +284,7 @@ final class Place {
             var moved = false
             for i in around([p.x, p.z]) where houses[i].full >= p.y + step {
                 let h = houses[i], q = V2(p.x, p.z), (near, distance) = Place.nearest(h.p, q), within = Place.inside(h.p, q)
-                let onRoof = within && p.y > h.top - 0.3 // inside its low wall, not inside the house
+                let onRoof = within && p.y > h.top - 0.3 && distance > 0.12 // past the middle of its low wall, so a nose from outside is not pulled in
                 let out = onRoof ? 0.24 + radius - distance : within ? distance + radius : radius - distance
                 guard out > 0 else { continue }
                 var n = distance > 1e-4 ? (q - near) / distance : [1, 0]
