@@ -7,6 +7,7 @@ enum Name { static let cat = String(localized: "Tai Lung") }
 extension Color {
     static let night = Color(red: 0.055, green: 0.08, blue: 0.16), stone = Color(red: 1, green: 0.95, blue: 0.86)
     static let lamp = Color(red: 1, green: 0.76, blue: 0.36), cape = Color(red: 0.80, green: 0.20, blue: 0.15), capeDark = Color(red: 0.58, green: 0.10, blue: 0.11)
+    static let cobalt = Color(red: 0.094, green: 0.243, blue: 0.549), glazed = Color(red: 0.969, green: 0.957, blue: 0.918), clay = Color(red: 0.36, green: 0.31, blue: 0.24) // the ceramic: its paint, its white, and the words in between
     static let ginger = Color(red: 0.96, green: 0.55, blue: 0.20), pomegranate = Color(red: 0.95, green: 0.30, blue: 0.30), sea = Color(red: 0.16, green: 0.45, blue: 0.62)
 }
 
@@ -51,6 +52,24 @@ extension View {
     }
     /// how every screen comes and goes: up from below, with a little spring
     func appears() -> some View { transition(.offset(y: 40).combined(with: .scale(scale: 0.94)).combined(with: .opacity)) }
+}
+
+/// A wall of glazed tiles with a painted border, as on the street signs of the Old City. The pictures are ready (tools/tiles.py); here they are only laid.
+/// It is always a whole number of tiles, so that none is cut: they grow or shrink by a little to fit.
+struct Ceramic: View {
+    static let side: CGFloat = 32
+    var body: some View {
+        Canvas { space, size in
+            let side = Ceramic.side * Machine.scale, across = max(3, (size.width / side).rounded()), down = max(3, (size.height / side).rounded()), w = size.width / across, h = size.height / down
+            let plain = space.resolve(Image("TilePlain")), painted = space.resolve(Image("TilePainted"))
+            for x in stride(from: 0, to: across, by: 4) { for y in stride(from: 0, to: down, by: 4) { space.draw(plain, in: CGRect(x: x * w, y: y * h, width: 4 * w, height: 4 * h)) } }
+            for x in stride(from: 0, to: across, by: 1) { for y in stride(from: 0, to: down, by: 1) where x == 0 || y == 0 || x == across - 1 || y == down - 1 {
+                space.draw(painted, in: CGRect(x: x * w, y: y * h, width: w, height: h))
+            } }
+            space.stroke(Path(CGRect(x: w + 2, y: h + 2, width: size.width - 2 * w - 4, height: size.height - 2 * h - 4)), with: .color(.cobalt), lineWidth: 2)
+        }
+        .clipShape(.rect(cornerRadius: 3)).padding(4).background(Color.clay, in: .rect(cornerRadius: 5)).accessibilityHidden(true)
+    }
 }
 
 /// The lantern over a menu. It breathes a little.
