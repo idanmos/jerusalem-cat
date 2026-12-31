@@ -63,7 +63,7 @@ struct TouchPad: UIViewRepresentable {
             leap.safeAreaRegions = []
             [ring, knob, button].forEach(addSubview)
             isAccessibilityElement = true
-            accessibilityLabel = String(localized: "Steering the cat")
+            accessibilityLabel = String(localized: "Steering \(Name.cat)")
         }
         required init?(coder: NSCoder) { fatalError() }
 

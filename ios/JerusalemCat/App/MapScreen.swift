@@ -40,7 +40,7 @@ struct MapScreen: View {
             }
             .shadow(color: .black.opacity(0.7), radius: 6)
             Spacer()
-            if !Machine.isTV { Button { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { steering.toggle() } } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(on: steering)).accessibilityLabel("How the cat is steered") }
+            if !Machine.isTV { Button { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { steering.toggle() } } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(on: steering)).accessibilityLabel("How \(Name.cat) is steered") }
         }
     }
 

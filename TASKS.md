@@ -31,7 +31,8 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
 3. [ ] **Idan's asks of Dec 31, first in the free roaming, in this order:**
    - [ ] **The cat must not go into things or through them** ("שלא יוכל להכניס לתוך עצמים או לעבור דרכם זה נראה מצחיק"). Every visible thing gets a solid shape that fits what is drawn: walls, corners, doors, pots, bins, cars, poles, trunks, stairs, gas bottles, all of `dress()`, people and other cats too. The cat counts with its whole length (head, paws, tail, cape), also when it turns, stands at a wall, lies or washes. It slides along, never sticks, never gets trapped. The camera never looks from inside a wall. *Done when* a Linux test walks and jumps against every solid from all sides and prints how deep the drawn body goes in, and a list of drawn things without a solid is empty. Then the same on the courses.
    - [ ] **Up on a bench**: every bench one sees, and low walls, steps, sills and crates (the stone benches are in since c2ddbb6).
-   - [ ] **Up a tree** ("או עץ"): up the trunk with its claws as it climbs walls, to a fork or a thick branch to sit and look around, and down again backwards, or by a jump from low down. Only trees that would carry it.
+   - [ ] **Up a tree** (Idan: "כן, שיטפס על עצים"), after the solid things: up the trunk with its claws as it climbs walls, to a fork or a thick branch to sit and look around, down again backwards or by a jump from low down. Only trees that would carry it.
+   - Idan saw the cat go through **a house, a bench and a tree**: these three are the first cases of the test above.
    - The look of the menus waits: Idan will choose from drawn options.
    Then the free roaming in Nahlaot as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its open questions go to Idan before step 2. The people have somewhere to go since Dec 31 (`Lanes.swift`, `Person.swift`). Gemini's logic was compiled and run: read "Written elsewhere" there first.
 4. [ ] **The Mahane Yehuda market**, joined to it as one continuous world: the same plan, "The Mahane Yehuda market".
@@ -45,6 +46,10 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
 All along: **everything that moves is alive** ([docs/living-things.md](docs/living-things.md) has the steps for each kind).
 
 **Whenever they arrive, first:** build errors and remarks from Idan's devices.
+
+## Open before the App Store
+
+- [ ] **The cat's name.** Idan called it Tai Lung (טאי לונג) on Dec 31. It is also the name of a character in the film Kung Fu Panda, so it may be a rights problem at release. It stands in one place (`Name` in `App/Style.swift`, and its Hebrew in the catalog). Only the name: nothing of the film's look comes in.
 
 ## Waiting for a device
 

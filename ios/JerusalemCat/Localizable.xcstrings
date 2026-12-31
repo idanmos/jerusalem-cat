@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ needs a little rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ צריך לנוח רגע"
+          }
+        }
+      }
+    },
+    "%@ runs alone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ רץ לבד"
+          }
+        }
+      }
+    },
+    "%@ runs alone: swipe to a side, up to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ רץ לבד: החלקה לצד, למעלה קפיצה"
+          }
+        }
+      }
+    },
     "%lld pictures a second · slowest %lld ms" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -397,13 +430,13 @@
         }
       }
     },
-    "How the cat is steered" : {
+    "How %@ is steered" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "איך מובילים את החתול"
+            "value" : "איך מובילים את %@"
           }
         }
       }
@@ -892,13 +925,13 @@
         }
       }
     },
-    "Steering the cat" : {
+    "Steering %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שליטה בחתול"
+            "value" : "שליטה ב%@"
           }
         }
       }
@@ -980,6 +1013,17 @@
         }
       }
     },
+    "Tai Lung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טאי לונג"
+          }
+        }
+      }
+    },
     "Tap again in the air, and glide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1031,39 +1075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הכפתור התחתון קופץ"
-          }
-        }
-      }
-    },
-    "The cat needs a little rest" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החתול צריך לנוח רגע"
-          }
-        }
-      }
-    },
-    "The cat runs by itself" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החתול רץ לבד"
-          }
-        }
-      }
-    },
-    "The cat runs by itself: swipe to a side, up to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החתול רץ לבד: החלקה לצד, למעלה קפיצה"
           }
         }
       }

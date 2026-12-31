@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// The cat's name, given by Idan. Every text takes it from here, and its Hebrew is beside "Tai Lung" in Localizable.xcstrings.
+enum Name { static let cat = String(localized: "Tai Lung") }
+
 /// One look for every screen: an evening in Jerusalem. The night behind, lit stone for words, the yellow of a lantern, and the red of the cape for what comes next.
 extension Color {
     static let night = Color(red: 0.055, green: 0.08, blue: 0.16), stone = Color(red: 1, green: 0.95, blue: 0.86)

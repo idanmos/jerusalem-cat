@@ -20,7 +20,7 @@ struct GameView: View {
                 case .map: MapScreen(game: game)
                 case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
                 case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
-                case .out: MenuView(title: "The cat needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
+                case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
                 case .result: ResultView(game: game).appears()
                 }
                 if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
@@ -232,7 +232,7 @@ struct SteeringPicker: View {
     @Environment(\.room) private var room
     private let all: [Game.Choice: (Save.Steering, LocalizedStringKey, String)] = Machine.bare == nil
         ? [.stick: (.stick, "Stick", "circle.circle"), .swipe: (.swipe, "Swipes", "hand.draw.fill"), .tilt: (.tilt, "Tilt", Machine.sign)]
-        : [.stick: (.stick, "You lead", "arrowkeys.fill"), .swipe: (.swipe, "The cat runs by itself", "arrow.left.and.right")]
+        : [.stick: (.stick, "You lead", "arrowkeys.fill"), .swipe: (.swipe, "\(Name.cat) runs alone", "arrow.left.and.right")]
     var body: some View {
         HStack(spacing: 8) {
             ForEach(game.steerings, id: \.self) { c in
