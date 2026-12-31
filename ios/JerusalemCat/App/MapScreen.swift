@@ -74,14 +74,35 @@ struct MapScreen: View {
         #endif
     }
 
-    /// the order of a visit, as a dotted line
-    private func way(_ size: CGSize) -> some View {
-        Path { line in
-            let points = Save.order.compactMap { game.pins[$0] }.map { CGPoint(x: CGFloat($0.x) * size.width, y: CGFloat($0.y) * size.height) }
-            line.addLines(points)
+    /// the way of every course, and the order of a visit as a dotted line along the streets
+    @ViewBuilder private func way(_ size: CGSize) -> some View {
+        if let map = game.city, !game.pins.isEmpty {          // the pins change when the camera moves, and the lines with them
+            let all = map.city.courses, picked = all.filter { .course($0.number) == game.chosen }
+            Group {
+                Path { line in for pin in all { curve(pin.path, map, size, &line) } }.stroke(Color.cape.opacity(0.8), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                let roads = Path { line in for pin in all { curve(pin.road ?? [], map, size, &line) } }
+                roads.stroke(Color.night.opacity(0.7), style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [0.1, 10])) // a dark edge, so that the dots are seen on pale houses
+                roads.stroke(Color.lamp, style: StrokeStyle(lineWidth: 3.6, lineCap: .round, dash: [0.1, 10]))
+                Path { line in for pin in picked { curve(pin.path, map, size, &line) } }.stroke(Color.stone, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            .allowsHitTesting(false)
         }
-        .stroke(Color.lamp.opacity(0.9), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [0.1, 9]))
-        .allowsHitTesting(false)
+    }
+
+    /// A soft line through points of the city. What is far off the screen is left out
+    private func curve(_ points: [V3], _ map: CityMap, _ size: CGSize, _ line: inout Path) {
+        var last: CGPoint?
+        for p in points {
+            guard let at = map.camera.seen(p), abs(at.x - 0.5) < 0.8, abs(at.y - 0.5) < 0.8 else {
+                if let last { line.addLine(to: last) }
+                last = nil
+                continue
+            }
+            let here = CGPoint(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height)
+            if let last { line.addQuadCurve(to: CGPoint(x: (last.x + here.x) / 2, y: (last.y + here.y) / 2), control: last) } else { line.move(to: here) }
+            last = here
+        }
+        if let last { line.addLine(to: last) }
     }
 
     @ViewBuilder private func place(_ site: World.Site, _ number: Int, _ size: CGSize) -> some View {

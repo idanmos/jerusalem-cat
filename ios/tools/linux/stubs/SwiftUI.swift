@@ -42,7 +42,8 @@ extension Shape { @MainActor public func fill<S: ShapeStyle>(_ s: S) -> Any_ { A
 extension InsettableShape { @MainActor public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> Any_ { Any_() } }
 extension Shape where Self == Circle { public static var circle: Circle { Circle() } }
 extension Shape where Self == Rectangle { public static var rect: Rectangle { Rectangle() } }
-public enum CGLineCap { case butt, round, square }; public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, dash: [CGFloat] = []) {} }
+public enum CGLineCap { case butt, round, square }; public enum CGLineJoin { case miter, round, bevel }
+public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, dash: [CGFloat] = []) {} }
 public struct Path: Shape { public init(_ make: (inout Path) -> Void) {}; public mutating func addLines(_ p: [CGPoint]) {}; public mutating func move(to: CGPoint) {}; public mutating func addCurve(to: CGPoint, control1: CGPoint, control2: CGPoint) {}; public mutating func closeSubpath() {} }
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat) -> RoundedRectangle { RoundedRectangle() } }
 public struct Edge { public struct Set { public static let leading = Set(), trailing = Set(), horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }

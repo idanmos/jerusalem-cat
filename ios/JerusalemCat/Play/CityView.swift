@@ -5,6 +5,7 @@ import simd
 struct City: Decodable {
     struct Pin: Decodable, Identifiable {
         let number: Int, name, hint, find: String, hard: Int, at: V3
+        let path: [V3], road: [V3]?       // the true way of the course, and the streets from here to the next place
         var id: Int { number }
     }
     let courses: [Pin], roaming: V3
