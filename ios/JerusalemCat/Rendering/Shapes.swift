@@ -30,7 +30,7 @@ final class Shapes {
     /// Data/Places/loose.things is regenerated with all nine pieces: a pot that tips must be
     /// seen to tip, never simulated invisibly. The baked shape wins the moment it exists.
     private static func fallback(_ name: String) -> Entity? {
-        func part(_ mesh: MeshResource, _ rgb: (CGFloat, CGFloat, CGFloat), _ at: V3, rough: Float = 0.9) -> Entity {
+        func part(_ mesh: MeshResource, _ rgb: (CGFloat, CGFloat, CGFloat), _ at: V3, rough: MaterialScalarParameter = 0.9) -> Entity {   // roughness takes a literal, never a Float
             let e = Entity()
             e.components.set(ModelComponent(mesh: mesh, materials: [SimpleMaterial(color: .init(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1), roughness: rough, isMetallic: false)]))
             e.components.set(DynamicLightShadowComponent(castsShadow: true))

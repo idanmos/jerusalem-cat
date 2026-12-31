@@ -44,7 +44,8 @@ public struct RealityViewCamera { public static let virtual = RealityViewCamera(
 public struct RealityViewEnvironment { public static func skybox(_ r: EnvironmentResource) -> RealityViewEnvironment { .init() } }
 @MainActor public struct RealityViewCameraContent { public var camera: RealityViewCamera; public var environment: RealityViewEnvironment; public var audioListener: Entity?; public func add(_ e: Entity) {}; public func subscribe<E: Event>(to: E.Type, on: (any EventSource)? = nil, componentType: (any Component.Type)? = nil, _ f: @escaping (E) -> Void) -> EventSubscription { .init() } }
 public struct RealityView: View { public init<P: View>(make: @MainActor @escaping (inout RealityViewCameraContent) async -> Void, update: (@MainActor (inout RealityViewCameraContent) -> Void)? = nil, @ViewBuilder placeholder: () -> P) {}; public var body: Never { return fatalError() } }
-public struct SimpleMaterial: Material { public init(color: UIColor, roughness: Float = 0.5, isMetallic: Bool) {} }
+public struct MaterialScalarParameter: ExpressibleByFloatLiteral { public init(floatLiteral value: Float) {} }
+public struct SimpleMaterial: Material { public init(color: UIColor, roughness: MaterialScalarParameter = 0.5, isMetallic: Bool) {} }
 extension NSData { public enum CompressionAlgorithm { case lzfse, lz4, lzma, zlib }; public func decompressed(using: CompressionAlgorithm) throws -> NSData { self } }
 
 public struct Transform { public var matrix = matrix_identity_float4x4; public init() {} }
