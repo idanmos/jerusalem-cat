@@ -693,6 +693,36 @@ if CommandLine.arguments[2] == "bench" {
         }
     }
     precondition(crossings == 24)
+    // Exercise actual input through landing, including a tap after releasing the stick.
+    let flat = try Place(Data(#"{"ground":{"x":-2,"z":-2,"step":4,"n":2,"h":[0,0,0,0]},"houses":[],"streets":[],"solids":[]}"#.utf8))
+    for kind in [Loose.Thing.Kind.chair, .crate, .tank] {
+        let object = Loose.Thing(kind, V3.zero, yaw: -0.6)
+        flat.setSupports([object])
+        for hz in [30, 60, 120] {
+            for i in 0..<8 {
+                let angle = Float(i) * .pi / 4
+                let outward = V2(sin(angle), cos(angle))
+                for tap in [true, false] {
+                    let distance: Float = tap ? 0.36 : 0.60
+                    var cat = Walker(place: flat, at: outward * distance, yaw: angle)
+                    let dt = 1 / Float(hz)
+                    var landed = false
+                    for frame in 0..<hz {
+                        cat.move(dt, wish: tap ? .zero : -outward, press: frame == 0 && (tap || kind == .tank), held: false)
+                        if cat.state == .ground && abs(cat.position.y - object.supportHeight!) < 0.01 {
+                            landed = true
+                            break
+                        }
+                    }
+                    precondition(landed)
+                    for _ in 0..<(hz / 8) { cat.move(dt, wish: -outward, press: false, held: false) }
+                    precondition(abs(cat.position.y - object.supportHeight!) < 0.01)
+                    for _ in 0..<hz { cat.move(dt, wish: outward, press: false, held: false) }
+                    precondition(cat.position.y < 0.02 && !cat.mounting)
+                }
+            }
+        }
+    }
     for kind in Loose.Thing.Kind.allCases {
         let prop = Loose.Thing(kind, V3(-4, place.ground([-4, 6]), 6))
         place.setSupports([prop])

@@ -64,6 +64,18 @@ class Contracts(unittest.TestCase):
         self.assertEqual(centers,4)
         self.assertIn("seat.covers(p)",source("World/Place.swift"))
 
+    def test_mount_reach(self):
+        walker = source("Gameplay/Walker.swift")
+        self.assertIn("landing(aim, deliberate:", walker)
+        self.assertIn("landingBrake = 0.18", walker)
+        self.assertNotIn("way * 0.38, below: ceiling", walker)
+        first, stride = map(float, re.search(r"way \* \(([0-9.]+) \+ Float\(i\) \* ([0-9.]+)", walker).groups())
+        # Conservative inscribed circle on the narrowest crate. Even a rotated
+        # seat must have support on both sides of a centered approach.
+        for cm in range(16, 81):
+            n = 3 if cm <= 60 else 5
+            self.assertTrue(any(math.hypot(cm/100 - first - i*stride, .055) <= .16 for i in range(n)))
+
     def test_observation_bindings(self):
         # An accessor macro can decorate one binding only. Tuple types are valid.
         for path in APP.rglob("*.swift"):

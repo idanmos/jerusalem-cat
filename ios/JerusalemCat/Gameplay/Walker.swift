@@ -58,6 +58,7 @@ struct Walker: Mover {
         var elapsed: Float = 0
     }
     private var activeHop: Hop?
+    private var landingBrake: Float = 0
     var mounting: Bool { activeHop != nil }
     private var tree: Place.Tree?          // the tree it climbs, or sits in
     private var descending = false         // down a trunk backwards, as cats do
@@ -119,18 +120,27 @@ struct Walker: Mover {
         if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
 
         if activeHop != nil { advanceHop(dt); return }
-        if state == .ground, tree == nil, amount > 0.12, crouch == nil,
-           let target = landing(way, deliberate: asked > 0) {
+        // A touch player often releases the stick to tap jump. Aim along the face then.
+        let aim = amount > 0.12 ? way : V2(-sin(yaw), -cos(yaw))
+        if landingBrake > 0 {
+            if press || amount <= 0.12 || simd_dot(aim, V2(-sin(yaw), -cos(yaw))) < 0.7 {
+                landingBrake = 0
+            } else {
+                landingBrake = max(0, landingBrake - dt)
+            }
+        }
+        if state == .ground, tree == nil, amount > 0.12 || asked > 0, crouch == nil, landingBrake == 0,
+           let target = landing(aim, deliberate: asked > 0) {
             let rise = target.y - position.y
             activeHop = Hop(start: position, goal: target, duration: 0.14 + 0.17 * rise)
-            yaw = atan2(-way.x, -way.y)
+            yaw = atan2(-aim.x, -aim.y)
             state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
             events.append(.jump)
             advanceHop(dt)
             return
         }
         let grounded = state == .ground
-        let pace = Walker.run * amount * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
+        let pace = Walker.run * (landingBrake > 0 ? 0 : amount) * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
         let grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
         velocity.x += (way.x * pace - velocity.x) * grip
         velocity.z += (way.y * pace - velocity.z) * grip
@@ -209,20 +219,36 @@ struct Walker: Mover {
     private func landing(_ way: V2, deliberate: Bool) -> V3? {
         let here = V2(position.x, position.z)
         let ceiling = position.y + (deliberate ? 1.2 : 0.5)
-        let edge = floor(here + way * 0.38, below: ceiling)
-        guard edge > position.y + 0.14 else { return nil }
-        for reach: Float in [0.46, 0.38, 0.30, 0.22, 0.14] {
-            let p = here + way * reach
+        // The previous single 38 cm gate missed close seats and let a running
+        // chest hit movable furniture before the next low-frame-rate update.
+        let side = V2(-way.y, way.x) * 0.055
+        let inset = way * 0.09
+        let count = deliberate ? 5 : 3
+        var fallback: V3?
+        for i in 0..<count {
+            let p = here + way * (0.16 + Float(i) * 0.18)
             let top = floor(p, below: ceiling)
-            guard abs(top - edge) < 0.045, top > position.y + 0.14 else { continue }
-            let side = V2(-way.y, way.x) * 0.055
+            guard top > position.y + 0.14, top <= ceiling else { continue }
             guard abs(floor(p + side, below: ceiling) - top) < 0.06,
                   abs(floor(p - side, below: ceiling) - top) < 0.06 else { continue }
             let nose = p + way * 0.30
-            guard !place.blocked([nose.x, top + 0.2, nose.y]) else { continue }
-            return V3(p.x, top, p.y)
+            guard !place.blocked([nose.x, top + 0.2, nose.y]),
+                  !place.blocked([p.x, top + 0.12, p.y]) else { continue }
+            let goal = V3(p.x, top, p.y)
+            if fallback == nil { fallback = goal }
+            let deeper = p + inset
+            if abs(floor(deeper + inset, below: ceiling) - top) < 0.05,
+               abs(floor(deeper, below: ceiling) - top) < 0.05,
+               abs(floor(deeper + side, below: ceiling) - top) < 0.05,
+               abs(floor(deeper - side, below: ceiling) - top) < 0.05,
+               !place.blocked([nose.x + inset.x, top + 0.2, nose.y + inset.y]) {
+                return V3(deeper.x, top, deeper.y)
+            }
+            // Prefer support under front and rear paws over the very first lip.
+            if abs(floor(p - inset, below: ceiling) - top) < 0.05,
+               abs(floor(p + inset, below: ceiling) - top) < 0.05 { return goal }
         }
-        return nil
+        return fallback
     }
 
     /// Rise before advancing the chest. Recheck the support in case it moved.
@@ -246,6 +272,8 @@ struct Walker: Mover {
         if t >= 1 {
             position.y = support
             activeHop = nil; state = .ground; velocity = .zero; asked = 0
+            // Give the thumb time to release before walking off a narrow seat.
+            landingBrake = 0.18
             events.append(.land(0.8))
         }
     }

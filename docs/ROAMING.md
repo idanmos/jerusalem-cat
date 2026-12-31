@@ -2,6 +2,12 @@
 
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).
 
+## Single district release gate
+
+Keep Nahlaot as the only playable proving ground. No district conversion until the owner confirms a device pass on movement, camera, interaction readability, sound, sustained frame pacing and the return loop. Once proven, reuse the systems and author each distinct location for free exploration. Merge overlapping course variants. Do not duplicate the whole neighborhood.
+
+Working title proposal only: **על גגות ירושלים** (Jerusalem Rooftops). Icon concept: a single dark cat with a notched ear on a Jerusalem limestone arch against an apricot sunset. No type or small ornaments. Check silhouette at notification size. No change to shipping identity or bundle ID.
+
 ## Studio decision
 
 One continuous adventure seen from the height of a cat. The current playable neighborhood is Nahlaot. The entrance map, journal and controller no longer offer numbered runs. Never restore a course browser by adding pins, completion lights, difficulty ratings, timed gates or empty district tabs. Keep old save keys intact. The original simulation, source data, packed scenes and recordings are retained as a reference library. Removing the public entry points does not remove those assets from the bundle or prove a smaller install.
@@ -59,7 +65,7 @@ No verified universal sprint speed, braking distance, slope cutoff, whisker rule
 
 The archived exporter models a 1.44 m by 0.40 m plank with its surface 0.42 m above the base. In [Nahlaot.json](../ios/Data/Nahlaot.json) four seats have three samples each. Centers are roughly 0.50 m apart with radius 0.20 m. This leaves two 0.10 m gaps per seat. Even the original 0.07 m floor allowance per radius leaves scalloped edges off the centerline. The walker also allowed obstacles below 0.50 m through its horizontal push but waited for center support before raising the body. These are confirmed mismatches. Device reproduction of the exact reported pose remains open.
 
-[Place.swift](../ios/JerusalemCat/World/Place.swift) reconstructs a continuous seat from aligned triples, recognizes upright resting furniture and keeps prop physics separate from the walking floor. [Walker.swift](../ios/JerusalemCat/Gameplay/Walker.swift) probes ahead and checks both sides and the nose. The short assisted arc raises the body before moving the chest across the edge. Support is checked again during travel. [Life.swift](../ios/JerusalemCat/World/Life.swift) snapshots supporting objects. [Loose.swift](../ios/JerusalemCat/Gameplay/Loose.swift) separates standing from a lateral shove.
+[Place.swift](../ios/JerusalemCat/World/Place.swift) reconstructs a continuous seat from aligned triples, recognizes upright resting furniture and keeps prop physics separate from the walking floor. [Walker.swift](../ios/JerusalemCat/Gameplay/Walker.swift) samples multiple distances ahead, checks both sides and the nose, and favors deeper support. A stationary jump targets the cat's facing direction. The 180 ms landing brake releases on a new jump, turn or stick release. Test both continued input and a stationary tap. The short assisted arc raises the body before moving the chest across the edge. Support is checked again during travel. [Life.swift](../ios/JerusalemCat/World/Life.swift) snapshots supporting objects. [Loose.swift](../ios/JerusalemCat/Gameplay/Loose.swift) separates standing from a lateral shove.
 
 - Static tops, thresholds and sills participate through floor queries. A modeled surface needs an actual collider. An untagged decoration cannot support the cat.
 - A resting chair uses its seat at 0.47 m, an upright crate 0.32 m and a tank 0.90 m. A tipped, moving or broken object loses support. Pots, buckets, jugs, fruit, hanging objects and cloth keep their own reactions. Their hollow or unstable surfaces cannot serve as a reliable floor.

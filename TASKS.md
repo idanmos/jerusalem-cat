@@ -50,6 +50,10 @@ This is the only task list. The first open item under **Next** is the next step.
 
 - ChatGPT documented the design review, source comparisons, 35-line course inventory, courtyard playtest, risks and review checklist in docs/GAME_DIRECTION.md. Linked from AGENTS and TASKS. Checked local link targets and course data. Recommendations are not approved changes. No runtime changes in this documentation step.
 
+### Device follow-up - Nahlaot only
+
+- Changed mount search, standing jump aim and landing response. The prior 38 cm gate and automatic stick release in tests did not cover actual touch behavior. Added 144 Swift prop cases on a flat fixture, including forward input after landing. Python contracts/model (11), audit and fixture validation passed. Swift and device checks pending. No claim of universal support for scenery without colliders. Next: audio startup, then device verification.
+
 ## Next, in this order
 
 The owner retired courses. The native game now presents Nahlaot exploration. The numbered plan below is historical and must not re-enable routes. Keep original save IDs, assets and regression fixtures.
