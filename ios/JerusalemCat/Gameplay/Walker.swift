@@ -122,11 +122,13 @@ struct Walker: Mover {
         // up a tree: a press facing a trunk that would carry it, with its claws as on a wall;
         // and from the fork, a press facing the trunk again is the way down backwards.
         // A press facing away is a jump, down to the ground.
-        if asked > 0, grounded, amount > 0.2, let t = place.tree(near: V2(position.x, position.z), reach: 0.5) {
+        if asked > 0, grounded, amount > 0.2, let t = tree ?? place.tree(near: V2(position.x, position.z), reach: 0.5) {
             let to = t.at - V2(position.x, position.z), l = max(simd_length(to), 0.01)
             if simd_dot(way, to / l) > 0.35, perched || (tree == nil && l < t.trunk + 0.48 && t.fork > 0.8) {
+                // perched requires .ground, so capture it before entering .climb.
+                descending = perched
                 asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero
-                descending = perched; tree = t; events.append(.climb); return
+                tree = t; events.append(.climb); return
             }
         }
         if let t = tree, state != .climb, position.y < t.base + t.fork - 0.35 { tree = nil } // it has left the fork
@@ -235,7 +237,8 @@ extension Walker {
     // Sideways on the stick walks it round the trunk.
     private mutating func climbTree(_ dt: Float, _ t: Place.Tree, amount: Float, way: V2, press: Bool) {
         var out = V2(position.x, position.z) - t.at
-        let l = max(simd_length(out), 0.01); out /= l
+        let l = simd_length(out)
+        out = l > 1e-5 ? out / l : V2(sin(yaw), cos(yaw))
         yaw += turn(from: yaw, to: atan2(out.x, out.y)) * ease(14, dt)   // facing the trunk
         if press, amount > 0.2, simd_dot(way, out) > 0.2 {
             velocity = [out.x * 2.2, 2.4, out.y * 2.2]; state = .air; tree = nil; events.append(.jump); return

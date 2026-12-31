@@ -604,7 +604,9 @@ if CommandLine.arguments[2] == "bench" {
             break // one open side per disc is the proof; the solid test walks every side
         }
     }
-    print("standable \(all.count), tried \(tried): up and lying there \(up), down again \(down)", tried > 0 && up == tried && down == tried ? "PASS" : "FAIL"); exit(0)
+    let passed = tried == all.count && tried > 0 && up == tried && down == tried
+    print("standable \(all.count), tried \(tried): up and lying there \(up), down again \(down)", passed ? "PASS" : "FAIL")
+    exit(passed ? 0 : 1)
 }
 // up every carrying tree, sit in the fork, down backwards: play <json> tree <folder>
 if CommandLine.arguments[2] == "tree" {
@@ -614,14 +616,24 @@ if CommandLine.arguments[2] == "tree" {
         for a in stride(from: Float(0), to: 2 * .pi, by: .pi / 4) where !done {
             let n = V2(sin(a), cos(a)), from = tree.at + n * (tree.trunk + 0.55)
             guard place.open(from, wide: 0.2) else { continue }
-            var cat = Walker(place: place, at: from, yaw: atan2(n.x, n.y)), t: Float = 0, perched = false
-            while t < 14 { // toward the trunk and press; in the fork, press facing it again to come down backwards
+            var cat = Walker(place: place, at: from, yaw: atan2(n.x, n.y))
+            var started = false, seatedFrames = 0, requestedDown = false, descended = false
+            for _ in 0..<840 {
                 let d = tree.at - V2(cat.position.x, cat.position.z), l = max(simd_length(d), 0.01)
-                if cat.perched { perched = true }
-                cat.move(1 / 60, wish: d / l, press: cat.state == .ground && (perched ? t > 8 : l < tree.trunk + 0.6), held: false); t += 1 / 60
-                if perched, t > 8, cat.state == .ground, cat.position.y < tree.base + 0.3 { done = true; break }
+                let up = !started && cat.state == .ground && l < tree.trunk + 0.46
+                if up { started = true }
+                if cat.perched {
+                    guard l < tree.seat, abs(cat.position.y - tree.base - tree.fork) < 0.1 else { break }
+                    seatedFrames += 1
+                } else if seatedFrames > 0 && !requestedDown { break }
+                let down = seatedFrames == 61 && !requestedDown
+                if down { requestedDown = true }
+                let wish: V2 = (seatedFrames == 0 || down) ? d / l : .zero
+                cat.move(1 / 60, wish: wish, press: up || down, held: false)
+                if requestedDown && cat.state == .climb && cat.velocity.y < 0 { descended = true }
+                if descended && cat.state == .ground && cat.position.y < tree.base + 0.3 { done = true; break }
             }
-            if perched { print("tree at", tree.at, "fork", tree.fork, "perched, down again", done); if !done { bad += 1 } }
+            if done { print("tree at", tree.at, "fork", tree.fork, "sat for one second and climbed down") }
         }
         if !done { print("FAIL tree at", tree.at, "never perched and came down"); bad += 1 }
     }
