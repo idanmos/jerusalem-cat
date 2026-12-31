@@ -123,38 +123,35 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lesson" {
     let still = try cat(1); for _ in 0..<120 where still.state != .ground { still.step(1 / 60, Runner.Wish()) }
     let lesson = Lesson { known.append($0) }
 
-    lesson.start(.swipe, [.jump]); _ = lesson.step(0.1, still, held: true); check("a cat that waits is shown a jump", lesson.now == .init(way: .swipe, move: .jump))
-    check("time slows down", abs(lesson.step(0.5, still, held: true) - 0.22) < 0.01)
-    for _ in 0..<23 { _ = lesson.step(0.1, still, held: true) }; check("not for long", lesson.now == nil)
-    for _ in 0..<10 { _ = lesson.step(0.1, still, held: true) }; check("a pause", lesson.now == nil); for _ in 0..<4 { _ = lesson.step(0.1, still, held: true) }; check("and again", lesson.now != nil)
-    lesson.did(.jump); check("learned", known == [.swipe] && lesson.now == nil && lesson.step(0.1, still, held: false) == 1)
-    lesson.start(.swipe, [.jump, .side]); lesson.did(.jump); check("one is not all", known.count == 1); lesson.did(.side); check("both are", known.count == 2)
-    lesson.start(.stick); _ = lesson.step(0.1, still, held: false); check("the stick begins with a push", lesson.now?.move == .side)
-    lesson.lead(side: 1, ahead: 0.1); check("aside is not ahead", lesson.now != nil); lesson.lead(side: 0, ahead: 0.5); check("ahead is", lesson.now == nil)
-    lesson.start(.tilt); _ = lesson.step(0.1, still, held: false); lesson.lead(side: 0.1, ahead: 1); check("a phone held straight", lesson.now?.move == .side); lesson.lead(side: -0.4, ahead: 0); check("a lean", lesson.now == nil)
-    lesson.start(.stick, []); for _ in 0..<17 { _ = lesson.step(0.1, still, held: true) }; check("one who knows is only reminded", lesson.now?.move == .jump && lesson.step(0.1, still, held: true) == 1); _ = lesson.step(0.1, still, held: false); check("until the cat goes on", lesson.now == nil)
-    check("no gap under a cat that stands", !Lesson.gap(still))
+    lesson.start(.swipe, teach: true); lesson.step(0.1); check("only the stick is explained", lesson.now == nil)
+    lesson.start(.tilt, teach: true); lesson.step(0.1); check("tilt is not explained", lesson.now == nil)
+    lesson.start(.stick, teach: false); lesson.step(0.1); check("one who knows sees nothing", lesson.now == nil)
+    lesson.start(.stick, teach: true); lesson.step(0.1); check("the stick begins with a push", lesson.now == .init(way: .stick))
+    lesson.lead(ahead: 0.1); check("a small push is not yet", lesson.now != nil); lesson.lead(ahead: 0.5)
+    check("ahead is learnt", lesson.now == nil && known == [.stick])
+    lesson.start(.stick, teach: true); lesson.step(0.1)
+    for _ in 0..<40 { lesson.step(0.1) }; check("not for long", lesson.now == nil && known.count == 2)
 
-    for file in CommandLine.arguments[3...] { // a whole run, with the player's own presses: the lesson has to end, and to slow only a little of it
+    for file in CommandLine.arguments[3...] { // a whole run: the one word shows at the start and goes, nothing slows
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = try cat(r.course), pilot = Pilot(cat), way = Save.Steering(rawValue: r.how)!
-        var next = 0, now: [Double] = [], done: Int?, hints: [String] = [], last: Lesson.Hint?, slow = 0.0
+        var next = 0, now: [Double] = [], done: Int?, hints: [String] = [], last: Lesson.Hint?
         let lesson = Lesson { check("the same way", $0 == way); done = -1 }
-        lesson.start(way)
+        lesson.start(way, teach: true)
         for t in 0..<r.steps {
             if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
-            if now[5] != 0 { pilot.step(now[5]); if way == .swipe { lesson.did(.side) } }
-            if now.count > 6 { lesson.lead(side: now[6], ahead: now[7]) }
-            let pace = lesson.step(1 / 60, cat, held: cat.state == .ground && (cat.blocked != nil || pilot.waiting)); slow += (1 - pace) / 60
-            if let hint = lesson.now, hint != last { hints.append("\(hint.move) at \(t / 60) s") }; last = lesson.now
+            if now[5] != 0 { pilot.step(now[5]) }
+            if now.count > 6 { lesson.lead(ahead: now[7]) }
+            lesson.step(1 / 60)
+            if let hint = lesson.now, hint != last { hints.append("stick at \(t / 60) s") }; last = lesson.now
             var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
-            cat.step(1 / 60, w); lesson.saw(cat.events)
+            cat.step(1 / 60, w)
             for e in cat.events { if case .set = e { pilot.restart() } }
             cat.events.removeAll()
             if done == -1 { done = t }
         }
-        check("the lesson ends in \(file)", done != nil)
+        check("the lesson ends in \(file)", way != .stick || done != nil)
         print("  ", r.course, r.how, "learned after", done.map { "\($0 / 60) s of \(r.steps / 60)" } ?? "never", "hints:", hints.joined(separator: ", "))
     }
     print(bad == 0 ? "PASS lesson" : "FAIL lesson"); exit(bad == 0 ? 0 : 1)
