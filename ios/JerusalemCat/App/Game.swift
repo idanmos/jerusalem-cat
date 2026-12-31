@@ -28,7 +28,16 @@ final class Game {
     private(set) var tilting = false                      // free roaming: the phone steers as well as the thumb
     private(set) var evening = false                      // the light around changes with it
     @ObservationIgnored private var skies: (day: EnvironmentResource?, evening: EnvironmentResource?)
-    func light(_ content: inout RealityViewCameraContent) { if let sky = evening ? skies.evening : skies.day { content.environment = .skybox(sky) } }
+    @ObservationIgnored private var skyShown: EnvironmentResource?
+    @ObservationIgnored private var eveningTried = false
+    /// Called on every RealityView update: the environment is set only when it actually
+    /// changes. Setting the skybox every frame regenerates its lighting every frame -
+    /// the hang, the energy and the kill of Dec 31.
+    func light(_ content: inout RealityViewCameraContent) {
+        guard let sky = evening ? skies.evening : skies.day, sky !== skyShown else { return }
+        skyShown = sky
+        content.environment = .skybox(sky)
+    }
     var look = Look() { didSet { world?.apply(look) } }
     let pace = Pace()
     @ObservationIgnored let hands = Hands()
@@ -84,7 +93,7 @@ final class Game {
         stage = nil
         self.site = site
         look.night = site.night
-        if site.night, skies.evening == nil { skies.evening = await Sky.light(evening: true).light }
+        if site.night, !eveningTried { eveningTried = true; skies.evening = await Sky.light(evening: true).light }   // made once, kept; a failure is not retried every visit
         evening = site.night
         let from = Date(), base = progress
         try await world.open(site, look) { progress = base + (0.95 - base) * $0 }

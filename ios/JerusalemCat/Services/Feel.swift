@@ -8,6 +8,8 @@ final class Feel {
     private let source = Entity(), air = Entity()
     private var others: [Entity] = [], turn = 0, streak = 0, quiet: Date = .distantPast
     private var sounds: [String: AudioFileResource] = [:]
+    private var playing: [AudioPlaybackController] = []   // retained while they sound; a dropped controller kills its asset mid-load
+    private static var loaded: [String: AudioFileResource]?   // loaded once ever: registering the same name twice invalidates the first
     private var engine: CHHapticEngine?
     private var purr: CHHapticAdvancedPatternPlayer?
     var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
@@ -19,13 +21,13 @@ final class Feel {
 
     /// Birds sing from the trees of a place that is about as large as life. On a course they are in the wind.
     func birds(at trees: [V3]) {
-        singers.forEach { $0.isEnabled = false; root?.removeChild($0) }
+        for singer in singers { singer.stopAllAudio(); singer.isEnabled = false; root?.removeChild(singer) }   // stopped before they leave the scene
         singers = trees.enumerated().map { i, tree in
             let bird = Entity()
             bird.position = tree
             bird.components.set(SpatialAudioComponent(gain: -4 - Double(i) * 3))
             root?.addChild(bird)
-            if let song = sounds["birds"] { bird.playAudio(song).seek(to: .seconds(i * 7)) }
+            if let song = sounds["birds"] { let voice = bird.playAudio(song); voice.seek(to: .seconds(i * 7)); keep(voice) }
             return bird
         }
     }
@@ -36,9 +38,12 @@ final class Feel {
         root = world
         let once = ["step1", "step2", "step3", "land", "claws", "meow", "mew", "scratch", "push", "crash", "bell1", "bell2", "bell3", "bell4", "bell5", "chord", "cape", "shoe", "hooves"]
         // one after the other: the children of a task group brought the app down here on an iPhone, as they ended (completeFuture, "Pure virtual function called", Dec 30)
-        for name in once + ["purr", "birds", "wind", "music"] {
-            do { sounds[name] = try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: !once.contains(name))) }
-            catch { problems.append("\(name): \(error)") }
+        if let loaded = Feel.loaded { sounds = loaded } else {
+            for name in once + ["purr", "birds", "wind", "music"] {
+                do { sounds[name] = try await AudioFileResource(contentsOf: Files.url(name, ["birds", "wind", "music"].contains(name) ? "mp3" : "wav"), withName: name, configuration: .init(shouldLoop: !once.contains(name))) }
+                catch { problems.append("\(name): \(error)") }
+            }
+            Feel.loaded = sounds
         }
         source.components.set(SpatialAudioComponent(gain: -6))
         world.addChild(source)
@@ -59,8 +64,8 @@ final class Feel {
     func begin() {
         guard !begun else { return }
         begun = true
-        if let song = sounds["music"] { air.playAudio(song).gain = -21 }
-        if let wind = sounds["wind"] { air.playAudio(wind).gain = -26 }
+        if let song = sounds["music"] { let voice = air.playAudio(song); voice.gain = -21; keep(voice) }
+        if let wind = sounds["wind"] { let voice = air.playAudio(wind); voice.gain = -26; keep(voice) }
     }
 
     func update(_ cat: some Mover, _ pose: CatPose, purring content: Bool, eye: V3 = .zero) {
@@ -139,11 +144,18 @@ final class Feel {
     }
     private func beatTwice() { tap(0.6, 0.4); Task { try? await Task.sleep(for: .seconds(0.14)); tap(0.9, 0.5) } }
     /// A sound that comes from a place in the world.
+    /// A controller lives as long as its sound; finished ones are let go.
+    private func keep(_ voice: AudioPlaybackController) {
+        playing.removeAll { !$0.isPlaying }
+        if playing.count > 24 { playing.removeFirst(playing.count - 24) }
+        playing.append(voice)
+    }
+
     private func play(_ name: String, _ gain: Double, at p: V3) {
         guard let sound = sounds[name] else { return }
         turn = (turn + 1) % others.count
         others[turn].position = near(p)
-        others[turn].playAudio(sound).gain = min(0, gain)
+        let voice = others[turn].playAudio(sound); voice.gain = min(0, gain); keep(voice)
     }
 
     func meow() { play("meow", -6); tap(0.3, 0.2) }
@@ -151,7 +163,7 @@ final class Feel {
 
     private func play(_ name: String, _ gain: Double) {
         guard let sound = sounds[name] else { return }
-        source.playAudio(sound).gain = min(0, gain)
+        let voice = source.playAudio(sound); voice.gain = min(0, gain); keep(voice)
     }
 
     private func tap(_ strength: Float, _ sharp: Float) {

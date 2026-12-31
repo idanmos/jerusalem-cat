@@ -17,7 +17,7 @@ final class World {
         /// the painted map of the ground. The two Nahlaots share one
         var map: String? { switch self { case .city: nil; case .roaming, .course(1): "ground_map"; case .course(let n): "Places/\(n)map" } }
         /// its cloths and signs, or the land of the small city
-        var sheet: String? { mesh.0 }   // the joined roaming bakes Places/roaming.jpg; until then the fetch fails and cloth/signs stay white
+        var sheet: String? { (try? Files.picture(mesh.0)) != nil ? mesh.0 : nil }   // the joined roaming bakes Places/roaming.jpg; until it exists, no fetch, no problem line
     }
 
     let root = Entity()

@@ -11,12 +11,11 @@ enum Sky {
     static func light(evening: Bool = false) async -> (light: EnvironmentResource?, problems: [String]) {
         var problems: [String] = []
         do {
-            var floats = try Files.data("Sky", "floats")
-            guard floats.count == wide * high * 16 else { throw Files.Missing.file("Sky.floats") }
-            if evening { // the same clouds without the sun: little light, and blue
-                let dim: [Float] = [0.030, 0.043, 0.080, 1]
-                floats.withUnsafeMutableBytes { let p = $0.bindMemory(to: Float.self); for i in p.indices { p[i] = i % 4 == 3 ? p[i] : min(p[i], 3) * dim[i % 4] } }
-            }
+            let raw = try Files.data("Sky", "floats")
+            guard raw.count == wide * high * 16 else { throw Files.Missing.file("Sky.floats") }
+            // the same clouds without the sun: little light, and blue. Dimmed once, off the
+            // main actor, into a fresh buffer - the mapped file is never mutated in place.
+            let floats = evening ? await Task.detached(priority: .utility) { Sky.dimmed(raw) }.value : raw
             let name = evening ? "Evening" : "Sky"
             do { return (try await EnvironmentResource(equirectangular: picture(floats, bits: 32), withName: name), []) } catch { problems.append("Sky, floats: \(error)") }
             // the same sky in 8 bits: the clouds around the sun lose their strength, the rest stays
@@ -49,6 +48,17 @@ enum Sky {
             let name = "Hour\(Int(look.hour * 4))-\(look.dayOfYear)"
             return (try await EnvironmentResource(equirectangular: picture(turned, bits: 32), withName: name), [])
         } catch { return (nil, ["Sky, hour: \(error)"]) }
+    }
+
+    /// 512x256 RGBA floats, dimmed and blued, alpha kept. Bounded work: 524,288 numbers.
+    nonisolated private static func dimmed(_ raw: Data) -> Data {
+        let dim: [Float] = [0.030, 0.043, 0.080, 1]
+        var out = Data(count: raw.count)
+        raw.withUnsafeBytes { from in out.withUnsafeMutableBytes { to in
+            let f = from.bindMemory(to: Float.self), o = to.bindMemory(to: Float.self)
+            for i in o.indices { o[i] = i % 4 == 3 ? f[i] : min(f[i], 3) * dim[i % 4] }
+        } }
+        return out
     }
 
     private static func picture(_ data: Data, bits: Int) throws -> CGImage {
