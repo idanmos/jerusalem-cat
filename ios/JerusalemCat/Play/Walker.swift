@@ -38,7 +38,7 @@ struct Walker: Mover {
     // A real cat: 25 cm at the shoulder, five metres a second at a run. The jump on the run is that of the web game (roam.js):
     // 1.3 metres high, 0.8 seconds long. From standing it is a hop of 75 cm.
     static let run: Float = 4.8, jump: Float = 5.9, hop: Float = 4.5, rise: Float = 13, fall: Float = 17, cape: Float = 2.3
-    static let radius: Float = 0.14, step: Float = 0.5, // a bench, a low statue base: stepped up, not blocked climbing: Float = 3.6, tallest: Float = 14
+    static let radius: Float = 0.14, step: Float = 0.5, climbing: Float = 3.6, tallest: Float = 14 // step: a bench or statue base is stepped up, not blocked
 
     let place: Place
     private(set) var position: V3
@@ -105,17 +105,17 @@ struct Walker: Mover {
     /// `wish` is the way to go on the ground, up to 1 long. `held` is whether the jump button is down.
     mutating func move(_ dt: Float, wish: V2, press: Bool, held: Bool) {
         events.removeAll(keepingCapacity: true)
-        asked = press ? 0.16 : max(0, asked - dt)
+        asked = press ? Stick.buffer : max(0, asked - dt)
         let amount = min(1, simd_length(wish)), way = amount > 0.05 ? wish / simd_length(wish) : .zero
         if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
 
         let grounded = state == .ground
-        let pace = Walker.run * pow(amount, 1.6) * (gliding ? 1.15 : 1), grip = ease(grounded ? (amount > 0 ? 9 : 12) : 3.5, dt)
+        let pace = Walker.run * pow(amount, 1.6) * (gliding ? 1.15 : 1), grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
         velocity.x += (way.x * pace - velocity.x) * grip
         velocity.z += (way.y * pace - velocity.z) * grip
-        if speed > 0.12 { yaw += turn(from: yaw, to: atan2(-velocity.x, -velocity.z)) * ease(grounded ? 10 : 5, dt) }
+        if speed > 0.12 { yaw += turn(from: yaw, to: atan2(-velocity.x, -velocity.z)) * ease(grounded ? Stick.turn : 5, dt) }
 
-        grace = grounded ? 0.12 : max(0, grace - dt)
+        grace = grounded ? Stick.coyote : max(0, grace - dt)
         // up a tree: a press facing a trunk that would carry it, with its claws as on a wall;
         // and from the fork, a press facing the trunk again is the way down backwards.
         // A press facing away is a jump, down to the ground.

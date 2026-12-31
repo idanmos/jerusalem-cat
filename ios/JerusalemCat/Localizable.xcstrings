@@ -947,17 +947,6 @@
         }
       }
     },
-    "Not loaded (touch the speed line to copy): %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא נטען (נגיעה בשורת הקצב מעתיקה): %@"
-          }
-        }
-      }
-    },
     "Off we go" : {
       "extractionState" : "manual",
       "localizations" : {

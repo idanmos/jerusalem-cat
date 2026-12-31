@@ -41,7 +41,7 @@ struct TouchPad: UIViewRepresentable {
         private let ring = Pad.disc(112, 0.08), knob = Pad.disc(44, 0.45)
         private let leap = UIHostingController(rootView: Leap())
         private var button: UIView { leap.view }
-        private let reach: CGFloat = 64, shown: CGFloat = 0.6 // the thumb goes as far as it needs, and the picture of the stick is smaller than that
+        private let reach: CGFloat = CGFloat(Stick.reach), shown: CGFloat = 0.6 // the thumb goes as far as it needs, and the picture of the stick is smaller than that
         private let tick = UIImpactFeedbackGenerator(style: .soft)
         private var full = false
         private var shape = CGSize.zero
@@ -124,10 +124,10 @@ struct TouchPad: UIViewRepresentable {
                     var d = CGPoint(x: p.x - home.x, y: p.y - home.y)
                     let l = hypot(d.x, d.y)
                     if l > reach { d.x *= reach / l; d.y *= reach / l }
-                    if l > reach * 1.5 { home = CGPoint(x: p.x - d.x * 1.5, y: p.y - d.y * 1.5); ring.center = home } // the ring comes along with a thumb that goes far
+                    if l > reach { home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home } // the ring follows the thumb, so the edge is always under it
                     if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
                     knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
-                    hands.finger.stick = l < 5 ? .zero : V2(Float(d.x / reach), Float(d.y / reach))
+                    hands.finger.stick = Stick.shaped(V2(Float(d.x / reach), Float(d.y / reach)))
                 case .look:
                     let q = t.previousLocation(in: self)
                     hands.drag(V2(Float(p.x - q.x), Float(p.y - q.y)))
