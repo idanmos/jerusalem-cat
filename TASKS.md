@@ -42,6 +42,8 @@ This is the only task list. The first open item under **Next** is the next step.
 
 - Requested vertical slice, Nahlaot (ChatGPT). Implemented, static checks only. In free roaming, meow on foot within 2.4 m of the start before finding the nearest rooftop kitten. Follow its answer, steer toward a wall and jump, meet the kitten and return together to the starting court. Meow again for a short camera-relative bearing. Pause and restart for another attempt. Check the album, previous saves, muted play, RTL, portrait and landscape, controller, frame pacing and cue visibility on device. Data sources are ios/Data/Life.json and Nahlaot.json. No geography, course scores or course files changed. Six Python checks, 169 localized strings, contrast and shell syntax passed. Added the courtyard Swift scenario to verify-native.sh. No Swift compiler or Xcode here, so build, scenario, replays and device results are pending. Existing Next order stays in force.
 
+- Xcode build follow-up (ChatGPT). Split the two multi-binding @ObservationIgnored declarations in Game.swift identified by the four compiler diagnostics. Preserved all four initial values. Seven Python checks including the added binding check and the static audit passed. Xcode confirmation pending.
+
 ## Next, in this order
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.

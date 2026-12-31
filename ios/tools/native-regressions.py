@@ -24,6 +24,17 @@ def f32(value):
     return struct.unpack("<f", struct.pack("<f", value))[0]
 
 class Contracts(unittest.TestCase):
+    def test_observation_bindings(self):
+        # An accessor macro can decorate one binding only. Tuple types are valid.
+        for path in APP.rglob("*.swift"):
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                if "@ObservationIgnored" not in line:
+                    continue
+                code = line.split("//", 1)[0]
+                self.assertNotRegex(code, r",\s*\w+\s*(?::[^=,]+)?=", f"{path}:{n}")
+        for name in ("hourSkyQuarter", "hourSkyMaking", "field", "nearClip"):
+            self.assertRegex(source("App/Game.swift"), rf"@ObservationIgnored private var {name}\b")
+
     def test_courtyard_route_data(self):
         data = APP.parent / "Data"
         life = json.loads((data / "Life.json").read_text())

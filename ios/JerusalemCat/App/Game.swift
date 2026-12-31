@@ -33,7 +33,8 @@ final class Game {
     @ObservationIgnored private var eveningTried = false
     private(set) var hourHeld = false                 // roaming: staying in the hour one likes
     private var hourSky: EnvironmentResource?
-    @ObservationIgnored private var hourSkyQuarter = -1, hourSkyMaking = false
+    @ObservationIgnored private var hourSkyQuarter = -1
+    @ObservationIgnored private var hourSkyMaking = false
     @ObservationIgnored private var sceneGeneration = 0
     /// Called on every RealityView update: the environment is set only when it actually
     /// changes. Setting the skybox every frame regenerates its lighting every frame -
@@ -53,7 +54,8 @@ final class Game {
     @ObservationIgnored private var tools: Tools?
     @ObservationIgnored private var stage: (any Stage)?
     private let scene = Entity(), eye = Entity(), tilt = Tilt()
-    @ObservationIgnored private var field: Float = 0, nearClip: Float = 0
+    @ObservationIgnored private var field: Float = 0
+    @ObservationIgnored private var nearClip: Float = 0
     @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
     @ObservationIgnored private var updates: EventSubscription?
