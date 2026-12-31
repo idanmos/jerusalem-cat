@@ -115,7 +115,10 @@ final class Kit {
                 let l = q.local(hero.p.x + sin(a) * 1.15, hero.p.z + cos(a) * 1.15), w = q.world(clamp(l.x, -q.halfX + 0.3, q.halfX - 0.3), clamp(l.z, -q.halfZ + 0.3, q.halfZ - 0.3))
                 step = Steps.Step(p: [w.x, hero.p.y, w.z], air: false)
             }
-            p += (step.p - p) * (1 - exp(-dt * (hypot(step.p.x - p.x, step.p.z - p.z) > 4 ? 5 : 11)))
+            // walk the hero's trail at a kitten's pace, never lerp across a corner through a wall:
+            // the farther behind, the faster, but capped, so turns are taken on the trail itself
+            let toStep = step.p - p, dist = hypot3(toStep.x, toStep.y, toStep.z)
+            if dist > 0.001 { p += toStep * min(1, dt * min(13, 2.2 + dist * 2.6) / dist) }
             let away = D3(p.x - hero.p.x, 0, p.z - hero.p.z), gap = hypot(away.x, away.z) // never through the hero: keep a body's room
             if gap < 0.7, gap > 0.001, abs(p.y - hero.p.y) < 1 { p += away * ((0.7 - gap) / gap) }
             let v = (p - was) / max(dt, 0.001), speed = hypot(v.x, v.z)

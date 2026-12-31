@@ -57,6 +57,31 @@ struct CourseCamera {
             position += ([p.x + sin(a) * far, position.y - peeked * 2.3, p.z + cos(a) * far] - position) * peeked
             target += (D3(p.x - s * 2.6, p.y + 0.7, p.z - c * 2.6) - target) * peeked
         }
+        // never inside a wall: walk from the cat to the eye and stop before the first solid roof or plat
+        func blocked(_ q: D3) -> Bool {
+            for r in cat.course.roofs where q.y < r.y - 0.2 && q.y > r.y - 14 {
+                let dx = q.x - r.outline.middle.x, dz = q.z - r.outline.middle.y
+                if dx * dx + dz * dz < r.outline.radius * r.outline.radius {
+                    var inside = false, j = r.outline.corners.count - 1
+                    for i in r.outline.corners.indices {
+                        let a = r.outline.corners[i], b = r.outline.corners[j]
+                        if (a.y > q.z) != (b.y > q.z), q.x < (b.x - a.x) * (q.z - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+                        j = i
+                    }
+                    if inside { return true }
+                }
+            }
+            for q2 in cat.course.plats where q2.kind == .real || q2.kind == .roof || q2.kind == .stone || q2.kind == .crate {
+                let l = q2.local(q.x, q.z)
+                if abs(l.x) < q2.halfX + 0.3, abs(l.z) < q2.halfZ + 0.3, q.y < q2.top(l.x, l.z) - 0.2, q.y > q2.bottom { return true }
+            }
+            return false
+        }
+        if blocked(position) {
+            var lo = 0.12, hi = 1.0
+            for _ in 0..<7 { let mid = (lo + hi) / 2; if blocked(p + (position - p) * mid) { hi = mid } else { lo = mid } }
+            position = p + (position - p) * lo + D3(0, (1 - lo) * 1.6, 0) // closer and a little higher, still looking at the cat
+        }
         lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4))
         rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4))
         push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
