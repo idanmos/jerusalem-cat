@@ -90,7 +90,7 @@ It is all in the repository already. To change it, from the root:
 npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules
 python3 -m http.server 8123 &                                         # the browser game, for the exporters
 node ios/tools/course.js ios/Data/Courses                             # the rules of every course
-python3 ios/tools/loose.py                                          # the football and the oranges that roll -> Data/Places/loose.things
+python3 ios/tools/loose.py                                          # what rolls, tips and hangs -> Data/Places/loose.things
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
 node ios/tools/walks.js ios/Data/Courses                              # the ways on foot beside every course, for the people on them
