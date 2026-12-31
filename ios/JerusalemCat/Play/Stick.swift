@@ -12,6 +12,7 @@ enum Stick {
     static let brake: Float = 11         // ground, letting go: 90% stopped in 0.21 s
     static let air: Float = 3.5          // in the air the way bends, it does not snap
     static let turn: Float = 10          // yaw follows the way, ground
+    static let turnCap: Float = 7        // radians a second at most, ground: a full swing in ~0.45 s
     static let buffer: Float = 0.16      // a jump press waits this long for a landing
     static let coyote: Float = 0.12      // and is still good this long after an edge
 

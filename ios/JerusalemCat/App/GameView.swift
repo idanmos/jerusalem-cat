@@ -83,7 +83,7 @@ struct PlayView: View {
             .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .leading : .trailing) // on the right, above the jump
             .padding(words == .rightToLeft ? .leading : .trailing, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
-        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.title3).bold()).ceramicCard(side: 16).padding(.top, room.low ? 104 : 150).allowsHitTesting(false) } } // below the bars, never over them
+        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.title3).bold()).ceramicCard(side: 16).padding(.top, room.low ? 64 : 96).allowsHitTesting(false) } } // below the bars, never over them
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
     }
 
@@ -133,13 +133,13 @@ struct PlayView: View {
                 Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
             }
         }
-        .plate().allowsHitTesting(false)
+        .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.35), in: .capsule).allowsHitTesting(false)
     }
 
     /// Pictures a second, small in the corner: a touch copies them, a long one opens the strength of the light
     private var speed: some View {
         VStack(alignment: .leading, spacing: 6) {
-            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.of(.caption2)).monospacedDigit().opacity(0.65).plate()
+            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.system(size: 10 * Machine.scale)).monospacedDigit().opacity(0.45) // dev numbers, tiny: tap copies, long press tunes
                 .onTapGesture { Machine.copy(([game.pace.makeReport()] + game.problems).joined(separator: "\n")); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
                 #if !os(tvOS)
                 .onLongPressGesture { tuning.toggle() }

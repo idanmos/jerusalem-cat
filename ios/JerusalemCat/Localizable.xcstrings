@@ -1354,6 +1354,17 @@
         }
       }
     },
+    "The left thumb leads, the right thumb jumps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האגודל בצד שמאל מוביל, והאגודל בצד ימין קופץ"
+          }
+        }
+      }
+    },
     "The light rail" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1394,17 +1405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הנתונים הועתקו"
-          }
-        }
-      }
-    },
-    "The right thumb leads, the left thumb jumps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "האגודל בצד ימין מוביל, והאגודל בצד שמאל קופץ"
           }
         }
       }

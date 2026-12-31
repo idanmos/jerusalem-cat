@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel (Muse by Meta), Dec 31 11:23 Israel: Idan queue - joystick feel + top HUD first, then video fixes, awnings, map zoom, roaming banner, bench/statue climb, then Next in order. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), Dec 31 11:23 Israel: Idan queue - joystick feel + top HUD first, then video fixes, awnings, map zoom, roaming banner, bench/statue climb, then Next in order. Stick/HUD step pushed: one curve only (half push 0.39 of full speed, was 0.22), turn capped 7 rad/s, FPS tiny no plate, banner under bars, steering text left/right. Texts 145 pass; no swiftc here, NOT type-checked/Xcode/device. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
