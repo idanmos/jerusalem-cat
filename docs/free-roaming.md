@@ -12,11 +12,11 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 |---|---|---|
 | The place | `Data/Places/roaming.mesh`, `Nahlaot.json` (heights each metre, 102 houses, 64 solid things, 137 points of streets) | 128 m wide, the cat goes 46 m from the middle; built and run by Idan on Dec 29 |
 | Weight | | 13 MB on the disk, 40 MB open |
-| The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs. Sits after 3.5 s, lies down after 8.9 s |
+| The cat | `Walker.swift`, `Place.swift`, `CatPose.swift`, `FollowCamera.swift` | walks, runs, jumps, glides, climbs walls to the roofs and the two olive trees to their forks, stands on benches, crates, steps, sills and flower boxes. Sits after 3.5 s, lies down after 8.9 s, only where there is room |
 | What it can do | `Antics.swift`: 4 spots (two rugs, a pot, a cushion) | scratches, pushes, naps |
 | What it finds | `Life.swift`: 51 pomegranates, 3 lost kittens, a golden one | kept in the save |
 | Who is there | 8 people, 4 street cats | people go from door to door and talk; cats wander |
-| Light | one winter afternoon, worked out ahead into every point (`bake.cpp`) | does not change |
+| Light | the baked winter afternoon, scaled by the hour (`Look.swift`) | a day of 24 minutes, Jerusalem's sun by hour and season, lamps in the evening; see step 2 |
 
 ## Written elsewhere
 
@@ -32,9 +32,10 @@ Gemini wrote the logic of a living Nahlaot (Dec 30, in Idan's Drive): `Hours`, `
 
 This is settled before the first figure is added, so that nothing is done twice.
 
-- **One frame of numbers.** Nahlaot's own numbers start at its middle. The browser's map has one frame for the whole city, and there Nahlaot's roaming is at (−40, 790) and the market at (−60, −130). *Suggested:* the roaming world takes the map's frame less one fixed point near the middle of both, so that no number is larger than a kilometre and nothing trembles.
-- **Tiles of 64 m** *(suggested)*. Each is a file of its own: shapes, heights, houses, solid things, and who lives there. Around the cat 3 × 3 tiles are open in full, further ones only as a light shape without small things. A tile is read away from the main thread, a few milliseconds of it in each picture, as `World.open` already does.
-- **No loading screen** between Nahlaot and the market. The way over Agrippas Street is long enough to open the next tiles.
+- **One frame of numbers.** Both places already stand in the city's own metres in the browser's map (x east, z south): Nahlaot's middle is (100, 232), the market's is about (0, 0), and Agrippas Street runs between them at z of about 100. Joining them needs no translation, and Nahlaot's middle stays the middle of the numbers, so the painted map, the baked ground light, the save and everybody who lives there keep their numbers.
+- **One rectangle, for now.** `Nahlaot.json` may carry `bounds` (west, east, north, south, from the middle): the market, the streets between, and Nahlaot. Inside it the cat walks anywhere; at its edge the same gentle slowing as at Nahlaot's old rim. The export gathers Nahlaot with the seam as its way (north out of the courtyards, over Agrippas Street, in by Etz Hayim Street), then gathers the market from its own place and joins the two: inside the market's rectangle its own shapes stand (stalls, halls, cloths, signs), outside it Nahlaot's, and one rectangle of ground heights covers both. The seam is walked in the test player: `play Nahlaot.json seam`.
+- **Tiles of 64 m** *(suggested, later)*. Each is a file of its own: shapes, heights, houses, solid things, and who lives there. Around the cat 3 × 3 tiles are open in full, further ones only as a light shape without small things. A tile is read away from the main thread, a few milliseconds of it in each picture, as `World.open` already does. The rectangle above is the step before tiles: it proves the seam, and its weight says whether tiles are needed yet.
+- **No loading screen** between Nahlaot and the market.
 - **Memory:** at most 250 MB of shapes open at once *(suggested; a course is 46 to 72 MB open, measured)*.
 - **Light by the hour:** see step 2.
 
@@ -47,6 +48,8 @@ Cut today's place into tiles in `tools/export.js` and `pack.py`, pack them as th
 
 ### 2. The hour
 From before sunrise to night. **A day lasts 24 minutes** (decided by Idan, Dec 30). *Suggested:* the player can also stay in the hour they like. The direct sun, its shadows and the sky are live already and can turn. What is worked out ahead is the shade of the sky and the light that walls give back, and only the second depends on the sun. *Suggested:* bake it for three suns (morning, noon, afternoon) into spare numbers of each point and mix them; lamps and windows for the night are baked once. *Done when* eight hours of one lane were drawn and look right, and the place grew by less than a third. *Not known:* whether 44 bytes a point have room, or the points grow.
+
+*Done another way (Dec 31, lane E):* no new bake and no growth. `Look.swift` stands the sun where it really stands over Jerusalem (31.7767 north) at the hour and on the day of the year, so day length, noon height and the lamps' hour follow the season; the clock is solar time and starts at 14:24, near the baked afternoon. The baked sky-shade and walls' light are only scaled by the hour, which is exact at the baked hour; the lamps have no bake of their own yet, so at night the walls' number, scaled and warmed, stands in for their light in the alleys, and the door lamps and lit windows fade in as the sun sets. A moon rises opposite the sun. Still open: a true lamp bake for the roaming (three suns were the other suggestion), the sky's own light swapped by the hour (`Sky.light(for:)` is ready; Game does not swap it yet, the shaders dim the day sky instead), staying in one hour from the screens (`World.stay(atHour:)` is ready), and things made through `Shapes` keeping the hour they were made at.
 
 ### 3. The living neighbourhood
 People, cats and birds on the shared base, each with a day. *Done when* a test runs a whole day and every figure reached what it wanted, nobody stands in a wall or inside another, and a drawn morning, noon, evening and night differ by who is there.
@@ -63,6 +66,8 @@ Below. *Done when* each has a source, is found by walking and not by a sign, and
 ## Being a cat
 
 **Where it may go** *(suggested, after Idan's idea)*: benches, low walls, steps, window sills, bins, parked cars and their warm bonnets, crates, awnings, stairs into courtyards. Climbing a wall is there already; these need a flat top in `Place` and a name, so that the cat knows how to lie on each.
+
+**Dec 31, second round of the solids and up a tree.** Houses, street things and trunks are settled together, round after round, and the body bends, so the nose, the middle, the hind legs, the tail and the kerchief stay out of things even in gaps narrower than the cat; pressed to a wall it slips along it to the open side. People and other cats are solid (`Walker.keepOut(of:)`, to be called from `Life`). The camera is pulled out of anything solid. `tools/solids.py` finds the flat tops that are really drawn (113 discs over crates, door steps, sills, flower boxes and air-conditioner tops, beside the exporter's benches) and the trees that would carry a cat: in reach of the roaming there are two old olives, fork about 1.5 m up, and one cypress with no seat, which stays unclimbable, as do the climbers on the walls. A press facing a trunk climbs it with claws, sideways on the stick walks round it, in the fork it sits and looks about and may wash or lie there; a press facing the trunk comes down backwards, a press facing away jumps. *Not yet:* bins, parked cars and awnings (none are drawn in Nahlaot), a name for each kind of top, and the same test on the courses, whose rules do not change.
 
 **When the player leaves it alone**, by the seconds without a touch:
 

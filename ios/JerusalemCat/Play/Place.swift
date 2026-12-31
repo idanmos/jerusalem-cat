@@ -12,34 +12,67 @@ final class Place {
         var full: Float { top + rim }
     }
     struct Wall { let normal: V2, top: Float }
-    private struct Ground: Decodable { let x, z: Float; let n: Int; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]? }
+    /// A tree that would carry a cat: where it stands, the ground there, how thick the trunk is,
+    /// how high its fork or a thick branch is, and how wide a seat that fork makes.
+    struct Tree { let at: V2, base: Float, trunk: Float, fork: Float, seat: Float }
+    private struct Ground: Decodable { let x, z: Float; let n: Int; let m: Int?; let step: Float?; let h: [Float] }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let trees: [[Float]]?; let bounds: [Float]? }
 
-    static let reach: Float = 46   // the cat stays this close to the middle
+    static let reach: Float = 46   // the heart of the place: who lives there stays this close to the middle
+    /// Where the cat may go: [west, east, north, south]. Nahlaot alone is the disc of `reach`;
+    /// joined to the market across Agrippas Street, the place says so in its file and the cat
+    /// walks the seam with no loading screen between. The middle stays in Nahlaot, so the
+    /// painted map, the baked ground light and every saved place keep their numbers.
+    let bounds: [Float]
+    let bounded: Bool   // the file said where the cat may go; without it, the old disc of `reach`
     let streets: [V2]
     let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
     private let houses: [House]
-    private let solids: [[Float]]                    // what stands in the street: place, radius, and for a bench its height
+    private let solids: [[Float]]                    // what stands in the street: place, radius, and for a thing to stand on its height
+    let trees: [Tree]
     private var net: [SIMD2<Int32>: [Int]] = [:]
+    private var thingNet: [SIMD2<Int32>: [Int]] = [:]
     private let cell: Float = 12
 
     init(_ data: Data) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
+        trees = (file.trees ?? []).filter { $0.count > 5 }.map { Tree(at: [$0[0], $0[2]], base: $0[1], trunk: $0[3], fork: $0[4], seat: $0[5]) }
+        bounded = file.bounds?.count == 4
+        bounds = bounded ? file.bounds! : [-Place.reach, Place.reach, -Place.reach, Place.reach]
         for (i, h) in houses.enumerated() {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)
             for x in a.x...b.x { for z in a.y...b.y { net[[x, z], default: []].append(i) } }
         }
+        for (i, s) in solids.enumerated() {
+            let r = s[3] + 1.2, a = key([s[0] - r, s[2] - r]), b = key([s[0] + r, s[2] + r])
+            for x in a.x...b.x { for z in a.y...b.y { thingNet[[x, z], default: []].append(i) } }
+        }
     }
+    private func things(_ p: V2) -> [Int] { thingNet[key(p)] ?? [] }
+    /// The tree whose trunk is within `reach` of a point, if one is.
+    func tree(near p: V2, reach: Float) -> Tree? { trees.first { simd_length($0.at - p) < $0.trunk + reach } }
 
     private func key(_ p: V2) -> SIMD2<Int32> { [Int32((p.x / cell).rounded(.down)), Int32((p.y / cell).rounded(.down))] }
     private func around(_ p: V2) -> [Int] { net[key(p)] ?? [] }
 
+    /// Is this point where the cat may go, with `margin` to spare from the edge of the place?
+    func inside(_ p: V2, margin: Float = 0) -> Bool {
+        p.x > bounds[0] + margin && p.x < bounds[1] - margin && p.y > bounds[2] + margin && p.y < bounds[3] - margin
+    }
+    /// The nearest edge of the place, and how much room is left before it (negative beyond it).
+    func edge(_ p: V2) -> (out: V2, room: Float) {
+        if !bounded { let far = simd_length(p); return (p / max(far, 0.01), Place.reach - far) }
+        let rooms: [(V2, Float)] = [([-1, 0], p.x - bounds[0]), ([1, 0], bounds[1] - p.x), ([0, -1], p.y - bounds[2]), ([0, 1], bounds[3] - p.y)]
+        return rooms.min { $0.1 < $1.1 }!
+    }
+
     func ground(_ p: V2) -> Float {
-        let last = Float(ground.n) - 1.001
-        let u = clamp(p.x - ground.x, 0, last), v = clamp(p.y - ground.z, 0, last), i = Int(u), j = Int(v), a = u - Float(i), b = v - Float(j), n = ground.n
+        let step = ground.step ?? 1, n = ground.n, m = ground.m ?? n
+        let u = clamp((p.x - ground.x) / step, 0, Float(n) - 1.001), v = clamp((p.y - ground.z) / step, 0, Float(m) - 1.001)
+        let i = Int(u), j = Int(v), a = u - Float(i), b = v - Float(j)
         return lerp(lerp(ground.h[j * n + i], ground.h[j * n + i + 1], a), lerp(ground.h[(j + 1) * n + i], ground.h[(j + 1) * n + i + 1], a), b)
     }
 
@@ -50,7 +83,8 @@ final class Place {
             let roof = roof(houses[i], p)
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
-        for s in solids where s.count > 4 && s[1] + s[4] <= y && s[1] + s[4] > best && simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } // a bench
+        for i in things(p) { let s = solids[i]; if s.count > 4, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
+        for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }
 
@@ -59,25 +93,30 @@ final class Place {
         let q = V2(p.x, p.z)
         return around(q).contains { houses[$0].full > p.y && Place.inside(houses[$0].p, q) }
     }
+    /// Is this point inside anything at all: a house, a thing in the street, a trunk? For the camera.
+    func blocked(_ p: V3) -> Bool { depth(p) > 0 }
 
     /// How deep a point is inside a house or a thing in the street; 0 outside. For the tests.
     func depth(_ p: V3) -> Float {
         let q = V2(p.x, p.z)
         var deep: Float = 0
         for i in around(q) where houses[i].full > p.y && houses[i].top > p.y && Place.inside(houses[i].p, q) { deep = max(deep, Place.nearest(houses[i].p, q).distance) }
-        for s in solids where p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) }
+        for i in things(q) { let s = solids[i]; if p.y > s[1] - 0.5, p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) } }
+        for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork { deep = max(deep, t.trunk - simd_length(t.at - q)) }
         return deep
     }
     /// Where a body can walk against something: around every thing in the street, and along the walls of the houses.
     var bumps: [(at: V2, name: String)] {
         solids.map { (V2($0[0], $0[2]), $0.count > 4 ? "bench" : "thing") }
+            + trees.map { ($0.at, "tree") }
             + houses.flatMap { h in h.p.indices.flatMap { i in let a = h.p[i], b = h.p[(i + 1) % h.p.count]; return [(a, "corner"), ((a + b) / 2, "wall")] } }
     }
 
     /// Is there room to stand for a body this wide?
     func open(_ p: V2, wide r: Float) -> Bool {
         let y = ground(p) + 0.35
-        if solids.contains(where: { abs($0[1] - y) < 1.5 && simd_length(V2($0[0], $0[2]) - p) < $0[3] + r }) { return false }
+        if things(p).contains(where: { let s = solids[$0]; return abs(s[1] - y) < 1.5 && simd_length(V2(s[0], s[2]) - p) < s[3] + r }) { return false }
+        if trees.contains(where: { abs($0.base - y) < 1.5 && simd_length($0.at - p) < $0.trunk + r }) { return false }
         return ![V2(0, 0), V2(r, 0), V2(-r, 0), V2(0, r), V2(0, -r)].contains { solid([p.x + $0.x, y, p.y + $0.y]) }
     }
     /// Is the straight way free?
@@ -86,10 +125,13 @@ final class Place {
         return (1...n).allSatisfy { open(a + (b - a) * (Float($0) / Float(n)), wide: r) }
     }
 
-    /// Pushes a round body out of the walls, and out of what stands on the roofs. Gives back the highest wall it touched.
+    /// Pushes a round body out of the walls, out of what stands in the street and off a trunk.
+    /// Houses and things are settled together, round after round: in a gap narrower than the body
+    /// pushing out of one thing alone would push into the next. Gives back the highest wall it touched.
+    @discardableResult
     func push(_ p: inout V3, radius: Float, step: Float) -> Wall? {
         var hit: Wall?
-        for _ in 0..<3 {
+        for _ in 0..<5 {
             var moved = false
             for i in around([p.x, p.z]) where houses[i].full >= p.y + step {
                 let h = houses[i], q = V2(p.x, p.z), (near, distance) = Place.nearest(h.p, q), within = Place.inside(h.p, q)
@@ -102,11 +144,19 @@ final class Place {
                 moved = true
                 if !onRoof, hit == nil || h.full > hit!.top { hit = Wall(normal: n, top: h.full) }
             }
+            for i in things([p.x, p.z]) {
+                let s = solids[i]
+                guard p.y > s[1] - 0.5, p.y < s[1] + (s.count > 4 ? s[4] - step : 1.3) else { continue }
+                let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
+                if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out; moved = true
+                    // a bench or a statue base taller than a step is a wall to climb, with its top to land on
+                    if s.count > 4, hit == nil || s[1] + s[4] > hit!.top { hit = Wall(normal: d / l, top: s[1] + s[4]) } }
+            }
+            for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork - 0.35 {
+                let d = V2(p.x, p.z) - t.at, l = max(simd_length(d), 1e-3), out = t.trunk + radius - l
+                if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out; moved = true }
+            }
             if !moved { break }
-        }
-        for s in solids where abs(s[0] - p.x) < 1.5 && abs(s[2] - p.z) < 1.5 && p.y > s[1] - 0.5 && p.y < s[1] + (s.count > 4 ? s[4] - step : 1.3) {
-            let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
-            if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out }
         }
         return hit
     }

@@ -54,3 +54,77 @@ struct RoofFloor: Footing {
         return Loose(balls)
     }
 }
+
+extension RoofFloor {
+    /// What hangs and what tips on a course, beside the way and sometimes across it: pots and jugs
+    /// on the roofs, a loose crate where the way's own crates are not, laundry on a line the cat
+    /// parts as it runs, a sign or a lamp swinging by the lane, and the awnings as cloth on their
+    /// frames. All in the cat's own measure, as the balls are. None of it touches the rules: it
+    /// answers the cat and never blocks it, so the recordings stay as they are.
+    static func dressing(_ course: Course, number: Int) -> Loose {
+        var dice = Dice(state: UInt64(number) &* 977 &+ 31)
+        var things: [Loose.Thing] = [], hanging: [Loose.Hanging] = [], cloths: [Loose.Cloth] = []
+        let frames: Set = number == 0 || number == 11 ? [6, 10, 14, 17, 28, 32] : []
+        let wide = course.plats.enumerated().filter { $0 > 2 && !frames.contains($0) && $1.kind == .roof && !$1.side && $1 !== course.goal && $1.train == nil && $1.halfZ > 2.8 && $1.halfX > 2.5 && $1.slope == 0 }.map(\.element)
+        let wash: [V3] = [[0.85, 0.83, 0.78], [0.55, 0.65, 0.8], [0.8, 0.6, 0.55], [0.65, 0.75, 0.6]]
+        for (i, q) in wide.enumerated() {
+            let lane = course.items.filter { $0.kind == .pom && $0.rope == nil && abs($0.at.y - q.y) < 2 }.map { q.local($0.at.x, $0.at.z) }.filter { abs($0.x) < q.halfX - 1 && abs($0.z) < q.halfZ - 1 }
+            let (x0, z0) = lane.isEmpty ? (0, 0) : lane[lane.count / 2]
+            func at(_ x: Double, _ z: Double, _ up: Double = 0) -> V3? {
+                guard abs(x) < q.halfX - 0.8, abs(z) < q.halfZ - 0.8 else { return nil }
+                let w = q.world(x, z)
+                guard !course.zones.contains(where: { hypot($0.at.x - w.x, $0.at.z - w.z) < 1.2 }) else { return nil }
+                return [Float(w.x / k), Float((q.top(x, z) + up) / k), Float(w.z / k)]
+            }
+            let side: Double = i % 2 == 0 ? 1 : -1
+            switch i % 3 {
+            case 0: if let p = at(x0 + side * 2.3, z0 + (dice.roll() - 0.5) * 2) { things.append(.init(i % 6 == 0 ? .jug : .pot, p, yaw: Float(dice.roll() * 6.28))) }
+            case 1: if let p = at(x0 - side * 2.5, z0 + (dice.roll() - 0.5) * 2) { things.append(.init(.crate, p, yaw: Float(q.yaw) + Float(dice.roll() - 0.5) * 0.4)) }
+            default: if let p = at(x0 + side * 2.2, z0 - 1.5) { things.append(.init(.bucket, p)) }
+            }
+            if i % 5 == 2, let a = at(x0 - 2.4, z0, 2.1), let b = at(x0 + 2.4, z0, 2.1) {
+                cloths.append(.init(.laundry, from: a, to: b, drop: 0.42, colour: wash[i / 5 % wash.count]))
+            }
+            if i % 4 == 3, let p = at(x0 + side * 2.0, z0 + 1.2, 3.1) {
+                hanging.append(.init([Loose.Hanging.Kind.sign, .lamp, .jug][i / 4 % 3], anchor: p, length: 0.5, yaw: Float(q.yaw)))
+            }
+        }
+        // the awnings themselves, as cloth pinned round their frames; the throw is the rules', unchanged
+        let canvas: [V3] = [[0.62, 0.52, 0.38], [0.55, 0.42, 0.32], [0.48, 0.52, 0.44], [0.58, 0.46, 0.42], [0.44, 0.48, 0.52]] // faded canvas against the stone, never neon
+        for (n, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() {
+            let across = 10, down = 6
+            var grid: [V3] = [], pinned: [Bool] = []
+            for j in 0...down { for i in 0...across {
+                let x = -q.halfX + 2 * q.halfX * Double(i) / Double(across), z = -q.halfZ + 2 * q.halfZ * Double(j) / Double(down)
+                let w = q.world(x, z)
+                grid.append([Float(w.x / k), Float((q.y + q.slope * z) / k), Float(w.z / k)])
+                pinned.append(i == 0 || j == 0 || i == across || j == down)
+            } }
+            cloths.append(.init(.awning, grid: grid, across: across, down: down, pinned: pinned, colour: canvas[n % canvas.count]))
+        }
+        return Loose([], things: things, hanging: hanging, cloths: cloths)
+    }
+}
+
+extension Loose {
+    /// The same, first in the free roaming, round the court where the football and the oranges lie:
+    /// a pot and a crate by the wall, a bucket, a jug hanging by the court, washing across the alley.
+    /// Life adds these to the balls it already makes; Things draws them from the same shapes file.
+    static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], cloths: [Cloth]) {
+        func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
+        var things: [Thing] = [], hanging: [Hanging] = [], cloths: [Cloth] = []
+        if let p = ground([-4.1, 6.6]) { things.append(.init(.pot, p, yaw: 0.7)) }
+        if let p = ground([-6.6, 8.9]) { things.append(.init(.crate, p, yaw: 0.3)) }
+        if let p = ground([-3.4, -8.1]) { things.append(.init(.bucket, p)) }
+        if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
+        if let p = ground([-2.6, -7.6], 1.35) { hanging.append(.init(.jug, anchor: p, length: 0.55)) }
+        if let p = ground([0.6, -11.4], 1.5) { hanging.append(.init(.lamp, anchor: p, length: 0.45)) }
+        if let a = ground([-6.3, 9.6], 1.25), let b = ground([-4.5, 9.9], 1.25) {
+            cloths.append(.init(.laundry, from: a, to: b, drop: 0.75, colour: [0.85, 0.83, 0.78]))
+        }
+        if let a = ground([-3.2, -6.4], 1.3), let b = ground([-1.4, -6.1], 1.3) {
+            cloths.append(.init(.laundry, from: a, to: b, drop: 0.7, colour: [0.55, 0.65, 0.8]))
+        }
+        return (things, hanging, cloths)
+    }
+}

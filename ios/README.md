@@ -48,7 +48,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 
 - **Units.** Free roaming: metres, a cat as large as life, 0 in the courtyard. Courses: the browser's own numbers, with a cat 3.3 times as large. City map: one unit is 100 m, heights half as much again. x is east, z is south.
-- **The sun's direction** is written in four places: `Look.swift`, `Surfaces.metal`, `tools/export.js`, `tools/sky.py`.
+- **The sun's direction**: the baked afternoon's is written in `Look.swift`, `Surfaces.metal`, `tools/export.js` and `tools/sky.py`. In the free roaming the sun moves by the hour and the season (`Look.swift`); the shaders are told its bearing and height packed into the look's fourth number, and the previewer draws an hour with `HOUR=<solar time> DAYOFYEAR=<day>`.
 - **One place in memory at a time.** `World.open` lets go of the last one first.
 - **A pin opens by itself** once `Data/Places/<number>.mesh` exists (`World.Site.ready`).
 - **A point** is 44 bytes and goes to the GPU as it is in the file. `World.layout` and `Out` in `tools/bake.cpp` have to agree.
@@ -90,7 +90,7 @@ It is all in the repository already. To change it, from the root:
 npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules
 python3 -m http.server 8123 &                                         # the browser game, for the exporters
 node ios/tools/course.js ios/Data/Courses                             # the rules of every course
-python3 ios/tools/loose.py                                          # the football and the oranges that roll -> Data/Places/loose.things
+python3 ios/tools/loose.py                                          # what rolls, tips and hangs -> Data/Places/loose.things
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
 node ios/tools/walks.js ios/Data/Courses                              # the ways on foot beside every course, for the people on them

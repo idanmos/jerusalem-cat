@@ -1,14 +1,14 @@
 # Tasks: the native game
 
-**Working now:** nobody. This side branch, `claude/ceramic`, holds lane A of "The night of Jan 1" and is **unfinished**: join it to `claude/native-ios-game` only when every screen is done and the types are checked.
-Here so far: the tiles and the cat over the menu as ready pictures (`ios/tools/tiles.py`), and `Ceramic`, the wall made of them, in `App/Style.swift`. No screen uses it yet.
-Next step: the Linux stand-in (`tools/linux/stubs/SwiftUI.swift`) lacks `Canvas`, `GraphicsContext` and `Image(_:)` by name, so the type check stops there; add them. Then Frank Ruhl Libre (read its licence, add it to the credits), then `Big` and `Plain` as cobalt and white buttons, then the pause menu with `CatPeek`, then the other screens. The picture Idan chose is described in lane A below. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), leading session for "The night of Jan 1" lanes A-F and the remaining Next items, Dec 31 09:12. Idan confirmed the build fix runs on his iPhone (56 FPS, slowest frame 33 ms). (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
 ## Next, in this order
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
+
+0. [ ] **Short onboarding only** (Idan, Dec 31, playing): the tutorial explanations in play ("push forward to run" and one more) become a short onboarding only at the start; keep only the joystick explanation, remove the rest - they annoy during play. Lane A / round of feel.
 
 1. [ ] **3 Gazelle Valley**, what is left of it. Everything is in the app and its pin opens, with rough light.
    - [x] Its light is baked in full (Dec 31, 26.4 MB).
@@ -100,6 +100,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 31 | The build failure Idan saw in Xcode at 08:15: `Things` used itself (the nested `make` and its closures) before `people` was initialized, so Swift refused the whole initializer. `people` is now made right after `shapes`, before anything touches `self`; the order things are added to `root` is unchanged. `Localizable.xcstrings` and `InfoPlist.xcstrings` were checked and are sound JSON with every text in Hebrew and English; the catalog only lacked the final newline Xcode writes, now added. If Xcode still says the data is not in the correct format after pulling, the broken copy is the local one Xcode rewrote: restore the file from the branch and clean the build folder | read against Swift's two-phase initialization; both catalogs parsed and checked entry by entry (120 texts, no duplicates, states and format marks sound). **Not tested:** no Xcode on the machine that fixed it, so neither the Swift compile nor Metal nor a device run is proven - Idan's rebuild is the test. Signing still needs Idan's development team, his alone |
 | Dec 31 | The free roaming: the cat no longer walks into houses, benches and trunks with its head. All that is drawn at the height of its body has a solid, and it stops with its nose, not with its middle | walks from 16 sides against every solid, corner and wall: pictures with the nose over 5 cm in went from 84,629 (of 1,875 walks) to 851 (of 3,458). Benches, cape, balls, people, resting and two random minutes pass |
 | Dec 31 | The cat's name, Tai Lung, in one place for all texts | texts.py, type check |
 | Dec 31 | The lines on the city map are not straight any more (Idan's ask): every course shows its true way, the picked one brighter, and the dotted order of a visit walks along the real streets near the places, and between houses and along slopes where we have no picture of the streets (`tools/ways.py`, `path` and `road` in City.json). Pins 1, 7 and 10 moved onto their courses | type check for the three systems, drawn in Python with the same camera and curve |

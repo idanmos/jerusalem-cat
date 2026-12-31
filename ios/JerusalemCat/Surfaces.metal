@@ -8,7 +8,7 @@ constexpr sampler tiled(address::repeat, filter::linear, mip_filter::linear, max
 constexpr sampler soft(address::repeat, filter::linear, mip_filter::linear);          // for clouds: nothing in them is sharp, so looking along them costs nothing extra
 constexpr sampler framed(address::clamp_to_edge, filter::linear, mip_filter::linear);
 
-constant float3 SUN = float3(-0.573, 0.454, 0.683);       // towards the sun: a winter afternoon. The same in World.swift and tools/export.js
+constant float3 SUN = float3(-0.573, 0.454, 0.683);       // towards the sun on the baked afternoon: a winter afternoon. The same in Look.swift and tools/export.js. In the roaming the sun moves; see sunDirOf below
 constant float3 WARM = float3(1.75, 1.36, 0.95);          // the colour of light that comes back from stone
 constant float3 HAZE = float3(0.63, 0.60, 0.56);
 constant float CUT = 0.42;                                // what is less solid than this is not there. Only discard_fragment cuts a hole: set_opacity does nothing on an opaque material
@@ -37,19 +37,31 @@ struct Skin {
     bool smooth = false; // no picture of bumps
 };
 
-// custom_parameter: x light from the walls, y sky, z haze, w 0 a place to roam in, 1 a course, 2 a course in the evening
+// custom_parameter: x light from the walls, y sky, z haze, each already scaled by the hour, and w the place
+// (0 a place to roam in, 1 a course, 2 a course in the evening) with the sun's bearing and height packed into its
+// fraction by Look.forShaders: the bearing in tenths of a degree, the height in nine-hundredths. Everything about
+// the hour follows from the sun's height, with the same edges as in Look.swift, so nothing jumps at sunset.
 constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
-static float day(realitykit::surface_parameters p) { return p.uniforms().custom_parameter().w > 1.5 ? 0.0 : 1.0; }
+constant float3 LAMPWARM = float3(1.90, 1.15, 0.55);       // the colour of a lamp's light on stone
+constant float DAY_LOOK = 1.611307;                        // the baked afternoon, for surfaces whose custom_parameter is a pose (people, animals)
+static float sunHeightOf(float4 look) { float code = fract(look.w) * 3600000.0; return clamp((code - floor(code / 1000.0) * 1000.0 - 50.0) / 450.0 - 1.0, -1.0, 1.0); }
+static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 / 1000.0) / 10.0; } // degrees from north
+static float3 sunDirOf(float4 look) { float b = sunBearingOf(look) * 0.0174533, s = sunHeightOf(look), c = sqrt(max(0.0, 1.0 - s * s)); return float3(c * sin(b), s, -c * cos(b)); }
+static float daylightOf(float4 look) { return smoothstep(-0.10, 0.08, sunHeightOf(look)); }
+static float lampsOf(float4 look) { return 1.0 - smoothstep(-0.07, 0.05, sunHeightOf(look)); }
+static float darknessOf(float4 look) { return 1.0 - smoothstep(-0.28, 0.01, sunHeightOf(look)); }
+static float day(realitykit::surface_parameters p) { return daylightOf(p.uniforms().custom_parameter()); }
+static float lamps(realitykit::surface_parameters p) { return lampsOf(p.uniforms().custom_parameter()); }
 static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
     float haze = (1.0 - exp(-pow(max(far - 12.0, 0.0) / 2600.0, 1.15))) * look.z;
-    float toSun = fifth(max(dot(-p.geometry().view_direction(), SUN), 0.0));
-    float3 light = s.color * WARM * s.back * look.x + s.glow;
+    float toSun = fifth(max(dot(-p.geometry().view_direction(), sunDirOf(look)), 0.0)) * daylightOf(look);
+    float3 light = s.color * mix(LAMPWARM, WARM, daylightOf(look)) * s.back * look.x + s.glow;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
-    out.set_emissive_color(half3(light * (1.0 - haze) + (look.w > 1.5 ? DUSK : HAZE + GLOW * toSun * 0.16) * haze));
+    out.set_emissive_color(half3(light * (1.0 - haze) + mix(DUSK, HAZE + GLOW * toSun * 0.16, daylightOf(look)) * haze));
     if (!s.smooth) out.set_normal(normalize(s.bump));
     out.set_roughness(half(s.rough));
     out.set_metallic(half(s.metal));
@@ -130,7 +142,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c = mix(c, inside, open);
         s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
-        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.52, 0.88, day(p)), r2) * 0.7; // someone is home
+        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.88, 0.52, lamps(p)), r2) * 0.7; // someone is home
     }
     s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
     s.sky = 0.82;
@@ -195,7 +207,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 // ---- small things
 [[visible]] void plainSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
-    s.glow = s.color * p.geometry().uv1().y * (1.0 - day(p)) * float3(5.0, 3.6, 2.2); // a lamp
+    s.glow = s.color * p.geometry().uv1().y * lamps(p) * float3(5.0, 3.6, 2.2); // a lamp, lit as the sun sets
     finish(p, s);
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
@@ -215,7 +227,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 [[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
-    s.glow = float3(1.0, 0.60, 0.27) * (1.0 - day(p)) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
+    s.glow = float3(1.0, 0.60, 0.27) * lamps(p) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
     finish(p, s);
 }
 // the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks
@@ -232,7 +244,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 // ---- grass and reeds: each blade is a triangle, darker at its root. The low sun shines through it. uv1.y is how high above the root
 [[visible]] void grassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, tint(p));
-    float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
+    float through = cube(max(dot(-p.geometry().view_direction(), sunDirOf(p.uniforms().custom_parameter())), 0.0));
     s.glow = s.color * float3(1.5, 1.2, 0.5) * (0.06 + through * 0.4) * s.sky * day(p);
     s.rough = 0.8;
     s.smooth = true;
@@ -271,7 +283,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
-    float through = cube(max(dot(-p.geometry().view_direction(), SUN), 0.0));
+    float through = cube(max(dot(-p.geometry().view_direction(), sunDirOf(p.uniforms().custom_parameter())), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);
     s.rough = 0.86;
     s.smooth = true;
@@ -290,7 +302,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
     if (c.a < CUT) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
-    float through = max(dot(-p.geometry().normal(), SUN), 0.0);
+    float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0);
     s.glow = s.color * float3(1.3, 0.95, 0.62) * (0.06 + 0.35 * through) * s.sky * day(p);
     s.rough = 0.8;
     s.smooth = true;
@@ -303,7 +315,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float3 c = float3(p.textures().base_color().sample(framed, uv).rgb);
     float2 w = uv * float2(4.0, 8.0) * 120.0;
     Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
-    float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the sun shines through it
+    float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0); // the sun shines through it
     s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky * day(p);
     s.smooth = true;
     finish(p, s);
@@ -319,8 +331,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.back = 0.12;
     s.rough = mix(0.82, 0.45, hem);
     s.smooth = true;
-    float through = max(dot(-p.geometry().normal(), SUN), 0.0); // the low sun shines through it
-    s.glow = s.color * float3(1.3, 0.9, 0.6) * (0.06 + 0.5 * through);
+    float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0); // the low sun shines through it
+    s.glow = s.color * float3(1.3, 0.9, 0.6) * (0.06 + 0.5 * through) * mix(0.25, 1.0, day(p));
     finish(p, s);
 }
 [[visible]] void clothWind(realitykit::geometry_parameters p) {
@@ -418,7 +430,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
     s.color = c;
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
-    finish(p, s, float4(1.0));
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
 // custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
@@ -522,7 +534,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0));
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
 }
 
 // ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
@@ -631,16 +643,20 @@ static float patches(float2 p) {
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0));
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
 }
-// ---- the sky: a photograph, brighter than the screen where the sun is
+// ---- the sky: a photograph, brighter than the screen where the sun is. On a course it is the baked afternoon
+// as it always was; in the roaming the same clouds dim and cool through twilight, the last light stands where the
+// sun set (or the first where it rises), stars come out between the clouds, and the sun and a thin moon are drawn
+// where they really are. The photograph's own sun is held down in the roaming, so there are never two.
 [[visible]] void skySurface(realitykit::surface_parameters p) {
     float3 v = normalize(p.geometry().model_position());
+    float4 look = p.uniforms().custom_parameter();
     float turn = atan2(v.x, -v.z) - atan2(SUN.x, -SUN.z), up = asin(clamp(v.y, -1.0, 1.0)) * 57.29578;
     float2 uv = float2(fract(0.5968 + turn / 6.2831853), (90.0 - max(up, -2.0)) / 93.516);
     float3 c = pow(float3(p.textures().emissive_color().sample(framed, uv, level(0.0)).rgb), float3(2.2));
     c = min(c / max(1.0 - c, float3(0.03)), float3(14.0)) * 1.5;
-    if (day(p) < 0.5) { // the same clouds after sunset, a last light low in the west, and stars between them
+    if (look.w > 1.5) { // the evening course: the same clouds after sunset, a last light low in the west, and stars between them
         float cloud = saturate(dot(c, float3(0.2)) * 0.8), west = atan2(sin(turn), cos(turn));
         float2 q = float2(turn * 57.3, up) * 1.7;
         float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
@@ -649,7 +665,31 @@ static float patches(float2 p) {
         p.surface().set_emissive_color(half3(mix(c, DUSK, smoothstep(4.0, 0.2, up) * 0.6)));
         return;
     }
-    p.surface().set_emissive_color(half3(mix(c, HAZE, smoothstep(5.0, 0.4, up) * 0.75)));
+    float daylight = daylightOf(look), darkness = darknessOf(look), height = sunHeightOf(look);
+    float3 sun = sunDirOf(look);
+    float cloud = saturate(dot(c, float3(0.2)) * 0.8);
+    if (look.w < 0.5) c = min(c, float3(1.3)); // the roaming: the photograph's sun gives way to the real one below
+    c *= mix(float3(0.012, 0.018, 0.040), float3(1.0), daylight);
+    // the last light where the sun stands at the horizon, east at dawn and west at dusk, gone by full day and night
+    float horizon = exp(-pow(height / 0.09, 2.0));
+    float towards = pow(max(dot(normalize(float3(v.x, 0.0, v.z)), normalize(float3(sun.x, 0.0, sun.z))), 0.0), 3.0);
+    c += float3(0.55, 0.22, 0.07) * horizon * towards * exp(-max(up, 0.0) * 0.10);
+    if (look.w < 0.5) {
+        float disc = smoothstep(0.99985, 0.99995, dot(v, sun)) * smoothstep(-0.01, 0.02, height);
+        c += (mix(float3(1.0, 0.42, 0.18), float3(1.0, 0.93, 0.84), smoothstep(0.0, 0.6, height)) * disc * 6.0
+              + float3(1.0, 0.75, 0.5) * pow(max(dot(v, sun), 0.0), 180.0) * 0.35 * daylight) * (1.0 - cloud * 0.7);
+        // a thin moon, where Look.toLight puts the moonlight: opposite the sun, 38 degrees up at midnight
+        float bearing = (sunBearingOf(look) + 180.0 * darkness) * 0.0174533;
+        float moonHeight = asin(clamp(height, -1.0, 1.0)) * (1.0 - darkness) + 0.663 * darkness;
+        float3 moon = float3(cos(moonHeight) * sin(bearing), sin(moonHeight), -cos(moonHeight) * cos(bearing));
+        float crescent = saturate(smoothstep(0.99985, 0.99995, dot(v, moon))
+                                  - smoothstep(0.99985, 0.99995, dot(v, normalize(moon + float3(0.012, 0.004, 0.0)))));
+        c += float3(0.75, 0.82, 0.95) * crescent * darkness * 1.2 * (1.0 - cloud * 0.7);
+    }
+    float2 q = float2(turn * 57.3, up) * 1.7;
+    float star = smoothstep(0.985, 1.0, chance(floor(q))) * smoothstep(0.32, 0.05, length(fract(q) - 0.5)) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+    c += star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55 * darkness;
+    p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), smoothstep(5.0, 0.4, up) * 0.75)));
 }
 
 // the eyes are balls in the skin of the head; `o` is the way from the middle of the ball

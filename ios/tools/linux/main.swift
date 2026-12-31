@@ -123,38 +123,35 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lesson" {
     let still = try cat(1); for _ in 0..<120 where still.state != .ground { still.step(1 / 60, Runner.Wish()) }
     let lesson = Lesson { known.append($0) }
 
-    lesson.start(.swipe, [.jump]); _ = lesson.step(0.1, still, held: true); check("a cat that waits is shown a jump", lesson.now == .init(way: .swipe, move: .jump))
-    check("time slows down", abs(lesson.step(0.5, still, held: true) - 0.22) < 0.01)
-    for _ in 0..<23 { _ = lesson.step(0.1, still, held: true) }; check("not for long", lesson.now == nil)
-    for _ in 0..<10 { _ = lesson.step(0.1, still, held: true) }; check("a pause", lesson.now == nil); for _ in 0..<4 { _ = lesson.step(0.1, still, held: true) }; check("and again", lesson.now != nil)
-    lesson.did(.jump); check("learned", known == [.swipe] && lesson.now == nil && lesson.step(0.1, still, held: false) == 1)
-    lesson.start(.swipe, [.jump, .side]); lesson.did(.jump); check("one is not all", known.count == 1); lesson.did(.side); check("both are", known.count == 2)
-    lesson.start(.stick); _ = lesson.step(0.1, still, held: false); check("the stick begins with a push", lesson.now?.move == .side)
-    lesson.lead(side: 1, ahead: 0.1); check("aside is not ahead", lesson.now != nil); lesson.lead(side: 0, ahead: 0.5); check("ahead is", lesson.now == nil)
-    lesson.start(.tilt); _ = lesson.step(0.1, still, held: false); lesson.lead(side: 0.1, ahead: 1); check("a phone held straight", lesson.now?.move == .side); lesson.lead(side: -0.4, ahead: 0); check("a lean", lesson.now == nil)
-    lesson.start(.stick, []); for _ in 0..<17 { _ = lesson.step(0.1, still, held: true) }; check("one who knows is only reminded", lesson.now?.move == .jump && lesson.step(0.1, still, held: true) == 1); _ = lesson.step(0.1, still, held: false); check("until the cat goes on", lesson.now == nil)
-    check("no gap under a cat that stands", !Lesson.gap(still))
+    lesson.start(.swipe, teach: true); lesson.step(0.1); check("only the stick is explained", lesson.now == nil)
+    lesson.start(.tilt, teach: true); lesson.step(0.1); check("tilt is not explained", lesson.now == nil)
+    lesson.start(.stick, teach: false); lesson.step(0.1); check("one who knows sees nothing", lesson.now == nil)
+    lesson.start(.stick, teach: true); lesson.step(0.1); check("the stick begins with a push", lesson.now == .init(way: .stick))
+    lesson.lead(ahead: 0.1); check("a small push is not yet", lesson.now != nil); lesson.lead(ahead: 0.5)
+    check("ahead is learnt", lesson.now == nil && known == [.stick])
+    lesson.start(.stick, teach: true); lesson.step(0.1)
+    for _ in 0..<40 { lesson.step(0.1) }; check("not for long", lesson.now == nil && known.count == 2)
 
-    for file in CommandLine.arguments[3...] { // a whole run, with the player's own presses: the lesson has to end, and to slow only a little of it
+    for file in CommandLine.arguments[3...] { // a whole run: the one word shows at the start and goes, nothing slows
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = try cat(r.course), pilot = Pilot(cat), way = Save.Steering(rawValue: r.how)!
-        var next = 0, now: [Double] = [], done: Int?, hints: [String] = [], last: Lesson.Hint?, slow = 0.0
+        var next = 0, now: [Double] = [], done: Int?, hints: [String] = [], last: Lesson.Hint?
         let lesson = Lesson { check("the same way", $0 == way); done = -1 }
-        lesson.start(way)
+        lesson.start(way, teach: true)
         for t in 0..<r.steps {
             if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
-            if now[5] != 0 { pilot.step(now[5]); if way == .swipe { lesson.did(.side) } }
-            if now.count > 6 { lesson.lead(side: now[6], ahead: now[7]) }
-            let pace = lesson.step(1 / 60, cat, held: cat.state == .ground && (cat.blocked != nil || pilot.waiting)); slow += (1 - pace) / 60
-            if let hint = lesson.now, hint != last { hints.append("\(hint.move) at \(t / 60) s") }; last = lesson.now
+            if now[5] != 0 { pilot.step(now[5]) }
+            if now.count > 6 { lesson.lead(ahead: now[7]) }
+            lesson.step(1 / 60)
+            if let hint = lesson.now, hint != last { hints.append("stick at \(t / 60) s") }; last = lesson.now
             var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
-            cat.step(1 / 60, w); lesson.saw(cat.events)
+            cat.step(1 / 60, w)
             for e in cat.events { if case .set = e { pilot.restart() } }
             cat.events.removeAll()
             if done == -1 { done = t }
         }
-        check("the lesson ends in \(file)", done != nil)
+        check("the lesson ends in \(file)", way != .stick || done != nil)
         print("  ", r.course, r.how, "learned after", done.map { "\($0 / 60) s of \(r.steps / 60)" } ?? "never", "hints:", hints.joined(separator: ", "))
     }
     print(bad == 0 ? "PASS lesson" : "FAIL lesson"); exit(bad == 0 ? 0 : 1)
@@ -248,12 +245,12 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "herds" {
         try? o.write(toFile: args[4] + "/herd\(Int((t * 10).rounded())).pose", atomically: true, encoding: .utf8)
     }
     for t in 0..<60 * 150 {
-        let s = Double(t) * dt, now = herds.all[0].p, hero = s > 60 && s < 62.1 ? D3(now.x + 9, now.y, now.z) : far, was = herds.all // it comes near after a minute
+        let s = Double(t) * dt, now = herds.all[0].p, hero = s > 60 && s < 62.1 ? D3(now.x + 9, now.y, now.z) : far, was = herds.all.map(\.p) // it comes near after a minute; places, not the gazelles themselves, so the step is measured against where each one was
         herds.update(Senses(dt: dt, time: s, cat: hero, catRuns: s >= 62), course)
         if herds.start != nil { starts.append((s * 10).rounded() / 10) }
         for (a, b) in zip(was, herds.all) {
-            let v = hypot(b.p.x - a.p.x, b.p.z - a.p.z) / dt
-            (high, fast, jump, steep) = (max(high, b.up), max(fast, v), max(jump, abs(b.p.y - a.p.y)), max(steep, abs(b.seen.pitch)))
+            let v = hypot(b.p.x - a.x, b.p.z - a.z) / dt
+            (high, fast, jump, steep) = (max(high, b.up), max(fast, v), max(jump, abs(b.p.y - a.y)), max(steep, abs(b.seen.pitch)))
             if course.water(b.p.x, b.p.z) != nil { wet += 1 }
         }
         if s > 63, s < 66 { for i in 0..<herds.all.count { for j in 0..<i where herds.all[i].herd == herds.all[j].herd { close = min(close, hypot(herds.all[i].p.x - herds.all[j].p.x, herds.all[i].p.z - herds.all[j].p.z)) } } }
@@ -425,6 +422,27 @@ let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.argu
 var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
 let start = V2(-4, 6)
+
+// the seam between Nahlaot and the market, walked: play <json> seam. From the middle of Nahlaot
+// north over Agrippas Street and in by Etz Hayim Street, with no loading screen: the same Walker,
+// the same Place. Waypoints are the seam of tools/export.js, less the middle of Nahlaot (100, 232).
+if CommandLine.arguments[2] == "seam" {
+    let seam: [V2] = [[0, 0], [-3, -36], [-3, -72], [-12, -86], [-23, -100], [-24, -118], [-48, -127], [-71, -132], [-75, -160], [-81, -198], [-108, -207], [-126, -208], [-127, -248], [-114, -274]]
+    var cat = Walker(place: place, at: seam[0], yaw: 0), next = 1, t: Float = 0, stuck: Float = 0, deep: Float = 0, sunk: Float = 0
+    while next < seam.count, t < 900 {
+        let p = V2(cat.position.x, cat.position.z), to = seam[next] - p, far = simd_length(to)
+        if far < 2.5 { next += 1; continue }
+        let wish = to / far
+        stuck = cat.speed < 0.4 && cat.state == .ground ? stuck + 1 / 60 : 0
+        cat.move(1 / 60, wish: wish, press: stuck > 1.2, held: false)
+        if stuck > 1.2 { stuck = 0 }
+        deep = max(deep, place.depth(cat.position + [0, 0.2, 0]))
+        sunk = max(sunk, place.floor(p, below: cat.position.y + 0.1) - cat.position.y)
+        t += 1 / 60
+    }
+    print("seam: reached \(next - 1) of \(seam.count - 1) waypoints in \(t) s, ended at \(cat.position), deepest in a wall \(deep) m, sunk \(sunk) m, bounds \(place.bounds)")
+    exit(next == seam.count ? 0 : 1)
+}
 
 // a jump seen from the side, picture by picture: play <json> jump <wish 0...1> <folder> <times...>
 if CommandLine.arguments[2] == "jump" {

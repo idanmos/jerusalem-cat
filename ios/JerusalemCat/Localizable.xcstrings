@@ -67,6 +67,17 @@
         }
       }
     },
+    "A cat’s own corners" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפינות של החתול"
+          }
+        }
+      }
+    },
     "A crate of oranges" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -155,6 +166,50 @@
         }
       }
     },
+    "A name of its own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שם משלה"
+          }
+        }
+      }
+    },
+    "A neighbour who has met the cat twice knows it from farther away." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שכן שפגש את החתול פעמיים מזהה אותו ממרחק גדול יותר."
+          }
+        }
+      }
+    },
+    "A quiet courtyard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חצר שקטה"
+          }
+        }
+      }
+    },
+    "A rug to scratch, a pot to push and a cushion for a nap: every corner was tried." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שטיח לגרד, עציץ לדחוף וכרית לנמנום: כל פינה נוסתה."
+          }
+        }
+      }
+    },
     "A streak! Every pomegranate counts as 2" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -173,6 +228,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "רצף מטורף! כל רימון שווה 3"
+          }
+        }
+      }
+    },
+    "Above the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מעל הסמטאות"
+          }
+        }
+      }
+    },
+    "Album" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אלבום"
+          }
+        }
+      }
+    },
+    "All 51 pomegranates of the free roaming, gathered in one visit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל 51 הרימונים של השיטוט החופשי, נאספו בביקור אחד."
           }
         }
       }
@@ -199,6 +287,17 @@
         }
       }
     },
+    "All three kittens of the free roaming were found by ear, and they follow along." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל שלושת הגורים של השיטוט החופשי נמצאו לפי הקול, והם הולכים אחריך."
+          }
+        }
+      }
+    },
     "Another kitten joins" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -221,13 +320,13 @@
         }
       }
     },
-    "Arrows to the sides" : {
+    "Beit Yaakov began in 1877. Its name recalls the seventy souls of Jacob’s house, and seventy houses were meant to stand there." : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חצים לצדדים"
+            "value" : "בית יעקב החלה ב-1877. שמה מזכיר את שבעים נפשות בית יעקב, ושבעים בתים היו אמורים לעמוד בה."
           }
         }
       }
@@ -254,6 +353,17 @@
         }
       }
     },
+    "Climb high, where something golden waits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מטפסים גבוה, שם מחכה משהו מזהב"
+          }
+        }
+      }
+    },
     "Close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -261,6 +371,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מקרוב"
+          }
+        }
+      }
+    },
+    "Close the album" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סגירת האלבום"
+          }
+        }
+      }
+    },
+    "Come home from this place to keep what was found there" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חוזרים הביתה מהמקום הזה כדי לשמור מה שנמצא שם"
+          }
+        }
+      }
+    },
+    "Earlier secrets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סודות קודמים"
           }
         }
       }
@@ -298,6 +441,50 @@
         }
       }
     },
+    "Every pomegranate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל הרימונים"
+          }
+        }
+      }
+    },
+    "Every small neighborhood in Nahlaot has its own name. Many begin with Nachalat, and that is probably where the name Nahlaot comes from." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לכל שכונה קטנה בנחלאות יש שם משלה. רבים מתחילים ב״נחלת״, וכנראה משם בא השם נחלאות."
+          }
+        }
+      }
+    },
+    "Everything found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכול נמצא"
+          }
+        }
+      }
+    },
+    "Follow the lanes to the far end of the neighborhood" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הולכים בסמטאות עד קצה השכונה"
+          }
+        }
+      }
+    },
     "Free roaming" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +492,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שיטוט חופשי"
+          }
+        }
+      }
+    },
+    "From a roof the lanes fall away below. Nahlaot’s neighborhoods were built from the late 1800s to the middle of the 1900s." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מהגג הסמטאות נפרשות למטה. שכונות נחלאות נבנו מסוף שנות ה-1800 עד אמצע שנות ה-1900."
           }
         }
       }
@@ -452,6 +650,17 @@
         }
       }
     },
+    "In Even Yisrael the courtyard held the water cisterns, the mikveh and the oven. It was founded in 1875 by 53 families." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "באבן ישראל היו בחצר בורות המים, המקווה והתנור. היא נוסדה ב-1875 בידי 53 משפחות."
+          }
+        }
+      }
+    },
     "Jaffa Street" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -518,6 +727,28 @@
         }
       }
     },
+    "kittens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גורים"
+          }
+        }
+      }
+    },
+    "Known by the neighbours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוכר לשכנים"
+          }
+        }
+      }
+    },
     "lanterns" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -529,6 +760,17 @@
         }
       }
     },
+    "Let the neighbours meet you more than once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נותנים לשכנים לפגוש אותך יותר מפעם אחת"
+          }
+        }
+      }
+    },
     "Light from the walls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -536,6 +778,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "אור מהקירות"
+          }
+        }
+      }
+    },
+    "Listen for small calls in the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקשיבים לקריאות קטנות בסמטאות"
           }
         }
       }
@@ -595,6 +848,17 @@
         }
       }
     },
+    "More secrets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד סודות"
+          }
+        }
+      }
+    },
     "Mount Scopus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -617,6 +881,17 @@
         }
       }
     },
+    "Nahlaot is a block of small courtyard neighborhoods, most of them between Agrippas and Bezalel streets." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נחלאות היא גוש של שכונות חצר קטנות, רובן בין רחוב אגריפס לרחוב בצלאל."
+          }
+        }
+      }
+    },
     "Nap" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -624,6 +899,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לנמנם"
+          }
+        }
+      }
+    },
+    "Nap at the edge of the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנמנמים בקצה הסמטאות"
           }
         }
       }
@@ -650,13 +936,13 @@
         }
       }
     },
-    "Not loaded (touch the speed line to copy): %@" : {
+    "Not found yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לא נטען (נגיעה בשורת הקצב מעתיקה): %@"
+            "value" : "עוד לא נמצא"
           }
         }
       }
@@ -668,6 +954,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "יוצאים לדרך"
+          }
+        }
+      }
+    },
+    "Ohel Moshe was the first Sephardi neighborhood here, built as a courtyard after Mazkeret Moshe. Both carry the name of Moses Montefiore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אוהל משה הייתה השכונה הספרדית הראשונה כאן, בנויה כחצר אחרי מזכרת משה. שתיהן נושאות את שמו של משה מונטיפיורי."
           }
         }
       }
@@ -749,6 +1046,17 @@
         }
       }
     },
+    "Places" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקומות"
+          }
+        }
+      }
+    },
     "pomegranates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -760,24 +1068,13 @@
         }
       }
     },
-    "Press again in the air, and glide" : {
+    "Pomegranates hide high and low" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "עוד לחיצה באוויר, ומרחפים"
-          }
-        }
-      }
-    },
-    "Press the remote to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לחיצה על השלט, וקופצים"
+            "value" : "רימונים מסתתרים גבוה ונמוך"
           }
         }
       }
@@ -826,6 +1123,17 @@
         }
       }
     },
+    "Rest where a rug lies in the lane" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נחים ליד שטיח בסמטה"
+          }
+        }
+      }
+    },
     "Run on the walls of the Old City" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -855,6 +1163,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לשרוט"
+          }
+        }
+      }
+    },
+    "Scratch a rug at the edge of the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מגרדים שטיח בקצה הסמטאות"
+          }
+        }
+      }
+    },
+    "Seventy houses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שבעים בתים"
           }
         }
       }
@@ -903,24 +1233,24 @@
         }
       }
     },
-    "Space again in the air, and glide" : {
+    "Small secrets" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "עוד רווח באוויר, ומרחפים"
+            "value" : "סודות קטנים"
           }
         }
       }
     },
-    "Space to jump" : {
+    "Stay a moment in a courtyard" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "רווח כדי לקפוץ"
+            "value" : "נשארים רגע בחצר"
           }
         }
       }
@@ -958,28 +1288,6 @@
         }
       }
     },
-    "Streak %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רצף %lld"
-          }
-        }
-      }
-    },
-    "Streak %lld · times %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רצף %lld · כפול %lld"
-          }
-        }
-      }
-    },
     "Sun" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -987,17 +1295,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שמש"
-          }
-        }
-      }
-    },
-    "Swipe to the sides" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מחליקים לצדדים"
           }
         }
       }
@@ -1024,28 +1321,6 @@
         }
       }
     },
-    "Tap again in the air, and glide" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "עוד נגיעה באוויר, ומרחפים"
-          }
-        }
-      }
-    },
-    "Tap to jump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "נוגעים כדי לקפוץ"
-          }
-        }
-      }
-    },
     "The alleys of Nahlaot, with no course and no clock" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1053,28 +1328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הסמטאות של נחלאות, בלי מסלול ובלי שעון"
-          }
-        }
-      }
-    },
-    "The arrow button jumps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כפתור החץ קופץ"
-          }
-        }
-      }
-    },
-    "The bottom button jumps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הכפתור התחתון קופץ"
           }
         }
       }
@@ -1156,17 +1409,6 @@
         }
       }
     },
-    "The stick to the sides" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "המוט לצדדים"
-          }
-        }
-      }
-    },
     "The windmill" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1174,6 +1416,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "טחנת הרוח"
+          }
+        }
+      }
+    },
+    "Three lost kittens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלושה גורים אבודים"
           }
         }
       }
@@ -1211,17 +1464,6 @@
         }
       }
     },
-    "Tilt to the sides" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מטים לצדדים"
-          }
-        }
-      }
-    },
     "time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1255,6 +1497,28 @@
         }
       }
     },
+    "Try what each corner is for" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנסים למה כל פינה טובה"
+          }
+        }
+      }
+    },
+    "Two for Montefiore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שתיים על שם מונטיפיורי"
+          }
+        }
+      }
+    },
     "Up arrow to run" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1262,6 +1526,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "חץ למעלה כדי לרוץ"
+          }
+        }
+      }
+    },
+    "Water under the stones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מים מתחת לאבנים"
           }
         }
       }

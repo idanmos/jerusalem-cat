@@ -6,6 +6,7 @@ import simd
 @MainActor
 final class Run: Stage {
     enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
+    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "\(Name.cat) runs alone: swipe to a side, up to jump"), .tilt: String(localized: "Tilt to lead, touch to jump")]
 
     let root = Entity()
     let number: Int, course: Course
@@ -90,7 +91,9 @@ final class Run: Stage {
     private func teach(_ hands: Hands, _ lean: V2?) {
         let way = way(hands, lean)
         if way != lesson.way {
-            lesson.start(way, teach: !taught().contains(way))
+            let known = taught().contains(way)
+            if known { word = (Run.steering[way]!, 4.5) }
+            lesson.start(way, teach: !known)
         }
         lesson.lead(ahead: -Double(hands.stick.y))
     }

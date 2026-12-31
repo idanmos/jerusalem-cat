@@ -29,7 +29,11 @@ int main(int, char **av) {
   ifstream q(av[2]); V3 C, sun; q >> C.x >> C.y >> C.z >> sun.x >> sun.y >> sun.z; sun = unit(sun);
   int steps; q >> steps; vector<V3> way(steps); vector<float> along(steps); for (int i = 0; i < steps; i++) { V3 &p = way[i]; q >> p.x >> p.z >> p.y; p = p - C; along[i] = i ? along[i - 1] + hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) : 0; }
   // how far from the way light is worked out and edges are cut; a course is long and narrow, and its cat is large
-  struct Reach { float cut, piece, meets, shade, good, some; } R = steps ? Reach{14, 2.6f, 75, 30, 16, 60} : Reach{52, 1.7f, 105, 60, 55, 90};
+  // REACH: how far the cat may go from the middle of a place it roams in. Nahlaot alone is 46; joined
+  // to the market it is more, and the light is worked out that far too, not only around the middle.
+  const float reach = getenv("REACH") ? atof(getenv("REACH")) : 46;
+  const bool ROAM = getenv("ROAM"); // the way is the seam of a joined roaming place, not a course
+  struct Reach { float cut, piece, meets, shade, good, some; } R = steps && !ROAM ? Reach{14, 2.6f, 75, 30, 16, 60} : Reach{reach + 6, 1.7f, reach + 59, reach + 14, reach + 9, reach + 44};
   vector<Part> parts; string name; size_t at, count;
   while (q >> name >> at >> count) {
     int k = 0; while (name != KINDS[k].name) k++;
@@ -131,7 +135,7 @@ int main(int, char **av) {
   for (auto *m : list) { if (m->kind == 1 || m->kind == 10) continue; spread(m->v.size(), [&](size_t i) { Out &o = m->v[i]; V3 p{o.p[0], o.p[1], o.p[2]}; float far = dist(p); if (far > R.some) return; float s; V3 b; light(m->kind == 18 ? p + V3{0, .7f, 0} : p, unit(V3{o.n[0] / 127.f, o.n[1] / 127.f, o.n[2] / 127.f}), QUICK ? 24 : far < R.good ? 128 : 32, i * 7 + 1, s, b); if (m->kind == 6 || m->kind == 18) s = max(s, .35f); o.c[3] = byte(s); o.e[0] = (b.x * .3f + b.y * .59f + b.z * .11f); }); }
   string dir = av[3]; dir += "/";
   // the ground gets its light from a picture: 124 metres, 768 points
-  if (!steps) { const int N = QUICK ? 256 : 768; const float W = 62; vector<uint8_t> px(N * N * 3); vector<float> y(N * N, 1e9f); Tracer G; int n = 0; for (auto &w : parts) if (w.name == "ground") for (size_t i = 0; i < w.t.size(); i += 3) if (dist(w.t[i].p) < 140) G.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, n++); G.build();
+  if (!steps || ROAM) { const int N = QUICK ? 256 : 768; const float W = 62; vector<uint8_t> px(N * N * 3); vector<float> y(N * N, 1e9f); Tracer G; int n = 0; for (auto &w : parts) if (w.name == "ground") for (size_t i = 0; i < w.t.size(); i += 3) if (dist(w.t[i].p) < 140) G.add(w.t[i].p, w.t[i + 1].p, w.t[i + 2].p, n++); G.build();
     spread(N, [&](size_t j) { for (int i = 0; i < N; i++) { V3 p{(i + .5f) / N * 2 * W - W, 60, (j + .5f) / N * 2 * W - W}; Hit h; if (!G.walk(p, {0, -1, 0}, 200, h, all)) continue; p.y -= h.t; float s; V3 b; light(p, {0, 1, 0}, QUICK ? 40 : 100, unsigned(j * N + i), s, b); uint8_t *o = &px[(j * N + i) * 3]; o[0] = byte(sqrt(s)); o[1] = byte(sqrt(b.x * .3f + b.y * .59f + b.z * .11f)); } });
     ofstream o(dir + "ground_light.ppm", ios::binary); o << "P6\n" << N << " " << N << "\n255\n"; o.write((char *)px.data(), px.size()); }
   ofstream o(dir + av[4] + ".mesh", ios::binary); auto put = [&](const void *p, size_t n) { o.write((const char *)p, n); }; uint32_t n = (uint32_t)list.size(), v = 0, x = 0; put("CAT1", 4); put(&n, 4);
