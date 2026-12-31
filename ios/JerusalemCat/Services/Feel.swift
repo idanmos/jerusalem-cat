@@ -32,6 +32,21 @@ final class Feel {
         }
     }
 
+    /// The dawn chorus, a day of song, a dusk fade, and silence at night: the
+    /// singers' gain by the hour, in decibels over their own base gain.
+    static func songGain(hour: Float) -> Double {
+        switch hour { case 5..<8: 4; case 8..<17: 0; case 17..<20: -6; case 20..<22: -18; default: -60 }
+    }
+    private var sungQuarter = -1
+    func sing(hour: Float) {
+        let quarter = Int(hour * 4) % 96
+        guard quarter != sungQuarter else { return }
+        sungQuarter = quarter
+        for (i, singer) in singers.enumerated() {
+            singer.components[SpatialAudioComponent.self]?.gain = -4 - Double(i) * 3 + Feel.songGain(hour: hour)
+        }
+    }
+
     private(set) var problems: [String] = []
 
     init(world: Entity) async {

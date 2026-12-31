@@ -84,7 +84,7 @@ struct Life {
             }
         }
         for i in cats.indices {
-            cats[i].update(dt, hero: hero)
+            cats[i].update(dt, hero: hero, hour: hour)
             if cats[i].calls { events.append(.call(cats[i].walker.position, kitten: false)) }
         }
         // two who meet stop for a word

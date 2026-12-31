@@ -13,7 +13,14 @@ struct StreetCat {
 
     mutating func hear() { answer = .random(in: 0.5...1.1) }
 
-    mutating func update(_ dt: Float, hero: Walker) {
+    /// How awake a street cat is at this hour: dawn and dusk are for hunting and
+    /// visiting, the night is busy, and the middle of the day is for sleeping it off.
+    static func activity(hour: Float) -> Float {
+        switch hour { case 5..<8: 1; case 8..<11: 0.7; case 11..<16: 0.3; case 16..<21: 1; case 21..<24: 0.85; default: 0.8 }
+    }
+
+    mutating func update(_ dt: Float, hero: Walker, hour: Float = 14.4) {
+        let awake = StreetCat.activity(hour: hour)
         let p = V2(walker.position.x, walker.position.z), d = V2(hero.position.x, hero.position.z) - p, near = simd_length(d)
         clock += dt; calls = false; fear = max(0, fear - dt)
         if near < 1.3, hero.speed > 2.5, fear == 0 { fear = 1.1; goal = nil }
@@ -21,7 +28,7 @@ struct StreetCat {
         var wish = V2.zero
         if fear > 0 { wish = -d / max(near, 0.05) * 0.95 } else if let goal {
             let way = goal - p, far = simd_length(way)
-            if far < 0.3 || clock > 14 { self.goal = nil; clock = 0; wait = .random(in: 15...70) } else { wish = way / far * clamp(far, 0.3, 0.52) }
+            if far < 0.3 || clock > 14 { self.goal = nil; clock = 0; wait = .random(in: 15...70) / awake   // midday waits stretch into a nap } else { wish = way / far * clamp(far, 0.3, 0.52) * (0.55 + 0.45 * awake) }
         } else if clock > wait {
             clock = 0
             let place = walker.place, corners = place.streets.filter { let l = simd_length($0 - p); return l > 3 && l < 12 && simd_length($0) < Place.reach - 4 }
