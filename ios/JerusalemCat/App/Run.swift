@@ -115,7 +115,7 @@ final class Run: Stage {
         case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
         case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground
         }
-        let press = hands.takePress(), fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
+        let press = hands.takePress()
         var left = dt, first = true
         while left > 1e-6 { // the rules were made for sixty steps a second or more
             let h = min(left, 1 / 60)
@@ -124,10 +124,13 @@ final class Run: Stage {
             wish.press = press && first
             wish.dive = steering == .swipe && hands.down && cat.state == .air
             let at = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
+            // Rendering consumes the whole frame. Scoring consumes each physics event once.
+            let firstEvent = cat.events.count
+            let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
             cat.step(h, wish)
             slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, h)
-            score.step(h, cat, wish, fast: first ? fast : 0)
-            if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart(); steps.forget() }
+            score.step(h, cat, wish, fast: fast, eventsFrom: firstEvent)
+            if cat.events.dropFirst(firstEvent).contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart(); steps.forget() }
             left -= h; first = false
         }
         steps.update(dt, cat)

@@ -162,13 +162,21 @@ final class World {
 
     /// the pictures that belong to one place only
     private func dress(_ site: Site) async {
+        // Release material references before starting new texture requests.
+        if var ground = materials["ground"] as? CustomMaterial {
+            ground.custom.texture = nil
+            materials["ground"] = ground
+        }
+        for name in ["cloth", "sign", "city"] {
+            if var m = materials[name] as? CustomMaterial {
+                m.baseColor = .init(tint: .white)
+                materials[name] = m
+            }
+        }
         for name in loaded.keys where name.hasPrefix("Places/") { loaded[name] = nil }
         await fetch(Set([site.map, site.sheet].compactMap { $0 }))
         if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = loaded[name] { ground.custom.texture = map; materials["ground"] = ground }
-        guard let sheet = site.sheet, let picture = loaded[sheet] else {
-            for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white); materials[name] = m } } // no sheet here: never the last place's
-            return
-        }
+        guard let sheet = site.sheet, let picture = loaded[sheet] else { return }
         for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
     }
 

@@ -50,40 +50,78 @@ struct CourseCamera {
         position = [x + s * distance, max(height + lerp(4.3, 5.9, tall) + lift, cat.ground + 0.6), z + c * distance] // never under the roof it follows
         target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
 
-        // never inside a wall: walk from the cat to the eye and stop before the first solid roof or plat
-        func blocked(_ q: D3) -> Bool {
-            for r in cat.course.roofs where q.y < r.y - 0.2 && q.y > r.y - 14 {
-                let dx = q.x - r.outline.middle.x, dz = q.z - r.outline.middle.y
-                if dx * dx + dz * dz < r.outline.radius * r.outline.radius {
-                    var inside = false, j = r.outline.corners.count - 1
-                    for i in r.outline.corners.indices {
-                        let a = r.outline.corners[i], b = r.outline.corners[j]
-                        if (a.y > q.z) != (b.y > q.z), q.x < (b.x - a.x) * (q.z - a.y) / (b.y - a.y) + a.x { inside.toggle() }
-                        j = i
-                    }
-                    if inside { return true }
-                }
-            }
-            for q2 in cat.course.plats where q2.kind == .real || q2.kind == .roof || q2.kind == .stone || q2.kind == .crate {
-                let l = q2.local(q.x, q.z)
-                if abs(l.x) < q2.halfX + 0.3, abs(l.z) < q2.halfZ + 0.3, q.y < q2.top(l.x, l.z) - 0.2, q.y > q2.bottom { return true }
-            }
-            return false
-        }
-        var want = 1.0
-        if blocked(position) {
-            var lo = 0.12, hi = 1.0
-            for _ in 0..<7 { let mid = (lo + hi) / 2; if blocked(p + (position - p) * mid) { hi = mid } else { lo = mid } }
-            want = lo
-        }
-        pulled = lerp(pulled, want, ease(want < pulled ? 10 : 3, dt))   // in quickly before a wall, out gently; never a jump
-        if pulled < 0.999 { position = p + (position - p) * pulled + D3(0, (1 - pulled) * 1.6, 0) } // closer and a little higher, still looking at the cat
         lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4, dt))
         rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4, dt))
         push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
         position.y -= kick
+        // Clip the final boom, including the landing motion. Retract immediately, ease back out.
+        let pivot = p + D3(0, 1.6, 0)
+        let boom = position - pivot
+        let limit = Self.clearFraction(pivot, boom, roofs: cat.course.roofs, plats: cat.course.plats)
+        pulled = min(limit, lerp(pulled, limit, ease(3, dt)))
+        position = pivot + boom * pulled
+        // A close camera must aim at the cat, not five metres past it.
+        if pulled < 0.65 {
+            let focus = p + D3(-s * 0.04, 0.5, -c * 0.04)
+            target = focus + (target - focus) * (pulled / 0.65)
+        }
         tilt = -lean * 0.014 - turning * 0.035
         field = wide * (1 + 0.09 * rush)
+    }
+
+    /// Intersect a camera segment with roof prisms and rotated platforms. Both endpoints
+    /// can be clear even when a wall crosses the middle of the segment.
+    static func clearFraction(_ origin: D3, _ delta: D3, roofs: [Course.Roof], plats: [Plat]) -> Double {
+        var best = 1.0, hit = false
+        let end = origin + delta
+        let minX = min(origin.x, end.x), maxX = max(origin.x, end.x)
+        let minZ = min(origin.z, end.z), maxZ = max(origin.z, end.z)
+        for roof in roofs {
+            let outline = roof.outline, mid = outline.middle, r = outline.radius
+            if mid.x + r < minX || mid.x - r > maxX || mid.y + r < minZ || mid.y - r > maxZ { continue }
+            var span = Span(last: best)
+            guard span.clip(origin.y, delta.y, roof.y - 14, roof.y - 0.2) else { continue }
+            let start = origin + delta * span.first
+            if Course.inside(outline.corners, start.x, start.z) {
+                best = span.first; hit = true; continue
+            }
+            guard var a = outline.corners.last else { continue }
+            for b in outline.corners {
+                let edge = b - a, dx = a.x - origin.x, dz = a.y - origin.z
+                a = b
+                let det = delta.x * edge.y - delta.z * edge.x
+                if abs(det) < 1e-10 { continue }
+                let t = (dx * edge.y - dz * edge.x) / det
+                if t < span.first || t > span.last || t > best { continue }
+                let u = (dx * delta.z - dz * delta.x) / det
+                if u >= 0 && u <= 1 { best = t; hit = true }
+            }
+        }
+        for q in plats where q.kind == .real || q.kind == .roof || q.kind == .stone || q.kind == .crate {
+            let radius = q.halfX + q.halfZ + 0.6
+            if q.x + radius < minX || q.x - radius > maxX || q.z + radius < minZ || q.z - radius > maxZ { continue }
+            let a = q.local(origin.x, origin.z), b = q.local(end.x, end.z)
+            let x = q.halfX + 0.3, z = q.halfZ + 0.3
+            var span = Span(last: best)
+            guard span.clip(a.x, b.x - a.x, -x, x), span.clip(a.z, b.z - a.z, -z, z),
+                  span.clip(origin.y, delta.y, q.bottom, (q.peak ?? 1e9) - 0.2),
+                  span.clip(origin.y - q.slope * a.z, delta.y - q.slope * (b.z - a.z), -1e9, q.y + q.dip - 0.2) else { continue }
+            best = span.first; hit = true
+        }
+        return hit ? max(0, best - 0.28 / max(0.001, hypot3(delta.x, delta.y, delta.z))) : 1
+    }
+
+    private struct Span {
+        var first = 0.0
+        var last: Double
+        mutating func clip(_ value: Double, _ change: Double, _ low: Double, _ high: Double) -> Bool {
+            guard low < high else { return false }
+            if abs(change) < 1e-10 { return value > low && value < high }
+            let a = (low - value) / change, b = (high - value) / change
+            first = max(first, min(a, b))
+            last = min(last, max(a, b))
+            return first <= last
+        }
     }
 
     /// whether something small there may be seen, itself or its shadow

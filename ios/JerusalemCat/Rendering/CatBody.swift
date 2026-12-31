@@ -26,13 +26,21 @@ final class CatFur {
         grow = try device.makeComputePipelineState(function: function)
         parts = try Files.data("cat", "body").withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
+            guard raw.count >= 8, raw.prefix(4).elementsEqual("BODY".utf8) else { throw Files.Missing.file("cat.body header") }
             let count = u32(4)
+            guard count >= 2, count <= (raw.count - 8) / 8 else { throw Files.Missing.file("cat.body parts") }
             var at = 8 + count * 8
             return try (0..<count).map { i in
                 let points = u32(8 + i * 8), n = u32(12 + i * 8), start = at + points * 32
-                guard let source = device.makeBuffer(bytes: raw.baseAddress! + at, length: points * 32) else { throw Files.Missing.file("cat.body") }
+                guard points > 0, start <= raw.count, n > 0, n % 3 == 0, n <= (raw.count - start) / 4 else { throw Files.Missing.file("cat.body ranges") }
+                for vertex in stride(from: at, to: start, by: 32) {
+                    for bone in 20..<24 where raw[vertex + bone] >= 28 { throw Files.Missing.file("cat.body bone") }
+                }
+                let indices = (0..<n).map { raw.loadUnaligned(fromByteOffset: start + $0 * 4, as: UInt32.self) }
+                guard indices.allSatisfy({ Int($0) < points }), let base = raw.baseAddress,
+                      let source = device.makeBuffer(bytes: base + at, length: points * 32) else { throw Files.Missing.file("cat.body") }
                 at = start + n * 4
-                return Part(source: source, points: points, indices: (0..<n).map { raw.loadUnaligned(fromByteOffset: start + $0 * 4, as: UInt32.self) })
+                return Part(source: source, points: points, indices: indices)
             }
         }
     }
@@ -77,6 +85,7 @@ final class CatBody {
             try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
             try addCape(world)
         case .other(let coat):
+            guard coat >= 0, coat < fur.parts.count / 2 else { throw Files.Missing.file("cat.body coat") }
             layers = far ? 7 : 12
             try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[2 * coat], first: 1, copies: layers, shadow: false, world)

@@ -41,7 +41,7 @@ struct CityCamera {
         pan(from * (to / goalFar - 1))
         goalFar = to
     }
-    mutating func go(to at: V3) { goal = at - V3(aside, 0, 0); goalFar = usual } // a new place is seen from the usual height, not wherever a pinch left it
+    mutating func go(to at: V3) { goalFar = usual; goal = at - V3(aside, 0, 0) } // a new place is seen from the usual height, not wherever a pinch left it
 
     /// It has arrived: nothing moves, so the map screen can rest and draw less
     var settled: Bool { target == goal && far == goalFar }

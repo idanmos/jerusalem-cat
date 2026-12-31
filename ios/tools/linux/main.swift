@@ -141,10 +141,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "lesson" {
         for t in 0..<r.steps {
             if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
             if now[5] != 0 { pilot.step(now[5]) }
-            if now.count > 6 { lesson.lead(ahead: now[7]) }
+            if now.count >= 8 { lesson.lead(ahead: now[7]) }
             lesson.step(1 / 60)
             if let hint = lesson.now, hint != last { hints.append("stick at \(t / 60) s") }; last = lesson.now
-            var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+            var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
             cat.step(1 / 60, w)
             for e in cat.events { if case .set = e { pilot.restart() } }
@@ -162,9 +162,31 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }
     struct Mark: Decodable, Equatable { let step: Int, name: String; init(_ s: Int, _ n: String) { (step, name) = (s, n) }; init(from d: Decoder) throws { var c = try d.unkeyedContainer(); step = try c.decode(Int.self); name = try c.decode(String.self) } }
     var failed = false
+    // Clear endpoints, wall in the middle. Check both kinds of obstacle independently.
+    let wall = Plat(.stone, x: 0, y: 4, z: 5, halfX: 2, halfZ: 0.1, bottom: 0)
+    wall.turn(0.4)
+    let polygon = Course.Piece(corners: [[-2,4],[2,4],[2,6],[-2,6]], middle: [0,5], radius: 3)
+    let roof = Course.Roof(y: 4, outline: polygon, plat: wall)
+    let beam = D3(0, 0, 10)
+    let boxHit = CourseCamera.clearFraction([0,1,0], beam, roofs: [], plats: [wall])
+    let roofHit = CourseCamera.clearFraction([0,1,0], beam, roofs: [roof], plats: [])
+    let above = CourseCamera.clearFraction([0,5,0], beam, roofs: [roof], plats: [wall])
+    if !(boxHit > 0.4 && boxHit < 0.45 && abs(roofHit - 0.372) < 1e-6 && above == 1) {
+        failed = true; print("FAIL camera segment", boxHit, roofHit, above)
+    }
     for file in CommandLine.arguments[3...] {
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat), score = Score(cat.course)
+        if file == CommandLine.arguments[3] {
+            for event in [Runner.Event.fall, .splash(0)] {
+                let testCourse = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
+                let testCat = Runner(testCourse), tally = Score(testCourse)
+                testCat.events.append(event)
+                tally.step(1 / 60, testCat, Runner.Wish(), fast: 0, eventsFrom: 0)
+                for _ in 0..<2 { tally.step(1 / 60, testCat, Runner.Wish(), fast: 0, eventsFrom: testCat.events.count) }
+                if tally.hearts != 2 || testCat.events.count != 1 { failed = true; print("FAIL repeated damage") }
+            }
+        }
         var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: shape), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()
@@ -172,7 +194,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             let fresh = next < r.presses.count && Int(r.presses[next][0]) == t
             if fresh { now = r.presses[next]; next += 1 }
             if now[5] != 0 { pilot.step(now[5]) }
-            var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+            var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
             let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
             cat.step(1 / 60, w)
@@ -197,12 +219,17 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         print(ok ? "same " : "OTHER", r.course, r.how, "\(r.steps / 60) s, furthest \(worst) m at step \(where_), over 1 cm from \(first.map(String.init) ?? "never"), events \(events.count) of \(r.events.count) \(same ? "in the same order" : ""), score \(sums.last!.dropFirst().map(String.init).joined(separator: " ")) after \(sums.count) changes \(even ? "the same" : "OTHER"), camera: cat out of the picture \(away), nearest the edge \(edge), most in a step, but when carried back, \(jump) \(swing) m, \(Date().timeIntervalSince(from) / Double(r.steps) * 1e6) us a step")
     }
     // what is saved comes back the same, and a broken file is kept aside
-    let file = URL(fileURLWithPath: NSTemporaryDirectory() + "save-test.json")
-    var save = Save(); save.places[1] = .init(time: 61.5, kittens: 5, lanterns: 12, poms: 317, golden: true); save.steering = .tilt; save.taught = [.stick]
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    var record = Save.Place()
+    record.time = 61.5; record.kittens = 5; record.lanterns = 12; record.poms = 317; record.golden = true
+    var save = Save(); save.places[1] = record; save.steering = .tilt; save.taught = [.stick]
     try save.store(file)
     let back = Save.load(file) == save && save.next == 4 && save.places[1]!.found == 2
     try Data("{".utf8).write(to: file)
     let calm = Save.load(file) == Save() && FileManager.default.fileExists(atPath: file.path + ".broken")
+    try? FileManager.default.removeItem(at: file)
+    try? FileManager.default.removeItem(at: file.appendingPathExtension("broken"))
     print(back && calm ? "the save comes back the same" : "THE SAVE IS OTHER"); if !(back && calm) { failed = true }
     exit(failed ? 1 : 0)
 }
@@ -372,7 +399,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     for t in 0..<r.steps {
         if next < r.presses.count && Int(r.presses[next][0]) == t { now = r.presses[next]; next += 1 }
         if now[5] != 0 { pilot.step(now[5]) }
-        var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count > 6 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+        var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
         (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
         let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0, at = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
         cat.step(1 / 60, w)
@@ -500,7 +527,8 @@ if CommandLine.arguments[2] == "cape" {
     } }
     let n = Float(max(1, good + bad)); print("from a roof: opened \(good), not \(bad) | held it flies \(far / n) m in \(long / n) s, not held \(plain / n) m")
     let level = place.ground([-2, -14]), hop = fly([-2, level, -14], [0, -1], edge: 1, hold: true)!, two = fly([-2, level, -14], [0, -1], edge: 1, hold: true, again: true)!
-    print("level ground: held \(hop.opened), a second press \(two.opened) |", good > 10 && bad == 0 && hop.opened == 0 && two.opened == 1 ? "PASS" : "FAIL"); exit(0)
+    let capePassed = good > 10 && bad == 0 && hop.opened == 0 && two.opened == 1
+    print("level ground: held \(hop.opened), a second press \(two.opened) |", capePassed ? "PASS" : "FAIL"); exit(capePassed ? 0 : 1)
 }
 // pictures of what lives there: play <json> meet <folder>
 if CommandLine.arguments[2] == "meet" {

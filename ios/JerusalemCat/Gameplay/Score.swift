@@ -23,11 +23,11 @@ final class Score {
     init(_ course: Course) { self.course = course; lanternsInAll = course.items.filter { $0.kind == .lamp }.count }
 
     /// `fast`: the cat's speed on the ground before this step
-    func step(_ dt: Double, _ cat: Runner, _ wish: Runner.Wish, fast: Double) {
+    func step(_ dt: Double, _ cat: Runner, _ wish: Runner.Wish, fast: Double, eventsFrom firstEvent: Int = 0) {
         let p = cat.p
         // running into something: a bump, and the streak is over
         if fast > 5, wish.x * wish.x + wish.z * wish.z > 0.5, hypot(cat.v.x, cat.v.z) < 2.5, cat.time - bumped > 1 { bumped = cat.time; if flow >= 4 { news.append(.streakLost) }; flow = 0; news.append(.bump) }
-        for e in cat.events {
+        for e in cat.events.dropFirst(firstEvent) {
             switch e {
             case .land:
                 if over != nil, cat.on?.kind != .crate { more(2); poms += worth; news.append(.leap) } // a leap over something

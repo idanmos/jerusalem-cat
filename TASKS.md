@@ -35,6 +35,9 @@ This is the only task list. The first open item under **Next** is the next step.
 
 - Follow-up (ChatGPT): capture the perched state before entering climb, handle coincident trunk and solid contacts, and tighten the tree and bench test exits. Confirmed two carrying trees in Nahlaot.json. Checked transition ordering and descent arithmetic in a model, plus text, contrast and static regression checks. Actual Swift tree, bench and solid runs still require Swift. Device play remains open.
 
+- Gameplay review after f48b2ef (ChatGPT). Score and pilot reset now consume only events emitted by the current physics step. Frame events remain available for audio and animation. The course camera clips its full line against roof polygons and rotated platforms, including landing movement. Updated map focus after zoom, removed stale pins, cleared site textures before replacement and checked BODY ranges, bones and indices before GPU use. Repaired the Save.Place test initializer, added damage and camera tests, and made cape failures return a failing status.
+- Checked the original 36 fixtures (217,616 steps) and ten BODY parts with check-fixtures.py. The recorded 39 damage events would be consumed 55 times under the old two-step grouping starting at step zero. This is an event model only. Static regressions, text and contrast passed. On a Mac run sh ios/tools/verify-native.sh for the actual Swift tests and unsigned iOS build. Those, camera framing during climbs, memory, frame times and device controls remain unverified.
+
 ## Next, in this order
 
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.

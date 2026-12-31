@@ -252,7 +252,7 @@ final class Game {
         stage.update(dt, hands, lean: lean.map { stage is Run ? V2($0.aside, 0) : $0.stick })
         look(through: stage)
         if stage.hud != hud { hud = stage.hud }
-        if let map = stage as? CityMap { let seen = map.pins; if seen.contains(where: { simd_length($1 - (pins[$0] ?? .init(9, 9))) > 0.0003 }) { pins = seen } } // less than a dot is no movement, and costs a new screen
+        if let map = stage as? CityMap { let seen = map.pins; if seen.count != pins.count || seen.contains(where: { simd_length($1 - (pins[$0] ?? .init(9, 9))) > 0.0003 }) { pins = seen } } // less than a dot is no movement, and costs a new screen
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
