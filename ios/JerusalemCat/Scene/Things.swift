@@ -12,6 +12,7 @@ final class Things {
 
     init(world: World, life: Life) throws {
         shapes = try Shapes(world, .roaming)
+        people = try PeopleBodies(world, count: life.people.count)
         func make(_ name: String, on parent: Entity? = nil) -> Entity { let e = shapes.make(name); (parent ?? root).addChild(e); return e }
         poms = life.poms.map { _ in make("pom") }
         golden = make("golden")
@@ -23,7 +24,6 @@ final class Things {
         }
         let round = try Shapes(world, file: "Places/loose", "things")
         balls = life.loose.balls.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
-        people = try PeopleBodies(world, count: life.people.count)
         root.addChild(people.root)
     }
 

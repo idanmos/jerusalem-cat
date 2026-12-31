@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel, fixing the Xcode build failure Idan saw on Dec 31 at 08:15 (Things.swift initialization, Localizable). Started Dec 31 at 08:45. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Stopped on Dec 31 at 08:55 after fixing the build failure Idan saw at 08:15; the fix still has to be built in Xcode by Idan. Next: "The night of Jan 1" below. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -98,6 +98,7 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 | When | What | How it was tested |
 |---|---|---|
+| Dec 31 | The build failure Idan saw in Xcode at 08:15: `Things` used itself (the nested `make` and its closures) before `people` was initialized, so Swift refused the whole initializer. `people` is now made right after `shapes`, before anything touches `self`; the order things are added to `root` is unchanged. `Localizable.xcstrings` and `InfoPlist.xcstrings` were checked and are sound JSON with every text in Hebrew and English; the catalog only lacked the final newline Xcode writes, now added. If Xcode still says the data is not in the correct format after pulling, the broken copy is the local one Xcode rewrote: restore the file from the branch and clean the build folder | read against Swift's two-phase initialization; both catalogs parsed and checked entry by entry (120 texts, no duplicates, states and format marks sound). **Not tested:** no Xcode on the machine that fixed it, so neither the Swift compile nor Metal nor a device run is proven - Idan's rebuild is the test. Signing still needs Idan's development team, his alone |
 | Dec 31 | The free roaming: the cat no longer walks into houses, benches and trunks with its head. All that is drawn at the height of its body has a solid, and it stops with its nose, not with its middle | walks from 16 sides against every solid, corner and wall: pictures with the nose over 5 cm in went from 84,629 (of 1,875 walks) to 851 (of 3,458). Benches, cape, balls, people, resting and two random minutes pass |
 | Dec 31 | The cat's name, Tai Lung, in one place for all texts | texts.py, type check |
 | Dec 31 | The lines on the city map are not straight any more (Idan's ask): every course shows its true way, the picked one brighter, and the dotted order of a visit walks along the real streets near the places, and between houses and along slopes where we have no picture of the streets (`tools/ways.py`, `path` and `road` in City.json). Pins 1, 7 and 10 moved onto their courses | type check for the three systems, drawn in Python with the same camera and curve |
