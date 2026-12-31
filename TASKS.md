@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** nobody. Claude stopped on Dec 31 in the morning, with everything pushed. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude, since Dec 31 at 07:15: the icon, the lines on the city map, then the free roaming. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -25,7 +25,7 @@ Idan set the order on Dec 30. Here is only the list; the steps, numbers and sour
      - [x] Written (Dec 31, `App/Style.swift` holds all of it): night, lit stone, lantern yellow and the red of the cape; menus are the arched window of an old house with a lantern in its top; pins are small arches; one red button on each screen says what comes next; paw prints light up while a place loads; the result comes one thing after the other. Type-checked for all three systems, sketched, not seen on a screen.
      - [ ] See it on the iPhone, upright and on its side, in both languages; then iPad, Mac, Apple TV.
      - [ ] The map at rest draws less (122% of a processor on the iPhone 18 Pro Max).
-   - [ ] **The app icon** (three proposals are drawn, Dec 31; Idan chooses): the ginger cat with the red cape, close and with character, Jerusalem behind it, clear at a small size, no words, from our own model; light, dark and tinted. Three proposals as pictures for Idan before one goes in.
+   - [x] **The app icon**: Idan chose on Dec 31 "glide by day", and the leap at sunset where the phone is dark. `tools/icon.py` draws every size. On the Mac and on Apple TV the day one alone. Not seen in Xcode yet.
    - [ ] **The map screen at rest** draws at the full rate: CPU 122% on Idan's iPhone 18 Pro Max. Draw less often when nobody touches it.
    - [ ] **A round of feel.** Idan's bar is the new Mario games on the Switch: their polish, never their pictures, sounds or levels. The game has: a press just before landing and just after an edge, jump height by how long one holds, squash before a jump. Check on a device, then add what is missing: weight in landing, a small answer of picture, sound and vibration to everything the cat does, something to discover round every corner.
 3. [ ] **Free roaming in Nahlaot** as a part of the game in its own right: [docs/free-roaming.md](docs/free-roaming.md), steps 1 to 6. Its open questions go to Idan before step 2. The people have somewhere to go since Dec 31 (`Lanes.swift`, `Person.swift`). Gemini's logic was compiled and run: read "Written elsewhere" there first.
