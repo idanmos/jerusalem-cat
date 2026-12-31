@@ -52,6 +52,8 @@ A simulator build reads these from the environment (`Machine.asked`), any other 
 
 ## How it is laid out
 
+The retired courses (`Data/Places/0` to `11`, `Data/Courses`) stay here for the tests, and `Retired.xcconfig` leaves them out of the app: 72 MB instead of 467 in the simulator.
+
 | Folder | What | Files |
 |---|---|---|
 | `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Birds`, `Save`, `CityView` |

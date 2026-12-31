@@ -1,0 +1,15 @@
+// The retired courses stay in the project, for their tests and for later, and out of the app: 395 MB less.
+// To build an app with them, empty PBXCP_EXCLUDE_SUBPATHS.
+RETIRED_0 = Places/0.mesh Places/0.jpg Places/0.things Places/0map.png
+RETIRED_1 = Places/1.mesh Places/1.jpg Places/1.things
+RETIRED_2 = Places/2.mesh Places/2.jpg Places/2.things Places/2map.png
+RETIRED_3 = Places/3.mesh Places/3.jpg Places/3.things Places/3map.png
+RETIRED_4 = Places/4.mesh Places/4.jpg Places/4.things Places/4map.png
+RETIRED_5 = Places/5.mesh Places/5.jpg Places/5.things Places/5map.png
+RETIRED_6 = Places/6.mesh Places/6.jpg Places/6.things Places/6map.png
+RETIRED_7 = Places/7.mesh Places/7.jpg Places/7.things Places/7map.png
+RETIRED_8 = Places/8.mesh Places/8.jpg Places/8.things Places/8map.png
+RETIRED_9 = Places/9.mesh Places/9.jpg Places/9.things Places/9map.png
+RETIRED_10 = Places/10.mesh Places/10.jpg Places/10.things Places/10map.png
+RETIRED_11 = Places/11.mesh Places/11.jpg Places/11.things Places/11map.png
+PBXCP_EXCLUDE_SUBPATHS = Courses $(RETIRED_0) $(RETIRED_1) $(RETIRED_2) $(RETIRED_3) $(RETIRED_4) $(RETIRED_5) $(RETIRED_6) $(RETIRED_7) $(RETIRED_8) $(RETIRED_9) $(RETIRED_10) $(RETIRED_11)
