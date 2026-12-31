@@ -225,7 +225,8 @@ final class World {
             mesh.withUnsafeMutableBytes(bufferIndex: 0) { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: all[piece.points])) }
             mesh.withUnsafeMutableIndices { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: all[piece.indices])) }
         }
-        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: piece.low, max: piece.high))])
+        let part = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: piece.low, max: piece.high))
+        mesh.parts.replaceAll([part])
         return try MeshResource(from: mesh)
     }
 

@@ -186,7 +186,8 @@ final class CourseThings {
         let mesh = try LowLevelMesh(descriptor: d)
         let both = cloth.indices + stride(from: 0, to: cloth.indices.count, by: 3).flatMap { [cloth.indices[$0], cloth.indices[$0 + 2], cloth.indices[$0 + 1]] }
         mesh.withUnsafeMutableIndices { to in both.withUnsafeBytes { to.copyMemory(from: $0) } }
-        mesh.parts.replaceAll([.init(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000]))])
+        let part = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-7000, -500, -7000], max: [7000, 500, 7000]))
+        mesh.parts.replaceAll([part])
         let e = Entity()
         e.components.set(ModelComponent(mesh: try MeshResource(from: mesh), materials: [world.material("plain")]))
         e.components.set(DynamicLightShadowComponent(castsShadow: true))
