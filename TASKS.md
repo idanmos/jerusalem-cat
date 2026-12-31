@@ -1,8 +1,10 @@
 # Tasks: the native game
 
+> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
+
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** ChatGPT (OpenAI), finishing the research handoff. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -57,6 +59,8 @@ The owner retired courses. The native game now presents Nahlaot exploration. The
 3. [ ] Replace long uninterrupted wall climbs with verified intermediate supports and exits, keeping the kitten reachable. Follow the research guide and capture the failure cases.
 
 ChatGPT milestone: roaming-only map, input and journal, first UI pass, continuous seats, adaptive hop and support checks, 13 packed props. Verified with ten Python regressions, 161 bilingual entries, seven contrast pairs, fixture integrity and geometry inspection. No Swift toolchain here. The added Swift scenario includes 24 bench approaches and is unexecuted. No device, rendering or performance claims.
+
+Research handoff: [ROAMING.md](docs/ROAMING.md) records the owner-supplied movement study, independent sources, art review, new menu decisions and device protocol. The 57 web root files moved unchanged under legacy/web. Exporter tools are preserved. Tested the isolated export script on a fixture, not a full asset rebuild. See [export instructions](legacy/web/README.md).
 
 ## Historical plan before the roaming decision
 

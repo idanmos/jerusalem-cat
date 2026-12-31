@@ -1,5 +1,7 @@
 # Jerusalem Cat | Game direction and playtest guide
 
+> **Update** - [Roaming, movement and interface](ROAMING.md) supersedes all proposals for player-facing courses and prior UI direction. The following is the original research record. Read the update and TASKS first.
+
 31 December 2026 • Native Apple game • Design review at `2ce5d6b` • Courtyard prototype at `35ea2d4`
 
 **Read before planning, coding or reviewing.** [AGENTS.md](../AGENTS.md) governs the branch. [TASKS.md](../TASKS.md) owns priorities and verification. This is a design review, not a second backlog. Only the courtyard experiment below was commissioned for implementation. Further changes to modes, controls, art, platforms or business model require a decision. All studio comparisons are independent analysis of published work.

@@ -1,0 +1,101 @@
+# Nahlaot | Roaming, movement and interface
+
+31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).
+
+## Studio decision
+
+One continuous adventure seen from the height of a cat. The current playable neighborhood is Nahlaot. The entrance map, journal and controller no longer offer numbered runs. Never restore a course browser by adding pins, completion lights, difficulty ratings, timed gates or empty district tabs. Keep old save keys intact. The original simulation, source data, packed scenes and recordings are retained as a reference library. Removing the public entry points does not remove those assets from the bundle or prove a smaller install.
+
+A single spatial skill should be useful in several situations. A chair is a place to rest, an intermediate step and a vantage point. A kitten is a character to recognize by sound. When a player ignores the invitation the courtyard should still be rewarding. Earn the next district with five interesting minutes in this one.
+
+### Reuse policy
+
+| Existing work | Suitable role in exploration | Constraint |
+|---|---|---|
+| Basket, lean, pendulum | A supported goods lift with a return on foot | Author both anchors and dismounts at cat scale. No resurrection of the 35 challenge lines. |
+| Lanterns and fruit | Local cues, bird or merchant interactions, occasional keepsakes | Avoid trails of icons and compulsory sets. |
+| Glide and wind | Short escape to a recognizable ledge | Show the landing and distance. Keep the cape as intentional fantasy. |
+| Trains, crowds, market | Timing and changes in neighborhood rhythm | Verify geography, safety and performance before expanding. |
+| Existing personal time | Optional record on a courtyard visit | Test moving the time entirely into the journal if it feels competitive. No ranked runs. |
+
+## Movement research archive
+
+Source A is the owner-supplied Muse research *How a cat really moves through the world*, dated 31 December 2026. The shared document lists 22 references. This public engineering summary preserves the relevant observations, uncertainty and design translation. It omits the share token, private content and third-party illustrations. The entire bibliography was not independently verified.
+
+### Independent cross-checks
+
+- [McVea and Pearson, obstacle memory](https://pubmed.ncbi.nlm.nih.gov/16436604/) studied how cats step after the forelegs pass an obstacle and the animal pauses. A useful animation model is to retain a contact after the head clears it until the rear paws clear it too. The study does not establish the dimensions of a game collider.
+- [Wang et al., kinetic analysis of landings](https://pubmed.ncbi.nlm.nih.gov/31737447/) measured seven cats landing passively from 30, 50, 70 and 90 cm. Peak vertical forces increased with height. Use impact speed to tune the duration of compression, sound and recovery. These observations do not establish a safe fall height or a maximum voluntary jump.
+- [Apple game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls) and [touch-first game design](https://developer.apple.com/videos/play/wwdc2024/10085/) are platform references for the interface tests. The sizes, colors and behavior below are project choices.
+
+### What to simulate
+
+1. Stalk and walk. Let the gaze lead the head, shoulders rotate with the next paw, and hind feet use the remembered front contact. At low stick deflection the player should be able to stop on a sill. At speed lengthen the stride before increasing cadence. Record braking distance per input method.
+2. Jump. Scan the intended direction, compress the hindquarters, extend the spine, then bring front paws toward a reachable lip. Preserve steering and distinguish a step, a short hop, an edge catch and sustained climbing. A miss must restore air control immediately.
+3. Ascend. Rough bark, deep joints and accessible edges may support a claw or paw. Smooth glass, polished stone and uninterrupted sheet metal should offer only real edges. Grip depends on shape and material. A wet roof should change braking more than heading. Test rather than assuming a universal friction coefficient.
+4. Descend. Evaluate the way back before the player commits. Allow a backward descent on suitable trunks, a turn at a stable fork or a short controlled drop. A narrow, flexing branch can signal uncertainty before the cat transfers weight. Use the tail and lowered posture to communicate balance. Avoid scripted turns while a player is aiming.
+5. Balance and squeeze. Shoulder and pelvis clearance matter separately. Give rails a stable direction, gentle inward correction and a deliberate exit. Do not infer body width from whiskers. Test a narrow horizontal gap separately from a low vertical opening.
+6. Land. Forequarters absorb the first contact, hind legs settle, tail catches balance and the camera preserves the next destination. Righting in air does not imply immunity. A game recovery to a nearby stable surface is preferable to an uncontrolled camera, injury simulation or a forced replay.
+7. Explore. A cat's preferred route can differ from the highest possible jump. Favor cover, wide stable landings, a view, a way down, a familiar scent or a sound. For NPCs weight startle, confidence, exposure and time of day. A moving target should change ears and eyes before it changes the path.
+
+### Tuning hypotheses from the shared research
+
+These are candidate game parameters, not population limits or physical safety advice.
+
+| Situation | Working proposal | What to test |
+|---|---|---|
+| Body scale | About 0.50 m body, 0.25 m shoulder | Compare mouth, chest, paws and rump against the same physical proxy. |
+| Low rise | 0.30-0.60 m | Keep hands free for steering. Current assist probes rises above 0.14 m up to 0.50 m. |
+| Comfortable upward jump | 0.8-1.2 m | Current short assist probes to 1.2 m with jump. Validate landing depth and headroom. |
+| Edge catch | 1.3-1.6 m | Require a lip and room for the torso. Future two-paw pull-up. |
+| Blank wall above 1.8 m | Find intermediate supports | Current legacy wall climb still permits up to 14 m. Do not cap it globally before proving reachable roof routes. |
+| Chain | Rise 0.6-1.1 m, horizontal spacing 0.5-1.5 m | Author more than one approach when the real place permits. |
+| Same-level gap | 0.8-1.4 m comfortable, 1.5-2.0 m demanding | Model both departure and arrival width. Avoid assuming 2.2 m is a biological cutoff. |
+| Long descent | Above 2.5 m consider intermediate steps or recovery | Validate with feel tests. No scientific damage threshold is inferred. |
+
+No verified universal sprint speed, braking distance, slope cutoff, whisker rule, optimum takeoff angle or safe fall limit was established. Record surface coefficients and thresholds as authored parameters. Preserve the distinction between an observation, a prototype and a device result.
+
+## Why the head crossed a bench
+
+The archived exporter models a 1.44 m by 0.40 m plank with its surface 0.42 m above the base. In [Nahlaot.json](../ios/Data/Nahlaot.json) four seats have three samples each. Centers are roughly 0.50 m apart with radius 0.20 m. This leaves two 0.10 m gaps per seat. Even the original 0.07 m floor allowance per radius leaves scalloped edges off the centerline. The walker also allowed obstacles below 0.50 m through its horizontal push but waited for center support before raising the body. These are confirmed mismatches. Device reproduction of the exact reported pose remains open.
+
+[Place.swift](../ios/JerusalemCat/World/Place.swift) reconstructs a continuous seat from aligned triples, recognizes upright resting furniture and keeps prop physics separate from the walking floor. [Walker.swift](../ios/JerusalemCat/Gameplay/Walker.swift) probes ahead and checks both sides and the nose. The short assisted arc raises the body before moving the chest across the edge. Support is checked again during travel. [Life.swift](../ios/JerusalemCat/World/Life.swift) snapshots supporting objects. [Loose.swift](../ios/JerusalemCat/Gameplay/Loose.swift) separates standing from a lateral shove.
+
+- Static tops, thresholds and sills participate through floor queries. A modeled surface needs an actual collider. An untagged decoration cannot support the cat.
+- A resting chair uses its seat at 0.47 m, an upright crate 0.32 m and a tank 0.90 m. A tipped, moving or broken object loses support. Pots, buckets, jugs, fruit, hanging objects and cloth keep their own reactions. Their hollow or unstable surfaces cannot serve as a reliable floor.
+- The new check samples support rather than solving continuous paw IK or complete swept collision. Risks include sliding during a turn, the back of a chair, nearby walls, thin rails, NPC interference, repeated assist and a support waking mid-hop. The old wall and tree controllers remain active. The next generalization should use explicit local top polygons, clearance volumes, material, stability and allowed approach directions per mesh variant.
+- Example journeys for future authoring: courtyard to seat to sill, crate to awning, rough trunk to fork to balcony, balcony to parapet, narrow roof to a lower terrace, and a reverse descent to a shaded lane. Keep at least one safe return. No assumption that these paths already exist on the current map.
+
+## Art review and reproducible preview
+
+![Packed courtyard objects, with independent scale per cell](roaming-props.png)
+
+The previous compressed CAT1 file had only orange and football pieces. Other loose props used [Shapes.swift](../ios/JerusalemCat/Rendering/Shapes.swift) fallback primitives. The new [pack](../ios/Data/Places/loose.things) contains 13 records. The plant has 32 folded blades, the crate has slats and fasteners, the jug and bucket have interior surfaces and handles, the chair has a slotted back, and the tank has retaining bands and a flat top. Hanging items and spill patches have dedicated geometry. The existing material is shared. The diagram projects actual packed triangles under neutral diagnostic lighting. It is not a RealityKit capture. Regenerate with `python3 ios/tools/loose.py` and `python3 ios/tools/prop-preview.py` using NumPy and Pillow. The full sculpt pipeline also requires scikit-image and fast-simplification.
+
+This is still a first art pass. Inspect the sign for legibility, dangling cords for anchors, crate contents for intersections, water for wetness, plant silhouette in backlight, visible seams and contact shadows. Verify nearby people, walls, windows, pavement and foliage separately. Those baked assets are outside this pack. Do not infer authorship of every asset from the handoff.
+
+## Interface concept | Jerusalem at dusk
+
+A warm point of attention in a cool alley. Dark ink (#0E1429) carries limestone lettering (#FFF2DB). Amber (#FFC25C) marks the main action. Deep red marks a consequential action only when paired with a label or symbol. Preserve ceramic as a local detail in the journal. Use the same action hierarchy in Hebrew and English. Rounded system type for quick actions, a restrained serif for place stories. The map art and sky supply most of the color.
+
+| Surface | Decision and behavior | Status |
+|---|---|---|
+| Launch | Retain the skyline and map attribution. Transition to the same hour as play once ready. Retry with a readable error. | Existing skyline and credit retained. Matching hour and retry proposed. |
+| City entrance | Single paw pin, place title, short invitation, one amber entrance and linked map credit. Pan and zoom stay available. | First pass implemented. |
+| Play | Clear center, empty counters hidden. Left stick, right jump, contextual meow above it. Dark secondary buttons and amber jump. Keep directions screen-relative. | First pass implemented. Consider hiding collected totals after a quiet interval. |
+| Climb | A subtle change of paw silhouette only when a landing has been validated. No glowing trail. | Proposed. Test false positives before showing a cue. |
+| Discovery | Direction appears on request. Combine spatial call, bearing and height for muted play. No permanent minimap. | Courtyard cue exists. Check VoiceOver order, including RTL. |
+| Pause | Ink sheet, primary resume, secondary restart, clock and map. Keep the current neighborhood visible. | First pass implemented. Confirmation for lost visit progress proposed. |
+| Journal | Only neighborhood discoveries. Keep ceramic as a memory object, a quiet hint for unknowns and one lived detail for discoveries. | Course grid and totals retired. Old records stay in the save. |
+| Settings | Handedness, opacity, stick anchoring, sensitivity, reduced motion, subtitles and audio mix. Show effects immediately and provide reset. | Proposed, preserve current preferences. |
+| Return | Recognize the follower. No results screen or next race. Keep the optional best in the journal. | Existing brief result text remains. Evaluate removing speed language. |
+
+Check 44 pt minimum touch targets, thumb occlusion in small landscape, safe areas, device rotation, mirrored text order without reversing world directions, VoiceOver, Reduce Motion, mute, tilt and controller focus. Contrast tests check color pairs only. Inspect real overlays against a bright wall and a dark entrance.
+
+## Device acceptance protocol
+
+1. Start with a legacy save. Check only one reachable activity from touch, keyboard and controller. Map credits must still open. Confirm no lost discoveries.
+2. Walk across the two old gaps on every seat with light and full stick. Approach from each open side, stop on the surface, turn, jump away and return. Repeat at 30, 60 and 120 Hz where supported. Look for head penetration before the first paw arrives.
+3. Test the chair from the front and back, the crate while still and after a shove, a tipping pot, a tank with a deliberate jump, a window sill, a tree fork and an obstructed landing. Check for support through empty space and camera snaps.
+4. In the starting courtyard call the kitten, climb, return, pause, reopen the album and relaunch. Compare with sound off. Check if assistance stole a deliberate jump.
+5. Profile the same walk before and after. Report device, build, p95/p99 frame time, peak memory, energy and temperature. The larger pack and additional floor queries have not been profiled. Record actual results in TASKS. No device recordings in this public repository.

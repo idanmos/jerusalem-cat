@@ -1,6 +1,6 @@
 # The app
 
-Swift and RealityKit, no browser and no outside libraries. A city map, courses over the roofs, and free roaming in the alleys of Nahlaot. What is done and what is next: [TASKS.md](../TASKS.md).
+Swift and RealityKit, no browser and no outside libraries. One city entrance and free exploration in Nahlaot. Course code remains for regression tests and reuse. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
 
 ## Run it
 
@@ -84,7 +84,13 @@ The previewer compiles the real shaders as C++ and draws with the same light. It
 
 ## Making the data
 
-It is all in the repository already. To change it, from the root:
+For any browser-dependent command below, create a disposable export copy first. See [the exporter guide](../legacy/web/README.md). Run the old commands there, then bring back only reviewed output assets.
+
+```sh
+work=$(sh ios/tools/prepare-export.sh) && cd "$work"
+```
+
+Inside that copy:
 
 ```sh
 npm install --no-save playwright && npx playwright install chromium   # once; or the bench without a browser: NODE_PATH=tools/bench:node_modules

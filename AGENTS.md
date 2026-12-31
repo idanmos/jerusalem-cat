@@ -1,5 +1,7 @@
 # Instructions for every agent on this branch
 
+> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
+
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
 Read this first, whoever you are: an AI agent or a person. **This branch, `claude/native-ios-game`, is the home of the native game**: its code, tasks and plan are managed here and nowhere else.
@@ -32,7 +34,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 ## 1. What is where
 
 - **Work only in `ios/` and in the documents above.** The app is in `ios/JerusalemCat`, its data in `ios/Data`, the tools that make the data in `ios/tools`.
-- **Everything else at the root** (`*.js`, `a/`, `g/`, `s/`, `f/`, `ui/`, `tools/`) is a copy of the browser game. The tools in `ios/tools` read the places, the rules and the map out of it, so it stays, and it is not changed here.
+- The old browser entry files live in `legacy/web`. Shared textures, maps and offline tools remain at their existing paths. Run `sh ios/tools/prepare-export.sh` from the root before browser-based regeneration. See [the exporter guide](legacy/web/README.md).
 - **The browser game lives on `main`**, with task files of its own. A push to `main` publishes the website, so nothing from this branch is pushed or merged there.
 - `claude/native-ios-concept` is closed.
 

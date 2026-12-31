@@ -1,5 +1,7 @@
 # The binary data, and how it is regenerated
 
+> Historical instructions. The workflow mentioned below was absent at the roaming migration. Use [the exporter guide](../legacy/web/README.md) for web-derived data or regenerate and verify the [loose pack](ROAMING.md) directly. The new pack has 13 pieces.
+
 Snapshot pushes from the agent carry UTF-8 text only, so `.mesh` and
 `.things` files cannot ride them. The route that works:
 `.github/workflows/regen-data.yml`, dispatched by hand, runs the same
