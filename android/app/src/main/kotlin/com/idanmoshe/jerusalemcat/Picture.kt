@@ -18,7 +18,6 @@ import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.UiHelper
-import com.google.android.filament.filamat.MaterialBuilder
 import com.jerusalemcat.play.D3
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -27,7 +26,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-/** Everything that Filament draws. Made, used and closed on the main thread. */
+/** Everything that Filament draws. Made, used and closed on the main thread.
+ *  [plain] is the material of the boxes, made in the build from materials/plain.mat. */
 class Picture(surface: SurfaceView, plain: ByteBuffer) {
     private class Mesh(val points: VertexBuffer, val corners: IndexBuffer, val box: Box)
 
@@ -183,28 +183,5 @@ class Picture(surface: SurfaceView, plain: ByteBuffer) {
         fun side(k: Int) = (k until b.places.size step 3).map { b.places[it] }.let { (it.min() + it.max()) / 2 to (it.max() - it.min()) / 2 }
         val (x, y, z) = List(3, ::side)
         return Mesh(points, corners, Box(x.first, y.first, z.first, x.second, y.second, z.second)).also { meshes += it }
-    }
-
-    companion object {
-        /** One lit material whose colour is in the points. Slow, so not on the main thread. */
-        fun plain(): ByteBuffer {
-            MaterialBuilder.init()
-            val made = MaterialBuilder().name("Plain")
-                .shading(MaterialBuilder.Shading.LIT)
-                .require(MaterialBuilder.VertexAttribute.COLOR)
-                .material("void material(inout MaterialInputs material) { prepareMaterial(material); material.baseColor = getColor(); material.roughness = 0.8; }")
-                .platform(MaterialBuilder.Platform.MOBILE)
-                .targetApi(MaterialBuilder.TargetApi.OPENGL)
-                .variantFilter(UNUSED)
-                .build()
-            MaterialBuilder.shutdown()
-            check(made.isValid) { "the material" }
-            return made.buffer
-        }
-
-        /** The kinds of light and shape that no box here needs. Without them it is made much sooner. */
-        private const val UNUSED = Material.UserVariantFilterBit.DYNAMIC_LIGHTING or Material.UserVariantFilterBit.SHADOW_RECEIVER or
-            Material.UserVariantFilterBit.SKINNING or Material.UserVariantFilterBit.FOG or Material.UserVariantFilterBit.VSM or
-            Material.UserVariantFilterBit.SSR or Material.UserVariantFilterBit.STE
     }
 }

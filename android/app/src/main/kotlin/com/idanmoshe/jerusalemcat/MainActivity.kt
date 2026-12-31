@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.google.android.filament.Filament
 import com.jerusalemcat.play.Course
+import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
@@ -60,14 +61,18 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         words.setPadding(left + edge, (hole?.safeInsetTop ?: 0) + edge, right + edge, 0)
     }
 
-    /** The course is read, and the first time the material is made, away from the main thread. */
+    /** The course is read, and the first time the material too, away from the main thread. */
     private fun load() {
         run = null
         words.setText(R.string.loading)
         val first = picture == null
         thread {
             val done = runCatching {
-                val plain = if (first) Picture.plain() else null
+                // Made in the build from materials/plain.mat; Filament wants it in a direct buffer.
+                val plain = if (first) assets.open("materials/plain.filamat").use { input ->
+                    val bytes = input.readBytes()
+                    ByteBuffer.allocateDirect(bytes.size).apply { put(bytes); flip() }
+                } else null
                 plain to Course(assets.open("courses/1.json").bufferedReader().use { it.readText() })
             }
             runOnUiThread {

@@ -23,10 +23,12 @@ Each build is signed with a new debug key, so remove the old app before installi
 
 ## Build it yourself
 
-Java 17 and the Android SDK (platform 37). In this folder:
+Java 17, the Android SDK (platform 37), and `matc`, which makes the materials in `materials/` while the app is built. `matc` has to come from the Filament release of exactly the same version as the library in `app/build.gradle.kts`, now [v1.82.0](https://github.com/google/filament/releases/tag/v1.82.0): take the archive for your computer (`filament-v1.82.0-linux.tgz`, `filament-v1.82.0-mac.tgz` or `filament-v1.82.0-windows.tgz`), open it, and point `FILAMENT_MATC` at `filament/bin/matc` inside it. Or put `matc` at `tools/filament/bin/matc` in this folder, or on the `PATH`. Without it the build stops and says so; the phone never makes a material itself.
+
+In this folder:
 
 ```sh
-./gradlew testDebugUnitTest assembleDebug
+FILAMENT_MATC=/path/to/filament/bin/matc ./gradlew testDebugUnitTest assembleDebug
 ```
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`.
@@ -39,4 +41,4 @@ The APK is `app/build/outputs/apk/debug/app-debug.apk`.
 | `main/kotlin/com/idanmoshe/jerusalemcat` | the app: `Run` is a run of sixty steps a second at any rate of the screen, `Boxes` makes the points, `Picture` is all of Filament, `HandsView` the thumbs |
 | `test` | the 36 recorded runs from `ios/tools/linux/runs`: every place within a centimetre, and the same events and score. Also that no jump is lost on a fast screen, that a run ends, and that every box is seen from outside |
 
-The courses are copied from `ios/Data/Courses` when the app is built. Never keep a second copy of them here.
+The courses are copied from `ios/Data/Courses` when the app is built. Never keep a second copy of them here. The materials in `materials/` are compiled by `matc` into the APK when the app is built; never keep a compiled `.filamat` here either.

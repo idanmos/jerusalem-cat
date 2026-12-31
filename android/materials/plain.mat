@@ -1,0 +1,18 @@
+// The one material of the plain boxes: lit, and its colour is in the points.
+// The variants no box needs are left out, so it is made sooner and is smaller.
+// Dynamic lighting and fog are not named: Filament 1.82 has no such variants
+// to leave out. The sun is a directional light, so that one stays.
+material {
+    name : Plain,
+    shadingModel : lit,
+    requires : [ color ],
+    variantFilter : [ shadowReceiver, skinning, vsm, ssr, stereo ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = getColor();
+        material.roughness = 0.8;
+    }
+}

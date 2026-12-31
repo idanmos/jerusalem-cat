@@ -13,7 +13,8 @@ This is the only task list. The first open item under **Next** is the next step.
    - Left out: the flat roofs beside the way, which a cat that strays can stand on. There it seems to stand on air.
    - The material is made on the phone at the start. If that is slow, make it in the build with `matc`.
 3. [ ] **On the Xiaomi 15C** (Idan's to try; what each answer leads to is step 1 of the plan): does it open and how long does it load, do the stick and the jump feel right, how many frames a second.
-4. [ ] **A real place, then the cat, then all around them**: steps 2 to 7 of [the Android plan](docs/android-plan.md), in its order. The fur is tried alone and early (3.2). Go on only with a steady 30.
+4. [ ] **A real place, then the cat, then all around them**: steps 2 to 7 of [the Android plan](docs/android-plan.md), in its order. The fur is tried alone and early (3.2). Go on only with a steady 30. Idan said on Dec 31 to work at full force before his Xiaomi test, so work that does not assume device numbers goes on, and the plain boxes with the frame meter stay for that test.
+   - [ ] 2.1 Materials made in the build (Pixel, Dec 31): `android/materials/plain.mat` is compiled by `matc` v1.82.0 in the workflow and in a local build that has matc; `filamat-android` is gone from the app, so the phone no longer makes the material at the start. *Tested:* nothing yet - no Java, SDK or matc where Pixel works; the GitHub Android workflow on this push is the first check (unit tests with the 36 recordings, the APK built and its size). **Not tested:** the boxes looking the same, and the shorter start, on any device. Next: 2.2, the shapes.
 
 ## Next, in this order
 
