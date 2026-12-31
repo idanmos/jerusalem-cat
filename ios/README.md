@@ -93,7 +93,7 @@ node ios/tools/course.js ios/Data/Courses                             # the rule
 python3 ios/tools/loose.py                                          # the football and the oranges that roll -> Data/Places/loose.things
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures
-node ios/tools/walks.js ios/Data/Courses                              # the real footpaths beside the courses in parks, for the people on them
+node ios/tools/walks.js ios/Data/Courses                              # the ways on foot beside every course, for the people on them
 node ios/tools/export.js /tmp/raw && python3 ios/tools/pack.py /tmp/raw ios/Data         # free roaming. QUICK=1 rough light, ONLY=life
 python3 ios/tools/city.py /tmp/city ios/Data                          # the city map
 node ios/tools/cat.mjs                                                # the cat's body
