@@ -35,7 +35,7 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
-- `keys` still sends an old input. `bench` still counts posts that only stop the cat as places to stand on. Both belong to the lane Objects.
+- `keys` passes since 1 January: its stick stood outside the dead middle. `bench` still counts posts that only stop the cat as places to stand on. It belongs to the lane Objects.
 - The scenarios `objects`, `kitten` and `camera` are empty and fail on purpose until their lanes fill them.
 - 48 to 56 pictures a second on an iPhone 18 Pro Max, the slowest 31 to 38 ms, read from the counter on the owner's phone. The cause has not been measured.
 
@@ -79,20 +79,6 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 
 The title letters are Frank Ruhl Libre, [SIL Open Font License 1.1](https://github.com/fontef/frankruhllibre), in `ios/Data/Fonts` with its license. No package was added.
 
-## Earlier stopping point, 31 December 18:38 (ChatGPT)
-
-A first two-way ascent has been implemented on the kitten house. The owner previously reported failed and partial bench mounts on an iPhone. The exact tested SHA is unknown. No newer device pass has been recorded. Do not mark this resolved until an actual build demonstrates controlled approaches, full contact, sustained rest, camera clearance, renewed movement, descent and return. Old wall climb is deliberately retained. The new layout is fictional gameplay dressing on a mapped wall. No city-wide coverage is implied.
-
-First verification in a clean checkout on a Mac with Xcode and the Metal tools:
-
-```sh
-git status --short --branch
-git log -5 --oneline
-sh ios/tools/verify-native.sh
-```
-
-Look at individual results, including diagnostic sweeps that can print misses yet exit zero. Then test on iPhone using the [courtyard walkthrough](ROAMING.md#courtyard-ascent-and-evidence-31-december-2026). For bench reports record which mesh, approach angle, stick, jump timing and build. Preserve public summaries only. Record the result under the corresponding TASKS item.
-
 ## Code map
 
 | Responsibility | Primary source |
@@ -120,8 +106,4 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | 50c6534, 849b7dc | ChatGPT (OpenAI) | Eight visible surfaces, reverse traversal, camera framing, real roof edge, plinth contact and tests |
 | 946d15e to 6750c26 | Claude (Opus 5.6) | Real bench and well heights, washing lines, sitting and stopping, paw tiles on the way up, wall arms, simulator pictures, the new flow of screens. See the running log above |
 
-## Verification at the handoff of 3ebadb7 (historical)
-
-- Passed here: 16 Python contract and numerical tests including 364 bench projection cases and 1,616 facade trajectory samples, source audit (69 Swift files, 161 bilingual texts), fixture structure check (36 recordings, 217,616 steps), shell syntax and delimiter checks.
-- Pending: compiler, Xcode build, actual Swift simulation including 20/30/60/120 Hz courtyard exercise, Metal and rendering, iPhone touch, performance, thermal load and audio. Fixture structure is not replay parity. The container had no Swift compiler or Xcode.
-- For every future entry include agent, scope, base and delivered source, test commands, observed outcome, unverified cases, rollback boundary and a link to the next live task. To isolate this prototype compare with 166b123 in a separate checkout. Never reset another agent's working copy.
+Older stopping points and checks: [history](HISTORY.md).

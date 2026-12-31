@@ -10,7 +10,8 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 | You want | It is in |
 |---|---|
-| what is being done now, what is next, what is done and tested | [TASKS.md](TASKS.md), the only task list |
+| what is being done now, what is next, what is open | [TASKS.md](TASKS.md), the only task list |
+| what was done until 31 December 2026, how it was tested, the plan of the retired courses | [docs/HISTORY.md](docs/HISTORY.md) |
 | why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md) |
 | the free roaming and the market, step by step | [docs/free-roaming.md](docs/free-roaming.md) |
 | people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
