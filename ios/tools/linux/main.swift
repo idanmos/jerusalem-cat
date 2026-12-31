@@ -488,6 +488,54 @@ if CommandLine.arguments[2] == "life" {
     print("nan \(bad) in walls \(inside) | \(count.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) | taken \(life.taken) of \(life.poms.count), found \(life.found) | glide \(fly) s, people walked \(manWalk) m, reached \(life.people.reduce(0) { $0 + $1.arrived }) of \(life.lanes.doors.count) doors, never nearer than \(close) m to each other, cats \(catWalk) m | biggest step of a person \(jerk), of a kitten \(top) | \(spent / Double(n) * 1e6) us, worst \(slow * 1e6)")
     exit(0)
 }
+// things that roll: play <json> loose <folder>
+if CommandLine.arguments[2] == "loose" {
+    var bad = 0; func check(_ name: String, _ ok: Bool, _ note: String) { print(ok ? "PASS" : "FAIL", name, note); if !ok { bad += 1 } }
+    let far = Walker(place: place, on: [0, 0, 40], yaw: 0), court = V2(-2, -14), y = place.ground(court)
+    // a fall: how high it comes back
+    for kind in Loose.Kind.allCases {
+        var l = Loose([.init(kind, [court.x, y + 1, court.y])]), low = false, high: Float = 0, t: Float = 0; l.wake(0, [0, 0, 0])
+        while t < 6 { l.update(1 / 60, place, hero: far); let b = l.balls[0]; if b.at.y < y + kind.radius + 0.02 { low = true }; if low, t < 1 { high = max(high, b.at.y - y - kind.radius) }; t += 1 / 60 }
+        check("\(kind) falls a metre", abs(high - kind.bounce * kind.bounce) < 0.12 && l.balls[0].asleep, "back to \(high) m, asleep \(l.balls[0].asleep)")
+    }
+    // rolling: no sliding after a while, it slows down as the drag says, and the same at 30 and 120 pictures a second
+    var ends = [V3]()
+    for rate in [30, 60, 120] as [Float] {
+        var l = Loose([.init(.football, [court.x, y, court.y])]), t: Float = 0, slip: Float = 0; l.wake(0, [0, 0, -2])
+        while t < 1.2 { l.update(1 / rate, place, hero: far); t += 1 / rate; let b = l.balls[0]; if t > 0.7 { slip = max(slip, simd_length(V2(b.velocity.x - b.spin.z * -0.11, b.velocity.z - b.spin.x * 0.11))) } }
+        ends.append(l.balls[0].at); if rate == 60 { check("it rolls", slip < 0.05, "slides \(slip) m/s, now \(simd_length(l.balls[0].velocity)) m/s after \(simd_length(l.balls[0].at - l.balls[0].home)) m") }
+    }
+    check("any rate", simd_length(ends[0] - ends[2]) < 0.06 && simd_length(ends[1] - ends[2]) < 0.06, "\(ends)")
+    // the cat runs through all of it for two minutes
+    var life = try Life(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), place: place), cat = Walker(place: place, at: [-4, 6], yaw: 0), hits = 0, under = 0, walls = 0, way: Float = 0, fast: Float = 0, spent = 0.0, pose = CatPose(), shot = false
+    print("lie there:", life.loose.balls.map { "\($0.kind)" })
+    for i in 0..<7200 {
+        let p = V2(cat.position.x, cat.position.z), goal = life.loose.balls[(i / 240) % life.loose.balls.count].at, d = V2(goal.x, goal.z) - p, old = life.loose.balls.map(\.at)
+        life.update(1 / 60, hero: &cat, wish: d / max(0.01, simd_length(d)) * (i % 240 < 200 ? 0.9 : 0), press: false, held: false); pose.update(1 / 60, cat)
+        let from = Date(); var copy = life.loose; copy.update(1 / 60, place, hero: cat); spent += -from.timeIntervalSinceNow
+        hits += life.loose.hits.count
+        for (k, b) in life.loose.balls.enumerated() { let step = simd_length(b.at - old[k]); if step < 5 { way += step }; fast = max(fast, simd_length(b.velocity)); if b.at.y < place.ground([b.at.x, b.at.z]) { under += 1 }; if place.solid(b.at) { walls += 1 } }
+        if !shot, i > 30, life.loose.balls.contains(where: { $0.kind == .football && simd_length($0.velocity) > 1.5 && simd_length($0.at - cat.position) < 1 }) { shot = true; try scene(cat.position + [1.5, 0.45, 0.9], cat.position + [0, 0.15, -0.3], [(0, pose)], life).write(toFile: CommandLine.arguments[3] + "/ball.pose", atomically: true, encoding: .utf8) }
+    }
+    check("two minutes of play", under == 0 && walls == 0 && way > 5, "rolled \(way) m, \(hits) knocks, at most \(fast) m/s, under the ground \(under), in walls \(walls), \(spent / 7200 * 1e6) us a picture")
+    let look = V3(-5.5, place.ground([-5.5, 7.9]), 7.9); try scene(look + [1.3, 0.55, -0.9], look, [], Life(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), place: place)).write(toFile: CommandLine.arguments[3] + "/oranges.pose", atomically: true, encoding: .utf8)
+    exit(bad == 0 ? 0 : 1)
+}
+// people in their streets, each from a few metres ahead, with the cat beside the way: play <json> street <folder>
+if CommandLine.arguments[2] == "street" {
+    var life = try Life(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")), place: place), hero = Walker(place: place, on: [0, 40, 0], yaw: 0), k = 0
+    for i in 0..<24000 where k < 10 {
+        life.update(1 / 60, hero: &hero, wish: .zero, press: false, held: false)
+        guard i % 900 == 899, let p = life.people.filter({ $0.state == .walk }).randomElement() else { continue }
+        let f = V2(-sin(p.yaw), -cos(p.yaw)), side = V2(f.y, -f.x), at = V2(p.position.x, p.position.z), eye = at + f * 4.6 + side * 0.7, by = at + f * 1.9 - side * 0.55
+        guard place.open(from: at, to: eye, wide: 0.3), !place.solid([by.x, place.ground(by) + 0.2, by.y]) else { continue }
+        var cat = Walker(place: place, at: by, yaw: p.yaw + .pi + 0.4), pose = CatPose()
+        for _ in 0..<420 { cat.move(1 / 60, wish: .zero, press: false, held: false); pose.update(1 / 60, cat, gaze: p.position + [0, 1.4, 0]) }
+        let low = place.ground(eye)
+        try scene([eye.x, low + 1.05, eye.y], [at.x, low + 1.0, at.y], [(0, pose)] + life.cats.enumerated().map { ($0.offset % 4 + 1, $0.element.pose) }, life).write(toFile: CommandLine.arguments[3] + "/s\(k).pose", atomically: true, encoding: .utf8); k += 1
+    }
+    print(k, "pictures"); exit(0)
+}
 // walks up to the middle of every wall in reach, climbs it and looks where the cat ends: is every roof one that can be reached?
 if CommandLine.arguments[2] == "roofs" {
     struct Map: Decodable { let houses: [Place.House] }
@@ -523,6 +571,7 @@ func scene(_ eye: V3, _ look: V3, _ cats: [(coat: Int, pose: CatPose)], _ life: 
         thing("spot\(i)", s.at, s.yaw, 0, s.size); let p = life.antics.place(ofPot: i)
         if s.kind == .pot, !life.antics.pots[i].broken { thing("pot\(i)", s.at + V3(sin(s.yaw) * p.back, p.height, cos(s.yaw) * p.back) * s.size, s.yaw, p.tip, s.size) }
     }
+    for b in life.loose.balls where simd_length(b.at - eye) < 30 { let m = float4x4(b.turned), c = [m.columns.0, m.columns.1, m.columns.2, SIMD4(b.at, 1)]; text += "bird \(b.kind.rawValue) " + c.map { "\($0.x) \($0.y) \($0.z) \($0.w)" }.joined(separator: " ") + "\n" }
     for (i, p) in life.people.enumerated() where p.isOut && simd_length(p.position - eye) < 40 { text += "person body\(i) \(p.position.x) \(p.position.y) \(p.position.z) \(p.yaw) 0 \(p.size) \(p.stride) \(min(1, p.speed / 1.25)) \(p.wave) \(p.head)\n" }
     return text
 }

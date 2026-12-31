@@ -4,7 +4,7 @@ import simd
 /// What there is to do and to meet in the place: pomegranates, three lost kittens, a golden one up high, street cats, people, and the things a cat plays with.
 struct Life {
     private struct File: Decodable { let start: V3, poms: [V3], kittens: [V3], golden: V3, people: [Float], spots: [Antics.Spot] }
-    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event) }
+    enum Event { case pom(V3), kitten(V3), golden(V3), call(V3, kitten: Bool), foot(V3), antic(Antics.Event), hit(Loose.Hit) }
     struct Pom { var at: V3, taken = false }
 
     let start: V3
@@ -15,6 +15,7 @@ struct Life {
     private(set) var people: [Person]
     let lanes: Lanes
     private(set) var antics: Antics
+    private(set) var loose: Loose
     private(set) var events: [Event] = []
     private var trail = Trail(), order: [Int] = []
 
@@ -28,6 +29,9 @@ struct Life {
         golden = Pom(at: file.golden)
         kittens = file.kittens.map { Kitten(place: place, at: $0) }
         antics = Antics(file.spots)
+        // a football in the court, and oranges that fell off the crate at the wall
+        let lying: [(Loose.Kind, V2)] = [(.football, [-1.5, -9]), (.orange, [-5.5, 7.9]), (.orange, [-5.1, 8.5]), (.orange, [-6.1, 7.6]), (.orange, [-4.7, 7.7]), (.orange, [-5.7, 7.2])]
+        loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) })
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
@@ -87,6 +91,8 @@ struct Life {
             people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position })
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
+        loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })
+        events += loose.hits.map { .hit($0) }
     }
 
     /// What the hero turns its head to.

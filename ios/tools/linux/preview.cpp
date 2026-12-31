@@ -53,7 +53,7 @@ int main(int argc, char **av) {
       if (!coat) { grow(0, 0, 1, 28); grow(1, 1, 28, 28); } else { grow(2 * coat, 0, 1, 12); grow(2 * coat, 1, 12, 12); grow(2 * coat + 1, 0, 1, 12); }
     } else if (word == "bird") { // a piece of birds.things and where it is, as sixteen numbers
       string name; mat4 m; scene >> name; for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) scene >> m[c][r];
-      load(name.find("drake") == 0 || name.find("hen") == 0 || name.find("coot") == 0 ? "/waterbirds.things" : name.find("dove") == 0 || name.find("beat") == 0 ? "/birds.things" : "/pigeons.things", [&](string n) { return n == name; }, [&](Vertex &v) { v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = normalize(mat3(m) * v.t); v.b = normalize(mat3(m) * v.b); });
+      load(name == "orange" || name == "football" ? "@loose.things" : name.find("drake") == 0 || name.find("hen") == 0 || name.find("coot") == 0 ? "/waterbirds.things" : name.find("dove") == 0 || name.find("beat") == 0 ? "/birds.things" : "/pigeons.things", [&](string n) { return n == name; }, [&](Vertex &v) { v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = normalize(mat3(m) * v.t); v.b = normalize(mat3(m) * v.b); });
     } else if (word == "gazelle") { // which, place, turn, tip, size, the four numbers of the pose
       string name; vec3 at; float yaw, tip, size; vec4 pose; scene >> name >> at.x >> at.y >> at.z >> yaw >> tip >> size >> pose.x >> pose.y >> pose.z >> pose.w;
       mat4 m = glm::translate(mat4(1), at) * glm::rotate(mat4(1), yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), tip, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(size));

@@ -7,7 +7,7 @@ final class Things {
     let root = Entity()
     private let shapes: Shapes
     private var poms: [Entity] = [], pots: [Entity?] = [], people: [(entity: Entity, model: Entity, material: CustomMaterial)] = []
-    private var golden = Entity()
+    private var golden = Entity(), balls: [Entity] = []
 
     init(world: World, life: Life) throws {
         shapes = try Shapes(world, .roaming)
@@ -20,6 +20,8 @@ final class Things {
             (e.position, e.scale, e.orientation) = (spot.at, V3(repeating: spot.size), simd_quatf(angle: spot.yaw, axis: [0, 1, 0]))
             pots.append(!shapes.has("pot\(i)") ? nil : make("pot\(i)", on: e))
         }
+        let round = try Shapes(world, file: "Places/loose", "things")
+        balls = life.loose.balls.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
         let bodies = try Shapes(world, file: "Places/people", "things")
         for i in life.people.indices {
             let e = bodies.make("body\(i % 8)")
@@ -46,6 +48,7 @@ final class Things {
             pot.position = [0, p.height, p.back]
             pot.orientation = simd_quatf(angle: p.tip, axis: [1, 0, 0])
         }
+        for (i, ball) in life.loose.balls.enumerated() { balls[i].position = ball.at; balls[i].orientation = ball.turned }
         for i in people.indices {
             let p = life.people[i]
             people[i].entity.isEnabled = p.isOut
