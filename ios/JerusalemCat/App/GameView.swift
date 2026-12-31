@@ -83,7 +83,7 @@ struct PlayView: View {
             .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .trailing : .leading) // on the left, above the jump
             .padding(words == .rightToLeft ? .trailing : .leading, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
-        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.headline)).plate().padding(.top, room.low ? 62 : 128).allowsHitTesting(false) } }
+        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.title3).bold()).ceramicCard(side: 16).padding(.top, room.low ? 104 : 150).allowsHitTesting(false) } } // below the bars, never over them
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
     }
 

@@ -19,17 +19,17 @@ struct Cape {
 
     mutating func update(_ dt: Float, _ pose: CatPose, gliding: Bool) {
         time += dt
-        open += ((gliding ? 1 : 0) - open) * ease(gliding ? 5 : 8, dt)
+        open += ((gliding ? 1 : 0) - open) * ease(gliding ? 3.5 : 8, dt) // unrolls, does not pop
         guard open > 0.04 else { points.removeAll(keepingCapacity: true); return }
         drift += (pose.trail - drift) * ease(5, dt)
         let t = time, chest = pose.body * pose.skin[2], hips = pose.body * pose.skin[0], n = Cape.across + 1
         var place = [V3](); place.reserveCapacity(n * (Cape.along + 1))
         for j in 0...Cape.along {
             let v = Float(j) / Float(Cape.along), z = -1.42 + 5.3 * v * open, free = max(0, v - 0.4) / 0.6
-            let wide = lerp(0.42, 1.3, 1 - pow(1 - v, 1.7)) * lerp(0.6, 1, open), drop = lerp(0.5, 0.3, v), follow = smooth(-0.6, 1, z)
+            let wide = lerp(0.42, 0.85, 1 - pow(1 - v, 1.7)) // a kerchief cape, not a sail * lerp(0.6, 1, open), drop = lerp(0.5, 0.3, v), follow = smooth(-0.6, 1, z)
             for i in 0...Cape.across {
                 let u = Float(i) / Float(Cape.across) * 2 - 1
-                let wave = free * (0.17 * sin(t * 5 - v * 7 + u * 0.7) + 0.05 * sin(t * 9 - v * 12 - u * 2)) + 0.02 * sin(t * 7 - v * 9) * v
+                let wave = free * (0.26 * sin(t * 5 - v * 7 + u * 0.7) + 0.09 * sin(t * 9 - v * 12 - u * 2)) + 0.02 * sin(t * 7 - v * 9) * v
                 let p = V3(u * wide + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) - u * u * drop + wave, z)
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
