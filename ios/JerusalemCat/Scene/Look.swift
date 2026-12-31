@@ -95,7 +95,7 @@ struct Look: Equatable {
         let packed = (floor(bearing * 10) * 1000 + floor((clamp(sunHeight, -1, 1) + 1) / 2 * 900) + 50) / 3_600_000
         guard live, !night else { return [night ? walls * 3.4 : walls, sky, haze, place + packed] }
         let skyScale = environmentFollowsHour ? 1 : lerp(0.045, 1, daylight)
-        let wallsScale = (0.25 * daylight + 0.75 * sunStrength) * (1 - lamps) + 0.5 * lamps
+        let wallsScale = (0.25 * daylight + 0.75 * sunStrength) * (1 - lamps) + 0.42 * lamps
         return [walls * wallsScale, sky * skyScale, haze * lerp(0.55, 1, daylight), place + packed]
     }
 

@@ -93,7 +93,7 @@ int main(int argc, char **av) {
     SUNV = vec3(cosf(alt) * sinf(b), sinf(alt), -cosf(alt) * cosf(b));
     vec3 day = s < .454f ? mix(vec3(1, .42f, .18f), vec3(1, .81f, .61f), smooth(0.f, .454f, s)) : mix(vec3(1, .81f, .61f), vec3(1, .93f, .84f), smooth(.454f, .95f, s));
     vec3 colour = mix(day, vec3(.72f, .84f, 1.f), dark); sunLight = colour * colour * 1.655f * lux;
-    float walls = (.25f * daylight + .75f * strength) * (1.f - lamps) + .5f * lamps;
+    float walls = (.25f * daylight + .75f * strength) * (1.f - lamps) + .42f * lamps;
     look4 = vec4(walls, glm::mix(.045f, 1.f, daylight), glm::mix(.55f, 1.f, daylight), (place ? 1.f : 0.f) + packed(bearing, s));
     fprintf(stderr, "hour %.2f day %.0f: sun height %.3f bearing %.0f daylight %.2f lamps %.2f dark %.2f lux %.3f walls %.3f sky %.3f\n", hour, doy, s, bearing, daylight, lamps, dark, lux, walls, look4.y);
   }
