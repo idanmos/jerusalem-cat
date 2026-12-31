@@ -6,7 +6,6 @@ import simd
 @MainActor
 final class Run: Stage {
     enum Phase: Equatable { case running, out, home, done }  // no hearts are left; the cat is home, and then the result
-    static let steering = [Save.Steering.stick: String(localized: "The right thumb leads, the left thumb jumps"), .swipe: String(localized: "\(Name.cat) runs alone: swipe to a side, up to jump"), .tilt: String(localized: "Tilt to lead, touch to jump")]
 
     let root = Entity()
     let number: Int, course: Course
@@ -68,7 +67,7 @@ final class Run: Stage {
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
         var dt = Double(dt)
-        if phase == .running { teach(hands, lean); dt *= lesson.step(dt, cat, held: cat.state == .ground && (cat.blocked != nil || pilot.waiting)) } // time itself slows down
+        if phase == .running { teach(hands, lean); lesson.step(dt) }
         time += dt
         switch phase {
         case .running: play(dt, hands, lean)
@@ -78,7 +77,6 @@ final class Run: Stage {
         let home = phase == .home || phase == .done
         show(dt, home: home)
         if home { arrive(dt) } else { eye = Eye(position: V3(SIMD3<Float>(camera.position)), target: V3(SIMD3<Float>(camera.target)), tilt: Float(camera.tilt), field: Float(camera.field)) }
-        lesson.saw(cat.events)
         cat.events.removeAll(); score.news.removeAll()
         tell()
     }
@@ -92,11 +90,9 @@ final class Run: Stage {
     private func teach(_ hands: Hands, _ lean: V2?) {
         let way = way(hands, lean)
         if way != lesson.way {
-            let known = taught().contains(way)
-            if known { word = (Run.steering[way]!, 4.5) }
-            lesson.start(way, known ? [] : Lesson.Move.allCases)
+            lesson.start(way, teach: !taught().contains(way))
         }
-        lesson.lead(side: Double(lean?.x ?? 0), ahead: -Double(hands.stick.y))
+        lesson.lead(ahead: -Double(hands.stick.y))
     }
 
     private func play(_ dt: Double, _ hands: Hands, _ lean: V2?) {
@@ -104,7 +100,7 @@ final class Run: Stage {
         switch way(hands, lean) {
         case .stick: push = thumb.push(hands.stick, dt)
         case .tilt: push = .init(side: Double(lean?.x ?? 0), ahead: 1, place: true)
-        case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)); lesson.did(.side) } }; brake = hands.down && cat.state == .ground
+        case .swipe: for d in hands.takeStrokes() { if d.y == 0 { pilot.step(Double(d.x)) } }; brake = hands.down && cat.state == .ground
         }
         let press = hands.takePress(), fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
         var left = dt, first = true
