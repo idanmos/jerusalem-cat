@@ -146,9 +146,10 @@ struct Walker: Mover {
             velocity.y = max(velocity.y, -16)
         }
 
-        // near the end of the piece the way out gets slower and slower
-        let far = simd_length(V2(position.x, position.z)), out = V2(position.x, position.z) / max(far, 0.01), leaving = simd_dot(V2(velocity.x, velocity.z), out)
-        if leaving > 0 { let hold = leaving * clamp(1 - (Place.reach - far) / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
+        // near the end of the place the way out gets slower and slower. The place is a rectangle
+        // in its file (Nahlaot joined to the market), so the edge is the nearest side of it.
+        let (out, room) = place.edge([position.x, position.z]), leaving = simd_dot(V2(velocity.x, velocity.z), out)
+        if leaving > 0 { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
         // in small slices, so that at a run the head never sweeps through a corner between two pictures
         let slices = max(1, min(4, Int((speed * dt / 0.03).rounded(.up))))

@@ -17,7 +17,7 @@ final class World {
         /// the painted map of the ground. The two Nahlaots share one
         var map: String? { switch self { case .city: nil; case .roaming, .course(1): "ground_map"; case .course(let n): "Places/\(n)map" } }
         /// its cloths and signs, or the land of the small city
-        var sheet: String? { self == .roaming ? nil : mesh.0 }
+        var sheet: String? { mesh.0 }   // the roaming has the market's cloths and signs now, on its own sheet
     }
 
     let root = Entity()
