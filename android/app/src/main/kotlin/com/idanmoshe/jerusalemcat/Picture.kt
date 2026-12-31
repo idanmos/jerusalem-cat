@@ -24,10 +24,13 @@ import com.google.android.filament.android.UiHelper
 import com.jerusalemcat.play.Cape
 import com.jerusalemcat.play.CatPose
 import com.jerusalemcat.play.CourseCat
+import com.jerusalemcat.play.CityCamera
+import com.jerusalemcat.play.CityThinning
 import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Runner
 import com.jerusalemcat.play.V2
+import com.jerusalemcat.play.V3
 import com.jerusalemcat.play.Plat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -113,7 +116,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
     private val realMaterials = HashMap<String, Material>()
     private val realPaints = HashMap<String, MaterialInstance>()
 
-    fun makeMaterials(assets: AssetManager, payloads: Map<String, ByteBuffer>) {
+    fun makeMaterials(assets: AssetManager, payloads: Map<String, ByteBuffer>, sheet: String = "Places/1") {
         for ((name, payload) in payloads) {
             if (name in realPaints) continue
             runCatching {
@@ -124,7 +127,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
                 }
                 if (name == "plain") instance.setParameter("boxes", 0f)
                 for (sampler in SAMPLERS[name].orEmpty()) {
-                    val pictureName = if (sampler == "sheet") "Places/1" else sampler
+                    val pictureName = if (sampler == "sheet") sheet else sampler
                     Pictures.bind(instance, sampler, pictureName, picture(assets, pictureName), quality)
                 }
                 realMaterials[name] = material
@@ -232,6 +235,71 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
             items = Array(run.course.items.size) { thing(pom) }
             itemsAt = arrayOfNulls(items.size)
         }
+    }
+
+    /**
+     * The small city of the map screen (plan step 4.4), in place of a run:
+     * city.mesh in its own unlit material, thinned on the low level
+     * (CityThinning), with no cat and nothing that moves. The pack is
+     * not kept: its points are in the picture once this returns, and
+     * the caller lets the 43 MB of it go.
+     */
+    fun showCity(city: Pack) {
+        clear()
+        shownCat = null
+        time = 0.0
+        lastNanos = 0L
+        cat = 0
+        moving = emptyList()
+        items = emptyArray()
+        itemsAt = emptyArray()
+        showPlace(city)
+        cityEye = null
+    }
+
+    private var cityEye: V3? = null
+
+    /**
+     * One picture of the city, looked at by [camera]. The caller asks
+     * only while the camera glides or a finger holds it, and a few
+     * pictures when the map opens: at rest the map draws nothing, where
+     * the iPhone's still draws at the full rate (TASKS.md).
+     */
+    fun drawCity(camera: CityCamera, nanos: Long): Boolean {
+        val eye = camera.position
+        val moved = cityEye?.let {
+            val d = eye - it
+            d.x * d.x + d.y * d.y + d.z * d.z > 1f
+        } ?: true
+        if (moved || cullAgain) {
+            cityEye = eye
+            cullAgain = false
+            val pieces = placed.map {
+                CityThinning.Piece(
+                    it.budget.name,
+                    it.budget.triangles,
+                    V3(it.budget.centre.x.toFloat(), it.budget.centre.y.toFloat(), it.budget.centre.z.toFloat()),
+                )
+            }
+            val keep = CityThinning.select(
+                pieces, eye,
+                CityThinning.budget(quality == Quality.Low, quality == Quality.Middle),
+            )
+            for ((i, piece) in placed.withIndex()) {
+                if (keep[i] == piece.shown) continue
+                piece.shown = keep[i]
+                if (keep[i]) scene.addEntity(piece.entity) else scene.remove(piece.entity)
+            }
+        }
+        camera.aspect = aspect.toFloat()
+        this.camera.setProjection(CityCamera.FIELD.toDouble(), aspect, 0.05, 1000.0, Camera.Fov.VERTICAL)
+        val at = camera.target
+        this.camera.lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), at.x.toDouble(), at.y.toDouble(), at.z.toDouble(), 0.0, 1.0, 0.0)
+        val chain = chain ?: return false
+        if (!helper.isReadyToRender || !renderer.beginFrame(chain, nanos)) return false
+        renderer.render(view)
+        renderer.endFrame()
+        return true
     }
 
     /**
@@ -420,6 +488,7 @@ class Picture(private val surfaceView: SurfaceView, plain: ByteBuffer, grey: Byt
                     piece.material, piece.close, piece.indexCount / 3,
                     D3(piece.low.x.toDouble(), piece.low.y.toDouble(), piece.low.z.toDouble()),
                     D3(piece.high.x.toDouble(), piece.high.y.toDouble(), piece.high.z.toDouble()),
+                    piece.name,
                 ),
             )
         }

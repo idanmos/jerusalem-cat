@@ -20,6 +20,63 @@ val copyPlace by tasks.registering(Sync::class) {
     into(assets.resolve("places"))
 }
 
+// The loading pictures (plan 4.3), as they stand in ios/Data/Loading:
+// 4.5 MB in the APK, read scaled down on the phone so the first picture
+// is there within a second.
+val copyLoading by tasks.registering(Sync::class) {
+    from(shared.resolve("Data/Loading"))
+    into(assets.resolve("loading"))
+}
+
+// The city map (plan 4.4): where the pins stand, the small city itself
+// (7.6 MB squeezed, about 0.6 million triangles, thinned on the low
+// level), and its sheet. The credit that goes with them is in the words
+// and is never taken out.
+val copyCity by tasks.registering(Sync::class) {
+    from(shared.resolve("Data")) { include("City.json") }
+    from(shared.resolve("Data/Places")) {
+        include("city.mesh")
+        into("places")
+    }
+    from(shared.resolve("Data/Places")) {
+        include("city.jpg")
+        into("pictures/Places")
+    }
+    into(assets)
+}
+
+// The sounds (plan 4.6), as they stand in ios/Sound; Feel opens them
+// where they lie, so they are not compressed again in the APK.
+val copySounds by tasks.registering(Sync::class) {
+    from(shared.resolve("Sound")) { include("*.wav", "*.mp3") }
+    into(assets.resolve("sound"))
+}
+
+// The words (plan 4.2): every text is written once, in the catalog, and
+// the strings.xml kept here must be exactly what the tool makes from it
+// and from android_only_texts.json, in both languages, or the build fails.
+val checkWords by tasks.registering {
+    val made = layout.buildDirectory.dir("words-check").get().asFile
+    inputs.file(shared.resolve("JerusalemCat/Localizable.xcstrings"))
+    inputs.file(rootDir.resolve("tools/android_only_texts.json"))
+    inputs.file(rootDir.resolve("tools/words.py"))
+    doLast {
+        val run = ProcessBuilder(
+            "python3", rootDir.resolve("tools/words.py").path, "--out", made.path,
+        ).redirectErrorStream(true).start()
+        val said = run.inputStream.readBytes().decodeToString()
+        if (said.isNotBlank()) println(said)
+        check(run.waitFor() == 0) { "words.py failed" }
+        for (folder in listOf("values", "values-iw")) {
+            val kept = rootDir.resolve("app/src/main/res/$folder/strings.xml")
+            val fresh = made.resolve("$folder/strings.xml")
+            check(kept.readText() == fresh.readText()) {
+                "$kept has drifted from the catalog: run python3 android/tools/words.py --out android/app/src/main/res"
+            }
+        }
+    }
+}
+
 // The cat's body, as it stands in ios/Data; never a second copy here.
 val copyCat by tasks.registering(Sync::class) {
     from(shared.resolve("Data/cat.body"))
@@ -28,8 +85,7 @@ val copyCat by tasks.registering(Sync::class) {
 
 // The pictures of plan 2.5, copied from ios/Data as they stand: every JPEG
 // and PNG at its top (the shared stone, ground, sky and the rest), and
-// course 1's own sheet of signs and cloths (its ground map is ground_map). The loading pictures stay out until
-// the loading screen (plan 4.3). About 11 MB in the APK; open on the phone
+// course 1's own sheet of signs and cloths (its ground map is ground_map). About 11 MB in the APK; open on the phone
 // they are about 131 MB, which is what the ASTC form below is for.
 val copyPictures by tasks.registering(Sync::class) {
     from(shared.resolve("Data")) {
@@ -315,7 +371,7 @@ val makeAstcPictures by tasks.registering {
 }
 
 // After makeAstcPictures is declared, so the name resolves.
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copySounds, checkWords, compileMaterials, makeAstcPictures) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"

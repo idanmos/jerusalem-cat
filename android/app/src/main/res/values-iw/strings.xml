@@ -132,4 +132,5 @@
     <string name="quality_low">נמוכה</string>
     <string name="quality_middle">בינונית</string>
     <string name="quality_high">גבוהה</string>
+    <string name="map_credit">מפה: © OpenStreetMap contributors, Overture Maps Foundation</string>
 </resources>

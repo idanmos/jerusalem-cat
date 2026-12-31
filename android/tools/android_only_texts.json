@@ -38,5 +38,9 @@
   "quality_high": {
     "en": "high",
     "he": "גבוהה"
+  },
+  "map_credit": {
+    "en": "Map: © OpenStreetMap contributors, Overture Maps Foundation",
+    "he": "מפה: © OpenStreetMap contributors, Overture Maps Foundation"
   }
 }

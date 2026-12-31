@@ -132,4 +132,5 @@
     <string name="quality_low">low</string>
     <string name="quality_middle">middle</string>
     <string name="quality_high">high</string>
+    <string name="map_credit">Map: © OpenStreetMap contributors, Overture Maps Foundation</string>
 </resources>

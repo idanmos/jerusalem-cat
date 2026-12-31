@@ -141,6 +141,8 @@ class BudgetPiece(
     val triangles: Int,
     val low: D3,
     val high: D3,
+    /** The piece's whole name in its pack, as `city.far.land`: the map's thinning asks for the land by it. */
+    val name: String = "",
 ) {
     val centre: D3 = D3((low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2)
 
