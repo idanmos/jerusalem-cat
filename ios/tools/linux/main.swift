@@ -271,7 +271,7 @@ func wildLines(_ herds: Herds, _ lakes: WaterBirds, near eye: D3) -> String {
     for b in lakes.all where b.seen.seen && hypot(b.p.x - eye.x, b.p.z - eye.z) < 70 {
         let l = b.seen, n = b.kind.rawValue
         piece(n, l.body); piece(n + ".head", l.head)
-        if let up = l.wing { for side in [1, -1] as [Float] { piece(n + ".wing", l.body * float4x4(simd_quatf(angle: side * Float(0.35 + up * 0.8), axis: [0, 0, 1]), at: [side * 0.05, 0.06, -0.04]) * float4x4(scale: [side, 1, 1])) } }
+        if let up = l.wing { for (side, name) in [(1, ".wing.right"), (-1, ".wing.left")] as [(Float, String)] { piece(n + name, l.body * float4x4(simd_quatf(angle: side * Float(0.35 + up * 0.8), axis: [0, 0, 1]), at: [side * 0.05, 0.06, -0.04])) } }
     }
     return o
 }

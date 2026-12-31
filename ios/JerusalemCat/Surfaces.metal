@@ -192,6 +192,20 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 
 // ---- small things
 [[visible]] void plainSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62; finish(p, s); }
+// feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
+[[visible]] void plumageSurface(realitykit::surface_parameters p) {
+    float2 q = p.geometry().uv0(), how = p.geometry().uv1();
+    float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
+    float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
+    float shade = tip < 1.0 ? tip : tip - 1.0, vane = noise(float2(side * 46.0, q.x * 3.0)) - 0.5;
+    Skin s = lit(p, tint(p));
+    float down = noise(float2(q.y * 9.0, q.x * 2.2)) - 0.5;
+    s.color *= 1.0 + how.x * (0.34 * (0.5 - shade) + 0.20 * vane - 0.20 * (1.0 - smoothstep(0.0, 0.30, shade))) + 0.22 * down * (1.0 - smoothstep(0.3, 0.6, how.y));
+    s.color = mix(s.color, float3(0.22, 0.26, 0.31), smoothstep(0.75, 1.0, how.y) * smoothstep(0.25, 0.95, p.geometry().normal().y) * 0.7); // the sky in an eye
+    s.rough = mix(0.58, 0.14, saturate(how.y));
+    s.smooth = true;
+    finish(p, s);
+}
 [[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) { Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06; finish(p, s); }
 // the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks

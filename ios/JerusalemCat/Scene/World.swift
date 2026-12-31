@@ -124,6 +124,7 @@ final class World {
             ("plain", "plainSurface", Pictures()),
             ("metal", "metalSurface", Pictures()),
             ("glass", "glassSurface", Pictures()),
+            ("plume", "plumageSurface", Pictures()),
             ("water", "waterSurface", Pictures(custom: "clouds")),
             ("grass", "grassSurface", Pictures()),
             ("fur", "furSurface", Pictures()),

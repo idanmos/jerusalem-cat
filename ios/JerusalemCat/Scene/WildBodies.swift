@@ -20,7 +20,7 @@ final class WildBodies {
         if !lakes.all.isEmpty {
             let shapes = try Shapes(world, file: "Places/waterbirds", "things")
             birds = lakes.all.map { b in
-                let name = b.kind.rawValue, all = (shapes.make(name), shapes.make(name + ".head"), [shapes.make(name + ".wing"), shapes.make(name + ".wing")])
+                let name = b.kind.rawValue, all = (shapes.make(name), shapes.make(name + ".head"), [shapes.make(name + ".wing.right"), shapes.make(name + ".wing.left")])
                 for e in [all.0, all.1] + all.2 { root.addChild(e) }
                 return all
             }
@@ -46,7 +46,7 @@ final class WildBodies {
             for e in [b.body, b.head] { e.isEnabled = on }
             for (e, side) in zip(b.wings, [1, -1] as [Float]) {
                 e.isEnabled = on && look.wing != nil
-                if let up = look.wing, on { e.transform.matrix = look.body * float4x4(simd_quatf(angle: side * Float(0.35 + up * 0.8), axis: [0, 0, 1]), at: [side * 0.05, 0.06, -0.04]) * float4x4(scale: [side, 1, 1]) }
+                if let up = look.wing, on { e.transform.matrix = look.body * float4x4(simd_quatf(angle: side * Float(0.35 + up * 0.8), axis: [0, 0, 1]), at: [side * 0.05, 0.06, -0.04]) }
             }
             if on { b.body.transform.matrix = look.body; b.head.transform.matrix = look.head }
         }

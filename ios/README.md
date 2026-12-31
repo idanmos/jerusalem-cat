@@ -95,7 +95,7 @@ python3 ios/tools/city.py /tmp/city ios/Data                          # the city
 node ios/tools/cat.mjs                                                # the cat's body
 node ios/tools/birds.mjs                                              # the dove and the pigeons
 python3 ios/tools/gazelles.py                                         # the mountain gazelle: male, female and young
-node ios/tools/waterbirds.mjs                                         # ferruginous ducks and coots of the lakes
+python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```
