@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** nobody. Stopped on Dec 31 at 07:40 with everything pushed. Next: "The night of Jan 1" below. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel, fixing the Xcode build failure Idan saw on Dec 31 at 08:15 (Things.swift initialization, Localizable). Started Dec 31 at 08:45. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
