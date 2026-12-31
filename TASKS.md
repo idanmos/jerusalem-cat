@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** ChatGPT (OpenAI), direction research and agent reading guide, 12:02 UTC. Documentation only. Checked branch head and handoff. Next, cross-check gameplay sources. No runtime tests. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** ChatGPT (OpenAI), finishing the direction review and agent reading guide. ChatGPT prepared the native stabilization milestone after the Dec 31 handoff at abcda50; Xcode/device verification is outstanding. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -39,6 +39,8 @@ This is the only task list. The first open item under **Next** is the next step.
 - Checked the original 36 fixtures (217,616 steps) and ten BODY parts with check-fixtures.py. The recorded 39 damage events would be consumed 55 times under the old two-step grouping starting at step zero. This is an event model only. Static regressions, text and contrast passed. On a Mac run sh ios/tools/verify-native.sh for the actual Swift tests and unsigned iOS build. Those, camera framing during climbs, memory, frame times and device controls remain unverified.
 
 - Xcode build fix after 4bb2ddb (ChatGPT). Close the HUD initializer in Run.swift and restore the street cat movement branch hidden in a line comment in OtherCat.swift. The comment-aware delimiter scan reproduced both errors before the fix and cleared both after it. Added an iOS Swift parser check to verify-native.sh. Xcode build still pending.
+
+- Requested vertical slice, Nahlaot (ChatGPT). Implemented, static checks only. In free roaming, meow on foot within 2.4 m of the start before finding the nearest rooftop kitten. Follow its answer, steer toward a wall and jump, meet the kitten and return together to the starting court. Meow again for a short camera-relative bearing. Pause and restart for another attempt. Check the album, previous saves, muted play, RTL, portrait and landscape, controller, frame pacing and cue visibility on device. Data sources are ios/Data/Life.json and Nahlaot.json. No geography, course scores or course files changed. Six Python checks, 169 localized strings, contrast and shell syntax passed. Added the courtyard Swift scenario to verify-native.sh. No Swift compiler or Xcode here, so build, scenario, replays and device results are pending. Existing Next order stays in force.
 
 ## Next, in this order
 

@@ -15,11 +15,14 @@ final class Roaming: Stage {
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
-    private var word: (line: String, seconds: Float)? = (String(localized: "Go wherever you like. A jump beside a wall is a climb"), 5)
+    private var word: (line: String, seconds: Float)?
 
-    init(_ tools: Tools, view: FollowCamera.View, known: [Int], aspect: Float) throws {
+    init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
+        if life.rooftopKitten != nil && !returnedBefore {
+            word = (String(localized: "A kitten on the roof. Meow in the courtyard to call it."), 4)
+        }
         things = try Things(world: tools.world, life: life)
         body = try CatBody(.hero, fur: tools.fur, world: tools.world)
         kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }
@@ -40,6 +43,14 @@ final class Roaming: Stage {
     var heroAt: V3 { walker.position }
     var visit: (kittens: Int, golden: Bool, poms: Int, spots: Int) { (life.kittenBits, life.golden.taken, life.taken, life.antics.used) }
 
+    private var delivered = false
+    func tickCourtyard(_ seconds: Float) { life.tickCourtyard(seconds) }
+    func takeHomeTime() -> Double? {
+        guard !delivered, life.courtyard.phase == .home else { return nil }
+        delivered = true
+        return life.courtyard.elapsed
+    }
+
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
         time += dt
         let thumb = hands.stick == .zero ? lean ?? .zero : hands.stick
@@ -53,6 +64,10 @@ final class Roaming: Stage {
         tell()
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
+        if let i = life.rooftopKitten {
+            hud.courtyard = life.courtyard.cue(from: walker.position, yaw: camera.yaw,
+                                               roof: life.kittens[i].walker.position, start: life.start)
+        }
         pose.capeOpen = cape.open
         let rest = leisure.update(dt, walker)
         pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position))

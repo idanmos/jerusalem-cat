@@ -69,6 +69,17 @@ struct Save: Codable, Equatable {
         album = roaming
         return first
     }
+    @discardableResult
+    mutating func recordCourtyard(_ seconds: Double) -> Bool {
+        guard seconds.isFinite, seconds > 0 else { return false }
+        var visit = album ?? Album.Roaming()
+        guard seconds < (visit.courtyardBest ?? .infinity) else { return false }
+        visit.courtyardBest = seconds
+        visit.secrets.insert(Courtyard.secret)
+        album = visit
+        return true
+    }
+
     func has(_ secret: String) -> Bool { album?.secrets.contains(secret) ?? false }
     var secretsFound: Int { Album.secrets.filter { has($0.id) }.count }
 

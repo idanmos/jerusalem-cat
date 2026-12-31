@@ -155,6 +155,17 @@
         }
       }
     },
+    "A kitten on the roof. Meow in the courtyard to call it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גור על הגג. יללו בחצר כדי לקרוא לו."
+          }
+        }
+      }
+    },
     "A lamp from the market" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -243,6 +254,17 @@
         }
       }
     },
+    "Above" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למעלה"
+          }
+        }
+      }
+    },
     "Above the lanes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +272,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מעל הסמטאות"
+          }
+        }
+      }
+    },
+    "Ahead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קדימה"
+          }
+        }
+      }
+    },
+    "Ahead left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קדימה ושמאלה"
+          }
+        }
+      }
+    },
+    "Ahead right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קדימה וימינה"
           }
         }
       }
@@ -331,6 +386,39 @@
         }
       }
     },
+    "Behind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אחורה"
+          }
+        }
+      }
+    },
+    "Behind left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אחורה ושמאלה"
+          }
+        }
+      }
+    },
+    "Behind right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אחורה וימינה"
+          }
+        }
+      }
+    },
     "Beit Yaakov began in 1877. Its name recalls the seventy souls of Jacob’s house, and seventy houses were meant to stand there." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -338,6 +426,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "בית יעקב החלה ב-1877. שמה מזכיר את שבעים נפשות בית יעקב, ושבעים בתים היו אמורים לעמוד בה."
+          }
+        }
+      }
+    },
+    "Below" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למטה"
+          }
+        }
+      }
+    },
+    "Best return: %@ s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הזמן הטוב ביותר הוא %@ שניות"
           }
         }
       }
@@ -404,6 +514,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "חוזרים הביתה מהמקום הזה כדי לשמור מה שנמצא שם"
+          }
+        }
+      }
+    },
+    "Courtyard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החצר"
           }
         }
       }
@@ -584,17 +705,6 @@
         }
       }
     },
-    "Go wherever you like. A jump beside a wall is a climb" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הולכים לאן שרוצים. קפיצה ליד קיר היא טיפוס"
-          }
-        }
-      }
-    },
     "Golden pomegranate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -624,6 +734,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "אובך"
+          }
+        }
+      }
+    },
+    "hearts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לבבות"
+          }
+        }
+      }
+    },
+    "Home together! %@ s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חזרתם יחד תוך %@ שניות"
+          }
+        }
+      }
+    },
+    "Home together! New best: %@ s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חזרתם יחד! שיא אישי של %@ שניות"
           }
         }
       }
@@ -738,28 +881,6 @@
         }
       }
     },
-    "hearts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לבבות"
-          }
-        }
-      }
-    },
-    "The way home" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הדרך הביתה"
-          }
-        }
-      }
-    },
     "kittens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +910,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "פנסים"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שמאלה"
           }
         }
       }
@@ -888,6 +1020,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מיאו"
+          }
+        }
+      }
+    },
+    "Meow in the starting courtyard, find the rooftop kitten and return together." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יללו בחצר ההתחלה, מצאו את הגור שעל הגג וחזרו יחד."
           }
         }
       }
@@ -1178,6 +1321,28 @@
         }
       }
     },
+    "Right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ימינה"
+          }
+        }
+      }
+    },
+    "Rooftop kitten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגור שעל הגג"
+          }
+        }
+      }
+    },
     "Run on the walls of the Old City" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1464,6 +1629,17 @@
         }
       }
     },
+    "The rooftop kitten followed you home." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגור מהגג חזר איתכם הביתה."
+          }
+        }
+      }
+    },
     "The streak is broken" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1471,6 +1647,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הרצף נשבר"
+          }
+        }
+      }
+    },
+    "The way home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הדרך הביתה"
           }
         }
       }
@@ -1581,6 +1768,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שתיים על שם מונטיפיורי"
+          }
+        }
+      }
+    },
+    "Two sets of pawprints" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שני זוגות של עקבות"
           }
         }
       }

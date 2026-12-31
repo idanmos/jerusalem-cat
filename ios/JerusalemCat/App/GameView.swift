@@ -84,8 +84,31 @@ struct PlayView: View {
             .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .leading : .trailing) // on the right, above the jump
             .padding(words == .rightToLeft ? .leading : .trailing, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
-        .overlay(alignment: .top) { if let word = game.word { Text(word).font(.of(.title3).bold()).multilineTextAlignment(.center).frame(maxWidth: 340 * Machine.scale).ceramicCard(side: 16).padding(.horizontal, 16).padding(.top, room.low ? 64 : 96).allowsHitTesting(false).transition(.move(edge: .top).combined(with: .opacity)) } } // below the bars, never over them, never clipped at the edge
+        .overlay(alignment: .top) {
+            if let cue = game.hud.courtyard {
+                courtyardCue(cue).padding(.top, room.low ? 56 : 76).allowsHitTesting(false)
+            } else if let word = game.word { Text(word).font(.of(.title3).bold()).multilineTextAlignment(.center).frame(maxWidth: 340 * Machine.scale).ceramicCard(side: 16).padding(.horizontal, 16).padding(.top, room.low ? 64 : 96).allowsHitTesting(false).transition(.move(edge: .top).combined(with: .opacity)) } } // below the bars, never over them, never clipped at the edge
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
+    }
+
+    private func courtyardCue(_ cue: Courtyard.Cue) -> some View {
+        let compass: [LocalizedStringKey] = ["Ahead", "Ahead right", "Right", "Behind right",
+                                             "Behind", "Behind left", "Left", "Ahead left"]
+        let destination: LocalizedStringKey = cue.returning ? "Courtyard" : "Rooftop kitten"
+        let height: LocalizedStringKey = cue.level > 0 ? "Above" : "Below"
+        return HStack(spacing: 7) {
+            if compass.indices.contains(cue.sector) {
+                Image(systemName: "arrow.up")
+                    .rotationEffect(.degrees(Double(cue.sector) * 45))
+                    .accessibilityLabel(Text(compass[cue.sector]))
+            }
+            Text(destination)
+            if cue.level != 0 { Text(height).fontWeight(.regular) }
+        }
+        .font(.of(.caption).bold()).foregroundStyle(Color.cobalt)
+        .padding(.horizontal, 13).padding(.vertical, 7)
+        .background(Color.glazed.opacity(0.95), in: .capsule)
+        .accessibilityElement(children: .combine)
     }
 
     /// the key of that button

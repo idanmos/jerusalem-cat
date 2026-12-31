@@ -55,6 +55,11 @@ struct Kitten {
 
     init(place: Place, at p: V3) { walker = Walker(place: place, on: p, yaw: .random(in: -3...3)) }
 
+    mutating func answer() {
+        clock = 0
+        pose.meow()
+    }
+
     mutating func wait(_ dt: Float, hero: Walker) {
         clock += dt; calls = false
         let far = simd_length(hero.position - walker.position)

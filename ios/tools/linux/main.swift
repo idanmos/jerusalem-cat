@@ -446,6 +446,44 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     exit(0)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
+    let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")
+    var life = try Life(Data(contentsOf: file), place: place)
+    guard let target = life.rooftopKitten, target == 1 else { fatalError("Check the target against the authored roof") }
+    let roof = life.kittens[target].walker.position
+    precondition(roof.y > life.start.y + 6)
+    precondition(!Courtyard.inside(life.start + V3(0, 4, 0), life.start))
+    let hero = Walker(place: place, on: life.start, yaw: 0)
+    precondition(!life.press(hero) && life.courtyard.phase == .looking)
+    var trip = life.courtyard
+    let outward = trip.cue(from: life.start, yaw: 0, roof: roof, start: life.start)
+    precondition(outward?.sector == 2 && outward?.level == 1)
+    precondition(trip.cue(from: life.start, yaw: .pi, roof: roof, start: life.start)?.sector == 6)
+    var replies = 0
+    for i in 0..<480 {
+        trip.tick(1.0 / 60)
+        if i == 6 { trip.call() }
+        if trip.step(1.0 / 60, joined: false, together: true) { replies += 1 }
+    }
+    precondition(replies == 1 && trip.phase == .looking && abs(trip.elapsed - 8) < 0.001)
+    precondition(trip.cue(from: life.start, yaw: 0, roof: roof, start: life.start) == nil)
+    trip.call()
+    precondition(!trip.step(0.02, joined: true, together: false))
+    precondition(trip.cue(from: roof, yaw: 0, roof: roof, start: life.start)?.returning == true)
+    precondition(!trip.step(0.5, joined: true, together: true))
+    trip.tick(3)
+    trip.call()
+    precondition(trip.phase == .home && abs(trip.elapsed - 8) < 0.001)
+    var save = try JSONDecoder().decode(Save.self, from: Data("{\"album\":{\"kittens\":2}}".utf8))
+    precondition(save.album?.courtyardBest == nil)
+    precondition(save.recordCourtyard(15))
+    precondition(!save.recordCourtyard(25))
+    precondition(save.recordCourtyard(12))
+    let restored = try JSONDecoder().decode(Save.self, from: JSONEncoder().encode(save))
+    precondition(restored.has(Courtyard.secret) && restored.album?.courtyardBest == 12 && restored.album?.kittens == 2)
+    print("Courtyard target, call, bearing, return and legacy save passed")
+    exit(0)
+}
 var seed: UInt64 = 1
 func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
 let start = V2(-4, 6)

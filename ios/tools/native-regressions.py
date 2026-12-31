@@ -6,6 +6,7 @@ python3 ios/tools/native-regressions.py --swift  # requires Swift, runs actual P
 The static checks do not compile Metal, SwiftUI, UIKit or RealityKit.
 """
 import ctypes
+import json
 import math
 from pathlib import Path
 import re
@@ -23,6 +24,24 @@ def f32(value):
     return struct.unpack("<f", struct.pack("<f", value))[0]
 
 class Contracts(unittest.TestCase):
+    def test_courtyard_route_data(self):
+        data = APP.parent / "Data"
+        life = json.loads((data / "Life.json").read_text())
+        city = json.loads((data / "Nahlaot.json").read_text())
+        start = life["start"]
+        roofs = [p for p in life["kittens"] if p[1] > start[1] + 2]
+        goal = min(roofs, key=lambda p: math.dist(start, p))
+        self.assertEqual(life["kittens"].index(goal), 1)
+        x, y, z = goal
+        def contains(poly):
+            return sum((b > z) != (d > z) and x < a + (c-a)*(z-b)/(d-b)
+                       for (a,b),(c,d) in zip(poly, poly[1:] + poly[:1])) % 2
+        self.assertTrue(any(contains(h["p"]) and abs(h["top"] - y) < 0.1 for h in city["houses"]))
+        limit = float(re.search(r"tallest: Float = ([0-9.]+)", source("Gameplay/Walker.swift"))[1])
+        self.assertLess(y - start[1], limit)
+        self.assertLess(math.dist(start, goal), 30)
+        self.assertTrue(all(math.dist(start, s["at"]) > 3 for s in life["spots"]))
+
     def test_shader_modes(self):
         metal = source("Surfaces.metal")
         self.assertIn("return floor(look.w);", metal)

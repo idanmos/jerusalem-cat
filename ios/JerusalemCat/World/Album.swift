@@ -77,6 +77,7 @@ enum Album {
         var golden = false         // the golden pomegranate up high
         var poms = 0               // the most pomegranates gathered in one visit
         var spots = 0              // one bit for each corner a cat plays with
+        var courtyardBest: Double?
         var secrets: Set<String> = []
 
         init() {}
@@ -86,6 +87,7 @@ enum Album {
             golden = try box.decodeIfPresent(Bool.self, forKey: .golden) ?? false
             poms = try box.decodeIfPresent(Int.self, forKey: .poms) ?? 0
             spots = try box.decodeIfPresent(Int.self, forKey: .spots) ?? 0
+            courtyardBest = try box.decodeIfPresent(Double.self, forKey: .courtyardBest)
             secrets = try box.decodeIfPresent(Set<String>.self, forKey: .secrets) ?? []
         }
     }
@@ -133,6 +135,9 @@ enum Album {
         Secret(id: "corners", name: "A cat’s own corners",
                note: "A rug to scratch, a pot to push and a cushion for a nap: every corner was tried.",
                hint: "Try what each corner is for", sign: "sofa.fill", at: nil),
+        Secret(id: Courtyard.secret, name: "Two sets of pawprints",
+               note: "The rooftop kitten followed you home.",
+               hint: "Meow in the starting courtyard, find the rooftop kitten and return together.", sign: "pawprint.fill", at: nil),
     ]
 
     /// The secrets whose corner the cat stands in now. Height counts, so the roof secret

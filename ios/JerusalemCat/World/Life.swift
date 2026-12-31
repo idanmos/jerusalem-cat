@@ -8,6 +8,8 @@ struct Life {
     struct Pom { var at: V3, taken = false }
 
     let start: V3
+    let rooftopKitten: Int?
+    private(set) var courtyard = Courtyard()
     private(set) var poms: [Pom]
     private(set) var golden: Pom
     private(set) var kittens: [Kitten]
@@ -27,6 +29,9 @@ struct Life {
     init(_ data: Data, place: Place, known: [Int] = []) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         start = file.start
+        rooftopKitten = file.kittens.indices.filter { file.kittens[$0].y > file.start.y + 2 }.min {
+            simd_length(file.kittens[$0] - file.start) < simd_length(file.kittens[$1] - file.start)
+        }
         poms = file.poms.map { Pom(at: $0) }
         golden = Pom(at: file.golden)
         kittens = file.kittens.map { Kitten(place: place, at: $0) }
@@ -48,9 +53,16 @@ struct Life {
     /// The button: meows, or begins what the thing beside the cat is good for.
     mutating func press(_ hero: Walker) -> Bool {
         if let spot = antics.near(hero) { antics.start(spot); return true }
+        if let i = rooftopKitten, !kittens[i].found || courtyard.phase == .returning {
+            if courtyard.phase != .quiet || (hero.state == .ground && Courtyard.inside(hero.position, start)) {
+                courtyard.call()
+            }
+        }
         for i in cats.indices where simd_length(cats[i].walker.position - hero.position) < 14 { cats[i].hear() }
         return false
     }
+
+    mutating func tickCourtyard(_ seconds: Float) { courtyard.tick(seconds) }
 
     mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool, hour: Float = 14.4) {
         events.removeAll(keepingCapacity: true)
@@ -75,12 +87,21 @@ struct Life {
                 kittens[i].follow(dt, trail, behind: 0.42 * Double(order.firstIndex(of: i)! + 1), hero: hero)
             } else {
                 kittens[i].wait(dt, hero: hero)
-                if kittens[i].calls { events.append(.call(kittens[i].walker.position, kitten: true)) }
+                if kittens[i].calls && !(i == rooftopKitten && courtyard.answering) { events.append(.call(kittens[i].walker.position, kitten: true)) }
                 if simd_length(kittens[i].walker.position - hero.position) < 0.8 {
                     order.append(i)
                     kittens[i].join(trail, behind: 0.42 * Double(order.count))
                     events.append(.kitten(kittens[i].walker.position))
                 }
+            }
+        }
+        if let i = rooftopKitten, courtyard.phase != .quiet, courtyard.phase != .home {
+            let together = hero.state == .ground && Courtyard.inside(hero.position, start)
+                && kittens[i].walker.state == .ground
+                && simd_length(kittens[i].walker.position - hero.position) < 3
+            if courtyard.step(dt, joined: kittens[i].found, together: together) {
+                kittens[i].answer()
+                events.append(.call(kittens[i].walker.position, kitten: true))
             }
         }
         for i in cats.indices {

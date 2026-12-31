@@ -108,7 +108,7 @@ final class Game {
         let built = Date()
         let new: any Stage = switch site {
         case .city: try CityMap(tools, save, at: chosen, aspect: aspect)
-        case .roaming: try Roaming(tools, view: view, known: save.known ?? [], aspect: aspect)
+        case .roaming: try Roaming(tools, view: view, known: save.known ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
@@ -249,6 +249,7 @@ final class Game {
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
         let lean = tilt.isOn ? tilt.read() : nil
+        if screen == .playing, let roaming = stage as? Roaming { roaming.tickCourtyard(delta) }
         stage.update(dt, hands, lean: lean.map { stage is Run ? V2($0.aside, 0) : $0.stick })
         look(through: stage)
         if stage.hud != hud { hud = stage.hud }
@@ -258,6 +259,16 @@ final class Game {
         if screen == .playing, let run = stage as? Run { follow(run) }
         if screen == .playing, site == .roaming, let world { followHour(world) }
         if screen == .playing, let roaming = stage as? Roaming {
+            if let seconds = roaming.takeHomeTime() {
+                let visit = roaming.visit
+                save.known = roaming.known
+                _ = save.keepRoaming(kittens: visit.kittens, golden: visit.golden, poms: visit.poms, spots: visit.spots, known: roaming.known)
+                let best = save.recordCourtyard(seconds)
+                keep()
+                let time = String(format: "%.1f", seconds)
+                word = best ? String(localized: "Home together! New best: \(time) s") : String(localized: "Home together! \(time) s")
+                wordLeft = 4
+            }
             if word == nil { for secret in save.foundNear(roaming.heroAt) { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5; keep() } }   // a corner never eats the line already showing, as at the start
         }
     }

@@ -190,7 +190,12 @@ struct AlbumView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if found {
                     Text(LocalizedStringKey(secret.name)).font(.of(.headline))
-                    Text(LocalizedStringKey(secret.note)).font(.of(.footnote)).opacity(0.9)
+                    if secret.id == Courtyard.secret, let seconds = save.album?.courtyardBest {
+                        let time = String(format: "%.1f", seconds)
+                        Text("Best return: \(time) s").font(.of(.footnote)).monospacedDigit()
+                    } else {
+                        Text(LocalizedStringKey(secret.note)).font(.of(.footnote)).opacity(0.9)
+                    }
                 } else {
                     Text(LocalizedStringKey(AlbumText.notYet)).font(.of(.headline)).opacity(0.7)
                     Text(LocalizedStringKey(secret.hint)).font(.of(.footnote)).opacity(0.85)
