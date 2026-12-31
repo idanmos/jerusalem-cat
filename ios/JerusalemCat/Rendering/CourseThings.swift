@@ -19,7 +19,7 @@ final class CourseThings {
     // what hangs and what tips beside the way (RoofFloor.dressing), in the cat's own measure
     private var dressing: Loose
     private let roofs: RoofFloor
-    private var looseThings: [Entity] = [], looseHanging: [Entity] = []
+    private var looseThings: [Entity] = [], looseHanging: [Entity] = [], spills: [Entity] = []
     private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int)] = []
     private var awningCloths: [Int] = []   // the cloth of each awning plat, in the same order
     private let ball = MeshResource.generateSphere(radius: 1)
@@ -63,6 +63,7 @@ final class CourseThings {
         let looseShapes = try Shapes(world, file: "Places/loose", "things")
         looseThings = dressing.things.map { let e = looseShapes.make($0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
         looseHanging = dressing.hanging.map { let e = looseShapes.make("hanging-" + $0.kind.rawValue); e.scale = V3(repeating: CourseCat.size); root.addChild(e); return e }
+        spills = dressing.things.map { let e = looseShapes.make($0.kind == .bucket ? "spill-water" : "spill-earth"); e.scale = V3(repeating: CourseCat.size); e.isEnabled = false; root.addChild(e); return e }
         awningCloths = dressing.cloths.indices.filter { dressing.cloths[$0].kind == .awning }
         for i in dressing.cloths.indices {
             if let made = try? clothMesh(dressing.cloths[i]) { clothMeshes.append((made.0, made.1, i)) }
@@ -72,7 +73,9 @@ final class CourseThings {
     }
 
     /// `home`: the seconds since the cat came home; then every lantern along the way is lit, one after the other
-    func update(_ dt: Double, time: Double, near eye: D3, hero: Runner, home: Double?) {
+    /// Answers the knocks of what hangs and tips, in the cat's own measure, to be heard.
+    @discardableResult
+    func update(_ dt: Double, time: Double, near eye: D3, hero: Runner, home: Double?) -> [Loose.Knock] {
         let t = Float(time), step = Float(dt)
         for (i, (o, e)) in poms.enumerated() {
             let d = o.at - eye, far = hypot3(d.x, d.y, d.z)
@@ -130,6 +133,12 @@ final class CourseThings {
         }
         // what hangs and what tips answers the cat and never blocks it
         dressing.update(step, roofs, hero: Cat(hero))
+        dressing.tidy(Cat(hero).position)
+        for (e, thing) in zip(spills, dressing.things) {
+            let at = (thing.at + V3(thing.lean.x, 0, thing.lean.y) * thing.reach * 1.5 + [0, 0.006, 0]) * CourseCat.size
+            e.isEnabled = thing.spilt && (thing.asleep || thing.broken) && hypot(at.x - Float(eye.x), at.z - Float(eye.z)) < 70
+            if e.isEnabled { e.position = at; e.orientation = simd_quatf(angle: thing.yaw, axis: [0, 1, 0]) }
+        }
         for (e, thing) in zip(looseThings, dressing.things) {
             let shown = thing.shown, at = shown.at * CourseCat.size
             e.isEnabled = !thing.broken && hypot(at.x - Float(eye.x), at.z - Float(eye.z)) < 70
@@ -157,6 +166,7 @@ final class CourseThings {
             s.entity.scale = V3(repeating: s.size * (0.4 + 0.6 * left) * min(1, left * 4) + 0.001)
             s.entity.isEnabled = left > 0
         }
+        return dressing.knocks
     }
 
     func burst(_ at: D3, _ count: Int, _ kind: Spark) {

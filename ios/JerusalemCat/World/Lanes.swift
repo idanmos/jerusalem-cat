@@ -15,7 +15,8 @@ final class Lanes {
         let wide = Int(b[1].rounded(.up)) + 4 - west + 1, deep = Int(b[3].rounded(.up)) + 4 - north + 1
         self.west = west; self.north = north; self.wide = wide; self.deep = deep
         open = (0..<wide * deep).map { i in place.open(V2(Float(i % wide + west), Float(i / wide + north)), wide: 0.42) }
-        doors = place.doors.map { Door(at: [$0[0], $0[1]], yaw: $0[2] + .pi) }.filter { d in (place.bounded ? place.inside(d.at, margin: 2) : simd_length(d.at) < Place.reach - 2) && place.open(d.at, wide: 0.3) }
+        // doors stay Nahlaot's even in the joined world: a far map per market door would cost tens of MB at load
+        doors = place.doors.map { Door(at: [$0[0], $0[1]], yaw: $0[2] + .pi) }.filter { d in simd_length(d.at) < Place.reach - 2 && place.open(d.at, wide: 0.3) }
         far = doors.map { map(to: $0.at) }
     }
 

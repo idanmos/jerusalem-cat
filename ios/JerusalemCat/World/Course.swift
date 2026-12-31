@@ -86,7 +86,18 @@ final class Course {
             plats.append(o)
         }
         (goal, self.trains) = (plats[f.goal], trains)
-        self.plats = plats + trains.flatMap(\.cars)
+        // the benches of a picnic table stand either side of its top (park.js draws them,
+        // only the top was a plat): thin, so they are landed on, never walled into
+        var benches: [Plat] = []
+        for q in plats where q.kind == .roof && abs(q.halfX - 0.85) < 0.01 && (abs(q.halfZ - 3) < 0.01 || abs(q.halfZ - 3.5) < 0.01) {
+            for side in [-1.0, 1.0] {
+                let at = q.world(side * 1.37, 0)
+                let bench = Plat(.roof, x: at.x, y: q.y - 0.43, z: at.z, halfX: 0.19, halfZ: q.halfZ - 0.1, bottom: q.y - 0.43)
+                bench.turn(q.yaw); bench.thin = true; bench.side = true
+                benches.append(bench)
+            }
+        }
+        self.plats = plats + benches + trains.flatMap(\.cars)
         var s = 0.0
         way = f.way.enumerated().map { i, p in
             if i > 0 { let a = f.way[i - 1]; s += hypot(p[0] - a[0], p[2] - a[2]) }
@@ -113,6 +124,25 @@ final class Course {
         let p = stride(from: 0, to: q.count, by: 2).map { SIMD2(q[$0], q[$0 + 1]) }, n = Double(p.count)
         let m = SIMD2(p.reduce(0) { $0 + $1.x } / n, p.reduce(0) { $0 + $1.y } / n)
         return Piece(corners: p, middle: m, radius: p.map { hypot($0.x - m.x, $0.y - m.y) }.max()!)
+    }
+
+    /// Pushes a drawn point (the cape's free cloth, in cat-metres) out of the walls it
+    /// would clip, by the same wall rule the runner uses, moving only the point.
+    func pushOut(_ p: inout V3) {
+        let size = Double(CourseCat.size)
+        var q = D3(Double(p.x) * size, Double(p.y) * size, Double(p.z) * size)
+        for plat in plats {
+            if plat.thin || plat.kind == .dome || plat.kind == .deck { continue }
+            if abs(q.x - plat.x) > 12 + plat.halfZ || abs(q.z - plat.z) > 12 + plat.halfZ { continue }
+            var l = plat.local(q.x, q.z)
+            let t = plat.top(l.x, clamp(l.z, -plat.halfZ, plat.halfZ)) - plat.dip
+            if q.y > t - 0.12 || q.y + 0.6 < plat.bottom { continue }
+            let hx = plat.halfX + 0.05, hz = plat.halfZ + 0.05
+            if abs(l.x) >= hx || abs(l.z) >= hz { continue }
+            if hx - abs(l.x) < hz - abs(l.z) { l.x = (l.x < 0 ? -hx : hx) } else { l.z = (l.z < 0 ? -hz : hz) }
+            (q.x, q.z) = plat.world(l.x, l.z)
+        }
+        p = V3(Float(q.x / size), Float(q.y / size), Float(q.z / size))
     }
 
     // MARK: the ground, a height every two metres

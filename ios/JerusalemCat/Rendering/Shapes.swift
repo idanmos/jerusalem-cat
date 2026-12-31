@@ -64,6 +64,16 @@ final class Shapes {
             root.addChild(part(.generateBox(size: [0.6, 0.36, 0.035], cornerRadius: 0.01), wood, [0, 0, 0]))
             root.addChild(part(.generateBox(size: [0.52, 0.07, 0.01]), (0.75, 0.68, 0.5), [0, 0.1, 0.025]))
             for x in [Float(-0.24), 0.24] { root.addChild(part(.generateCylinder(height: 0.34, radius: 0.007), (0.3, 0.3, 0.32), [x, 0.35, 0])) }
+        case "chair":   // a plastic garden chair: seat, back, four legs
+            let white: (CGFloat, CGFloat, CGFloat) = (0.88, 0.87, 0.84)
+            root.addChild(part(.generateBox(size: [0.44, 0.04, 0.42], cornerRadius: 0.015), white, [0, 0.45, 0], rough: 0.6))
+            root.addChild(part(.generateBox(size: [0.44, 0.42, 0.035], cornerRadius: 0.015), white, [0, 0.68, -0.21], rough: 0.6))
+            for x in [Float(-0.19), 0.19] { for z in [Float(-0.18), 0.18] { root.addChild(part(.generateCylinder(height: 0.45, radius: 0.022), white, [x, 0.225, z], rough: 0.6)) } }
+        case "tank":   // a rooftop water tank: it does not move, it only answers
+            root.addChild(part(.generateCylinder(height: 0.9, radius: 0.28), (0.55, 0.57, 0.58), [0, 0.45, 0], rough: 0.45))
+            root.addChild(part(.generateCone(height: 0.12, radius: 0.29), (0.45, 0.47, 0.48), [0, 0.96, 0], rough: 0.45))
+        case "spill-earth": root.addChild(part(.generateCylinder(height: 0.012, radius: 0.24), (0.16, 0.11, 0.07), [0, 0.006, 0]))
+        case "spill-water": root.addChild(part(.generateCylinder(height: 0.01, radius: 0.2), (0.25, 0.4, 0.5), [0, 0.005, 0], rough: 0.25))
         default: return nil
         }
         return root

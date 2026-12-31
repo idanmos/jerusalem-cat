@@ -137,7 +137,7 @@ async function gather({cx, cz, joined, path, bounds}) {
     const disc = new T.CircleGeometry(1, 18).rotateX(-PI / 2); let seed = 11; const r = () => { seed = seed * 1664525 + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
     for (const lamp of W.evening.lamps) {
       if (off(lamp.x, lamp.z) > 40 || r() < .35) continue;
-      const y = G.at(lamp.x, lamp.z), wide = .8 + r() * 1.1, turn = r() * PI;
+      const y = lamp.flat ?? G.at(lamp.x, lamp.z), wide = .8 + r() * 1.1, turn = r() * PI;   // a roof or hall lamp puddles on its own floor, not the street below
       const at = new T.Matrix4().compose(new T.Vector3(lamp.x + (r() - .5) * 1.6, y + .02, lamp.z + (r() - .5) * 1.6),
         new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn), new T.Vector3(wide * 1.9, 1, wide));
       add('plain', disc, at, {tint: [.30, .20, .10], shine: .20});

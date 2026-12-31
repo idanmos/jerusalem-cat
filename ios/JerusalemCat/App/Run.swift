@@ -22,6 +22,8 @@ final class Run: Stage {
     private var wild: (herds: Herds, lakes: WaterBirds, bodies: WildBodies)?
     private var zoo: (beasts: Beasts, bodies: BeastBodies)?
     private var passers: (all: Passers, bodies: PeopleBodies)? // people on the paths of a park
+    private var lampLight: Entity?   // the nearest lamp of the evening, falling on the cat as it passes
+    private var lampAt = V3.zero
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
@@ -52,9 +54,14 @@ final class Run: Stage {
             let beasts = Beasts(yards, course), bodies = try BeastBodies(beasts, tools.world)
             zoo = (beasts, bodies); root.addChild(bodies.root)
         }
-        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 32) {
+        if let data = try? Files.data("Courses/\(number)walks", "json"), let all = Passers(data, count: 32, night: course.night) {
             let bodies = try PeopleBodies(tools.world, count: all.figures.count)
             passers = (all, bodies); root.addChild(bodies.root)
+        }
+        if course.night {   // one real light, no shadow, carried from lamp to lamp
+            let light = Entity()
+            light.components.set(PointLightComponent(color: .init(red: 1, green: 0.72, blue: 0.42, alpha: 1), intensity: 0, attenuationRadius: 12))
+            lampLight = light; root.addChild(light)
         }
         for cat in [body] + bodies { root.addChild(cat.root) }
         root.addChild(flock.root)
@@ -143,7 +150,9 @@ final class Run: Stage {
         let lost = kittens.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 9 }
         pose.capeOpen = cape.open
         pose.update(Float(dt), shown, act: .init(glad: home || lost != nil), gaze: lost.map { V3(SIMD3<Float>($0.item.at)) / CourseCat.size })
-        cape.update(Float(dt), pose, gliding: shown.gliding && cat.state == .air)
+        cape.update(Float(dt), pose, gliding: shown.gliding && cat.state == .air,
+                    floor: { shown.floor([$0.x, $0.z], below: $0.y + 0.09) },
+                    push: { course.pushOut(&$0) })
         body.wear(cape)
         body.place(shown)
         var moved = [(body: body, pose: pose)]
@@ -184,7 +193,18 @@ final class Run: Stage {
             passers!.all.update(Float(dt), time: Float(time), cat: V3(SIMD3<Float>(cat.p)))
             passers!.bodies.show(passers!.all.figures, from: V3(SIMD3<Float>(camera.position)), reach: 75) { home || camera.mayShow(D3(SIMD3<Double>($0))) }
         }
-        things.update(dt, time: time, near: camera.position, hero: cat, home: home ? ended : nil)
+        if let lampLight {   // the nearest lamp takes over smoothly; its light falls on fur, cape and people alike
+            let hero = V3(SIMD3<Float>(cat.p))
+            if let lamp = course.items.filter({ $0.kind == .lamp }).min(by: { simd_length(V3(SIMD3<Float>($0.at)) - hero) < simd_length(V3(SIMD3<Float>($1.at)) - hero) }) {
+                let at = V3(SIMD3<Float>(lamp.at)) + [0, 1.6, 0], d = simd_length(at - hero)
+                lampAt = lampAt == .zero ? at : simd_mix(lampAt, at, V3(repeating: Float(1 - exp(-dt * 3))))
+                lampLight.position = lampAt
+                lampLight.components[PointLightComponent.self]?.intensity = 1800 * min(1, 5 / (d + 1))
+            }
+        }
+        for knock in things.update(dt, time: time, near: camera.position, hero: cat, home: home ? ended : nil) {
+            tools.feel.hear(Life.Event.knock(.init(material: knock.material, at: knock.at * CourseCat.size, speed: knock.speed, broke: knock.broke)))
+        }
         tools.feel.update(shown, pose, purring: home && ended > 1.5 || pose.sitting && cat.state != .line, eye: eye.position)
     }
 

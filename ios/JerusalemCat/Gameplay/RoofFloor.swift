@@ -118,6 +118,8 @@ extension Loose {
         if let p = ground([-6.6, 8.9]) { things.append(.init(.crate, p, yaw: 0.3)) }
         if let p = ground([-3.4, -8.1]) { things.append(.init(.bucket, p)) }
         if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
+        if let p = ground([-5.6, 7.4]) { things.append(.init(.chair, p, yaw: -0.6)) }
+        if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
         if let p = ground([-2.6, -7.6], 1.35) { hanging.append(.init(.jug, anchor: p, length: 0.55)) }
         if let p = ground([0.6, -11.4], 1.5) { hanging.append(.init(.lamp, anchor: p, length: 0.45)) }
         if let a = ground([-6.3, 9.6], 1.25), let b = ground([-4.5, 9.9], 1.25) {

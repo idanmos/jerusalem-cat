@@ -49,7 +49,9 @@ final class Roaming: Stage {
         pose.capeOpen = cape.open
         let rest = leisure.update(dt, walker)
         pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position))
-        cape.update(dt, pose, gliding: walker.gliding && walker.state == .air)
+        cape.update(dt, pose, gliding: walker.gliding && walker.state == .air,
+                    floor: { walker.floor([$0.x, $0.z], below: $0.y + 0.3) },
+                    push: { if !walker.clear($0) { _ = walker.place.push(&$0, radius: 0.015, step: 0) } })
         body.wear(cape)
         draw()
         field = lerp(field, fullField, ease(7, dt))

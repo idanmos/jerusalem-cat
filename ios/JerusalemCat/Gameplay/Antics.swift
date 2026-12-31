@@ -24,6 +24,11 @@ struct Antics {
     init(_ spots: [Spot]) { self.spots = spots; pots = spots.map { _ in Pot() } }
 
     var busy: Bool { now != nil }
+    /// Somebody puts a broken pot back, whole, when the cat is far enough not to see.
+    /// What was prized stays prized: the album keeps its credit.
+    mutating func tidy(_ hero: V3) {
+        for i in pots.indices where pots[i].broken && simd_length(spots[i].at - hero) > 25 { pots[i] = Pot() }
+    }
     /// one bit for each corner used long enough to be prized, for the album
     var used: Int { prized.reduce(0) { $0 | (1 << $1) } }
 

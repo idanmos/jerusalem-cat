@@ -61,6 +61,8 @@ struct Loose {
             for i in near { move(i, place, bodies) }
             for i in near { for j in balls.indices where j != i && (j > i || balls[j].asleep) { knock(i, j) } }
             for i in nearThings { moveThing(i, place, bodies) }
+            for i in nearThings { for j in things.indices where j != i && (j > i || things[j].asleep) { bump(i, j) } }
+            for i in near { for j in nearThings { bumpBall(i, j) } }
             for i in nearHanging { swing(i, bodies) }
             for i in nearCloths { flutter(i, bodies) }
         }
@@ -70,9 +72,17 @@ struct Loose {
         let gust = 0.55 + 0.45 * sin(time * 0.37) * sin(time * 0.11 + 1.7)
         return [sin(time * 0.05) * 0.8 + 0.6, 0, cos(time * 0.043) * 0.5] * (1.1 * gust)
     }
-    /// Somebody puts back what rolled out of the neighbourhood, when the cat is not there to see it.
+    /// Somebody puts back what rolled out of the neighbourhood, and mends and rights what
+    /// broke or fell, when the cat is far enough not to see it happen.
     mutating func tidy(_ hero: V3) {
-        for i in balls.indices where simd_length(V2(balls[i].at.x, balls[i].at.z)) > Place.reach - 2 && simd_length(balls[i].at - hero) > 12 { balls[i] = Ball(balls[i].kind, balls[i].home - [0, balls[i].kind.radius, 0]) }
+        for i in balls.indices where simd_length(balls[i].at - balls[i].home) > 30 && simd_length(balls[i].home - hero) > 25 { balls[i] = Ball(balls[i].kind, balls[i].home - [0, balls[i].kind.radius, 0]) }
+        for i in things.indices where (things[i].broken || things[i].fallen) && simd_length(things[i].home - hero) > 25 {
+            things[i] = Thing(things[i].kind, things[i].home, yaw: things[i].yaw)
+        }
+        for i in hanging.indices where !hanging[i].asleep && simd_length(hanging[i].anchor - hero) > 25 {
+            hanging[i] = Hanging(hanging[i].kind, anchor: hanging[i].anchor, length: hanging[i].length, yaw: hanging[i].yaw)
+        }
+        for i in cloths.indices where cloths[i].slipped && simd_length(cloths[i].middle - hero) > 25 { cloths[i].reset() }
     }
 
     /// Sets one of them going.
@@ -170,15 +180,16 @@ extension Loose {
     /// edge, falls, and clay breaks. Its shape stands on its own zero, base in the middle.
     struct Thing {
         enum Kind: String, CaseIterable {
-            case pot, jug, crate, bucket
-            var material: Material { self == .crate ? .wood : self == .bucket ? .plastic : .clay }
-            var half: V2 { self == .crate ? [0.21, 0.16] : self == .bucket ? [0.15, 0.15] : self == .jug ? [0.11, 0.11] : [0.15, 0.15] } // half its foot
-            var height: Float { self == .crate ? 0.32 : self == .bucket ? 0.3 : self == .jug ? 0.46 : 0.3 }
-            var mass: Float { self == .crate ? 3 : self == .bucket ? 0.6 : self == .jug ? 2.2 : 4 }  // with earth, with oranges, empty
+            case pot, jug, crate, bucket, chair, tank
+            var material: Material { self == .crate ? .wood : self == .bucket || self == .chair ? .plastic : self == .tank ? .metal : .clay }
+            var half: V2 { self == .crate ? [0.21, 0.16] : self == .bucket ? [0.15, 0.15] : self == .jug ? [0.11, 0.11] : self == .chair ? [0.22, 0.22] : self == .tank ? [0.28, 0.28] : [0.15, 0.15] } // half its foot
+            var height: Float { self == .crate ? 0.32 : self == .bucket ? 0.3 : self == .jug ? 0.46 : self == .chair ? 0.8 : self == .tank ? 0.9 : 0.3 }
+            var mass: Float { self == .crate ? 3 : self == .bucket ? 0.6 : self == .jug ? 2.2 : self == .chair ? 2.5 : self == .tank ? 40 : 4 }  // with earth, with oranges, empty, full of water
             var grip: (still: Float, sliding: Float) { // on dry stone
-                switch self { case .crate: (0.45, 0.32); case .bucket: (0.35, 0.25); case .pot, .jug: (0.55, 0.42) }
+                switch self { case .crate: (0.45, 0.32); case .bucket: (0.35, 0.25); case .pot, .jug: (0.55, 0.42); case .chair: (0.35, 0.25); case .tank: (0.6, 0.5) }
             }
-            var bounce: Float { self == .bucket ? 0.35 : self == .crate ? 0.18 : 0.08 }   // of the speed it lands with
+            var bounce: Float { self == .bucket ? 0.35 : self == .crate ? 0.18 : self == .tank ? 0.05 : 0.08 }   // of the speed it lands with
+            var fixed: Bool { self == .tank }   // a full water tank does not move; it only answers with a knock
             var breaks: Float { material == .clay ? 5.4 : .infinity }                     // a fall of about 1.5 m
             var middle: Float { height * (self == .jug ? 0.42 : 0.48) }                   // where its weight sits
         }
@@ -237,6 +248,7 @@ extension Loose {
         let kind: Kind, home: [V3], colour: V3, across: Int, down: Int
         fileprivate(set) var points: [V3], slipped = false
         fileprivate var was: [V3], pinned: [Bool], still: Float = 1
+        fileprivate let pinned0: [Bool]
         var awake: Bool { still < 0.6 }
         var middle: V3 { points[points.count / 2] }
         var reach: Float { simd_length(home[home.count - 1] - home[0]) / 2 }
@@ -249,11 +261,12 @@ extension Loose {
             } }
             points = home; was = home
             pinned = home.indices.map { k in k < n && (!kind.pegs || k == 0 || k == kind.across || k == kind.across / 2) }
+            pinned0 = pinned
         }
         /// A cloth already laid out, point by point: an awning over its frame, pinned round its edge.
         init(_ kind: Kind, grid: [V3], across: Int, down: Int, pinned: [Bool], colour: V3 = [0.72, 0.5, 0.34]) {
             self.kind = kind; home = grid; points = grid; was = grid
-            self.across = across; self.down = down; self.pinned = pinned; self.colour = colour
+            self.across = across; self.down = down; self.pinned = pinned; pinned0 = pinned; self.colour = colour
         }
         /// The triangles of the grid, the same for every cloth of its kind.
         var indices: [UInt32] {
@@ -263,6 +276,8 @@ extension Loose {
             } }
         }
         mutating func stir(_ velocity: V3) { for i in points.indices where !pinned[i] { was[i] -= velocity * Loose.step }; still = 0 }
+        /// Somebody pegs it up again, whole, when the cat is not there to see.
+        mutating func reset() { points = home; was = home; pinned = pinned0; slipped = false; still = 1 }
     }
 
     // MARK: how they move
@@ -276,9 +291,9 @@ extension Loose {
             let d = V2(t.at.x - body.at.x, t.at.z - body.at.z), l = simd_length(d), near = body.wide + t.reach
             guard l < near, l > 1e-4, abs(body.at.y - t.at.y) < t.kind.height + 0.2 else { continue }
             let n = d / l, closing = simd_dot(V2(t.velocity.x - body.velocity.x, t.velocity.z - body.velocity.z), n)
-            t.at += V3(n.x, 0, n.y) * (near - l) * 0.6
+            if !t.kind.fixed { t.at += V3(n.x, 0, n.y) * (near - l) * 0.6 }
             guard closing < 0 else { continue }
-            let share = 4 / (4 + t.kind.mass)   // a cat is about 4 kg
+            let share = t.kind.fixed ? 0 : 4 / (4 + t.kind.mass)   // a cat is about 4 kg
             t.velocity += V3(n.x, 0, n.y) * (-closing * share)
             if t.hot <= 0 { t.shove(-closing * share * (t.fallen ? 0.2 : 1), toward: n); t.hot = 0.3 }
             if closing < -0.8 { knocks.append(Knock(material: t.kind.material, at: t.at, speed: -closing, broke: false)) }
@@ -294,7 +309,7 @@ extension Loose {
                 if hit > t.kind.breaks { t.broken = true; t.spilt = true; knocks.append(Knock(material: t.kind.material, at: t.at, speed: hit, broke: true)); return }
                 t.velocity.y = hit > 1 ? hit * t.kind.bounce : 0
                 if hit > 0.7 { knocks.append(Knock(material: t.kind.material, at: t.at, speed: hit, broke: false)) }
-                if t.angle > t.overEdge { t.fallen = true; t.spilt = t.kind.material == .clay }
+                if t.angle > t.overEdge { t.fallen = true; t.spilt = t.kind.material == .clay || t.kind == .bucket }
             }
             return
         }
@@ -327,13 +342,54 @@ extension Loose {
                 t.angle = 0; t.turning = -t.turning * (t.kind.material == .clay ? 0.22 : 0.35)
                 if abs(t.turning) < 0.25 { t.turning = 0 }
             }
-            if t.angle > 1.35 { t.fallen = true; t.spilt = t.kind.material == .clay; t.angle = 1.35; t.turning = -t.turning * t.kind.bounce; knocks.append(Knock(material: t.kind.material, at: t.at, speed: abs(t.turning) + 1, broke: false)) }
+            if t.angle > 1.35 { t.fallen = true; t.spilt = t.kind.material == .clay || t.kind == .bucket; t.angle = 1.35; t.turning = -t.turning * t.kind.bounce; knocks.append(Knock(material: t.kind.material, at: t.at, speed: abs(t.turning) + 1, broke: false)) }
         } else if t.angle < 1.35 {
             t.turning += g * h * 2; t.angle = min(1.35, t.angle + t.turning * h)
         }
         let quiet = simd_length(V2(t.velocity.x, t.velocity.z)) < 0.03 && abs(t.turning) < 0.05
         t.still = quiet ? t.still + h : 0
         if t.still > 0.5 { t.asleep = true; t.velocity = .zero; t.turning = 0 }
+    }
+
+    /// Two things meet: they part by their weights, the lighter is shoved, and a hard
+    /// enough meeting is heard. A fixed thing never gives.
+    private mutating func bump(_ i: Int, _ j: Int) {
+        var a = things[i], b = things[j]
+        guard !a.broken, !b.broken, abs(a.at.y - b.at.y) < 0.5 else { return }
+        let d = V2(b.at.x - a.at.x, b.at.z - a.at.z), l = simd_length(d), near = a.reach + b.reach
+        guard l < near, l > 1e-4 else { return }
+        let n = d / l, overlap = near - l
+        let wa = a.kind.fixed ? 0 : 1 / a.kind.mass, wb = b.kind.fixed ? 0 : 1 / b.kind.mass
+        guard wa + wb > 0 else { return }
+        a.at -= V3(n.x, 0, n.y) * (overlap * wa / (wa + wb)); b.at += V3(n.x, 0, n.y) * (overlap * wb / (wa + wb))
+        let closing = simd_dot(V2(a.velocity.x - b.velocity.x, a.velocity.z - b.velocity.z), n)
+        if closing > 0 {
+            let push = closing * 0.6
+            a.velocity -= V3(n.x, 0, n.y) * (push * wa / (wa + wb)); b.velocity += V3(n.x, 0, n.y) * (push * wb / (wa + wb))
+            if !a.kind.fixed { a.asleep = false; a.still = 0 }
+            if !b.kind.fixed { b.asleep = false; b.still = 0 }
+            if closing > 0.8 {
+                if a.kind.mass < b.kind.mass { a.shove(closing * 0.4, toward: V2(-n.x, -n.y)) } else { b.shove(closing * 0.4, toward: n) }
+                let light = a.kind.mass < b.kind.mass ? a : b
+                knocks.append(Knock(material: light.kind.material, at: light.at, speed: closing, broke: false))
+            }
+        }
+        things[i] = a; things[j] = b
+    }
+    /// A ball meets a thing: the ball bounces off by the thing's weight, a light thing answers.
+    private mutating func bumpBall(_ i: Int, _ j: Int) {
+        var ball = balls[i], thing = things[j]
+        guard !thing.broken else { return }
+        let d = V2(ball.at.x - thing.at.x, ball.at.z - thing.at.z), l = simd_length(d), near = ball.kind.radius + thing.reach
+        guard l < near, l > 1e-4, abs(ball.at.y - thing.at.y) < thing.kind.height else { return }
+        let n = d / l, closing = simd_dot(V2(ball.velocity.x - thing.velocity.x, ball.velocity.z - thing.velocity.z), n)
+        ball.at += V3(n.x, 0, n.y) * (near - l)
+        if closing < 0 {
+            ball.velocity -= V3(n.x, 0, n.y) * (closing * (1 + ball.kind.bounce * 0.8))
+            if !thing.kind.fixed, -closing > 0.8 { thing.shove(-closing * 4 / (4 + thing.kind.mass) * 0.5, toward: V2(-n.x, -n.y)) }
+            if -closing > 0.8 { knocks.append(Knock(material: thing.kind.material, at: thing.at, speed: -closing, broke: false)) }
+        }
+        balls[i] = ball; things[j] = thing
     }
 
     private mutating func swing(_ i: Int, _ bodies: [Body]) {

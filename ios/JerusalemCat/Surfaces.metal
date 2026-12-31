@@ -741,7 +741,7 @@ static Skin eye(float3 rest, float3 iris) {
     s.color = c * (0.8 + 0.4 * chance(cell)) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
-    s.back = 0.16;
+    s.back = mix(0.16, 0.05, lamps(p)); // at night a real lamp light falls on the cat; the uniform wash steps back
     s.smooth = true;
     float edge = cube(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())));
     s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips

@@ -17,7 +17,10 @@ struct Cape {
         return lerp(a.y, b.y, clamp((z - a.x) / (b.x - a.x)))
     }
 
-    mutating func update(_ dt: Float, _ pose: CatPose, gliding: Bool) {
+    /// `floor` and `push` keep the free cloth out of the ground and the walls, in the
+    /// caller's own metres; without them it still keeps off the body.
+    mutating func update(_ dt: Float, _ pose: CatPose, gliding: Bool,
+                         floor: (V3) -> Float = { _ in -1e6 }, push: (inout V3) -> Void = { _ in }) {
         time += dt
         open += ((gliding ? 1 : 0) - open) * ease(gliding ? 3.5 : 8, dt) // unrolls, does not pop
         guard open > 0.04 else { points.removeAll(keepingCapacity: true); return }
@@ -33,6 +36,18 @@ struct Cape {
                 let p = V3(u * wide + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) - u * u * drop + wave, z)
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
+        }
+        // the free cloth keeps off the body and tail, out of walls, and above the ground it trails over
+        let scale = simd_length(V3(chest.columns.0.x, chest.columns.0.y, chest.columns.0.z))   // decimetres to the caller's metres
+        let spineA = chest.point([0, 2.2, -0.6]), spineB = hips.point([0, 2.2, 1.0])
+        for k in place.indices where k / n >= 4 {   // the neck rows stay pinned
+            var p = place[k]
+            let ab = spineB - spineA, t = clamp(simd_dot(p - spineA, ab) / simd_dot(ab, ab))
+            let c = spineA + ab * t, d = p - c, l = simd_length(d), r = 0.62 * scale
+            if l < r, l > 1e-5 { p = c + d / l * r }
+            push(&p)
+            p.y = max(p.y, floor(p) + 0.15 * scale)
+            place[k] = p
         }
         points = place.indices.map { k in
             let i = k % n, j = k / n
