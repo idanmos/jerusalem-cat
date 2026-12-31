@@ -248,12 +248,12 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "herds" {
         try? o.write(toFile: args[4] + "/herd\(Int((t * 10).rounded())).pose", atomically: true, encoding: .utf8)
     }
     for t in 0..<60 * 150 {
-        let s = Double(t) * dt, now = herds.all[0].p, hero = s > 60 && s < 62.1 ? D3(now.x + 9, now.y, now.z) : far, was = herds.all // it comes near after a minute
+        let s = Double(t) * dt, now = herds.all[0].p, hero = s > 60 && s < 62.1 ? D3(now.x + 9, now.y, now.z) : far, was = herds.all.map(\.p) // it comes near after a minute; places, not the gazelles themselves, so the step is measured against where each one was
         herds.update(Senses(dt: dt, time: s, cat: hero, catRuns: s >= 62), course)
         if herds.start != nil { starts.append((s * 10).rounded() / 10) }
         for (a, b) in zip(was, herds.all) {
-            let v = hypot(b.p.x - a.p.x, b.p.z - a.p.z) / dt
-            (high, fast, jump, steep) = (max(high, b.up), max(fast, v), max(jump, abs(b.p.y - a.p.y)), max(steep, abs(b.seen.pitch)))
+            let v = hypot(b.p.x - a.x, b.p.z - a.z) / dt
+            (high, fast, jump, steep) = (max(high, b.up), max(fast, v), max(jump, abs(b.p.y - a.y)), max(steep, abs(b.seen.pitch)))
             if course.water(b.p.x, b.p.z) != nil { wet += 1 }
         }
         if s > 63, s < 66 { for i in 0..<herds.all.count { for j in 0..<i where herds.all[i].herd == herds.all[j].herd { close = min(close, hypot(herds.all[i].p.x - herds.all[j].p.x, herds.all[i].p.z - herds.all[j].p.z)) } } }
