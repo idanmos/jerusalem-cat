@@ -23,7 +23,7 @@ struct MapScreen: View {
                 }
                 .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
                 .padding(.horizontal, 16).padding(.vertical, 8)
-                if album { Color.night.opacity(0.45).ignoresSafeArea().onTapGesture { album = false }; AlbumView(save: game.save) { album = false }.transition(.scale(scale: 0.92).combined(with: .opacity)) }
+                if album { Color.night.opacity(0.45).ignoresSafeArea().onTapGesture { album = false; game.wakeForScreen() }; AlbumView(save: game.save) { album = false; game.wakeForScreen() }.transition(.scale(scale: 0.92).combined(with: .opacity)) }
             }
             .animation(.spring(duration: 0.4, bounce: 0.25), value: album)
         }
@@ -42,8 +42,8 @@ struct MapScreen: View {
             .ceramicCard(side: 16)
             Spacer()
             if !Machine.isTV {
-                Button { album = true } label: { Image(systemName: "book.fill") }.buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.album))
-                Button { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { steering.toggle() } } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(on: steering)).accessibilityLabel("How \(Name.cat) is steered")
+                Button { album = true; game.wakeForScreen() } label: { Image(systemName: "book.fill") }.buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.album))
+                Button { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { steering.toggle() }; game.wakeForScreen() } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(Round(on: steering)).accessibilityLabel("How \(Name.cat) is steered")
             }
         }
     }
@@ -115,6 +115,8 @@ struct MapScreen: View {
                 PinView(order: Save.order.firstIndex(of: number).map { $0 + 1 }, record: game.save.places[number], ready: site.ready, picked: game.chosen == site)
             }
             .buttonStyle(Bare()).disabled(Machine.isTV)
+            .accessibilityLabel(Text(LocalizedStringKey(number < 0 ? "Free roaming" : game.city?.city.courses.first { $0.number == number }?.name ?? "Free roaming")))
+            .accessibilityAddTraits(game.chosen == site ? .isSelected : [])
             .position(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height - 24) // its tip is on the place
             .zIndex(game.chosen == site ? 100 : Double(at.y))
         }

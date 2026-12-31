@@ -219,13 +219,13 @@ final class Game {
         tools?.feel.begin()
         // A screen at rest draws less: the map untouched with its camera arrived, or a pause menu.
         // A touch, a new place picked, or any other screen wakes it at once.
-        let quiet = screen == .paused || (screen == .map && (stage as? CityMap)?.resting == true && chosen == lastChosen)
+        let quiet = screen == .paused || screen == .out || screen == .result || (screen == .map && (stage as? CityMap)?.resting == true && chosen == lastChosen)
         lastChosen = chosen
         if quiet {
             stillFor += delta
             if stillFor > 1.2, !resting { resting = true; pace.rest(true) }
         } else { wake() }
-        if resting, screen == .map { return } // nothing moves: no stage, no eye, no pins until a touch
+        if resting, screen == .map || screen == .out || screen == .result { return } // nothing moves behind a still menu
         guard screen != .paused else { return }
         pace.tick(Double(delta))
         let dt = min(delta, 1 / 20)
@@ -243,6 +243,8 @@ final class Game {
         }
     }
 
+    /// A screen of the map (album, steering) is opening or closing: draw at full rate while it moves.
+    func wakeForScreen() { wake() }
     private func wake() { stillFor = 0; if resting { resting = false; pace.rest(false) } }
 
     private func look(through stage: any Stage) {

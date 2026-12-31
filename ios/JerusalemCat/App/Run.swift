@@ -23,7 +23,7 @@ final class Run: Stage {
     private var zoo: (beasts: Beasts, bodies: BeastBodies)?
     private var passers: (all: Passers, bodies: PeopleBodies)? // people on the paths of a park
     private var lampLight: Entity?   // the nearest lamp of the evening, falling on the cat as it passes
-    private var lampAt = V3.zero
+    private var lampAt = V3.zero, twist: Float = 0
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
@@ -149,7 +149,12 @@ final class Run: Stage {
         if home { shown.face(eye.position, ease: Float(1 - exp(-dt * 5))) }
         let lost = kittens.first { !$0.item.got && hypot($0.item.at.x - cat.p.x, $0.item.at.z - cat.p.z) < 9 }
         pose.capeOpen = cape.open
-        pose.update(Float(dt), shown, act: .init(glad: home || lost != nil), gaze: lost.map { V3(SIMD3<Float>($0.item.at)) / CourseCat.size })
+        // the rules keep only the middle out of walls; the spine bends aside where head or hind would clip
+        let ahead = V2(-sin(shown.yaw), -cos(shown.yaw)), right = V2(-ahead.y, ahead.x)
+        func pushed(_ along: Float) -> Float { var q = shown.position + V3(ahead.x, 0, ahead.y) * along; let was = q; course.pushOut(&q); return (q.x - was.x) * right.x + (q.z - was.z) * right.y }
+        let want = clamp(-(pushed(0.18) - pushed(-0.135)) * 2.2, -0.5, 0.5)
+        twist += (want - twist) * ease(10, Float(dt))
+        pose.update(Float(dt), shown, act: .init(glad: home || lost != nil, twist: twist), gaze: lost.map { V3(SIMD3<Float>($0.item.at)) / CourseCat.size })
         cape.update(Float(dt), pose, gliding: shown.gliding && cat.state == .air,
                     floor: { shown.floor([$0.x, $0.z], below: $0.y + 0.09) },
                     push: { course.pushOut(&$0) })

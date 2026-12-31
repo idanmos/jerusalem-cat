@@ -22,7 +22,7 @@ struct LoadingScreen: View {
                     ForEach(0..<9) { i in
                         let on = progress * 9 > Double(i) + 0.3
                         Image(systemName: "pawprint.fill").font(.system(size: 17 * Machine.scale)).rotationEffect(.degrees(words == .rightToLeft ? -90 : 90)).offset(y: i % 2 == 0 ? -5 : 5)
-                            .foregroundStyle(on ? Color.cobalt : Color.glazed.opacity(0.45)).scaleEffect(on ? 1 : 0.8)
+                            .foregroundStyle(on ? Color.lamp : Color.glazed.opacity(0.35)).scaleEffect(on ? 1 : 0.8)
                     }
                 }
                 .padding(.vertical, 6).animation(.spring(duration: 0.35, bounce: 0.5), value: progress)

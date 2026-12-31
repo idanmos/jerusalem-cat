@@ -6,7 +6,7 @@ import simd
 struct CatPose {
     static let decimetre: Float = 0.1   // life size: the model is measured in decimetres
     /// What the cat does besides walking.
-    struct Act { var scratch = false, nap = false, glad = false, wash = false, loaf = false, stretch = false; var paw: Float = 0 }
+    struct Act { var scratch = false, nap = false, glad = false, wash = false, loaf = false, stretch = false; var paw: Float = 0; var twist: Float = 0 }   // twist: the spine bends aside where a wall would clip head or hind
     static let names = ["hips", "spine", "chest", "neck", "head", "fl1L", "fl2L", "fl3L", "fl1R", "fl2R", "fl3R", "hl1L", "hl2L", "hl3L", "hl4L", "hl1R", "hl2R", "hl3R", "hl4R",
                         "t0", "t1", "t2", "t3", "t4", "t5", "earL", "earR", "cape"]
     private static let parents = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 13, 0, 15, 16, 17, 0, 19, 20, 21, 22, 23, 4, 4, 2]
@@ -107,9 +107,9 @@ struct CatPose {
         toward(&pitch, up ? 1.32 : act.stretch ? -0.62 : act.loaf ? 0.16 : act.scratch ? 1.12 : flying ? lerp(flight(lerp(0.6, 0.4, run), 0.08, -0.42), 0.1 + 0.05 * sin(time * 1.7), fly) : slope, 9)
         toward(&side, clamp(turned * 0.075, -0.42, 0.42) * (1 - sit), 7); toward(&side, 1.35, 9 * nap)
         let sitUp = sit * 0.7
-        bend(0, pitch + sitUp - arch * 0.55 - 0.05 * sit, -side * 0.45, sin(beat) * 0.035 * walk * (1 - gallop))
-        bend(1, arch + sit * 0.1 + stretch * 0.26 + air * lerp(flight(0.12, -0.2, 0.1), 0.08, fly), side * 0.55)
-        bend(2, arch * 0.75 - sit * 0.17 + stretch * 0.1 - air * 0.06, side * 0.6, -sin(beat) * 0.03 * walk * (1 - gallop))
+        bend(0, pitch + sitUp - arch * 0.55 - 0.05 * sit, -side * 0.45 - act.twist * 0.5, sin(beat) * 0.035 * walk * (1 - gallop))
+        bend(1, arch + sit * 0.1 + stretch * 0.26 + air * lerp(flight(0.12, -0.2, 0.1), 0.08, fly), side * 0.55 + act.twist)
+        bend(2, arch * 0.75 - sit * 0.17 + stretch * 0.1 - air * 0.06, side * 0.6 + act.twist * 0.7, -sin(beat) * 0.03 * walk * (1 - gallop))
         let chest = 1 + (0.012 + 0.018 * heat * (1 - run)) * sin(breath)
         local[2] = local[2] * float4x4(scale: [chest, chest, 1])
 

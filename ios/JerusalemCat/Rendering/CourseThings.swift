@@ -13,7 +13,7 @@ final class CourseThings {
     private var lamps: [(item: Course.Item, flame: Entity, halo: Entity, lit: Float)] = []
     private var awnings: [(plat: Plat, cloth: Entity, dip: Float, speed: Float)] = []
     private var baskets: [(rope: Rope, basket: Entity, wheel: Entity, at: Double)] = []
-    private var cars: [(plat: Plat, body: Entity)] = []     // of the light rail
+    private var cars: [(plat: Plat, body: Entity, leaves: [(entity: Entity, shut: Float, open: Float)], riders: [Entity], open: Float)] = []     // of the light rail, with its doors and people
     private var beams: [(item: Course.Item, entity: Entity)] = []
     private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float, kind: Spark?)] = [], next = 0
     // what hangs and what tips beside the way (RoofFloor.dressing), in the cat's own measure
@@ -68,7 +68,11 @@ final class CourseThings {
         for i in dressing.cloths.indices {
             if let made = try? clothMesh(dressing.cloths[i]) { clothMeshes.append((made.0, made.1, i)) }
         }
-        cars = course.trains.enumerated().flatMap { n, train in train.cars.enumerated().map { ($1, make("car\(n).\($0)")) } }
+        cars = course.trains.enumerated().flatMap { n, train in train.cars.enumerated().map { i, q in
+            let body = make("car\(n).\(i)")
+            let dressed = CourseThings.dressCar(body, halfZ: Float(q.halfZ), seed: n * 7 + i)
+            return (q, body, dressed.leaves, dressed.riders, Float(1))
+        } }
         sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1, nil) }
     }
 
@@ -86,12 +90,23 @@ final class CourseThings {
             e.orientation = simd_quatf(angle: t * 1.4 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
             e.scale = V3(repeating: 3.4 * (0.92 + 0.16 * abs(sin(k * 12.9898))) * max(0.01, grow)) // each its own size, none a ball on the head
         }
-        for (q, e) in cars {
+        for i in cars.indices {
+            let q = cars[i].plat, e = cars[i].body
             let d = hypot(q.x - eye.x, q.z - eye.z)
             e.isEnabled = d < 260
             guard e.isEnabled else { continue }
             e.position = V3(SIMD3<Float>(D3(q.x, q.bottom, q.z)))
             e.orientation = simd_quatf(angle: Float(q.yaw), axis: [0, 1, 0]) * simd_quatf(angle: -atan(Float(q.slope)), axis: [1, 0, 0])
+            // doors stand open while the train waits, close as it pulls away, open again on arrival;
+            // the rules have no dwell, so this is the picture only, never the physics
+            let near = d < 90
+            for leaf in cars[i].leaves { leaf.entity.isEnabled = near }
+            for rider in cars[i].riders { rider.isEnabled = near }
+            guard near else { continue }
+            let want: Float = (q.train?.speed ?? 0) < 0.05 ? 1 : 0
+            cars[i].open += (want - cars[i].open) * ease(2.2, step)
+            for leaf in cars[i].leaves { leaf.entity.position.z = lerp(leaf.shut, leaf.open, cars[i].open) }
+            for (k, rider) in cars[i].riders.enumerated() { rider.position.y = 1.98 + sin(t * 1.7 + Float(k) * 2.3) * 0.012 }   // heads sway a little with the ride
         }
         if let (o, e) = golden {
             e.isEnabled = !o.got
@@ -167,6 +182,47 @@ final class CourseThings {
             s.entity.isEnabled = left > 0
         }
         return dressing.knocks
+    }
+
+    /// Doors and people for a car whose baked shape is a solid loft: dark recesses, two
+    /// sliding leaves a door, and riders' heads and shoulders in the window band, all
+    /// children of the car so they ride with it. The proper cutouts need the binary regen.
+    private static func dressCar(_ body: Entity, halfZ: Float, seed: Int) -> (leaves: [(entity: Entity, shut: Float, open: Float)], riders: [Entity]) {
+        func paint(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ rough: MaterialScalarParameter = 0.7) -> SimpleMaterial {
+            SimpleMaterial(color: .init(red: r, green: g, blue: b, alpha: 1), roughness: rough, isMetallic: false)
+        }
+        let recess = paint(0.05, 0.05, 0.06, 0.95), leafLow = paint(0.92, 0.92, 0.9, 0.5), leafHigh = paint(0.16, 0.18, 0.2, 0.35)
+        let coats = [paint(0.35, 0.25, 0.4), paint(0.2, 0.3, 0.45), paint(0.55, 0.3, 0.2), paint(0.25, 0.4, 0.3), paint(0.6, 0.55, 0.45)]
+        let skins = [paint(0.886, 0.69, 0.541, 0.55), paint(0.706, 0.482, 0.337, 0.55), paint(0.902, 0.741, 0.604, 0.55)]
+        var leaves: [(entity: Entity, shut: Float, open: Float)] = [], riders: [Entity] = []
+        let centres: [Float] = halfZ > 7 ? [-0.61, 0, 0.61].map { $0 * halfZ } : [-0.42, 0.42].map { $0 * halfZ }
+        for side in [Float(-1), 1] {
+            for centre in centres {
+                let hole = Entity()
+                hole.components.set(ModelComponent(mesh: .generateBox(size: [0.02, 1.95, 1.24]), materials: [recess]))
+                hole.position = [side * 1.398, 1.32, centre]; body.addChild(hole)
+                for dir in [Float(-1), 1] {
+                    let leaf = Entity()
+                    let low = Entity(); low.components.set(ModelComponent(mesh: .generateBox(size: [0.025, 1.1, 0.62]), materials: [leafLow])); low.position = [0, -0.42, 0]
+                    let high = Entity(); high.components.set(ModelComponent(mesh: .generateBox(size: [0.025, 0.85, 0.62]), materials: [leafHigh])); high.position = [0, 0.55, 0]
+                    leaf.addChild(low); leaf.addChild(high)
+                    leaf.position = [side * 1.415, 1.32, centre + dir * 0.31]
+                    body.addChild(leaf)
+                    leaves.append((leaf, centre + dir * 0.31, centre + dir * 0.89))
+                }
+            }
+            for k in 0..<3 {   // riders between the doors, heads in the window band
+                let z = (Float(k) - 1) * halfZ * 0.55 + (side > 0 ? halfZ * 0.18 : -halfZ * 0.18)
+                let rider = Entity()
+                let shoulders = Entity(); shoulders.components.set(ModelComponent(mesh: .generateBox(size: [0.03, 0.42, 0.46], cornerRadius: 0.08), materials: [coats[(seed + k + (side > 0 ? 2 : 0)) % coats.count]]))
+                shoulders.position = [0, -0.38, 0]
+                let head = Entity(); head.components.set(ModelComponent(mesh: .generateSphere(radius: 0.13), materials: [skins[(seed + k) % skins.count]]))
+                rider.addChild(shoulders); rider.addChild(head)
+                rider.position = [side * 1.40, 1.98, z]
+                body.addChild(rider); riders.append(rider)
+            }
+        }
+        return (leaves, riders)
     }
 
     func burst(_ at: D3, _ count: Int, _ kind: Spark) {

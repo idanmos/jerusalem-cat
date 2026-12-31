@@ -17,8 +17,8 @@ struct GameView: View {
                 switch game.screen {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
-                case .map: MapScreen(game: game)
-                case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
+                case .map: MapScreen(game: game).transition(.opacity)
+                case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game).transition(.opacity); LessonView(hint: game.hud.hint, by: game.input.used).transition(.opacity)
                 case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
                 case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
                 case .result: ResultView(game: game).appears()
@@ -187,7 +187,7 @@ struct MenuView<First: View>: View {
                 }
             } else { VStack(spacing: 14) { name; first; again; steering; map } }
         }
-        .window(room.low)
+        .window(room.low, cat: game.screen == .paused)
     }
     private var name: some View { Text(title).font(.of(.title).bold()).multilineTextAlignment(.center) }
     @ViewBuilder private var again: some View { if game.screen == .paused { Button { game.take(.again) } label: { Label("From the start", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
@@ -218,13 +218,13 @@ struct ResultView: View {
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
         Text("The neighborhood is lit").font(.of(.title).bold())
-        Paws(found: r.score.kittens, spacing: 16, shown: step).font(.of(.largeTitle))
+        Paws(found: r.score.kittens, spacing: 16, shown: step, onCeramic: true).font(.of(.largeTitle))
         HStack(spacing: 26) {
-            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .lamp, 4)
+            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .brick, 4)
             number("\(r.score.poms)", "pomegranates", "circle.fill", .pomegranate, 5)
-            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .lamp : .stone, 6)
+            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .brick : .cobalt, 6)
         }
-        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.lamp).opacity(step > 5 ? 1 : 0) }
+        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.brick).opacity(step > 5 ? 1 : 0) }
     }
     @ViewBuilder private var onward: some View {
         Button { game.take(.onward) } label: { Label("To the next place", systemImage: "map.fill") }.buttonStyle(Big(picked: game.isPicked(.onward)))
@@ -271,7 +271,7 @@ struct MapCredit: View {
             if links { Text("Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)").tint(Color.stone) }
             else { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").allowsHitTesting(false) }
         }
-        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).opacity(0.9).frame(maxWidth: .infinity)
+        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).padding(.horizontal, 8).padding(.vertical, 3).background(Color.night.opacity(0.35), in: .capsule)
     }
 }
 private struct Bar: View {
