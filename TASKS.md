@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel (Muse by Meta), Dec 31 11:23 Israel: Idan queue - joystick feel + top HUD first, then video fixes, awnings, map zoom, roaming banner, bench/statue climb, then Next in order. Dec 31 queue steps pushed cf659b3 (stick/HUD), a2ad91d (album entry), 1c5ac20 (secrets recorded), 96ebfa1 (heart/streak banners, kitten room, camera floor), 546466a (opaque buttons), 08a4e78 (people sway/breathe, dove glow). Stick/HUD step: one curve only (half push 0.39 of full speed, was 0.22), turn capped 7 rad/s, FPS tiny no plate, banner under bars, steering text left/right. Texts 145 pass; no swiftc here, NOT type-checked/Xcode/device. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), Dec 31 11:27 Israel: Idan "do everything on iPhone, do not stop until finished" - park-course solids, kitten/camera vs walls, pomegranate texture, then Next 1-10 in order, closing boxes only with evidence. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
