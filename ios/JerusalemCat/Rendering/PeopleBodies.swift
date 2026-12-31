@@ -35,8 +35,8 @@ final class PeopleBodies {
                 e.addChild(lid)
                 return lid
             }
+            guard models.count == 2, let material = world.material("person") as? CustomMaterial else { e.isEnabled = false; continue }
             root.addChild(e)
-            guard models.count == 2, let material = world.material("person") as? CustomMaterial else { continue }
             all.append((e, models, material, lids, i % 8))
         }
     }
@@ -58,7 +58,7 @@ final class PeopleBodies {
         }
     }
 
-    /// One blink: shut and open again in about 0.22 s, every 2.6 to 5.2 s, never two people together.
+    /// One blink: shut and open again in about 0.22 s, every 2.6 to 5.2 s, each on a rhythm of their own.
     /// A person blinks some 12 to 23 times a minute, less while walking and looking about.
     private func blink(_ i: Int, _ p: Figure, step: Float, near: Bool, now: Double) {
         let lids = all[i].lids
@@ -70,15 +70,19 @@ final class PeopleBodies {
             guard lid.isEnabled else { continue }
             let face = PeopleBodies.faces[all[i].body]
             let child: Float = all[i].body == 6 ? 0.72 : 1   // as personLimbs marks a child
-            // the head's turn about its neck, then the shoulders' sway, then the bob: limb() in Surfaces.metal
+            // the head's turn about its neck, the shoulders' sway, the trunk's roll and sway, the bob: limb() in Surfaces.metal, whole
             func spinY(_ v: V3, _ a: Float) -> V3 { V3(v.x * cos(a) + v.z * sin(a), v.y, -v.x * sin(a) + v.z * cos(a)) }   // spinY in Surfaces.metal
-            let neck = V3(0, 1.5, 0.02) * child
+            func spinZ(_ v: V3, _ a: Float) -> V3 { V3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z) }   // spinZ in Surfaces.metal
+            let neck = V3(0, 1.5, 0.02) * child, hip = V3(0, 0.9, 0) * child
+            let sway = sin(p.stride) * 0.07 * step, roll = sin(p.stride) * 0.045 * step
             var q = neck + spinY(V3(side * face.x, face.y, face.z) - neck, p.head)
-            q = spinY(q, sin(p.stride) * 0.07 * step)
-            q.y -= child * 0.03 * step * abs(sin(p.stride))
+            q = spinY(q, sway)
+            q = spinZ(q - hip, roll) + hip
+            q.x += child * 0.02 * sin(p.stride) * step
+            q.y -= child * 0.03 * step * abs(sin(p.stride)) + 0.003   // and 3 mm lower, so the lid still covers at the breath's trough
             lid.position = q
-            lid.orientation = simd_quatf(angle: p.head + sin(p.stride) * 0.07 * step, axis: [0, 1, 0])
-            lid.scale = V3(0.0165, 0.0015 + 0.008 * shut, 0.0075)
+            lid.orientation = simd_quatf(angle: roll, axis: [0, 0, 1]) * simd_quatf(angle: p.head + sway, axis: [0, 1, 0])
+            lid.scale = V3(0.0165, 0.002 + 0.011 * shut, 0.0075)   // taller: breathing lifts the eye some 8 mm at rest, on the shader's clock
         }
     }
 }

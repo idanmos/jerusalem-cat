@@ -24,6 +24,8 @@ struct Antics {
     init(_ spots: [Spot]) { self.spots = spots; pots = spots.map { _ in Pot() } }
 
     var busy: Bool { now != nil }
+    /// one bit for each corner used long enough to be prized, for the album
+    var used: Int { prized.reduce(0) { $0 | (1 << $1) } }
 
     /// The thing that the button would use just now.
     func near(_ cat: Walker) -> Int? {

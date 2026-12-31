@@ -35,7 +35,7 @@ final class Roaming: Stage {
     func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
     /// where the hero stands, and what this visit has found, for the album
     var heroAt: V3 { walker.position }
-    var visit: (kittens: Int, golden: Bool, poms: Int) { (hud.kittens, life.golden.taken, life.taken) }
+    var visit: (kittens: Int, golden: Bool, poms: Int, spots: Int) { (life.kittenBits, life.golden.taken, life.taken, life.antics.used) }
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
         time += dt

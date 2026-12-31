@@ -7,6 +7,15 @@ struct Save: Codable, Equatable {
         var kittens = 0                          // one bit for each of the three
         var lanterns = 0, poms = 0, golden = false
         var found: Int { (0..<3).filter { kittens >> $0 & 1 > 0 }.count }
+        init() {}
+        init(from decoder: Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            time = try box.decodeIfPresent(Double.self, forKey: .time)
+            kittens = try box.decodeIfPresent(Int.self, forKey: .kittens) ?? 0
+            lanterns = try box.decodeIfPresent(Int.self, forKey: .lanterns) ?? 0
+            poms = try box.decodeIfPresent(Int.self, forKey: .poms) ?? 0
+            golden = try box.decodeIfPresent(Bool.self, forKey: .golden) ?? false
+        }
     }
     enum Steering: String, Codable { case stick, swipe, tilt }
 
@@ -17,6 +26,20 @@ struct Save: Codable, Equatable {
 
     var known: [Int]?                            // how often each of the neighbours in the free roaming has met the cat; nil in older files
     var album: Album.Roaming?                    // what the free roaming found, and its small secrets; nil in older files
+
+    init() {}
+    /// Every field read if present, else its default: a file from an older build, or one
+    /// field short, still opens with everything else kept.
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        places = try box.decodeIfPresent([Int: Place].self, forKey: .places) ?? [:]
+        steering = try box.decodeIfPresent(Steering.self, forKey: .steering) ?? .stick
+        muted = try box.decodeIfPresent(Bool.self, forKey: .muted) ?? false
+        taught = try box.decodeIfPresent(Set<Steering>.self, forKey: .taught) ?? []
+        view = try box.decodeIfPresent(FollowCamera.View.self, forKey: .view)
+        known = try box.decodeIfPresent([Int].self, forKey: .known)
+        album = try box.decodeIfPresent(Album.Roaming.self, forKey: .album)
+    }
 
     /// The order of a visit to the city. A place keeps its number for good, and only this order changes.
     static let order = [4, 0, 1, 9, 2, 7, 5, 8, 3, 10, 6, 11]

@@ -21,6 +21,8 @@ struct Life {
 
     var taken: Int { poms.lazy.filter(\.taken).count }
     var found: Int { order.count }
+    /// one bit for each kitten found, by which kitten it is, for the album
+    var kittenBits: Int { order.reduce(0) { $0 | (1 << $1) } }
 
     init(_ data: Data, place: Place, known: [Int] = []) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
