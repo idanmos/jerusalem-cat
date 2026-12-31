@@ -211,6 +211,3 @@ extension Eye {
     func toward(_ b: Eye, _ t: Float) -> Eye { Eye(position: position + (b.position - position) * t, target: target + (b.target - target) * t, tilt: lerp(tilt, b.tilt, t), field: lerp(field, b.field, t)) }
 }
 private extension V2 { var inside: Bool { max(abs(x), abs(y)) <= 1 } }
-
-// Stand-ins until the rules bring their own.
-extension Walker { func reaches(_ way: V2) -> Bool { false } }

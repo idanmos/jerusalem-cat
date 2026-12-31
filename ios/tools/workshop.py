@@ -184,7 +184,7 @@ class Thing:
             if place is not None: P, N, T = P @ place[0].T + place[1], N @ place[0].T, T @ place[0].T
             row = np.zeros((k, 3), DOT); s8 = lambda v: np.clip(np.round(v * 127), -127, 127)
             row['p'], row['uv'] = P.round(5), uv.round(4); row['n'][..., :3], row['t'][..., :3], row['b'][..., :3] = s8(N), s8(T), s8(np.cross(N, T)); row['n'][..., 3] = 127
-            row['c'][..., :3] = np.round(np.sqrt(np.clip(rgb, 0, 1)) * 255); row['c'][..., 3] = np.round(np.clip(s * open_ * gain, 0, 1) * 255); row['e'][..., 0] = (light[0] * (1 - lie) + light[1] * lie).round(3); row['e'][..., 1] = glow
+            row['c'][..., :3] = np.round(np.sqrt(np.clip(rgb, 0, 1)) * 255); row['c'][..., 3] = np.round(np.clip(s * open_ * gain, 0, 1) * 255); row['e'][..., 0] = (light[0] * (1 - lie) + light[1] * lie).round(3); row['e'][..., 1] = -1 if about is not None and len(about) == 4 else glow   # -1: a stone cut by itself, the shader leaves it its own place in the picture
             out.setdefault(material, []).append(row)
         made = []
         for material, rows in out.items():

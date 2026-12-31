@@ -2,7 +2,7 @@
 # Every fault is found by its shape, so a mended mesh goes through again and stays as it is, to the byte.
 # --check changes nothing and fails if a fault is left. Its last test knows nothing of the repairs: it looks from where the camera of a cat can be,
 # and counts what is seen from a side that is not drawn. What it cannot tell is whether a thing looks right; that takes an eye.
-import json, os, re, subprocess, sys, tempfile, zlib
+import base64, json, os, re, subprocess, sys, tempfile, zlib
 import numpy as np
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -14,9 +14,11 @@ SMOOTH = BARE + ('prop', 'leaf', 'cloth', 'sign')             # no bumps
 UNLIT = ('facade', 'hill', 'leaf', 'ground')                  # their light is not in their points, or has rules of its own
 BOTH = ('leaf', 'cloth', 'grass')                             # drawn from both sides
 REACH = 46                                                    # how far the cat may go from the middle
+EYES = 62, -8, 45                                             # and no eye ever leaves this: how far from the middle, how low, how high
 
 # light: that of bake.cpp for some points, how much sky each sees and what the sunlit walls around give back.
 # see: for some eyes, the faces met from behind with nothing drawn right after them
+# hidden: for some faces, whether open air ever reaches the side that is drawn. No sky from there, nor from what is met there, twice over
 TRACE = r'''
 #include "trace.h"
 #include <cstdio>
@@ -35,7 +37,23 @@ int main(int, char **av) {
         if (!T.walk(Q[i], d, 40, h, [&](const Hit &q) { return dot(normal[q.tri], d) > 1e-3f ? 1 : 0; })) continue;
         if (!T.walk(Q[i], d, h.t + .012f, g, [&](const Hit &q) { return dot(normal[q.tri], d) < 0 ? 2 : 0; })) of[i].push_back({h.tri, (int)i, h.t}); }
       if (of[i].size() > RAYS * .45f) of[i].clear(); }); // more than that: this eye is inside of something
-    vector<Seen> all; for (auto &v : of) all.insert(all.end(), v.begin(), v.end()); write(av[4], all); return 0; }
+    // rays may miss a small hole, so every small face also asks the eyes around it: do you see my back, with nothing drawn right after it?
+    vector<vector<int>> cell(64 * 64); auto at = [](float v) { return min(63, max(0, int(v / 2 + 32))); }; for (size_t i = 0; i < Q.size(); i++) cell[at(Q[i].z) * 64 + at(Q[i].x)].push_back((int)i);
+    vector<vector<Seen>> on(F.size()); spread(F.size(), [&](size_t f) { V3 m = (F[f].a + F[f].b + F[f].c) * (1 / 3.f), n = normal[f], w = cross(F[f].b - F[f].a, F[f].c - F[f].a); if (dot(w, w) > .36f || dot(w, w) < 1e-9f || m.x * m.x + m.z * m.z > 2500) return;
+      vector<int> some; for (int z = at(m.z) - 2; z <= at(m.z) + 2; z++) for (int x = at(m.x) - 2; x <= at(m.x) + 2; x++) if (z >= 0 && x >= 0 && z < 64 && x < 64) for (int e : cell[z * 64 + x]) { V3 d = Q[e] - m; if (dot(d, n) < -.12f * sqrt(dot(d, d)) && dot(d, d) > .09f) some.push_back(e); }
+      const float step = max(1.f, some.size() / 24.f); for (float k = 0; k < some.size(); k += step) { int e = some[(size_t)k]; V3 d = Q[e] - m; float l = sqrt(dot(d, d)); d = d * (1 / l); Hit h;
+        if (T.walk(m + d * .002f, d, l, h, [&](const Hit &q) { return dot(normal[q.tri], d) > 0 ? 2 : 0; })) continue;
+        if (!T.walk(m + d * .003f, d * -1.f, .015f, h, [&](const Hit &q) { return q.tri != (int)f && dot(normal[q.tri], d) > 0 ? 2 : 0; })) on[f].push_back({(int)f, e, l}); } });
+    vector<Seen> all; for (auto *v : {&of, &on}) for (auto &q : *v) all.insert(all.end(), q.begin(), q.end()); write(av[4], all); return 0; }
+  if (av[1][0] == 'h') { auto Q = read<int>(av[3]); vector<char> out(Q.size()); vector<V3> D; for (int k = 0; k < 96; k++) { float y = 1 - 2 * (k + .5f) / 96, r = sqrt(1 - y * y), a = k * 2.399963f; D.push_back({r * cos(a), y, r * sin(a)}); }
+    auto any = [](const Hit &) { return 1; }; const float UP = .15f; // a flatter ray may leave below the ground, where the map ends
+    auto sky = [&](V3 p, int g, int from, int step) { for (int k = from; k < 96; k += step) { Hit h; if (D[k].y > UP && dot(D[k], normal[g]) > .02f && !T.walk(p + normal[g] * .004f, D[k], 160, h, any)) return true; } return false; };
+    spread(Q.size(), [&](size_t i) { const int f = Q[i]; const V3 a = F[f].a, b = F[f].b, c = F[f].c, m = (a + b + c) * (1 / 3.f), n = normal[f]; V3 at[7] = {m, a, b, c, (a + b) * .5f, (b + c) * .5f, (c + a) * .5f}; vector<pair<V3, int>> met; bool open = false;
+      for (auto &p : at) { p = m * .05f + p * .95f; if (!open) open = sky(p, f, 0, 1); }
+      for (auto &p : at) if (!open) for (auto &d : D) { Hit h; if (dot(d, n) > .02f && T.walk(p + n * .004f, d, 160, h, any) && h.t > .006f && dot(normal[h.tri], d) < 0) met.push_back({p + n * .004f + d * h.t, h.tri}); }
+      for (size_t k = 0; k < met.size() && !open; k++) open = sky(met[k].first, met[k].second, k % 3, 3);
+      for (size_t k = 0; k < met.size() && !open; k += 1 + met.size() / 60) for (int j = k % 5; j < 96 && !open; j += 5) { const int g = met[k].second; const V3 o = met[k].first + normal[g] * .004f; Hit h; if (dot(D[j], normal[g]) > .02f && T.walk(o, D[j], 160, h, any) && dot(normal[h.tri], D[j]) < 0) open = sky(o + D[j] * h.t, h.tri, j % 6, 6); }
+      out[i] = !open; }); write(av[4], out); return 0; }
   auto Q = read<Ask>(av[3]); vector<float> out(Q.size() * 2); const V3 SUN{1.655f, 1.12f, .60f}, SKY{.42f, .47f, .55f}, sun = unit({-.573f, .454f, .683f});
   spread(Q.size(), [&](size_t i) { auto &q = Q[i]; V3 n = unit(q.n), o = q.p + n * .012f, back{0, 0, 0}; float sky = 0; mt19937 g(q.seed); uniform_real_distribution<float> R(0, 1);
     V3 t = unit(fabs(n.y) < .9f ? cross(n, {0, 1, 0}) : cross(n, {1, 0, 0})), b = cross(n, t); float turn = R(g);
@@ -54,7 +72,7 @@ stored = lambda c: np.round(255 * np.sqrt(np.clip(c, 0, 1)))  # a colour as the 
 
 class Mesh:
     def __init__(s, path):
-        s.path, s.new, s.touched, s.fresh = path, [], [], {}
+        s.path, s.new, s.touched, s.fresh = path, [], [np.zeros((0, 3))], {}
         d = zlib.decompress(open(path, 'rb').read(), -15); assert d[:4] == b'CAT1'
         heads = np.frombuffer(d, HEAD, int.from_bytes(d[4:8], 'little'), 8); at = 8 + heads.nbytes
         v = np.frombuffer(d, POINT, int(heads['vc'].sum()), at); i = np.frombuffer(d, '<u4', -1, at + v.nbytes)
@@ -64,22 +82,31 @@ class Mesh:
         for name, (v, i) in list(s.parts.items()):
             if name.split('.')[0] in kinds: yield name, v['p'][i].astype(float), v['c'][i][:, :, :3]
 
-    def drop(s, name, gone):
-        v, i = s.parts[name]; s.touched.append(v['p'][i[gone]].reshape(-1, 3)); s.parts[name][1] = i[~gone]
+    def drop(s, name, gone, seen=True):
+        v, i = s.parts[name]; s.touched.append(v['p'][i[gone & seen]].reshape(-1, 3)); s.parts[name][1] = i[~gone]
 
     def twin(s, name, faces):  # the other side of these faces
         v, i = s.parts[name]; ix = i[faces][:, [0, 2, 1]]; used, back = np.unique(ix, return_inverse=True); w = v[used].copy(); w['n'] = -w['n']
         s.fresh.setdefault(name, len(v)); s.parts[name] = [np.concatenate([v, w]), np.concatenate([i, (back.reshape(-1, 3) + len(v)).astype('<u4')])]
 
+    def spin(s, P, c, a, aside):  # these parts, round an upright line through c, and a little to the side
+        r = np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
+        for name, f, *_ in P:
+            v, i = s.parts[name]; k = np.unique(i[f]); s.touched.append(v['p'][k].astype(float)); v['p'][k] = (v['p'][k] - c) @ r + c + aside; s.touched.append(v['p'][k].astype(float))
+            for w in 'ntb': v[w][k, :3] = np.round(v[w][k, :3] @ r)
+
+    def put(s, model, scale, turn, move):  # a model of `models()`, turned and standing there
+        for kind, p, n, c, i in model: p, n = p * scale @ turn + move, n @ turn; s.new.append(([kind] * len(i), p[i], n[i], np.zeros((*i.shape, 2)), c[i], np.zeros((len(i), 3))))
+
     # A flat face that looks `toward`, its corners in turn. `n` and `uv` may say more than the shape does; `more` is what a facade keeps besides
     def face(s, kind, corners, color, toward, uv=None, n=None, more=None):
         p = np.asarray(corners, float); uv = np.zeros((len(p), 2)) if uv is None else np.asarray(uv, float); flat = np.cross(p[1] - p[0], p[2] - p[0]); side = -1 if flat @ toward < 0 else 1
         n = np.repeat(unit(flat)[None] * side, len(p), 0) if n is None else np.asarray(n, float)
-        for k in range(1, len(p) - 1): t = [0, k, k + 1] if side > 0 else [0, k + 1, k]; s.new.append((kind, p[t], n[t], uv[t], color, more or (0, 0, 0)))
+        t = np.array([[0, k, k + 1] if side > 0 else [0, k + 1, k] for k in range(1, len(p) - 1)]); s.new.append(([kind] * len(t), p[t], n[t], uv[t], np.broadcast_to(color, (len(t), 3, 3)), np.broadcast_to(more or (0, 0, 0), (len(t), 3))))
 
     def settle(s):  # the new faces become points as in bake.cpp, in the piece of their kind and quarter
         if not s.new: return
-        kinds = np.array([q[0] for q in s.new]); P, N, UV, C, M = (np.array([q[k] for q in s.new], float) for k in range(1, 6)); s.new = []
+        kinds, P, N, UV, C, M = (np.concatenate([q[k] for q in s.new]) for k in range(6)); s.new = []
         q = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) ** 2).sum(1) > 1e-14; kinds, P, N, UV, C, M = kinds[q], P[q], N[q], UV[q], C[q], M[q]
         home = np.array([f"{k}.{'far' if far(m) > 60 else 'near'}.{int(m[0] > 0) + 2 * int(m[2] > 0)}" for k, m in zip(kinds, P.mean(1))])
         for name in np.unique(home):
@@ -89,7 +116,7 @@ class Mesh:
             x = np.zeros_like(n) if k in SMOOTH else tu[:, None] - n * (tu[:, None] * n).sum(2, keepdims=True); flat = (x * x).sum(2, keepdims=True) < 1e-12
             x = np.where(flat, unit(np.where(np.abs(n[:, :, 1:2]) < .9, np.cross([0, 1., 0], n), [1., 0, 0])), unit(x)); hand = np.where((np.cross(n, x) * tv[:, None]).sum(2) < 0, -1, 1)
             o = np.zeros(p.shape[:2], POINT); r = lambda v: np.round(np.clip(v, -1, 1) * 127); o['p'] = p; o['n'][..., :3] = r(n); o['n'][..., 3] = hand * 127; o['t'][..., :3] = r(x); o['b'][..., :3] = r(np.cross(n, x) * hand[..., None])
-            o['uv'] = uv; o['uv'][..., 1] = 1 - uv[..., 1] if KINDS[k][1] else uv[..., 1]; o['c'][..., :3] = stored(C[q])[:, None]; o['c'][..., 3] = 255
+            o['uv'] = uv; o['uv'][..., 1] = 1 - uv[..., 1] if KINDS[k][1] else uv[..., 1]; o['c'][..., :3] = stored(C[q]); o['c'][..., 3] = 255
             if k == 'facade': o['e'] = M[q][:, None, :2]; o['c'][..., 3] = np.round(255 * M[q][:, 2:] / 160)
             one, ix = np.unique(o.reshape(-1).view('V44'), return_inverse=True); v, i = s.parts.get(name, [np.zeros(0, POINT), np.zeros((0, 3), '<u4')])
             s.fresh.setdefault(name, len(v)); s.parts[name] = [np.concatenate([v, one.view(POINT)]), np.concatenate([i, (ix.reshape(-1, 3) + len(v)).astype('<u4')])]; s.touched.append(p.reshape(-1, 3))
@@ -101,8 +128,8 @@ class Mesh:
 
     def soup(s, *without):  # every face near enough: corners and colour, and which face of which piece it is
         P, who = [], []
-        for k, (name, (v, i)) in enumerate(s.parts.items()):
-            kind = name.split('.')[0]; q = np.flatnonzero(far(v['p'][i[:, 0]]) < 105) if kind not in without else []
+        for name, k in sorted((name, k) for k, name in enumerate(s.parts)):  # always in one order, so the next run meets the same faces first
+            v, i = s.parts[name]; kind = name.split('.')[0]; q = np.flatnonzero(far(v['p'][i[:, 0]]) < 105) if kind not in without else []
             if len(q): P.append(np.concatenate([v['p'][i[q]].reshape(-1, 9), (v['c'][i[q, 0], :3] / 255.) ** 2 * KINDS[kind][0]], 1)); who.append(np.stack([np.full(len(q), k), q], 1))
         return np.concatenate(P), np.concatenate(who)
 
@@ -130,6 +157,14 @@ def joined(P):  # which faces hang together by their corners: one number for eac
         low = of.copy(); np.minimum.at(low, key, np.repeat(of[key].min(1)[:, None], 3, 1)); low = low[low]
         if (low == of).all(): return of[key[:, 0]]
         of = low
+
+
+def parts(m, *kinds):  # everything that hangs together in these kinds: its piece, its faces, their points, its box and its mean colour
+    out = []
+    for name, p, c in m.each(*kinds):
+        g = joined(p); order = np.argsort(g, kind='stable')
+        for f in np.split(order, np.flatnonzero(np.diff(g[order])) + 1): out.append((name, f, p[f].reshape(-1, 3), p[f].min((0, 1)), p[f].max((0, 1)), (c[f, 0] / 255.).mean(0) ** 2))
+    return out
 
 
 def inset(p, d):  # an outline moved inward by d, as `inset` of the web game does it
@@ -175,7 +210,7 @@ class Place:
     def covered(s, h, q, y):  # is this place on the map, at this height, inside another house?
         return any(o is not h and y < o['wall'] and depth(o['p'], q) < 0 for o in s.houses)
 
-    def eyes(s):  # where the camera behind a cat can be: over the lanes, over flat roofs and over tiles, one a metre
+    def eyes(s):  # where the camera behind a cat can be: over the lanes, over flat roofs and over tiles, one a metre, and in the air beside a house it leaps from
         r = np.arange(-REACH, REACH + 1.); q = np.stack(np.meshgrid(r, r), -1).reshape(-1, 2); q = q[np.hypot(*q.T) < REACH]; y = s.ground(q); ok = np.ones(len(q), bool)
         for h in s.houses:
             d = depth(h['p'], q); on = d < 0
@@ -186,7 +221,7 @@ class Place:
                     u = ((q[:, 0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (q[:, 1] - a[2])) / D; v = ((b[0] - a[0]) * (q[:, 1] - a[2]) - (q[:, 0] - a[0]) * (b[2] - a[2])) / D; k = (u >= 0) & (v >= 0) & (u + v <= 1); y[k] = np.maximum(y[k], (a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))[k])
             else: y[on] = np.maximum(y[on], h['top'])
         for h in s.houses: d = depth(h['p'], q); ok &= ~((d > -.35) & (d < .15) & (y < h['wall'] + .3))  # no camera fits into a wall
-        e = np.concatenate([np.stack([q[:, 0], y + up, q[:, 1]], 1)[ok] for up in (.37, .83, 1.52)]); a = s.solids
+        high = y > s.ground(q) + .5; e = np.concatenate([np.stack([q[:, 0], y + up, q[:, 1]], 1)[ok & (~high | (up < 3))] for up in (.37, .83, 1.52, 2.6, 4.2, 6)]); a = s.solids
         inside = ((e[:, None, 0] - a[:, 0]) ** 2 + (e[:, None, 2] - a[:, 2]) ** 2 < (a[:, 3] + .05) ** 2) & (e[:, None, 1] > a[:, 1] - .5) & (e[:, None, 1] < a[:, 1] + a[:, 4]); return e[~inside.any(1)]
 
 
@@ -195,17 +230,19 @@ THICK, OUT, IN, EDGE, JOINT = .07, .05, .29, .008, .005  # slabs 7 cm thick that
 def copings(m, place, check):
     n = 0
     for k, h in enumerate(place.houses):
-        p, top = h['p'], h['wall']; old, tone = [], []
+        p, top = h['p'], h['wall']; old, tone, laid = [], [], False
         if not h['rim'] or h['far'] > 75: continue
-        for kind, heights in ('roof', [top]), ('plaster', [top - .03, top + .09]):
+        for kind, heights in ('roof', [top]), ('plaster', [top - .03, top + .09, top]):
             for name, q, _ in m.each(kind):
-                flat = np.flatnonzero((np.abs(q[:, :, 1, None] - heights).min(2) < .003).all(1)); d = depth(p, q[flat][:, :, [0, 2]]); flat = flat[((d > -.25) & (d < .12)).all(1)]
+                flat = np.flatnonzero((np.abs(q[:, :, 1, None] - heights).min(2) < .003).all(1)); d = depth(p, q[flat][:, :, [0, 2]]); flat = flat[((d > -.55) & (d < .12)).all(1)]  # at a sharp corner the wall is twice as wide
+                if kind == 'plaster': new = (np.abs(q[flat][:, :, 1] - top) < .003).all(1); laid |= new.any(); flat = flat[~new]
                 if len(flat): old.append((kind, name, flat))
         if not old or h['far'] > REACH and all(q[0] == 'roof' for q in old): continue
         n += 1
         if check: continue
         for name, q, c in m.each('wall'): tone.append(c[((np.abs(depth(p, q[:, :, [0, 2]])) < .01) & (np.abs(q[:, :, 1] - top) < .9)).all(1)].reshape(-1, 3))
         for kind, name, flat in old: gone = np.zeros(len(m.parts[name][1]), bool); gone[flat] = True; m.drop(name, gone)
+        if laid: continue  # its stones are there, only something of the old top was left
         tone = (np.median(np.concatenate(tone), 0) / 255) ** 2; pale = tone * [.93, .98, 1.06]  # the stone of the wall under it, seen through the picture of a smoother face
         dice = np.random.default_rng(k); y0, y1 = top - THICK, top
         for s, ends, u in sides(m, p, inset(p, -OUT), inset(p, IN), -IN, OUT):
@@ -228,7 +265,7 @@ def walls(m, place, check):
         if h['far'] > 75 or len(p) < 4 or np.ptp(p, 0).max() < 2: continue
         for e in range(len(p)):
             s = Side(m, p[(e + 1) % len(p)], p[e])
-            if s.long < .5: continue
+            if s.long < .5 or s.out @ s.a > EYES[0]: continue  # too short, or turned away from every eye
             on = F[(np.abs((F[:, :, [0, 2]] - s.a) @ s.out) < .02).all(1)]; u = (on[:, :, [0, 2]] - s.a) @ s.along; bare = 0
             for f in (.1, .3, .5, .7, .9):
                 for y in (top - .1, top - 1.2, top - 2):
@@ -248,7 +285,8 @@ def walls(m, place, check):
 
 # ---- Eaves: the tiles stood out of the wall like paper, with nothing under them. Boards on rafters, a board along the end and a gutter of zinc.
 def eaves(m, place, check):
-    n = 0; under = np.concatenate([p for _, p, _ in m.each('wood')]); under = under.mean(1)[np.cross(under[:, 1] - under[:, 0], under[:, 2] - under[:, 0])[:, 1] < 0]
+    n = 0; pipe = np.array([(q[3] + q[4]) / 2 * [1, 0, 1] + q[4] * [0, 1, 0] for q in parts(m, 'metal') if q[4][1] - q[3][1] > 1.5 and (q[4] - q[3])[[0, 2]].max() < .16])
+    under = np.concatenate([p for _, p, _ in m.each('wood')]); under = under.mean(1)[np.cross(under[:, 1] - under[:, 0], under[:, 2] - under[:, 0])[:, 1] < 0]
     for k, h in enumerate(place.houses):
         if not h['tris'] or h['far'] > 62: continue
         p, y = h['p'], h['top']; d = depth(p, under[:, [0, 2]]); near = h['far'] < REACH
@@ -268,6 +306,9 @@ def eaves(m, place, check):
                 if not near: continue
                 arc = [(y - .225 - .055 * np.sin(t), D + .058 - .055 * np.cos(t)) for t in np.linspace(0, np.pi, 5)]                       # a half round gutter
                 for a, b in zip(arc, arc[1:]): t = np.array([0, (a[0] + b[0]) / 2 - y + .225, (a[1] + b[1]) / 2 - D - .058]); strip('metal', a, b, t, zinc); strip('metal', a, b, -t, zinc * .6)
+            for q in pipe[np.abs(pipe[:, 1] - y + .1) < .04] if near else ():  # a pipe on this wall is led out to the gutter
+                c, d = s.u(q[[0, 2]]), (q[[0, 2]] - s.a) @ s.out; at = lambda y, d: np.insert(s.at(c, d), 1, y)
+                if .02 < d < .15 and 0 < c < s.long: bar(m, at(y - .26, D + .058), at(y - .36, D + .058), .034, zinc); bar(m, at(y - .34, D + .066), at(y - .86, d), .034, zinc)
             a, b = ends[0].max() + .06, ends[1].min() - .06; w, E = .035, D - .02
             for c in np.linspace(a, b, max(1, round((b - a) / .8)) + 1) if near else ():                                                     # rafters
                 if place.covered(h, s.at(c, .2), y - .15): continue
@@ -388,6 +429,76 @@ def box(m, c, x, z, half, color, kind='plaster'):
         for f in (1, -1): no, p, q = a[k] * f, a[(k + 1) % 3], a[(k + 2) % 3]; w = 2 * half[(k + 1) % 3], 2 * half[(k + 2) % 3]; m.face(kind, [c + no - p - q, c + no + p - q, c + no + p + q, c + no - p + q], color, no, np.array([(0, 0), (w[0], 0), w, (0, w[1])]) * .5)
 
 
+# ---- Things that lost their legs, poles and pipes: the baker makes what lies far from an old course of fewer points, and here a cat comes near.
+# The model itself is laid over what is left, tried from every side, and takes its place.
+#        scales      the largest part that is left: height, width across, faces  how far its own parts may lie, across and up        up to where
+WHOLE = {'boiler': ((1,), .58, (1.4, 2.0), (100, 130), lambda c: c.min() > .4, 1.6, 1.45, 62), 'dish': ((1.15,), 1.04, (1.2, 1.7), (250, 320), lambda c: c.min() > .4, 1.0, 1.45, 62),
+         'ac': ((1,), .68, (.95, 1.35), (12, 40), lambda c: c.min() > .4, .8, .45, 50), 'chair': ((1, 1.05), .92, (.7, 1.15), (40, 80), lambda c: c.min() > .4, .5, .47, 50), 'crate': ((1, 1.05, 1.1), .33, (.7, 1.05), (55, 80), lambda c: c[1] > 5 * c[0], .4, .17, 50)}
+
+
+def models():  # a/models.txt, as `readModels` of the web game reads it: {name: [(kind, points, normals, colours, faces)]}
+    b = base64.b64decode(open(here + '/../../a/models.txt').read()); at = 4 + int.from_bytes(b[:4], 'big'); get = lambda t, q: np.frombuffer(b, t, q[1], at + q[0]).reshape(-1, 3)
+    return {k: [({'bronze': 'metal'}.get(t, 'plain'), get('<i2', q['p']) / 8000, get('i1', q['n']) / 127, (get('u1', q['c']) / 255) ** 2, get('<u2', q['i']).astype(int)) for t, q in v.items()] for k, v in json.loads(b[4:at]).items()}
+
+
+def fit(q, body):  # the turn and the place that lay the body over the points q: how far off, turn, place
+    best = (9e9, 0, 0); few = body[::max(1, len(body) // 600)]; q = q[np.random.default_rng(1).permutation(len(q))[:400]]; about = lambda a: np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
+    for a in np.arange(12) * np.pi / 6:
+        move = (q.min(0) + q.max(0)) / 2 * [1, 0, 1] + q.min(0) * [0, 1, 0] - (body.min(0) + body.max(0)) / 2 * [1, 0, 1] @ about(a)
+        for step in range(26):
+            x = few if step < 20 else body; d = ((q[:, None] - (x @ about(a) + move)[None]) ** 2).sum(2); k = d.argmin(1); off = d[np.arange(len(q)), k]; ok = off < (.36 if step < 8 else .04 if step < 16 else .006)
+            if ok.sum() < 9: break
+            u, v = x[k[ok]], q[ok]; U, V = u - u.mean(0), v - v.mean(0); a = np.arctan2((U[:, 2] * V[:, 0] - U[:, 0] * V[:, 2]).sum(), (U[:, 0] * V[:, 0] + U[:, 2] * V[:, 2]).sum()); move = v.mean(0) - u.mean(0) @ about(a)
+        off = np.minimum(off, .006).mean() ** .5
+        if off < best[0]: best = (off, about(a), move)
+    return best
+
+
+def whole(m, place, check):
+    P = parts(m, 'plain', 'metal'); lo, hi = np.array([q[3] for q in P]), np.array([q[4] for q in P]); mid, size, count = (lo + hi) / 2, hi - lo, np.array([len(q[1]) for q in P]); wide = np.hypot(size[:, 0], size[:, 2]); n, gone, have = 0, {}, None
+    for name, (scales, tall, (a, b), (few, many), looks, across, up, limit) in WHOLE.items():
+        left = [k for k in np.flatnonzero((np.abs(size[:, 1] - tall) < .03) & (wide > a) & (wide < b) & (count >= few) & (count <= many) & (far(mid) < limit)) if looks(P[k][5])]; n += len(left); placed = []
+        if check or not left: continue
+        have = have or models(); body = np.unique(np.concatenate([q[1] for q in have[name]]), axis=0)
+        for k in left:
+            own = np.flatnonzero((np.hypot(*(mid - mid[k])[:, [0, 2]].T) < across) & (np.abs(mid - mid[k])[:, 1] < up) & (count < 330)); q = np.unique(np.concatenate([P[j][2] for j in own]), axis=0); h = np.unique(P[k][2], axis=0)
+            off, turn, move, scale = min((fit(np.concatenate([q] + [h] * (1 + len(q) // len(h))), body * s) + (s,) for s in scales), key=lambda r: r[0])  # the largest part counts for half: something else may stand close by
+            move[1] = next((h['top'] for h in place.houses if not h['tris'] and abs(h['top'] - move[1]) < .05 and depth(h['p'], move[[0, 2]]) < 0), move[1])  # flat on its roof
+            twice = any(np.linalg.norm(move - q) < .3 for q in placed); room = .35 if twice else .1  # two stood in one another
+            for j in np.flatnonzero(np.hypot(*(mid - mid[k])[:, [0, 2]].T) < 2.5):
+                q = (P[j][2] - move) @ turn.T
+                if (q > body.min(0) * scale - room).all() and (q < body.max(0) * scale + room).all(): gone.setdefault(P[j][0], []).append(P[j][1])
+            if os.environ.get('SAY'): print(' ', name, move.round(3), 'turned', np.degrees(np.arctan2(turn[2, 0], turn[0, 0])).round(1), 'scale', scale, 'off by', off.round(3))
+            if twice: continue
+            placed.append(move); m.put(have[name], scale, turn, move)
+            for f in (1, -1) if name == 'chair' else (): a, b = (np.array(q) * [f, 1, 1] * scale @ turn + move for q in ((.238, .678, .236), (.172, .684, .268))); bar(m, a, b, .018 * scale, [.70, .70, .67], 'plain')  # its arms ended short of its back
+    for name, f in gone.items(): q = np.zeros(len(m.parts[name][1]), bool); q[np.concatenate(f)] = True; m.drop(name, q)
+    return n
+
+
+# ---- Which way things look. Every collector looked to the north. They look to the sun, and a dish to the satellite of the television here: 4 degrees west
+# (Amos), which is at 237 degrees from Jerusalem. North is -z. Each turns where it stands, so what the rules know of it stays true, but for a step aside.
+ASIDE = {(-24.84, 3.65): (-.12, 0, 0), (-21.02, -21.84): (.02, 0, -.2)}  # turned on the spot, these two would lean on the water tank and on the heater beside them
+def looks(m, place, check):
+    m.settle(); P = parts(m, 'plain', 'metal'); lo, hi = np.array([q[3] for q in P]), np.array([q[4] for q in P]); mid, size, count = (lo + hi) / 2, hi - lo, np.array([len(q[1]) for q in P]); tall, wide = size[:, 1], np.hypot(size[:, 0], size[:, 2]); pale = np.array([q[5].min() for q in P]) > .35
+    flat = lambda v: unit(v * [1, 0, 1]); beside = lambda k, d: np.hypot(*(mid - mid[k])[:, [0, 2]].T) < d; found = []  # where each stands, which way it looks, the line it turns round, how far, and the room it takes: across, along its look, up
+    for k in np.flatnonzero((np.abs(tall - .59) < .045) & (wide > 1.35) & (wide < 2.05) & pale):  # the tank of a heater; its collector hangs below, on the side it looks to
+        j = np.flatnonzero(beside(k, 1.2) & (np.abs(tall - 1.04) < .13) & (wide > 1.2) & (wide < 2.3) & (np.abs(mid[:, 1] - mid[k, 1] + .64) < .12))
+        if len(j): w = flat(mid[j[np.argmin(np.abs(np.hypot(*(mid[j] - mid[k])[:, [0, 2]].T) - .85))]] - mid[k]); found.append((mid[k], w, mid[k] + w * .637, np.pi if w[2] < 0 else 0, (-.95, -.42, -1.5), (.95, 1.7, .52), 1.5))
+    for k in np.flatnonzero((np.abs(tall - 1.06) < .03) & (count == 936) & pale):  # a dish: its pole stands behind, its ear is held in front
+        pole, ear = (np.flatnonzero(beside(k, .7) & q) for q in ((np.abs(tall - 1.17) < .02) & (count == 20), count == 112))
+        if len(pole) and len(ear): w = flat(mid[ear[0]] - mid[pole[0]]); a = np.radians(180 - 237) - np.arctan2(w[0], w[2]); c = mid[pole[0]] + w * .345; found.append((c, w, c, a if abs(np.sin(a / 2)) > .02 else 0, (-.68, -.6, -.7), (.68, .45, 1.5), 0))
+    n = sum(q[3] != 0 for q in found); far_ = np.full((len(found) + 1, len(P)), 8.)
+    if check or not n: return n
+    for t, (at, w, c, a, low, high, front) in enumerate(found):  # what lies in the room of two belongs to the nearer one
+        for j in np.flatnonzero((np.hypot(*(mid - at)[:, [0, 2]].T) < 2) & (np.abs(mid[:, 1] - at[1]) < 2)):
+            q = (P[j][2] - at) @ np.array([[w[2], 0, -w[0]], w, [0, 1, 0]]).T; u, v = (mid[j] - at) @ [w[2], 0, -w[0]], (mid[j] - at) @ w
+            if (q > low).all() and (q < high).all(): far_[t, j] = np.hypot(u, v - np.clip(v, 0, front))
+    own = far_.argmin(0); own[far_.min(0) == 8] = -1
+    for t, (_, _, c, a, *_) in enumerate(found): m.spin([P[j] for j in np.flatnonzero(own == t)], c * [1, 0, 1], a, next((np.array(d) for q, d in ASIDE.items() if np.hypot(*(c[[0, 2]] - q)) < .2), 0)) if a else 0
+    return n
+
+
 # ---- Whatever is still seen from a side that is not drawn: a pot, a dish, a frame. It gets that side.
 def seen(m, place):
     faces, who = m.soup(*BOTH, 'hill'); s = m.trace('see', faces, place.eyes().astype('<f4'), [('face', '<i4'), ('eye', '<i4'), ('far', '<f4')]); eyes = np.zeros(len(faces), int); one = np.unique(s['face'].astype(np.int64) * 100000 + s['eye'] // 1); f, n = np.unique(one // 100000, return_counts=True); eyes[f] = n; return faces, who, eyes
@@ -396,7 +507,9 @@ def seen(m, place):
 def backs(m, place, check):
     names = list(m.parts); total = 0
     for _ in range(1 if check else 5):
-        m.settle(); names = list(m.parts); faces, who, eyes = seen(m, place); bad = np.flatnonzero(eyes > 1); kinds = np.array([names[k].split('.')[0] for k, _ in who[bad]]); mend = np.isin(kinds, ('prop', 'plain', 'metal', 'wood', 'bark', 'plaster', 'glass', 'ashlar', 'tiles'))
+        m.settle(); names = list(m.parts); faces, who, eyes = seen(m, place); bad = np.flatnonzero(eyes > 1); kinds = np.array([names[k].split('.')[0] for k, _ in who[bad]]); at = faces[bad, :9].reshape(-1, 3, 3).mean(1)
+        lining = np.array([k == 'plaster' and any(q[1] < h['top'] and depth(h['p'], q[[0, 2]]) < -.03 for h in place.houses) for k, q in zip(kinds, at)], bool); bad, kinds = bad[~lining], kinds[~lining]  # round a window it stands 1 cm out of the wall, and its back is in the wall
+        mend = np.isin(kinds, ('prop', 'plain', 'metal', 'wood', 'bark', 'plaster', 'glass', 'ashlar', 'tiles'))
         if check:
             for k in np.unique(kinds): q = bad[kinds == k]; w = q[np.argmax(eyes[q])]; print(f'  {k}: {len(q)} faces, the worst at {faces[w, :9].reshape(3, 3).mean(0).round(1)}, from {eyes[w]} places')
             return len(bad)
@@ -406,7 +519,35 @@ def backs(m, place, check):
     return total
 
 
-REPAIRS = [('low walls without closed stones on top', copings), ('sides of houses left out', walls), ('roofs with nothing under their eaves', eaves), ('lines with boards for washing', washing), ('faces seen from a side that is not drawn', backs)]
+# ---- What costs and is never seen: ground under houses, walls and eaves that run on inside of the next house, the far sides of far houses, and domes on
+# the horizon with more faces than dots on the screen. Small things stay whole, other tools know them by their faces, and nothing goes that may throw a shadow.
+def spare(m, place):
+    n = 0; melt = {}; m.settle(); front = lambda p: np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    for name, f, q, lo, hi, _ in parts(m, 'metal', 'plain'):  # a dome a mile away: its points melt into those a dot or two apart
+        away = far((lo + hi) / 2) - EYES[0]; t = q.reshape(-1, 3, 3)
+        if away < 300 or len(f) < 60 or np.median(np.linalg.norm(t - np.roll(t, 1, 1), axis=2)) > away * .0007: continue
+        v, i = m.parts[name]; ix = i[f].reshape(-1); cell, first, of, c = np.unique(np.round(v['p'][ix] / (away * .001)).astype(int), axis=0, return_index=True, return_inverse=True, return_counts=True); of = of.reshape(-1); w = v[ix[first]].copy(); at, no = np.zeros((2, len(c), 3)); np.add.at(at, of, v['p'][ix]); np.add.at(no, of, v['n'][ix, :3])
+        w['p'] = at / c[:, None]; w['n'][:, :3] = np.round(unit(no) * 127); of = of.reshape(-1, 3); of = of[(of[:, 0] != of[:, 1]) & (of[:, 1] != of[:, 2]) & (of[:, 0] != of[:, 2])]; n += len(f) - len(of); melt.setdefault(name, []).append((f, w, of))
+    for name, lot in melt.items():
+        v, i = m.parts[name]; q = np.ones(len(i), bool); q[np.concatenate([f for f, _, _ in lot])] = False; i = [i[q]]
+        for _, w, of in lot: i.append((of + len(v)).astype('<u4')); v = np.concatenate([v, w])
+        m.parts[name] = [v, np.concatenate(i)]
+    for name, (v, i) in m.parts.items():  # turned away from every place an eye can be
+        if name.split('.')[0] in BOTH: continue
+        p = v['p'][i].astype(float); w = front(p); q = (far(p.mean(1)) > 130) & (np.hypot(w[:, 0], w[:, 2]) * EYES[0] + np.maximum(w[:, 1] * EYES[1], w[:, 1] * EYES[2]) < (w * p[:, 0]).sum(1) - 1e-3 * np.linalg.norm(w, axis=1)); n += q.sum(); m.drop(name, q, False)
+    while True:  # what no open air reaches. Walls, wood and tiles also have to lie in one house, all of them, and look into it
+        faces, who = m.soup(*BOTH, 'hill'); names = list(m.parts); kind = np.array([k.split('.')[0] for k in names])[who[:, 0]]; p = faces[:, :9].reshape(-1, 3, 3).astype(float); close = far(p.mean(1)) < 76
+        ask = close & (kind == 'ground'); some = np.flatnonzero(close & np.isin(kind, ('wall', 'wood', 'tiles'))); p = p[some]; lo, hi = p.min(1), p.max(1); into = p * .9 + p.mean(1, keepdims=True) * .1 + unit(front(p))[:, None] * .03
+        for h in place.houses:
+            (x0, z0), (x1, z1) = h['p'].min(0) - .02, h['p'].max(0) + .02; c = np.flatnonzero((lo[:, 0] > x0) & (lo[:, 2] > z0) & (hi[:, 0] < x1) & (hi[:, 2] < z1) & (hi[:, 1] < h['top']))
+            ask[some[c]] |= ((depth(h['p'], p[c][:, :, [0, 2]]) < .02) & (depth(h['p'], into[c][:, :, [0, 2]]) < 0)).all(1)
+        ask = np.flatnonzero(ask).astype('<i4'); hid = who[ask[m.trace('hidden', faces, ask, 'i1') > 0]]; n += len(hid)
+        if not len(hid): break
+        for k in np.unique(hid[:, 0]): q = np.zeros(len(m.parts[names[k]][1]), bool); q[hid[hid[:, 0] == k, 1]] = True; m.drop(names[k], q, False)
+    return n
+
+
+REPAIRS = [('low walls without closed stones on top', copings), ('sides of houses left out', walls), ('roofs with nothing under their eaves', eaves), ('lines with boards for washing', washing), ('things that lost their legs and pipes', whole), ('heaters and dishes that look the wrong way', looks), ('faces seen from a side that is not drawn', backs)]
 
 if __name__ == '__main__':
     data = sys.argv[1]; check = '--check' in sys.argv; place = Place(data + '/Nahlaot.json'); m = Mesh(data + '/Places/roaming.mesh'); left = 0
@@ -414,5 +555,7 @@ if __name__ == '__main__':
         n = repair(m, place, check); left += n
         if n: print(f"{'left' if check else 'mended'}: {n} {what}")
     if check: print('mesh NOT whole' if left else 'mesh whole'); sys.exit(left > 0)
-    if left: m.finish()
+    n = spare(m, place)
+    if n: print(f'taken out: {n} faces that nobody can see')
+    if left or n: m.finish()
     else: print('nothing to mend')

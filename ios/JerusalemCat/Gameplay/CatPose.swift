@@ -54,6 +54,7 @@ struct CatPose {
     private var squash: Float = 0, squashing: Float = 0, dip: Float = 0, dipping: Float = 0, heat: Float = 0, breath: Float = 0
     private var look = V2.zero, glance = V2.zero, glanceIn: Float = 1, lastYaw: Float?
     private var tail = [V2](repeating: .zero, count: 6), sway = [V2](repeating: .zero, count: 6)
+    private var roll: Float = 0, wrap: Float = 1, droop = [Float](repeating: 0, count: 6)   // at rest: across a slope, the side the tail lies on, and how it bends over an edge
     private var ears = V2.zero, listen = V2.zero, listenIn: Float = 1
 
     var sitting: Bool { sit > 0.9 }
@@ -179,6 +180,13 @@ struct CatPose {
         let tailAt = cat.position + behindCat * 0.4 + [0, 0.17, 0]
         let walled = cat.state == .ground && !cat.clear(tailAt)
         let curl: Float = walled ? (cat.clear(tailAt + aside * 0.28) ? 0.5 : cat.clear(tailAt - aside * 0.28) ? -0.5 : 0) : 0
+        let small: Float = kitten ? 0.5 : 1, resting = max(sit, loaf, nap)
+        if still > 0, resting < 0.1 { // before it sits: to which side its tail has room
+            func spots(_ side: Float) -> [V3] { [V2(0.12, 0.26), V2(0.2, 0.18)].map { cat.position + (aside * $0.x * side + behindCat * $0.y + [0, 0.05, 0]) * small } }
+            func room(_ side: Float) -> Bool { spots(side).allSatisfy { cat.clear($0) } }
+            func ground(_ side: Float) -> Bool { spots(side).allSatisfy { abs(cat.floor([$0.x, $0.z], below: $0.y + 0.1) - cat.position.y) < 0.1 } }
+            wrap = room(1) && ground(1) ? 1 : room(-1) && ground(-1) ? -1 : room(1) ? 1 : room(-1) ? -1 : 0
+        }
         var before = clamp(-turned * 0.075, -0.5, 0.5)
         let wind = sin(time * 2.3) * 0.06 + sin(time * 5.1) * 0.03
         for i in 0..<6 {
@@ -195,7 +203,7 @@ struct CatPose {
             sway[i] += (pull - drag) * dt
             tail[i] = simd_clamp(tail[i] + sway[i] * dt, V2(-1.4, -0.9), V2(1.1, 0.9))
             before = tail[i].y * 0.55
-            bend(19 + i, tail[i].x - (i == 0 ? upright : 0), tail[i].y + sit * 0.45 + loaf * (i > 1 ? 0.4 : 0.1))
+            bend(19 + i, tail[i].x - (i == 0 ? upright : 0), tail[i].y + (sit * 0.45 + loaf * (i > 1 ? 0.4 : 0.1)) * wrap)
         }
 
         // the kerchief on its back, which opens in the air. A blink now and then
@@ -219,11 +227,16 @@ struct CatPose {
             world[i] = p < 0 ? own : world[p] * own
         }
         let s = CatPose.decimetre * (kitten ? V3(0.52, 0.5, 0.46) : V3(1, 1, 1))
-        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank + 0.3 * nap + cat.swing, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s.x, s.y * (1 + squash * 0.8), s.z])
+        let frame = float4x4(simd_quatf(angle: cat.yaw, axis: [0, 1, 0]) * simd_quatf(angle: bank + roll + 0.3 * nap + cat.swing, axis: [0, 0, 1]), at: cat.position) * float4x4(scale: [s.x, s.y * (1 + squash * 0.8), s.z])
         let soles = legs.map { frame.point(world[$0.bones.last!].point($0.paw)) }
 
+        // how the top lies ahead of it, behind and to the sides: at rest a slope carries the whole body
+        func under(_ p: V2) -> Float { let y = cat.floor(p, below: cat.position.y + 0.12); return abs(y - cat.position.y) < 0.12 ? y : cat.position.y }
+        func steep(_ way: V3) -> Float { let at = V2(cat.position.x, cat.position.z), d = V2(way.x, way.z) * 0.1; return atan2(under(at + d) - under(at - d), 0.2) }
+        toward(&roll, resting > 0.01 ? steep(aside) * resting : 0, 8)
+
         // the lowest paw touches the ground
-        let lowest = soles.map(\.y).min()! - cat.position.y, want = flying || up ? 0 : lerp(-lowest, -1.5 * s.y, loaf) + fold * max(0, sin(beat + 1.1)) * 0.02
+        let lowest = soles.map { $0.y - (sit > 0.01 ? lerp(cat.position.y, under([$0.x, $0.z]), sit) : cat.position.y) }.min()!, want = flying || up ? 0 : lerp(-lowest, -1.5 * s.y, loaf) + fold * max(0, sin(beat + 1.1)) * 0.02
         let height = lerp(ground ?? want, want, ease(flying || up ? 12 : 26, dt))
         ground = height
         let lie = height - nap * 0.62 * s.y /* it lies down, on a cushion of 7 cm */ + dip * (kitten ? 0.5 : 1)
@@ -251,8 +264,24 @@ struct CatPose {
             if simd_length(shift) > 1e-4 { CatPose.reach(&world, leg.bones, by: shift) }
             legs[i] = leg
         }
-        let tilt = footing ? clamp(atan2(ahead - behind, 0.19), -0.5, 0.5) : 0
+        let tilt = footing ? clamp(atan2(ahead - behind, 0.19), -0.5, 0.5) : resting > 0.01 && cat.state == .ground ? -steep(behindCat) : 0
         slope += (tilt - slope) * ease(8, dt)
+
+        // at rest the tail lies on what is there, and hangs where that ends
+        for i in 0..<6 {
+            let bone = 19 + i, a = body.point(world[bone].place), b = body.point(world[bone].point([0, 0, 0.44])), flat = simd_length(V2(b.x - a.x, b.z - a.z)), long = simd_length(b - a)
+            var bent: Float = 0
+            if resting > 0.05, !walled, cat.state == .ground {
+                let drop = cat.floor([b.x, b.z], below: max(cat.position.y, b.y) + 0.12) + 0.13 * s.y - a.y
+                bent = clamp(asin(clamp(drop / long, -0.98, 0.7)) - atan2(b.y - a.y, flat), -0.9, 0.9) * resting
+            }
+            droop[i] += (bent - droop[i]) * ease(10, dt)
+            if abs(droop[i]) > 1e-3, flat > 1e-4 { // about the level line across it
+                let across = body.transpose * SIMD4<Float>(a.z - b.z, 0, b.x - a.x, 0), about = world[bone].place
+                let turn = float4x4(move: about) * float4x4(simd_quatf(angle: droop[i], axis: simd_normalize(V3(across.x, across.y, across.z)))) * float4x4(move: -about)
+                for k in bone...24 { world[k] = turn * world[k] }
+            }
+        }
 
         for i in 0..<28 { skin[i] = world[i] * float4x4(move: -CatPose.rest[i]) }
         if cat.size != 1 { body = float4x4(scale: V3(repeating: cat.size)) * body; for i in steps.indices { steps[i] *= cat.size } }

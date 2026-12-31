@@ -755,7 +755,7 @@ if CommandLine.arguments[2] == "bench" {
                 let angle = Float(i) * .pi / 4
                 let outward = V2(sin(angle), cos(angle))
                 for tap in [true, false] {
-                    let distance: Float = tap ? 0.36 : 0.60
+                    let distance: Float = !tap ? 0.60 : kind.fixed ? object.reach + Walker.radius : 0.36 // a tank is solid: the nearest that one stands to it
                     var cat = Walker(place: flat, at: outward * distance, yaw: angle)
                     let dt = 1 / Float(hz)
                     var landed = false

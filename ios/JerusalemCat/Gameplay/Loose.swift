@@ -217,7 +217,7 @@ extension Loose {
         fileprivate var still: Float = 1, fellFrom: Float = 0, hot: Float = 0
         init(_ kind: Kind, _ p: V3, yaw: Float = 0) { self.kind = kind; home = p; at = p; self.yaw = yaw }
         var supportHeight: Float? {
-            guard asleep, !fallen, !broken, abs(angle) < 0.02 else { return nil }
+            guard !fallen, !broken, kind.fixed || asleep && abs(angle) < 0.02 else { return nil } // a knock does not move a full tank
             switch kind {
             case .chair: return 0.47
             case .crate, .tank: return kind.height

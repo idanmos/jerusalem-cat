@@ -34,7 +34,9 @@ What changed when, and what the owner said, is in the [running log](docs/CONTINU
 - [ ] The mast on the Clal Center: a thin pole, top at y 61, near x 75 to 90, z -175.
 - [x] The parts of the look: tin plates in six colours with one meaning each, a word in two languages, a breaker, a shutter. Play and settings wear them.
 - [ ] The look of the menus: the owner left the choice to the studio on 1 January. Every button is a real thing from a Jerusalem street: the opening is a doorway in the lane, the pause a painted iron shutter as in the Mahane Yehuda market, the play buttons enamel plates, the settings an electricity box, the album the tile wall.
-- [ ] Every object: jump on, walk along, leave, on the street and on the roofs.
+- [x] Every object, first round: every drawn piece is a body with a flat, sloping or round top (`tools/solids.py --mesh`), 418 of 908 carry a cat, and the cat gets on and off 196 of the 197 in its reach. The leap of 1.8 m is the top of what pet-care sites give for a grown cat from standing, [1.5 to 1.8 m](https://strangeanimals.info/pets/cats/how-high-can-cats-jump), five to six times its height; no study was found, so it is not known better.
+- [ ] Every object, second round: the four that the scenario `objects` names, `bench` 11 of 12, under a bench and under a parked car, the tail in the shoulder of a tank, a paw over a narrow edge.
+- [x] The things on the roofs are whole, second round of `mend.py`. Solar collectors here [look south](https://www.energy.gov/node/1265711), dishes to [4 degrees west](https://satbeams.com/satellites/2368-amos-3), bearing 237 by our own sum.
 - [ ] The kitten's whole trip in a test, and always something to do next.
 - [ ] A camera that never jumps close, and a steady frame rate. Measure on a phone.
 - [x] The scenario `keys` passes again.
