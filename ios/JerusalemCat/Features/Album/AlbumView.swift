@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The album screen: a page for every place, and the small secrets of the free roaming.
-/// Plain, in the look of Style.swift as it stands, so lane A's ceramic tiles can dress it
-/// by changing Style alone: every colour, button and arch here is already Style's.
+/// On the same ceramic tiles as every other screen (Idan chose the ceramic, Dec 31):
+/// glazed white, cobalt words, brick and turquoise paint.
 ///
 /// It reads the save and nothing else. Whoever shows it owns the way in and out:
 ///
@@ -29,7 +29,7 @@ struct AlbumView: View {
         }
         .padding(.horizontal, 18).padding(.vertical, room.low ? 12 : 16)
         .frame(maxWidth: (room.big ? 760 : 560) * Machine.scale)
-        .pane(.rect(cornerRadius: 30))
+        .ceramicCard(side: 20)
         .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
         .padding(12)
     }
@@ -39,8 +39,8 @@ struct AlbumView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(AlbumText.album)).font(.of(.title).bold())
                 HStack(spacing: 12) {
-                    count(AlbumText.places, Album.kept(save), Album.places.count, "book.fill", .lamp)
-                    count(AlbumText.secrets, save.secretsFound, Album.secrets.count, "sparkles", .ginger)
+                    count(AlbumText.places, Album.kept(save), Album.places.count, "book.fill", .cobalt)
+                    count(AlbumText.secrets, save.secretsFound, Album.secrets.count, "sparkles", .brick)
                 }
                 .font(.of(.footnote).bold()).monospacedDigit()
             }
@@ -70,8 +70,9 @@ struct AlbumView: View {
         Button { go() } label: {
             Label(LocalizedStringKey(name), systemImage: sign)
                 .font(.of(.headline)).frame(maxWidth: .infinity).padding(.vertical, 9)
-                .foregroundStyle(on ? Color.night : Color.stone)
-                .background(on ? Color.lamp : Color.stone.opacity(0.12), in: .capsule)
+                .foregroundStyle(on ? Color.glazed : Color.cobalt)
+                .background(on ? Color.cobalt : Color.glazed.opacity(0.65), in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.45), lineWidth: 1).allowsHitTesting(false) }
         }
         .buttonStyle(Bare())
     }
@@ -99,13 +100,13 @@ struct AlbumView: View {
                 ZStack {
                     Image(systemName: page.place.sign)
                         .font(.system(size: 24 * Machine.scale))
-                        .foregroundStyle(page.home ? Color.lamp : Color.stone.opacity(0.35))
+                        .foregroundStyle(page.home ? Color.brick : Color.cobalt.opacity(0.35))
                         .frame(width: 52 * Machine.scale, height: 58 * Machine.scale)
-                        .background(Color.stone.opacity(page.home ? 0.16 : 0.06), in: Arch(rise: 0.42, corner: 10))
-                        .overlay { Arch(rise: 0.42, corner: 10).strokeBorder(at == picked ? Color.lamp : Color.stone.opacity(0.35), lineWidth: at == picked ? 3 : 1.5).allowsHitTesting(false) }
-                    if page.golden { Image(systemName: "crown.fill").font(.of(.caption2)).foregroundStyle(Color.lamp).offset(x: 26 * Machine.scale, y: -26 * Machine.scale) }
+                        .background(Color.glazed.opacity(page.home ? 0.85 : 0.45), in: Arch(rise: 0.42, corner: 10))
+                        .overlay { Arch(rise: 0.42, corner: 10).strokeBorder(at == picked ? Color.brick : Color.cobalt.opacity(0.4), lineWidth: at == picked ? 3 : 1.5).allowsHitTesting(false) }
+                    if page.golden { Image(systemName: "crown.fill").font(.of(.caption2)).foregroundStyle(Color.brick).offset(x: 26 * Machine.scale, y: -26 * Machine.scale) }
                 }
-                Paws(found: page.kittens, spacing: 2).font(.of(.caption2))
+                Paws(found: page.kittens, spacing: 2, onCeramic: true).font(.of(.caption2))
             }
             .frame(maxWidth: .infinity)
             .opacity(page.home ? 1 : 0.75)
@@ -120,28 +121,28 @@ struct AlbumView: View {
                 Text(LocalizedStringKey(page.place.name)).font(.of(.headline))
                 if page.complete {
                     Label(LocalizedStringKey(AlbumText.everything), systemImage: "checkmark.seal.fill")
-                        .font(.of(.footnote).bold()).foregroundStyle(Color.lamp)
+                        .font(.of(.footnote).bold()).foregroundStyle(Color.brick)
                 }
             }
             if page.home {
-                Text(LocalizedStringKey(page.place.souvenir)).font(.of(.title3).bold()).foregroundStyle(Color.lamp)
+                Text(LocalizedStringKey(page.place.souvenir)).font(.of(.title3).bold()).foregroundStyle(Color.brick)
             } else {
                 Text(LocalizedStringKey(AlbumText.notYet)).font(.of(.title3).bold()).opacity(0.7)
                 Text(LocalizedStringKey(AlbumText.comeHome)).font(.of(.footnote)).multilineTextAlignment(.center).opacity(0.85)
             }
             HStack(spacing: 16) {
                 fact("pawprint.fill", .ginger, "\(page.found)/3", AlbumText.kittens)
-                fact("flame.fill", .lamp, "\(page.lanterns)/\(page.place.lanterns)", "lanterns")
+                fact("flame.fill", .brick, "\(page.lanterns)/\(page.place.lanterns)", "lanterns")
                 fact("circle.fill", .pomegranate, "\(page.poms)", "pomegranates")
-                if let time = page.time { fact("stopwatch.fill", .stone, clock(time), "time") }
-                if page.golden { fact("crown.fill", .lamp, "", "Golden pomegranate") }
+                if let time = page.time { fact("stopwatch.fill", .clay, clock(time), "time") }
+                if page.golden { fact("crown.fill", .brick, "", "Golden pomegranate") }
             }
             .font(.of(.footnote).bold()).monospacedDigit()
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .background(Color.night.opacity(0.45), in: .rect(cornerRadius: 18))
+        .background(Color.glazed.opacity(0.55), in: .rect(cornerRadius: 18))
         .animation(.spring(duration: 0.3, bounce: 0.25), value: picked)
     }
 
@@ -181,9 +182,9 @@ struct AlbumView: View {
         return HStack(alignment: .center, spacing: 12) {
             Image(systemName: found ? secret.sign : "questionmark")
                 .font(.system(size: 20 * Machine.scale))
-                .foregroundStyle(found ? Color.lamp : Color.stone.opacity(0.4))
+                .foregroundStyle(found ? Color.brick : Color.cobalt.opacity(0.4))
                 .frame(width: 44 * Machine.scale, height: 50 * Machine.scale)
-                .background(Color.stone.opacity(found ? 0.16 : 0.06), in: Arch(rise: 0.42, corner: 9))
+                .background(Color.glazed.opacity(found ? 0.85 : 0.45), in: Arch(rise: 0.42, corner: 9))
             VStack(alignment: .leading, spacing: 2) {
                 if found {
                     Text(LocalizedStringKey(secret.name)).font(.of(.headline))
@@ -197,6 +198,6 @@ struct AlbumView: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(Color.night.opacity(0.45), in: .rect(cornerRadius: 18))
+        .background(Color.glazed.opacity(0.55), in: .rect(cornerRadius: 18))
     }
 }

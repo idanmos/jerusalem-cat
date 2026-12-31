@@ -73,11 +73,12 @@ struct PlayView: View {
             speed
             Spacer()
             Button { game.act() } label: {
-                ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                ZStack { doing.sign.fill(Color.cobalt, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
                     .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                     .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
             }
             .buttonStyle(Round(size: 62)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+            .overlay(alignment: .bottom) { Text(doing.name).font(.of(.caption2).bold()).foregroundStyle(Color.cobalt).padding(.horizontal, 7).padding(.vertical, 1).background(Color.glazed.opacity(0.92), in: .capsule).offset(y: 10).allowsHitTesting(false) } // what it does, in words
             .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
             .environment(\.layoutDirection, .leftToRight)
             .frame(maxWidth: .infinity, alignment: words == .rightToLeft ? .leading : .trailing) // on the right, above the jump
@@ -102,7 +103,7 @@ struct PlayView: View {
     private var numbers: some View {
         HStack(spacing: 8) {
             if let run = game.hud.run {
-                HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.stone.opacity(0.35)) } }
+                HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.cobalt.opacity(0.28)) } }
                     .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
                 count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp)
             }
@@ -127,10 +128,10 @@ struct PlayView: View {
             Bar(part: Double(run.way) / 100, color: .stone).frame(width: 130 * Machine.scale, height: 8 * Machine.scale)
             if run.streak > 0 {
                 HStack(spacing: 4) {
-                    Image(systemName: "flame.fill").foregroundStyle(Color.lamp)
-                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp)
+                    Image(systemName: "flame.fill").foregroundStyle(Color.brick)   // brick for the streak, lamp yellow stays the lanterns'
+                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.brick)
                 }
-                Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
+                Bar(part: Double(run.warm) / 100, color: .brick).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.35), in: .capsule).allowsHitTesting(false)
@@ -248,14 +249,14 @@ struct SteeringPicker: View {
                 let (way, name, sign) = all[c]!
                 Button { game.take(c) } label: {
                     VStack(spacing: 4) { Image(systemName: sign).font(.of(.headline)); Text(name).font(.of(.footnote)) }
-                        .frame(maxWidth: .infinity).padding(.vertical, 9).foregroundStyle(game.save.steering == way ? Color.night : Color.stone)
-                        .background(game.save.steering == way ? Color.lamp : .clear, in: .rect(cornerRadius: 15))
+                        .frame(maxWidth: .infinity).padding(.vertical, 9).foregroundStyle(game.save.steering == way ? Color.glazed : Color.cobalt)
+                        .background(game.save.steering == way ? Color.cobalt : Color.glazed.opacity(0.6), in: .rect(cornerRadius: 15))
                         .ring(game.isPicked(c), 15)
                 }
                 .buttonStyle(Bare())
             }
         }
-        .padding(4).background(Color.night.opacity(0.55), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.3, bounce: 0.3), value: game.save.steering)
+        .padding(4).background(Color.glazed.opacity(0.5), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.3, bounce: 0.3), value: game.save.steering)
         .frame(maxWidth: room.line)
     }
 }

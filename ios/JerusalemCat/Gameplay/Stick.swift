@@ -6,7 +6,7 @@ import Foundation
 /// never a snap. Times are to 90% of the asked speed: 1 - exp(-rate * t).
 enum Stick {
     static let dead: Float = 0.08        // of the radius: below this, still
-    static let curve: Float = 1.35       // push^curve: half push is 0.39 of full
+    static let curve: Float = 1.35       // push^curve: half push is 0.35 of full
     static let reach: Float = 72         // points of thumb travel, full deflection
     static let accel: Float = 7.5        // ground, asking: 90% in 0.31 s
     static let brake: Float = 11         // ground, letting go: 90% stopped in 0.21 s

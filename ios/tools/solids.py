@@ -21,9 +21,10 @@ raw, out = sys.argv[2:4] if mesh_mode else sys.argv[1:3]
 file = out + '/Nahlaot.json'
 place = json.load(open(file))
 g = place['ground']
-H = np.array(g['h']).reshape(g['n'], -1)
+H = np.array(g['h']).reshape(g.get('m', g['n']), g['n'])   # a rectangle when the place is two places joined
+STEP = g.get('step', 1)
 def ground(x, z):
-    u, v = np.clip(x - g['x'], 0, g['n'] - 1.001), np.clip(z - g['z'], 0, g['n'] - 1.001)
+    u, v = np.clip((x - g['x']) / STEP, 0, g['n'] - 1.001), np.clip((z - g['z']) / STEP, 0, g.get('m', g['n']) - 1.001)
     i, j = u.astype(int), v.astype(int)
     a, b = u - i, v - j
     return (H[j, i] * (1 - a) + H[j, i + 1] * a) * (1 - b) + (H[j + 1, i] * (1 - a) + H[j + 1, i + 1] * a) * b
@@ -52,15 +53,25 @@ def triangles():
             t = points[first // 4:first // 4 + count * 14].reshape(-1, 14)
             yield name, (t[:, :3] - corner).reshape(-1, 3, 3).astype(np.float64), t.reshape(-1, 3, 14)[:, 0, 4]
 
-CELL, SIDE, N = .1, 48, 960                       # a net of 10 cm; the cat stays within 46 m
+CELL = .1                                        # a net of 10 cm
+bounded = place.get('bounds')                    # where the cat may go: the disc, or the joined rectangle
+BOUNDS = bounded or [-46, 46, -46, 46]
+assert len(BOUNDS) == 4 and BOUNDS[1] > BOUNDS[0] and BOUNDS[3] > BOUNDS[2] and STEP > 0
+assert len(g['h']) == g['n'] * g.get('m', g['n'])
+def in_place(x, z, grow=0):                      # no bounds said: still the disc of 46 m, corners excluded
+    if bounded: return (BOUNDS[0] - grow < x) & (x < BOUNDS[1] + grow) & (BOUNDS[2] - grow < z) & (z < BOUNDS[3] + grow)
+    return np.hypot(x, z) < 46 + grow
+OX, OZ = BOUNDS[0] - 2, BOUNDS[2] - 2            # the net's corner, with a margin
+WIDE, DEEP = BOUNDS[1] - BOUNDS[0] + 4, BOUNDS[3] - BOUNDS[2] + 4
+N = (int(np.ceil(DEEP / CELL - 1e-9)), int(np.ceil(WIDE / CELL - 1e-9)))   # rows of z, columns of x
 SOFT = ('leaf', 'ground', 'grass', 'feather')     # what gives way, or is walked on
 drawn = list(triangles())
 
 if not mesh_mode:
-    seen = np.zeros((N, N), bool)
+    seen = np.zeros(N, bool)
     for name, t, _ in drawn:
         if name in SOFT: continue
-        t = t[(abs(t[:, :, 0]).max(1) < SIDE - 1) & (abs(t[:, :, 2]).max(1) < SIDE - 1)]
+        t = t[(t[:, :, 0].min(1) > OX + 1) & (t[:, :, 0].max(1) < OX + WIDE - 1) & (t[:, :, 2].min(1) > OZ + 1) & (t[:, :, 2].max(1) < OZ + DEEP - 1)]
         for lift in (.12, .22, .32):                  # where each triangle meets that height
             y = t[:, :, 1] - ground(t[:, :, 0], t[:, :, 2]) - lift
             m = (y.min(1) < 0) & (y.max(1) > 0)
@@ -72,15 +83,14 @@ if not mesh_mode:
             for a, b in ((0, 1), (1, 2), (0, 2)):
                 for s in np.linspace(0, 1, 60):
                     q = ends[a] + (ends[b] - ends[a]) * s
-                    q = ((q[~np.isnan(q[:, 0])] + SIDE) / CELL).astype(int)
+                    q = ((q[~np.isnan(q[:, 0])] - [OX, 0, OZ]) / CELL).astype(int)
                     seen[q[:, 2], q[:, 0]] = True
 
-    def bare():
-        im = Image.new('L', (N, N))
-        draw, at = ImageDraw.Draw(im), lambda x, z: ((x + SIDE) / CELL, (z + SIDE) / CELL)
-        for h in place['houses']: draw.polygon([at(*q) for q in h['p']], fill=1); draw.line([at(*q) for q in h['p'] + h['p'][:1]], fill=1, width=5)
-        for s in place['solids']: x, z = at(s[0], s[2]); r = (s[3] + .08) / CELL; draw.ellipse((x - r, z - r, x + r, z + r), fill=1)
-        return seen & (np.asarray(im) == 0)
+    covered = Image.new('L', (N[1], N[0]))
+    draw, at = ImageDraw.Draw(covered), lambda x, z: ((x - OX) / CELL, (z - OZ) / CELL)
+    for h in place['houses']: draw.polygon([at(*q) for q in h['p']], fill=1); draw.line([at(*q) for q in h['p'] + h['p'][:1]], fill=1, width=5)
+    for s in place['solids']: x, z = at(s[0], s[2]); r = (s[3] + .08) / CELL; draw.ellipse((x - r, z - r, x + r, z + r), fill=1)
+    def bare(): return seen & (np.asarray(covered) == 0)   # drawn once, then each new solid is drawn in
 
     left = bare()
     print(f'{seen.sum()} spots of 10 cm are drawn at the height of a cat, {left.sum()} of them without a solid')
@@ -89,20 +99,22 @@ if not mesh_mode:
         near = ndimage.uniform_filter(left.astype(np.float32), 3) * left
         j, i = np.unravel_index(near.argmax(), near.shape)
         js, is_ = np.where(left[max(0, j - 1):j + 2, max(0, i - 1):i + 2])
-        x, z = (max(0, i - 1) + is_.mean() + .5) * CELL - SIDE, (max(0, j - 1) + js.mean() + .5) * CELL - SIDE
+        x, z = (max(0, i - 1) + is_.mean() + .5) * CELL + OX, (max(0, j - 1) + js.mean() + .5) * CELL + OZ
         place['solids'].append([round(x, 3), round(float(ground(x, z)), 3), round(z, 3), .11]); added += 1
+        px, pz = at(x, z); r = (.11 + .08) / CELL; draw.ellipse((px - r, pz - r, px + r, pz + r), fill=1)
         left = bare()
     print(f'{added} solids added, {len(place["solids"])} in all')
 
 # ---- flat tops to stand on, and the fork of a tree: up-facing triangles, sampled onto a 5 cm net
-PCELL, PS = .05, int(96 / .05)
-top = np.full((PS, PS), -9, np.float32); mat = np.zeros((PS, PS), np.int8)
+PCELL = .05
+PS = (int(np.ceil(DEEP / PCELL - 1e-9)), int(np.ceil(WIDE / PCELL - 1e-9)))
+top = np.full(PS, -9, np.float32); mat = np.zeros(PS, np.int8)
 MATS = ['plaster', 'metal', 'wood', 'plain', 'prop', 'ashlar', 'bark']
 rng = np.random.default_rng(7)
 for name, p, nor in drawn:
     if name not in MATS or not len(p): continue
     c = p.mean(1); h = c[:, 1] - ground(c[:, 0], c[:, 2])
-    keep = (nor > .85) & (np.hypot(c[:, 0], c[:, 2]) < 46) & (h > .12) & (h < 2.4)
+    keep = (nor > .85) & in_place(c[:, 0], c[:, 2]) & (h > .12) & (h < 2.4)
     p = p[keep]
     if not len(p): continue
     a, b, cc = p[:, 0], p[:, 1], p[:, 2]
@@ -110,21 +122,21 @@ for name, p, nor in drawn:
     tri = np.repeat(p, np.clip((area / .0012).astype(int), 1, 400), axis=0)
     u, v = rng.random(len(tri)), rng.random(len(tri)); su = np.sqrt(u)
     q = tri[:, 0] * (1 - su)[:, None] + tri[:, 1] * (su * (1 - v))[:, None] + tri[:, 2] * (su * v)[:, None]
-    ij = ((q[:, [0, 2]] + 48) / PCELL).astype(int); ok = (ij >= 0).all(1) & (ij < PS).all(1); ij, q = ij[ok], q[ok]
+    ij = np.floor((q[:, [0, 2]] - [OX, OZ]) / PCELL).astype(int); ok = (ij >= 0).all(1) & (ij[:, 0] < PS[1]) & (ij[:, 1] < PS[0]); ij, q = ij[ok], q[ok]
     hh = q[:, 1] - ground(q[:, 0], q[:, 2]); ok = (hh > .12) & (hh < 2.4); ij, q = ij[ok], q[ok]
     order = np.argsort(q[:, 1]); ij, q = ij[order], q[order]
     top[ij[:, 1], ij[:, 0]] = q[:, 1]; mat[ij[:, 1], ij[:, 0]] = MATS.index(name) + 1
 
 def patches():
     net = top
-    q = np.where(net > -9, np.round(net / .07).astype(int), -999)
+    q = np.where(net > -9, np.round(net / .07).astype(np.int32), -999)
     for v in np.unique(q[q > -999]):
         lab, count = ndimage.label(q == v, np.ones((3, 3)))
         for i in range(1, count + 1):
             sel = lab == i; area = sel.sum() * PCELL * PCELL
             if area < .03: continue
             ys, xs = np.where(sel)
-            cells = np.stack([xs * PCELL - 48, ys * PCELL - 48], 1)
+            cells = np.stack([xs * PCELL + OX, ys * PCELL + OZ], 1)
             yield {'area': float(area), 'cells': cells, 'at': cells.mean(0), 'y': float(np.median(net[sel])),
                    'mat': MATS[int(np.median(mat[sel])) - 1],
                    'wide': float((xs.max() - xs.min() + 1) * PCELL), 'deep': float((ys.max() - ys.min() + 1) * PCELL)}
@@ -141,11 +153,11 @@ def inside_house(x, z):
 
 # ---- trees that carry: a thick trunk with a fork. The bark low down says where, a flat bark top says the fork
 bark = np.concatenate([p.reshape(-1, 3) for name, p, _ in drawn if name == 'bark']) if any(n == 'bark' for n, _, _ in drawn) else np.zeros((0, 3))
-bark = bark[np.hypot(bark[:, 0], bark[:, 2]) < 47] if len(bark) else bark
+bark = bark[in_place(bark[:, 0], bark[:, 2], 1)] if len(bark) else bark
 trees = []
 if len(bark):
     low = bark[bark[:, 1] - ground(bark[:, 0], bark[:, 2]) < .6]
-    grid = np.zeros((320, 320), bool); ij = ((low[:, [0, 2]] + 48) / .3).astype(int); grid[ij[:, 1], ij[:, 0]] = True
+    grid = np.zeros((int(DEEP / .3) + 1, int(WIDE / .3) + 1), bool); ij = ((low[:, [0, 2]] - [OX, OZ]) / .3).astype(int); grid[ij[:, 1], ij[:, 0]] = True
     lab, count = ndimage.label(grid, np.ones((3, 3)))
     for c in range(1, count + 1):
         sel = low[lab[ij[:, 1], ij[:, 0]] == c]

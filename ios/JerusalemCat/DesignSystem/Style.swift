@@ -113,7 +113,7 @@ struct Paws: View {
         HStack(spacing: spacing) {
             ForEach(0..<3) { i in
                 let on = found >> i & 1 > 0 && i < shown
-                Image(systemName: "pawprint.fill").foregroundStyle(on ? (onCeramic ? Color.brick : Color.ginger) : (onCeramic ? Color.clay.opacity(0.35) : Color.stone.opacity(0.28))).scaleEffect(on ? 1 : 0.86)
+                Image(systemName: "pawprint.fill").foregroundStyle(on ? (onCeramic ? Color.brick : Color.ginger) : (onCeramic ? Color.clay.opacity(0.35) : Color.cobalt.opacity(0.28))).scaleEffect(on ? 1 : 0.86)
             }
         }
     }

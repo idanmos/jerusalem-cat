@@ -63,13 +63,14 @@ struct CourseCat: Mover {
 struct Thumb {
     private var at = V2.zero
     mutating func push(_ hand: V2, _ dt: Double) -> Pilot.Push {
-        at += (hand - at) * Float(1 - exp(-dt * 9))
+        // the stick was already shaped once (Stick.shaped: dead zone and curve);
+        // shaping again here left a quarter of the travel dead and half a push crawling.
+        // Only weight remains: quick to answer, quicker to let go.
+        let rate = hypot(hand.x, hand.y) > hypot(at.x, at.y) ? 12.0 : 20.0
+        at += (hand - at) * Float(1 - exp(-dt * rate))
         return Thumb.shape(at)
     }
-    static func shape(_ v: V2) -> Pilot.Push {
-        func soft(_ v: Float) -> Double { let a = Double(abs(v)); return a < 0.1 ? 0 : pow((a - 0.1) / 0.9, 1.5) * (v < 0 ? -1 : 1) }
-        return .init(side: soft(v.x), ahead: soft(-v.y))
-    }
+    static func shape(_ v: V2) -> Pilot.Push { .init(side: Double(v.x), ahead: Double(-v.y)) }
 }
 
 /// The three kittens: each waits where it was lost and calls. Once found it goes in the hero's steps, sits around a hero that rests, and rides along in the basket.
@@ -119,6 +120,7 @@ final class Kit {
             // the farther behind, the faster, but capped, so turns are taken on the trail itself
             let toStep = step.p - p, dist = hypot3(toStep.x, toStep.y, toStep.z)
             if dist > 0.001 { p += toStep * min(1, dt * min(13, 2.2 + dist * 2.6) / dist) }
+            var out = V3(SIMD3<Float>(p)) / CourseCat.size; hero.course.pushOut(&out); p = D3(SIMD3<Double>(out * CourseCat.size)) // never through a wall corner either
             let away = D3(p.x - hero.p.x, 0, p.z - hero.p.z), gap = hypot(away.x, away.z) // never through the hero: keep a body's room
             if gap < 0.7, gap > 0.001, abs(p.y - hero.p.y) < 1 { p += away * ((0.7 - gap) / gap) }
             let v = (p - was) / max(dt, 0.001), speed = hypot(v.x, v.z)
@@ -143,4 +145,5 @@ struct Steps {
         rest = hero.state == .ground && hero.on != nil && hypot(hero.v.x, hero.v.z) < 1 ? rest + dt : 0
     }
     func spot(_ i: Int) -> Step { steps.isEmpty ? Step(p: .zero, air: false) : steps[min(i, steps.count - 1)] }
+    mutating func forget() { steps.removeAll() }   // after a fall the trail is across the course; kittens must not streak along it
 }

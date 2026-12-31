@@ -38,7 +38,7 @@ struct TouchPad: UIViewRepresentable {
         private let hands: Hands
         private var jobs: [UITouch: Job] = [:]
         private var home = CGPoint.zero
-        private let ring = Pad.disc(112, 0.16), knob = Pad.disc(44, 0.88) // read over sky and stone alike; a ghost stick was half the annoyance
+        private let ring = Pad.disc(112, 0.30), knob = Pad.disc(44, 0.92) // read over sky and stone alike; a ghost stick was half the annoyance
         private let leap = UIHostingController(rootView: Leap())
         private var button: UIView { leap.view }
         private let reach: CGFloat = CGFloat(Stick.reach), shown: CGFloat = 0.47 // knob travel: at full push its edge just meets the ring (56 - 22 = 34 = 72 * 0.47)
@@ -73,6 +73,7 @@ struct TouchPad: UIViewRepresentable {
             v.layer.cornerRadius = size / 2
             v.layer.borderWidth = 1.5
             v.layer.borderColor = UIColor(red: 24 / 255, green: 62 / 255, blue: 140 / 255, alpha: 0.85).cgColor
+            v.layer.shadowColor = UIColor.black.cgColor; v.layer.shadowOpacity = 0.25; v.layer.shadowRadius = 6; v.layer.shadowOffset = CGSize(width: 0, height: 2)
             v.isUserInteractionEnabled = false
             return v
         }
@@ -108,7 +109,7 @@ struct TouchPad: UIViewRepresentable {
             for t in touches {
                 let p = t.location(in: self), low = p.y > bounds.height * (room.wide ? 0.3 : 0.5) // on a low picture the thumb rests higher
                 if low, p.x < bounds.width * 0.5, !jobs.values.contains(.stick) {
-                    jobs[t] = .stick; home = p; ring.center = p; knob.center = p; full = false; tick.prepare()
+                    jobs[t] = .stick; home = CGPoint(x: min(max(p.x, 60), bounds.width - 60), y: min(max(p.y, 60), bounds.height - 60)); ring.center = home; knob.center = home; full = false; tick.prepare() // the whole ring on the picture
                 } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
                     jobs[t] = .jump; jump(); press(true)
                 } else { jobs[t] = .look }

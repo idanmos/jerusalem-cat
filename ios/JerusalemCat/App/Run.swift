@@ -27,6 +27,7 @@ final class Run: Stage {
     private var camera: CourseCamera, shown: CourseCat, pose = CatPose(), steps = Steps(), thumb = Thumb(), cape = Cape()
     private var slack = D3.zero, time = 0.0, ended = 0.0
     private var word: (line: String, seconds: Float)?
+    private var wordRank = 0, began = false   // a heart line is not overwritten by a pomegranate in the same breath
     private let lesson: Lesson, taught: () -> Set<Save.Steering>
 
     init(_ tools: Tools, _ number: Int, steering: Save.Steering, aspect: Float, taught: @escaping () -> Set<Save.Steering>, learned: @escaping (Save.Steering) -> Void) throws {
@@ -70,7 +71,8 @@ final class Run: Stage {
         tell()
     }
 
-    func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
+    func takeWord() -> (line: String, seconds: Float)? { defer { word = nil; wordRank = 0 }; return word }
+    private func say(_ line: String, _ seconds: Float, rank: Int) { if rank >= wordRank { word = (line, seconds); wordRank = rank } }
     func act() { pose.meow(); tools.feel.meow() }
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
@@ -99,7 +101,8 @@ final class Run: Stage {
         let way = way(hands, lean)
         if way != lesson.way {
             let known = taught().contains(way)
-            if known { word = (Run.steering[way]!, 4.5) }
+            if known, began { say(Run.steering[way]!, 4.5, rank: 1) }   // only when changed on the way; at the start the short onboarding is enough (Idan, Dec 31)
+            began = true
             lesson.start(way, teach: !known)
         }
         lesson.lead(ahead: -Double(hands.stick.y))
@@ -124,7 +127,7 @@ final class Run: Stage {
             cat.step(h, wish)
             slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, h)
             score.step(h, cat, wish, fast: first ? fast : 0)
-            if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart() }
+            if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart(); steps.forget() }
             left -= h; first = false
         }
         steps.update(dt, cat)
@@ -221,14 +224,14 @@ final class Run: Stage {
         case .kitten(let o, let count):
             kittens.first { $0.item === o }?.join(count - 1)
             things.burst(o.at + D3(0, 0.9, 0), 8, .heart)
-            word = ([String(localized: "The first kitten is back"), String(localized: "Another one on the way home"), String(localized: "All three are with you")][min(2, count - 1)], 3)
-        case .golden(let o): things.burst(o.at, 14, .flame); word = (String(localized: "You found a hidden golden pomegranate"), 3)
-        case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); word = (String(localized: "You got a heart back"), 2.2)
-        case .streak(let worth): word = (worth == 2 ? String(localized: "A streak! Every pomegranate counts as 2") : String(localized: "A wild streak! Every pomegranate counts as 3"), 1.8)
-        case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); word = (String(localized: "A full basket!"), 1.8)
+            say([String(localized: "The first kitten is back"), String(localized: "Another one on the way home"), String(localized: "All three are with you")][min(2, count - 1)], 3, rank: 3)
+        case .golden(let o): things.burst(o.at, 14, .flame); say(String(localized: "You found a hidden golden pomegranate"), 3, rank: 2)
+        case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); say(String(localized: "You got a heart back"), 2.2, rank: 3)
+        case .streak(let worth): say(worth == 2 ? String(localized: "A streak! Every pomegranate counts as 2") : String(localized: "A wild streak! Every pomegranate counts as 3"), 1.8, rank: 2)
+        case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); say(String(localized: "A full basket!"), 1.8, rank: 2)
         case .leap: things.burst(cat.p + D3(0, 0.5, 0), 6, .flame)
-        case .heartLost: word = (String(localized: "A heart is gone"), 2.2)
-        case .streakLost: word = (String(localized: "The streak is broken"), 1.6)
+        case .heartLost: say(String(localized: "A heart is gone"), 2.2, rank: 4)
+        case .streakLost: say(String(localized: "The streak is broken"), 1.6, rank: 3)
         case .bump: break
         }
     }
@@ -246,7 +249,7 @@ final class Run: Stage {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
         now.hint = phase == .running ? lesson.now : nil
         now.run = .init(hearts: max(0, score.hearts), lanterns: score.lanterns, allLanterns: score.lanternsInAll, worth: score.worth, streak: score.flow >= 4 ? score.flow : 0,
-                        warm: score.flow >= 4 ? Int(score.warm * 10) * 10 : 0, way: Int(clamp(cat.s / course.long) * 50) * 2)
+                        warm: score.flow >= 4 ? Int(score.warm * 100) : 0, way: Int(clamp(cat.s / course.long) * 100)
         if now != hud { hud = now }
     }
 }

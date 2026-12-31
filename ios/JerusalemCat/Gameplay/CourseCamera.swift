@@ -7,7 +7,7 @@ struct CourseCamera {
     private(set) var tilt = 0.0                  // the horizon leans a little into a turn
     private(set) var field: Double               // the height of the picture, in degrees
     private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0, push = 0.0, climb = 0.0
-    private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero
+    private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero, pulled = 1.0   // how far the wall has pulled the eye in, smoothed
     var aspect: Double                           // the width of the picture through its height. It changes when the phone is turned
     private var tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side; and the field that goes with it
 
@@ -70,11 +70,14 @@ struct CourseCamera {
             }
             return false
         }
+        var want = 1.0
         if blocked(position) {
             var lo = 0.12, hi = 1.0
             for _ in 0..<7 { let mid = (lo + hi) / 2; if blocked(p + (position - p) * mid) { hi = mid } else { lo = mid } }
-            position = p + (position - p) * lo + D3(0, (1 - lo) * 1.6, 0) // closer and a little higher, still looking at the cat
+            want = lo
         }
+        pulled = lerp(pulled, want, ease(want < pulled ? 10 : 3, dt))   // in quickly before a wall, out gently; never a jump
+        if pulled < 0.999 { position = p + (position - p) * pulled + D3(0, (1 - pulled) * 1.6, 0) } // closer and a little higher, still looking at the cat
         lean = lerp(lean, clamp((cat.v.x * c - cat.v.z * s) / 9, -1, 1), ease(4, dt))
         rush = lerp(rush, cat.boost > 0 ? 1 : cat.gather * 0.45, ease(4, dt))
         push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
