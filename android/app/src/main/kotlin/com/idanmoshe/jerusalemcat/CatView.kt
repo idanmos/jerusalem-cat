@@ -87,7 +87,6 @@ class CatView(
         furPoints = points(body, body.heroFur)
         furCorners = corners(body.indices(body.heroFur, furry = true))
         capePoints = VertexBuffer.Builder().vertexCount(CAPE_POINTS).bufferCount(1)
-            .usage(VertexBuffer.Usage.DYNAMIC)
             .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, CAPE_POINT)
             .attribute(VertexAttribute.TANGENTS, 0, AttributeType.FLOAT4, 12, CAPE_POINT)
             .attribute(VertexAttribute.UV0, 0, AttributeType.FLOAT2, 28, CAPE_POINT)
@@ -148,7 +147,7 @@ class CatView(
         for (paint in arrayOf(skinPaint, furPaint)) {
             // One array of 112 columns. If the count here is read as floats and not as
             // columns, this is the line the first build will name: then it is bones.size.
-            paint.setParameter("bones", 0, bones, 0, 112)
+            paint.setParameter("bones", com.google.android.filament.MaterialInstance.FloatElement.FLOAT4, bones, 0, 112)
             paint.setParameter("layers", layers.toFloat())
             paint.setParameter("time", time)
             paint.setParameter("lid", pose.lid)

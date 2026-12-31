@@ -67,7 +67,7 @@ class Buzz(context: Context) {
             val breath = abs(sin(i / beats.toDouble() * 2 * PI)).toFloat()
             timings[i * 2 + 1] = 20
             timings[i * 2 + 2] = 20
-            amplitudes[i * 2 + 1] = amplitude((0.16f + 0.12f * breath) * 255)
+            amplitudes[i * 2 + 1] = amplitude(((0.16f + 0.12f * breath) * 255).toInt())
         }
         vibrator?.vibrate(VibrationEffect.createWaveform(timings, amplitudes, 1))
     }

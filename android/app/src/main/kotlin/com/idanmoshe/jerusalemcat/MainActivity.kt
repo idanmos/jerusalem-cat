@@ -825,7 +825,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     fur = if (wantCat) material("fur") else null,
                     cape = if (wantCat) material("cape") else null,
                     shade = if (wantCat) material("shade") else null,
-                    body = if (wantCat) CatBody(assets.open("cat.body").use { it.readBytes() }) else null,
+                    body = if (wantCat) CatBody.open(assets.open("cat.body").use { it.readBytes() }) else null,
                     materials = if (wantCat) COURSE_MATERIALS.associateWith { material(it) } else null,
                     things = if (wantThings) {
                         Pack.open(assets.open("places/1.things").use { it.readBytes() }, squeezed = true)

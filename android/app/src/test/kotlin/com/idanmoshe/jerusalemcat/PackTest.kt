@@ -215,7 +215,7 @@ class PackTest {
                         if (length < 0.5f) { degenerate++; continue }
                         val dot = dot(turned[k], stored) / (length(turned[k]) * length)
                         if (dot < worst[k]) {
-                            worst[k] = dot
+                            worst[k] = dot.toDouble()
                             where[k] = "course $course, ${piece.name}, point $i" +
                                 " (file normal.tangent %.3f)".format(dot(frame.copyOfRange(0, 3), frame.copyOfRange(3, 6)))
                         }

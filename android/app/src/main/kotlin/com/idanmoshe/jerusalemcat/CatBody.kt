@@ -157,7 +157,7 @@ class CatBody private constructor(
             }
             out.putFloat(0f) // custom3
         }
-        return out.flip()
+        return out.flip() as ByteBuffer
     }
 
     /** Indices ready for Filament: shorts where they fit and ints where they do not. */
@@ -168,7 +168,7 @@ class CatBody private constructor(
         val short = part.shortIndices
         val out = ByteBuffer.allocateDirect(all.size * if (short) 2 else 4).order(ByteOrder.LITTLE_ENDIAN)
         for (i in all) if (short) out.putShort(i.toShort()) else out.putInt(i)
-        return Indices(out.flip(), short, all.size)
+        return Indices(out.flip() as ByteBuffer, short, all.size)
     }
 
     private fun at(part: Part, point: Int): Int {

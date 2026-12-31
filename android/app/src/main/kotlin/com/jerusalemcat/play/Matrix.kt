@@ -82,44 +82,25 @@ class Mat4(val m: FloatArray = identity()) {
         return Mat4(r)
     }
 
-    /** The full inverse, by cofactors. CatPose inverts the body once a picture. */
+    /** The full inverse, by Gauss-Jordan on the rows. CatPose inverts the body once a picture. */
     fun inverse(): Mat4 {
-        val a = m
-        val b00 = a[0] * a[5] - a[1] * a[4]
-        val b01 = a[0] * a[6] - a[2] * a[4]
-        val b02 = a[0] * a[7] - a[3] * a[4]
-        val b03 = a[1] * a[6] - a[2] * a[5]
-        val b04 = a[1] * a[7] - a[3] * a[5]
-        val b05 = a[2] * a[7] - a[3] * a[6]
-        val b06 = a[8] * a[13] - a[9] * a[12]
-        val b07 = a[8] * a[14] - a[10] * a[12]
-        val b08 = a[8] * a[15] - a[11] * a[12]
-        val b09 = a[9] * a[14] - a[10] * a[13]
-        val b10 = a[9] * a[15] - a[11] * a[13]
-        val b11 = a[10] * a[15] - a[11] * a[14]
-        var det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06
-        require(det != 0f) { "a Mat4 with no inverse" }
-        det = 1f / det
-        return Mat4(
-            floatArrayOf(
-                (a[5] * b11 - a[6] * b10 + a[7] * b09) * det,
-                (a[2] * b10 - a[1] * b11 - a[3] * b09) * det,
-                (a[13] * b05 - a[14] * b04 + a[15] * b03) * det,
-                (a[10] * b04 - a[9] * b05 - a[11] * b03) * det,
-                (a[6] * b08 - a[4] * b11 - a[7] * b07) * det,
-                (a[0] * b11 - a[2] * b08 + a[3] * b07) * det,
-                (a[14] * b02 - a[12] * b05 - a[15] * b01) * det,
-                (a[8] * b05 - a[10] * b02 + a[11] * b01) * det,
-                (a[4] * b10 - a[5] * b08 + a[7] * b06) * det,
-                (a[1] * b08 - a[0] * b10 - a[3] * b06) * det,
-                (a[12] * b04 - a[13] * b02 + a[15] * b00) * det,
-                (a[9] * b02 - a[8] * b04 - a[11] * b00) * det,
-                (a[5] * b07 - a[4] * b09 - a[6] * b06) * det,
-                (a[0] * b09 - a[1] * b07 + a[2] * b06) * det,
-                (a[13] * b01 - a[12] * b03 - a[15] * b00) * det,
-                (a[8] * b03 - a[9] * b01 + a[10] * b00) * det,
-            )
-        )
+        // Rows of this matrix beside the identity, turned into the identity
+        // beside the inverse. [m] is column-major, so row r is m[r], m[4+r]...
+        val a = Array(4) { r -> FloatArray(8) { c -> if (c < 4) m[c * 4 + r] else if (c - 4 == r) 1f else 0f } }
+        for (col in 0..3) {
+            var pivot = col
+            for (r in col + 1..3) if (kotlin.math.abs(a[r][col]) > kotlin.math.abs(a[pivot][col])) pivot = r
+            require(a[pivot][col] != 0f) { "a Mat4 with no inverse" }
+            if (pivot != col) { val t = a[col]; a[col] = a[pivot]; a[pivot] = t }
+            val d = a[col][col]
+            for (c in 0..7) a[col][c] /= d
+            for (r in 0..3) {
+                if (r == col) continue
+                val f = a[r][col]
+                if (f != 0f) for (c in 0..7) a[r][c] -= f * a[col][c]
+            }
+        }
+        return Mat4(FloatArray(16) { i -> a[i % 4][4 + i / 4] })
     }
 
     companion object {

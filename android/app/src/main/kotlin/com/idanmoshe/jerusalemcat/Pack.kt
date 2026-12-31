@@ -72,7 +72,7 @@ class Pack private constructor(
             quaternion(at, out)
             out.put(data, at + 24, 20) // uv0, colour and uv1 follow each other in both layouts
         }
-        return out.flip()
+        return out.flip() as ByteBuffer
     }
 
     /** The indices of [piece], shorts where they fit and ints where they do not, little-endian. */
@@ -84,7 +84,7 @@ class Pack private constructor(
             require(index in 0 until piece.pointCount) { "${piece.name}: index $index of ${piece.pointCount} points" }
             if (size == 2) out.putShort(index.toShort()) else out.putInt(index)
         }
-        return out.flip()
+        return out.flip() as ByteBuffer
     }
 
     /**

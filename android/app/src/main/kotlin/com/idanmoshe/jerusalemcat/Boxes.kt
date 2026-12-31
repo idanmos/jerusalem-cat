@@ -4,7 +4,7 @@ import com.jerusalemcat.play.Course
 import com.jerusalemcat.play.D3
 import com.jerusalemcat.play.Plat
 import com.jerusalemcat.play.Rope
-import XY
+import com.jerusalemcat.play.XY
 import com.jerusalemcat.play.hypot3
 import kotlin.math.atan2
 import kotlin.math.cos

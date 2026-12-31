@@ -32,7 +32,7 @@ class QualityTest {
         assertEquals(1f, Quality.High.resolutionScale(2400, 1080, lowStep = true), 0.001f)
     }
 
-    private fun run(chooser: QualityChooser, frameMs: Double, frames: Int = 240) {
+    private fun run(chooser: QualityChooser, frameMs: Double, frames: Int = 480) { // over two measured seconds even at 8 ms a frame, warm-up aside
         repeat(frames) { chooser.drawn(frameMs) }
     }
 

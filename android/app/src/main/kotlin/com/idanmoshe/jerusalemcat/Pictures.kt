@@ -109,7 +109,7 @@ object Pictures {
                 .levels(0xff) // all the smaller sizes there are
                 .sampler(Texture.Sampler.SAMPLER_2D)
                 .format(if (isLinear(name)) Texture.InternalFormat.RGBA8 else Texture.InternalFormat.SRGB8_A8)
-                .usage(Texture.Usage.DEFAULT, Texture.Usage.GEN_MIPMAPPABLE)
+                .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
                 .build(engine)
             texture.setImage(
                 engine, 0,
@@ -181,7 +181,13 @@ object Pictures {
             val buffer = ByteBuffer.allocateDirect(pack.levelBytes(level))
             buffer.put(bytes, at, pack.levelBytes(level))
             buffer.flip()
-            texture.setImage(engine, level, Texture.PixelBufferDescriptor(buffer, pack.levelBytes(level), format))
+            val compressed = when (format) {
+                Texture.InternalFormat.RGBA_ASTC_4x4 -> Texture.CompressedType.RGBA_ASTC_4x4
+                Texture.InternalFormat.SRGB8_ALPHA8_ASTC_4x4 -> Texture.CompressedType.SRGB8_ALPHA8_ASTC_4x4
+                Texture.InternalFormat.RGBA_ASTC_6x6 -> Texture.CompressedType.RGBA_ASTC_6x6
+                else -> Texture.CompressedType.SRGB8_ALPHA8_ASTC_6x6
+            }
+            texture.setImage(engine, level, Texture.PixelBufferDescriptor(buffer, compressed, pack.levelBytes(level)))
         }
         return texture
     }

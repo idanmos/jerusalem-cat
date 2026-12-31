@@ -61,7 +61,7 @@ class Lean(private val tau: Double = 0.09) {
      * after that it steers again only once the phone is held still, and that is
      * the new middle.
      */
-    fun feel(ax: Double, ay: Double, az: Double, dt: Double, time: Double, hold now: Hold) {
+    fun feel(ax: Double, ay: Double, az: Double, dt: Double, time: Double, now: Hold) {
         val size = sqrt(ax * ax + ay * ay + az * az)
         // In free fall, or shaken hard, the direction says nothing about the lean.
         if (size < 3.0 || size > 25.0) return

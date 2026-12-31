@@ -52,7 +52,7 @@ class RunTest {
 
     @Test
     fun aRunEndsAtHomeOrWithoutHearts() {
-        val home = play(0f, 70)
+        val home = play(0f, 45) // course 1 as re-baked in the Dec 31 merge
         assertEquals(Run.Phase.Home, home.phase)
         assertTrue(home.ended > 1 && home.score.hearts > 0)
         val out = play(-1f, 97)

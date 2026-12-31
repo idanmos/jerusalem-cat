@@ -21,14 +21,14 @@ class ThingsTest {
     )
 
     @Test
-    fun thePackHoldsEightShapes() {
+    fun thePackHoldsElevenShapes() {
         val pack = pack()
-        assertEquals(10, pack.pieces.size)
-        assertEquals(5_871, pack.pieces.sumOf { it.pointCount })
-        assertEquals(7_324, pack.pieces.sumOf { it.indexCount } / 3)
+        assertEquals(13, pack.pieces.size)
+        assertEquals(6_261, pack.pieces.sumOf { it.pointCount })
+        assertEquals(7_972, pack.pieces.sumOf { it.indexCount } / 3)
         val shapes = pack.pieces.groupBy { Things.shapeOf(it.name) }
         assertEquals(
-            setOf("pom", "golden", "basket", "wheel", "awning0", "awning1", "awning2", "awning3"),
+            setOf("pom", "golden", "basket", "wheel", "awning0", "awning1", "awning2", "awning3", "awning4", "awning5", "awning6"),
             shapes.keys,
         )
         assertEquals(3, shapes.getValue("basket").size)
@@ -39,17 +39,17 @@ class ThingsTest {
     }
 
     @Test
-    fun theCourseAsksForMoreAwningsThanWereBaked() {
+    fun everyAwningTheCourseAsksForWasBaked() {
         val wanted = Things.wanted(course())
         assertEquals(183, wanted["pom"])
         assertEquals(1, wanted["golden"])
         assertEquals(5, wanted["basket"])
         assertEquals(5, wanted["wheel"])
-        // Seven trampolines, four awning shapes in the pack: the other
-        // three are not drawn, on the iPhone or here.
+        // Seven trampolines and, since the Dec 31 merge re-baked the pack,
+        // all seven awning shapes are in it.
         val shapes = pack().pieces.map { Things.shapeOf(it.name) }.toSet()
         val missing = wanted.keys.filter { it !in shapes }
-        assertEquals(listOf("awning4", "awning5", "awning6"), missing)
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test

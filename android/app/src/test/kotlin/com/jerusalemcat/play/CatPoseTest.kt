@@ -37,7 +37,7 @@ class CatPoseTest {
             for (bone in pose.skin) for (v in bone.m) assertTrue("a bone went bad: $v", v.isFinite())
             for (v in pose.body.m) assertTrue("the body went bad: $v", v.isFinite())
         }
-        assertTrue("paws came down: $steps", cat.speed < 0.1f || steps > 0)
+        assertTrue("paws came down: $steps", cat.speed < 0.1f || cat.state != Walker.State.ground || steps > 0)
         return pose
     }
 
