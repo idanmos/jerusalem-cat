@@ -6,7 +6,7 @@ This is the only task list. The first open item under **Next** is the next step.
 
 ## Android (branch `claude/android`, Idan's word of Dec 30)
 
-**Working now:** Pixel (Muse by Meta), the others, the lesson check and the weight (below), one bundled commit and push for the milestone on Idan's word of Dec 31 11:37. Dec 31, 12:05. The green APK of run #23 still waits for Idan's Xiaomi 15C test; the plain boxes and the frame meter stay the default for that test, volume up is the real place. All of it is in `android/` ([README](android/README.md)).
+**Working now:** nobody. Stopped by Idan Dec 31, 12:20; he continues with another agent. Exact state - done, not done, in progress, known bugs, CI/APK, tests, what waits for Idan - is in [HANDOFF-ANDROID.md](HANDOFF-ANDROID.md). Head before the handoff commit: 6c41759, CI run #25 green, jerusalem-cat.apk 169 MB in that run, nothing tested on the Xiaomi 15C. All of it is in `android/` ([README](android/README.md)).
 
 1. [x] The Gradle project, the rules in Kotlin, the 36 recordings as a test, and a build on GitHub that gives an APK. *Tested:* the recordings, on a computer. **Not run on any device.**
 2. [x] **The first app:** course 1 in plain boxes with Filament, stick and jump, both ends of a run, pictures a second on the screen. Written by Gemini; Claude kept its camera, stick and touch pad and wrote the drawing and the loop again. *Tested on a computer:* the run at 30, 60, 90 and 120 pictures a second, a jump on a fast screen, both ends, the sides of the boxes on all 12 courses. **Never drawn anywhere:** the picture, the touch, turning the phone, and leaving and coming back were only read.
