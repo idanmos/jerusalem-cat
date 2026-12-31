@@ -6,7 +6,7 @@ This is the only task list. The first open item under **Next** is the next step.
 
 ## Android (branch `claude/android`, Idan's word of Dec 30)
 
-**Working now:** nobody. Waiting for Idan to try the APK of 918ddad. All of it is in `android/` ([README](android/README.md)).
+**Working now:** Pixel, merging `claude/native-ios-game` into this branch, then the Android plan from step 2. Dec 31, 08:00. The APK of 918ddad still waits for Idan's Xiaomi 15C test; the plain boxes and the frame meter stay for that test. All of it is in `android/` ([README](android/README.md)).
 
 1. [x] The Gradle project, the rules in Kotlin, the 36 recordings as a test, and a build on GitHub that gives an APK. *Tested:* the recordings, on a computer. **Not run on any device.**
 2. [x] **The first app:** course 1 in plain boxes with Filament, stick and jump, both ends of a run, pictures a second on the screen. Written by Gemini; Claude kept its camera, stick and touch pad and wrote the drawing and the loop again. *Tested on a computer:* the run at 30, 60, 90 and 120 pictures a second, a jump on a fast screen, both ends, the sides of the boxes on all 12 courses. **Never drawn anywhere:** the picture, the touch, turning the phone, and leaving and coming back were only read.
