@@ -166,13 +166,10 @@ extension View {
 
     /// A round glazed tile: light, with a cobalt line, so that a cobalt sign is read over the sky as well as over sunlit stone
     @ViewBuilder func glass(_ on: Bool = false) -> some View {
-        let color = on ? Color.cobalt : Color.glazed.opacity(0.88)
-        if #available(iOS 26, macOS 26, tvOS 26, *) {
-            glassEffect(.regular.tint(color), in: .circle)
-                .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
-        } else {
-            background(color, in: .circle)
-                .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
-        }
+        // opaque, always: translucent glass drank the green of bushes and lawns,
+        // and the meow button looked green for no reason (Idan's video, Dec 31)
+        background(on ? Color.cobalt : Color.glazed, in: .circle)
+            .overlay { Circle().strokeBorder(Color.cobalt.opacity(on ? 0 : 0.5), lineWidth: 1).allowsHitTesting(false) }
+            .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
     }
 }
