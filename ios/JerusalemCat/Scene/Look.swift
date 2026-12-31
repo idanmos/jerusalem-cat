@@ -23,6 +23,7 @@ struct Look: Equatable {
     var haze: Float = 1
     var night = false          // an evening course: a thin moon in place of the sun, and lamps, whose light was worked out ahead like that of the walls
     var live = false           // the free roaming: the hour below is the light, and it moves
+    var environmentFollowsHour = false // the sky's own light (Sky.light(for:)) is swapped with the hour, so the shaders need not dim it again
     var hour: Float = 14.4     // solar time, 0 to 24. The roaming starts here, near the baked afternoon, so the first minutes look as they always did and the lamps come soon after
     var dayOfYear = Look.today // the season, 1 to 365
 
@@ -93,7 +94,7 @@ struct Look: Equatable {
         let bearing = (sunBearing.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         let packed = (floor(bearing * 10) * 1000 + floor((clamp(sunHeight, -1, 1) + 1) / 2 * 900) + 50) / 3_600_000
         guard live, !night else { return [night ? walls * 3.4 : walls, sky, haze, place + packed] }
-        let skyScale = lerp(0.045, 1, daylight)
+        let skyScale = environmentFollowsHour ? 1 : lerp(0.045, 1, daylight)
         let wallsScale = (0.25 * daylight + 0.75 * sunStrength) * (1 - lamps) + 0.5 * lamps
         return [walls * wallsScale, sky * skyScale, haze * lerp(0.55, 1, daylight), place + packed]
     }

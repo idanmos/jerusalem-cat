@@ -16,7 +16,7 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 | What it can do | `Antics.swift`: 4 spots (two rugs, a pot, a cushion) | scratches, pushes, naps |
 | What it finds | `Life.swift`: 51 pomegranates, 3 lost kittens, a golden one | kept in the save |
 | Who is there | 8 people, 4 street cats | people go from door to door and talk; cats wander |
-| Light | one winter afternoon, worked out ahead into every point (`bake.cpp`) | does not change |
+| Light | the baked winter afternoon, scaled by the hour (`Look.swift`) | a day of 24 minutes, Jerusalem's sun by hour and season, lamps in the evening; see step 2 |
 
 ## Written elsewhere
 
@@ -47,6 +47,8 @@ Cut today's place into tiles in `tools/export.js` and `pack.py`, pack them as th
 
 ### 2. The hour
 From before sunrise to night. **A day lasts 24 minutes** (decided by Idan, Dec 30). *Suggested:* the player can also stay in the hour they like. The direct sun, its shadows and the sky are live already and can turn. What is worked out ahead is the shade of the sky and the light that walls give back, and only the second depends on the sun. *Suggested:* bake it for three suns (morning, noon, afternoon) into spare numbers of each point and mix them; lamps and windows for the night are baked once. *Done when* eight hours of one lane were drawn and look right, and the place grew by less than a third. *Not known:* whether 44 bytes a point have room, or the points grow.
+
+*Done another way (Dec 31, lane E):* no new bake and no growth. `Look.swift` stands the sun where it really stands over Jerusalem (31.7767 north) at the hour and on the day of the year, so day length, noon height and the lamps' hour follow the season; the clock is solar time and starts at 14:24, near the baked afternoon. The baked sky-shade and walls' light are only scaled by the hour, which is exact at the baked hour; the lamps have no bake of their own yet, so at night the walls' number, scaled and warmed, stands in for their light in the alleys, and the door lamps and lit windows fade in as the sun sets. A moon rises opposite the sun. Still open: a true lamp bake for the roaming (three suns were the other suggestion), the sky's own light swapped by the hour (`Sky.light(for:)` is ready; Game does not swap it yet, the shaders dim the day sky instead), staying in one hour from the screens (`World.stay(atHour:)` is ready), and things made through `Shapes` keeping the hour they were made at.
 
 ### 3. The living neighbourhood
 People, cats and birds on the shared base, each with a day. *Done when* a test runs a whole day and every figure reached what it wanted, nobody stands in a wall or inside another, and a drawn morning, noon, evening and night differ by who is there.

@@ -48,7 +48,7 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 
 - **Units.** Free roaming: metres, a cat as large as life, 0 in the courtyard. Courses: the browser's own numbers, with a cat 3.3 times as large. City map: one unit is 100 m, heights half as much again. x is east, z is south.
-- **The sun's direction** is written in four places: `Look.swift`, `Surfaces.metal`, `tools/export.js`, `tools/sky.py`.
+- **The sun's direction**: the baked afternoon's is written in `Look.swift`, `Surfaces.metal`, `tools/export.js` and `tools/sky.py`. In the free roaming the sun moves by the hour and the season (`Look.swift`); the shaders are told its bearing and height packed into the look's fourth number, and the previewer draws an hour with `HOUR=<solar time> DAYOFYEAR=<day>`.
 - **One place in memory at a time.** `World.open` lets go of the last one first.
 - **A pin opens by itself** once `Data/Places/<number>.mesh` exists (`World.Site.ready`).
 - **A point** is 44 bytes and goes to the GPU as it is in the file. `World.layout` and `Out` in `tools/bake.cpp` have to agree.
