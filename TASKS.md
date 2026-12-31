@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** nobody. Claude stopped on Dec 30 at noon, with everything pushed, and goes on with item 1. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude, since Dec 31 at 02:00: the animals of item 2 first, then the screens and the icon. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 

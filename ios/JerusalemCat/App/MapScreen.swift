@@ -114,7 +114,7 @@ private struct PinView: View {
     private var home: Bool { record?.time != nil }
     @ViewBuilder private var mark: some View {
         if let order {
-            if ready { Text("\(order)") } else { Image(systemName: "hammer.fill").font(.of(.footnote)) }
+            if ready { Text(verbatim: "\(order)") } else { Image(systemName: "hammer.fill").font(.of(.footnote)) }
         } else { Image(systemName: "pawprint.fill") }
     }
     private var color: Color {

@@ -12,17 +12,6 @@
         }
       }
     },
-    "A Jerusalem bagel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בייגלה ירושלמי"
-          }
-        }
-      }
-    },
     "A barbecue in Sacher Park" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74,6 +63,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "סל מלא!"
+          }
+        }
+      }
+    },
+    "A Jerusalem bagel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בייגלה ירושלמי"
           }
         }
       }
@@ -232,6 +232,17 @@
         }
       }
     },
+    "easy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קל"
+          }
+        }
+      }
+    },
     "Ein Karem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -353,6 +364,17 @@
         }
       }
     },
+    "hard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קשה"
+          }
+        }
+      }
+    },
     "Haze" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -463,6 +485,17 @@
         }
       }
     },
+    "lanterns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פנסים"
+          }
+        }
+      }
+    },
     "Light from the walls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -485,6 +518,17 @@
         }
       }
     },
+    "Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפה: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)"
+          }
+        }
+      }
+    },
     "Map: © OpenStreetMap contributors, Overture Maps Foundation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -496,13 +540,13 @@
         }
       }
     },
-    "Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)" : {
+    "medium" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מפה: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)"
+            "value" : "בינוני"
           }
         }
       }
@@ -547,6 +591,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לנמנם"
+          }
+        }
+      }
+    },
+    "new record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיא חדש"
           }
         }
       }
@@ -657,6 +712,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הפסקה"
+          }
+        }
+      }
+    },
+    "pomegranates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רימונים"
           }
         }
       }
@@ -1145,6 +1211,17 @@
         }
       }
     },
+    "time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זמן"
+          }
+        }
+      }
+    },
     "To the city map" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1229,83 +1306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "אתם מובילים"
-          }
-        }
-      }
-    },
-    "easy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "קל"
-          }
-        }
-      }
-    },
-    "hard" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "קשה"
-          }
-        }
-      }
-    },
-    "lanterns" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "פנסים"
-          }
-        }
-      }
-    },
-    "medium" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בינוני"
-          }
-        }
-      }
-    },
-    "new record" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "שיא חדש"
-          }
-        }
-      }
-    },
-    "pomegranates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רימונים"
-          }
-        }
-      }
-    },
-    "time" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "זמן"
           }
         }
       }
