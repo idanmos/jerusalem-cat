@@ -103,12 +103,12 @@ struct PlayView: View {
         HStack(spacing: 8) {
             if let run = game.hud.run {
                 HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.stone.opacity(0.35)) } }
-                    .font(.system(size: 19 * Machine.scale, weight: .bold)).plate()
+                    .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
                 count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp)
             }
             count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate)
-            Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .bold)).plate()
-            if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .bold)).foregroundStyle(Color.lamp).plate() }
+            Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
+            if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate() }
         }
         .monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)
     }
@@ -116,8 +116,8 @@ struct PlayView: View {
     /// a white number is read on any sky; only its sign has a colour
     private func count(_ number: String, _ sign: String, _ color: Color) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: sign).font(.system(size: 20 * Machine.scale, weight: .bold)).foregroundStyle(color)
-            Text(number).font(.system(size: 20 * Machine.scale, weight: .heavy, design: .rounded))
+            Image(systemName: sign).font(.system(size: 20 * Machine.scale, weight: .heavy)).foregroundStyle(color)
+            Text(number).font(.system(size: 20 * Machine.scale, weight: .heavy))
         }.plate()
     }
 
@@ -128,7 +128,7 @@ struct PlayView: View {
             if run.streak > 0 {
                 HStack(spacing: 4) {
                     Image(systemName: "flame.fill").foregroundStyle(Color.lamp)
-                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy, design: .rounded)).foregroundStyle(Color.lamp)
+                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp)
                 }
                 Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
             }
@@ -139,7 +139,7 @@ struct PlayView: View {
     /// Pictures a second, small in the corner: a touch copies them, a long one opens the strength of the light
     private var speed: some View {
         VStack(alignment: .leading, spacing: 6) {
-            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.caption2).monospacedDigit().opacity(0.65).plate()
+            (copied ? Text("The numbers were copied") : Text(game.pace.line)).font(.of(.caption2)).monospacedDigit().opacity(0.65).plate()
                 .onTapGesture { Machine.copy(([game.pace.makeReport()] + game.problems).joined(separator: "\n")); copied = true; Task { try? await Task.sleep(for: .seconds(1.5)); copied = false } }
                 #if !os(tvOS)
                 .onLongPressGesture { tuning.toggle() }
