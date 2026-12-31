@@ -129,7 +129,7 @@ final class Game {
         screen = .playing
     }
     func again() { play(site) }
-    func pause() { if screen == .playing { screen = .paused; rest(); if let roaming = stage as? Roaming { save.known = roaming.known; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    func pause() { if screen == .playing { screen = .paused; rest(); if let roaming = stage as? Roaming { save.known = roaming.known; _ = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, known: roaming.known); keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         rest(); tilt.stop(); word = nil; progress = 0; screen = .loading
@@ -238,6 +238,9 @@ final class Game {
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
+        if screen == .playing, let roaming = stage as? Roaming {
+            for secret in save.foundNear(roaming.heroAt) { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5; keep() }
+        }
     }
 
     private func wake() { stillFor = 0; if resting { resting = false; pace.rest(false) } }
