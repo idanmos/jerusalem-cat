@@ -34,6 +34,9 @@ final class World {
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
     // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
     private(set) var hour: Float = 14.4
+    /// the roaming's light now, for the lamp light on the cat and who is out in the street
+    var roamingLook: Look { look }
+    var roamingHour: Float { heldHour ?? hour }
     private var heldHour: Float?, clockHeld = false
     private var base = Look()                    // the strengths, and the evening, as the game sets them
     private var clock: Task<Void, Never>?

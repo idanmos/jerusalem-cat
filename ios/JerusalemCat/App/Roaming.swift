@@ -11,6 +11,7 @@ final class Roaming: Stage {
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
     private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(), leisure = Leisure()
     private var frame = 0, time: Float = 0, field: Float
+    private let lampLight = Entity()   // one real light at dusk, carried with the cat like the evening course's
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
@@ -29,6 +30,8 @@ final class Roaming: Stage {
         for cat in [body] + kittens + cats { root.addChild(cat.root) }
         root.addChild(things.root)
         hud.allPoms = life.poms.count
+        lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.72, blue: 0.42, alpha: 1), intensity: 0, attenuationRadius: 11))
+        root.addChild(lampLight)
         tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]])
     }
 
@@ -42,7 +45,10 @@ final class Roaming: Stage {
         let thumb = hands.stick == .zero ? lean ?? .zero : hands.stick
         let s = sin(camera.yaw), c = cos(camera.yaw) // where the thumb points on the screen is where the cat goes
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
-        life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping)
+        life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour)
+        let lamps = tools.world.roamingLook.lamps
+        lampLight.position = walker.position + [0, 2.2, 0]
+        lampLight.components[PointLightComponent.self]?.intensity = lamps * 1800
         tell()
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)

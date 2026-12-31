@@ -52,7 +52,7 @@ struct Life {
         return false
     }
 
-    mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool) {
+    mutating func update(_ dt: Float, hero: inout Walker, wish: V2, press: Bool, held: Bool, hour: Float = 14.4) {
         events.removeAll(keepingCapacity: true)
         if antics.busy, simd_length(wish) > 0.3 || press { antics.stop() }
         let own = antics.update(dt, &hero)
@@ -91,8 +91,9 @@ struct Life {
         for i in people.indices where people[i].canTalk { for j in people.indices.dropFirst(i + 1) where people[j].canTalk && simd_length(people[i].position - people[j].position) < 1.9 {
             let time = Float.random(in: 5...11); people[i].talk(to: people[j].position, for: time); people[j].talk(to: people[i].position, for: time); break
         } }
+        let outCount = Int((Float(people.count) * Person.outShare(hour: hour)).rounded())
         for i in people.indices {
-            people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position })
+            people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position }, hour: hour, out: i < outCount)
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }
         loose.update(dt, hero.place, hero: hero, feet: people.filter(\.isOut).map { ($0.position, V3(-sin($0.yaw), 0, -cos($0.yaw)) * $0.speed) })

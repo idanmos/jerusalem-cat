@@ -192,7 +192,9 @@ struct MenuView<First: View>: View {
     }
     private var name: some View { Text(title).font(.of(.title).bold()).multilineTextAlignment(.center) }
     @ViewBuilder private var again: some View { if game.screen == .paused { Button { game.take(.again) } label: { Label("From the start", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
-    @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } }
+    @ViewBuilder private var steering: some View { if game.site != .roaming { SteeringPicker(game: game) } else if game.screen == .paused {
+        Button { game.take(.hour) } label: { Label(game.hourHeld ? "Let the day move" : "Stay in this hour", systemImage: game.hourHeld ? "play.circle" : "pause.circle") }.buttonStyle(Plain(picked: game.isPicked(.hour)))
+    } }
     private var map: some View { Button { game.take(.map) } label: { Label("To the city map", systemImage: "map.fill") }.buttonStyle(Plain(picked: game.isPicked(.map))) }
 }
 

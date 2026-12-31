@@ -13,7 +13,7 @@ final class CourseThings {
     private var lamps: [(item: Course.Item, flame: Entity, halo: Entity, lit: Float)] = []
     private var awnings: [(plat: Plat, cloth: Entity, dip: Float, speed: Float)] = []
     private var baskets: [(rope: Rope, basket: Entity, wheel: Entity, at: Double)] = []
-    private var cars: [(plat: Plat, body: Entity, leaves: [(entity: Entity, shut: Float, open: Float)], riders: [Entity], open: Float)] = []     // of the light rail, with its doors and people
+    private var cars: [(plat: Plat, body: Entity, leaves: [(entity: Entity, shut: Float, open: Float)], riders: [Entity], open: Float, warn: Float)] = []     // of the light rail, with its doors and people
     private var beams: [(item: Course.Item, entity: Entity)] = []
     private var sparks: [(entity: Entity, v: V3, life: Float, long: Float, size: Float, kind: Spark?)] = [], next = 0
     // what hangs and what tips beside the way (RoofFloor.dressing), in the cat's own measure
@@ -71,7 +71,7 @@ final class CourseThings {
         cars = course.trains.enumerated().flatMap { n, train in train.cars.enumerated().map { i, q in
             let body = make("car\(n).\(i)")
             let dressed = CourseThings.dressCar(body, halfZ: Float(q.halfZ), seed: n * 7 + i)
-            return (q, body, dressed.leaves, dressed.riders, Float(1))
+            return (q, body, dressed.leaves, dressed.riders, Float(1), Float(0))
         } }
         sparks = (0..<48).map { _ in let e = light([1, 1, 1], 1); e.isEnabled = false; return (e, .zero, 9, 1, 0.1, nil) }
     }
@@ -103,10 +103,17 @@ final class CourseThings {
             for leaf in cars[i].leaves { leaf.entity.isEnabled = near }
             for rider in cars[i].riders { rider.isEnabled = near }
             guard near else { continue }
-            let want: Float = (q.train?.speed ?? 0) < 0.05 ? 1 : 0
+            // doors warn before they close: a held half-open beat while the train begins
+            // to pull, then shut; on arrival they open once it has truly stopped
+            let speed = Float(q.train?.speed ?? 0)
+            cars[i].warn = speed < 0.05 ? 0 : min(1, cars[i].warn + step / 0.9)
+            let want: Float = speed < 0.05 ? 1 : cars[i].warn < 1 ? 0.45 : 0
             cars[i].open += (want - cars[i].open) * ease(2.2, step)
             for leaf in cars[i].leaves { leaf.entity.position.z = lerp(leaf.shut, leaf.open, cars[i].open) }
-            for (k, rider) in cars[i].riders.enumerated() { rider.position.y = 1.98 + sin(t * 1.7 + Float(k) * 2.3) * 0.012 }   // heads sway a little with the ride
+            for (k, rider) in cars[i].riders.enumerated() {   // sway with the ride; stopped, they look out at the cat
+                rider.position.y = 1.98 + sin(t * (1.2 + speed * 0.35) + Float(k) * 2.3) * (0.006 + min(0.02, speed * 0.004))
+                rider.orientation = simd_quatf(angle: speed < 0.05 && d < 25 ? sin(t * 0.6 + Float(k)) * 0.35 : sin(t * 0.4 + Float(k) * 1.7) * 0.12, axis: [0, 1, 0])
+            }
         }
         if let (o, e) = golden {
             e.isEnabled = !o.got

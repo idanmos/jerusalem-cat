@@ -30,11 +30,14 @@ final class Game {
     @ObservationIgnored private var skies: (day: EnvironmentResource?, evening: EnvironmentResource?)
     @ObservationIgnored private var skyShown: EnvironmentResource?
     @ObservationIgnored private var eveningTried = false
+    private(set) var hourHeld = false                 // roaming: staying in the hour one likes
+    @ObservationIgnored private var hourSky: EnvironmentResource?
+    @ObservationIgnored private var hourSkyQuarter = -1, hourSkyMaking = false
     /// Called on every RealityView update: the environment is set only when it actually
     /// changes. Setting the skybox every frame regenerates its lighting every frame -
     /// the hang, the energy and the kill of Dec 31.
     func light(_ content: inout RealityViewCameraContent) {
-        guard let sky = evening ? skies.evening : skies.day, sky !== skyShown else { return }
+        guard let sky = site == .roaming ? (hourSky ?? skies.day) : evening ? skies.evening : skies.day, sky !== skyShown else { return }
         skyShown = sky
         content.environment = .skybox(sky)
     }
@@ -92,7 +95,7 @@ final class Game {
         if let stage { scene.removeChild(stage.root) }
         stage = nil
         self.site = site
-        look.night = site.night
+        look.night = site.night; if site != .roaming { look.environmentFollowsHour = false }
         if site.night, !eveningTried { eveningTried = true; skies.evening = await Sky.light(evening: true).light }   // made once, kept; a failure is not retried every visit
         evening = site.night
         let from = Date(), base = progress
@@ -138,10 +141,10 @@ final class Game {
         screen = .playing
     }
     func again() { play(site) }
-    func pause() { if screen == .playing { screen = .paused; rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
-    func resume() { hands.letGo(); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
+    func pause() { if screen == .playing { screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    func resume() { hands.letGo(); world?.holdClock(false); if stage is Run, tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
-        rest(); tilt.stop(); word = nil; progress = 0; screen = .loading
+        rest(); world?.holdClock(false); tilt.stop(); word = nil; progress = 0; screen = .loading
         Task { do { try await open(.city); screen = .map } catch { screen = .failed("\(error)") } }
     }
     func steer(_ how: Save.Steering) {
@@ -159,13 +162,13 @@ final class Game {
     // MARK: without touch
 
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
-    enum Choice { case resume, again, stick, swipe, tilt, map, onward }
+    enum Choice { case resume, again, stick, swipe, tilt, map, onward, hour }
     private(set) var picked = 0
     var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
     private var choices: [Choice] {
         let ways = site == .roaming ? [] : steerings
         return switch screen {
-        case .paused: [.resume, .again] + ways + [.map]
+        case .paused: [.resume, .again] + ways + (site == .roaming ? [.hour] : []) + [.map]
         case .out: [.again] + ways + [.map]
         case .result: [.onward, .again]
         default: []
@@ -179,6 +182,7 @@ final class Game {
         case .stick: steer(.stick)
         case .swipe: steer(.swipe)
         case .tilt: steer(.tilt)
+        case .hour: hourHeld.toggle(); world?.stay(atHour: hourHeld ? world?.roamingHour : nil); hourSkyQuarter = -1
         case .map: toMap()
         case .onward: onward()
         }
@@ -247,8 +251,24 @@ final class Game {
         if let (line, seconds) = stage.takeWord() { word = line; wordLeft = seconds }
         if let left = wordLeft { wordLeft = left - dt; if left < 0 { word = nil; wordLeft = nil } }
         if screen == .playing, let run = stage as? Run { follow(run) }
+        if screen == .playing, site == .roaming, let world { followHour(world) }
         if screen == .playing, let roaming = stage as? Roaming {
             if word == nil { for secret in save.foundNear(roaming.heroAt) { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5; keep() } }   // a corner never eats the line already showing, as at the start
+        }
+    }
+
+    /// The sky's own light follows the roaming's hour, a quarter of an hour at a time:
+    /// the next is made while this one shines, never on the picture's path.
+    private func followHour(_ world: World) {
+        let quarter = Int(world.roamingHour * 4) % 96
+        guard quarter != hourSkyQuarter, !hourSkyMaking else { return }
+        hourSkyMaking = true
+        let look = world.roamingLook
+        Task { [weak self] in
+            let made = await Sky.light(for: look).light
+            guard let self else { return }
+            hourSkyMaking = false
+            if let made { hourSky = made; hourSkyQuarter = quarter; if !self.look.environmentFollowsHour { self.look.environmentFollowsHour = true } }
         }
     }
 

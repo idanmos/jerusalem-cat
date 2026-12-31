@@ -35,7 +35,12 @@ struct Person {
 
     private mutating func enter(_ s: State, for time: Float = 0) { state = s; clock = 0; wait = time }
 
-    mutating func update(_ dt: Float, _ place: Place, _ lanes: Lanes, hero: V3, others: [V3]) {
+    /// How much of the neighbourhood is out at this hour: quiet deep night, the morning
+    /// going out, a full afternoon and evening, thinning after ten. Solar time.
+    static func outShare(hour: Float) -> Float {
+        switch hour { case 5..<7: 0.35; case 7..<10: 0.8; case 10..<17: 1; case 17..<22: 0.9; case 22..<24: 0.45; default: 0.15 }
+    }
+    mutating func update(_ dt: Float, _ place: Place, _ lanes: Lanes, hero: V3, others: [V3], hour: Float = 14.4, out: Bool = true) {
         clock += dt; bored -= dt; chatty -= dt; stepped = false
         let here = V2(position.x, position.z), cat = V2(hero.x, hero.z) - here, near = simd_length(cat), facing = atan2(-cat.x, -cat.y)
         let knows = met > 1, sees: Float = knows ? 10 : 7
@@ -44,7 +49,7 @@ struct Person {
         switch state {
         case .home:                                              // behind the door, for a while
             speed = 0; wave = 0
-            if clock > wait, near > 12, let door { let d = lanes.doors[door]; position = [d.at.x, place.ground(d.at), d.at.y]; yaw = d.yaw; self.door = nil; enter(.stand, for: 1.2) }
+            if out, clock > wait, near > 12, let door { let d = lanes.doors[door]; position = [d.at.x, place.ground(d.at), d.at.y]; yaw = d.yaw; self.door = nil; enter(.stand, for: 1.2) }
             return
         case .stand:
             if clock > wait { choose(lanes, from: here); enter(.walk) }
@@ -56,7 +61,7 @@ struct Person {
             let far = simd_length(way)
             if simd_length(lanes.doors[door].at - here) < 0.45 {  // there: in, unless the cat stands beside it
                 arrived += 1
-                if near > 12 { enter(.home, for: .random(in: 8...40)) } else { self.door = nil; enter(.stand, for: .random(in: 3...7)) }
+                if near > 12 { enter(.home, for: .random(in: 8...40) / max(0.15, Person.outShare(hour: hour))) } else { self.door = nil; enter(.stand, for: .random(in: 3...7)) }
                 break
             }
             way /= max(far, 1e-3)

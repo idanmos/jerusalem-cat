@@ -727,6 +727,28 @@
         }
       }
     },
+    "Let the day move" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לתת ליום לזוז"
+          }
+        }
+      }
+    },
+    "Stay in this hour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להישאר בשעה הזו"
+          }
+        }
+      }
+    },
     "Keep going" : {
       "extractionState" : "manual",
       "localizations" : {
