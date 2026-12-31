@@ -8,7 +8,6 @@ struct CourseCamera {
     private(set) var field: Double               // the height of the picture, in degrees
     private var yaw = 0.0, turning = 0.0, height = 0.0, distance: Double, lift = 0.0, lean = 0.0, rush = 0.0, kick = 0.0, push = 0.0, climb = 0.0
     private var off = 0.0, middle = 0.0, across = SIMD2<Double>.zero, shift = SIMD2<Double>.zero
-    private var peek = 9.0, peekSide = 1.0, peeking = 0.0, peeked = 0.0, rest = 0.0
     var aspect: Double                           // the width of the picture through its height. It changes when the phone is turned
     private var tall: Double, wide: Double       // 1 on a phone that is held upright, 0 on its side; and the field that goes with it
 
@@ -23,8 +22,9 @@ struct CourseCamera {
 
     /// a landing is felt in the picture
     mutating func land(_ v: Double) { push = min(2.6, v * 0.14) }
-    /// Now and then, as a glide begins, a short look at the flying cat from the side.
-    mutating func glide(lane: Double) { if rest <= 0 { rest = 16; peek = 0; peekSide = lane > 0.5 ? -1 : lane < -0.5 ? 1 : -peekSide } }
+    /// A glide changes nothing about the view: behind and above, always (Idan, Dec 31:
+    /// seeing the cat hover from the side is just annoying).
+    mutating func glide(lane: Double) {}
 
     private func heading(_ cat: Runner) -> Double { let a = cat.along(cat.s - 1.5), b = cat.along(cat.s + 11); return atan2(a.x - b.x, a.z - b.z) }
 
@@ -33,7 +33,7 @@ struct CourseCamera {
         func ease(_ rate: Double) -> Double { 1 - exp(-rate * dt) }
         tall = lerp(tall, upright(aspect), ease(7)); wide = lerp(wide, Self.field(aspect), ease(7))
         let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
-        turning = lerp(turning, clamp(d * 1.9, -1.3, 1.3), ease(3.5))
+        turning = lerp(turning, clamp(d * 1.6, -0.85, 0.85) // capped: the view swings round gently, never to a side profile, ease(3.5))
         yaw += turning * dt
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
@@ -50,13 +50,6 @@ struct CourseCamera {
         position = [x + s * distance, max(height + lerp(4.3, 5.9, tall) + lift, cat.ground + 0.6), z + c * distance] // never under the roof it follows
         target = [x - s * 5, height + lerp(1.2, 1.4, tall), z - c * 5]
 
-        rest -= dt; peek += dt
-        peeking = lerp(peeking, peek < 0.8 && cat.gliding ? 1 : 0, ease(6)); peeked = lerp(peeked, peeking, ease(6))
-        if peeked > 0.002 {
-            let a = yaw + peekSide * 0.66 * peeked, far = distance * (1 - 0.36 * peeked)
-            position += ([p.x + sin(a) * far, position.y - peeked * 2.3, p.z + cos(a) * far] - position) * peeked
-            target += (D3(p.x - s * 2.6, p.y + 0.7, p.z - c * 2.6) - target) * peeked
-        }
         // never inside a wall: walk from the cat to the eye and stop before the first solid roof or plat
         func blocked(_ q: D3) -> Bool {
             for r in cat.course.roofs where q.y < r.y - 0.2 && q.y > r.y - 14 {

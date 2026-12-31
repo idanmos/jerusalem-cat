@@ -34,7 +34,13 @@ final class CourseThings {
         paints = [.pom: glow([1.6, 0.32, 0.2], 0.9), .flame: glow([2.6, 1.25, 0.35], 1), .heart: glow([2.2, 0.35, 0.5], 1)]
         for o in course.items {
             switch o.kind {
-            case .pom: poms.append((o, make("pom")))
+            case .pom:
+                let e = make("pom")
+                let crown = Entity() // the calyx: a pomegranate, not a red ball
+                crown.components.set(ModelComponent(mesh: .generateCone(height: 0.04, radius: 0.022),
+                    materials: [SimpleMaterial(color: .init(red: 0.32, green: 0.16, blue: 0.08, alpha: 1), roughness: 0.95, isMetallic: false)]))
+                crown.position = [0, 0.13, 0]; e.addChild(crown)
+                poms.append((o, e))
             case .secret: golden = (o, make("golden"))
             case .kit: beams.append((o, light([1.5, 1.2, 0.7], 0.22)))
             case .lamp:
@@ -75,7 +81,7 @@ final class CourseThings {
             let k = Float(i), grow = Float(clamp((far - 2.4) / 1.8) * clamp((60 - far) / 12))
             e.position = V3(SIMD3<Float>(o.at)) + [0, -0.24 + sin(t * 2.4 + k * 0.6) * 0.09, 0]
             e.orientation = simd_quatf(angle: t * 1.4 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
-            e.scale = V3(repeating: 3.4 * max(0.01, grow)) // a pomegranate, not a ball on the head
+            e.scale = V3(repeating: 3.4 * (0.92 + 0.16 * abs(sin(k * 12.9898))) * max(0.01, grow)) // each its own size, none a ball on the head
         }
         for (q, e) in cars {
             let d = hypot(q.x - eye.x, q.z - eye.z)

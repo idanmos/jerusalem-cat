@@ -20,9 +20,9 @@ ios/JerusalemCat/
   Resources/      asset catalogs and string catalogs (Data/ and Sound/ stay as they are)
 ```
 
-Today the code sits in `App/`, `Play/` and `Scene/`. `Play/` splits into
-`Core/`, `Gameplay/` and `World/`; `Scene/` becomes `Rendering/`; screens move
-from `App/` to `Features/`; `Style.swift` becomes `DesignSystem/`. Names keep
+Done Dec 31: `Play/` split into `Core/`, `Gameplay/` and `World/`; `Scene/`
+became `Rendering/`; screens moved to `Features/`; `Style.swift` and
+`Drawing.swift` are `DesignSystem/`; `Feel`, `Pace` and `Save` are `Services/`. Names keep
 the game's own language - a file is renamed only when its responsibility
 changes, never for fashion.
 

@@ -1,6 +1,6 @@
 # Tasks: the native game
 
-**Working now:** Pixel (Muse by Meta), Dec 31 11:27 Israel: Idan "do everything on iPhone, do not stop until finished" - park-course solids, kitten/camera vs walls, pomegranate texture, then Next 1-10 in order, closing boxes only with evidence. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Pixel (Muse by Meta), Dec 31: architecture round (docs/architecture.md) - Core/Gameplay/World/Rendering/DesignSystem/Features/Services; camera behind-and-above always, no side peek; then Next 1-10. Batched pushes per milestone (Idan, Dec 31). (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 

@@ -4,7 +4,7 @@ import glob, json, os, re, sys
 app = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); bad = []
 path = f'{app}/JerusalemCat/Localizable.xcstrings'; whole = json.load(open(path)); whole['strings'] = catalog = dict(sorted(whole['strings'].items(), key=lambda k: k[0].casefold()))
 open(path, 'w').write(json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : ')))
-code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/*/*.swift')}
+code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/**/*.swift', recursive=True)}
 hebrew = re.compile('[\u0590-\u05ff]')
 for f, s in code.items(): bad += [f'Hebrew in the code: {os.path.basename(f)}: {line.strip()[:90]}' for line in s.splitlines() if hebrew.search(line)]
 marked = lambda s: re.sub(r'\\\((?:[^()"]|\((?:[^()]|\([^()]*\))*\)|"[^"]*")*\)', '%@', s)   # numbers inside a text become marks
