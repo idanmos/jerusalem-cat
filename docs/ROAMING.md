@@ -102,6 +102,29 @@ A warm point of attention in a cool alley. Dark ink (#0E1429) carries limestone 
 
 Check 44 pt minimum touch targets, thumb occlusion in small landscape, safe areas, device rotation, mirrored text order without reversing world directions, VoiceOver, Reduce Motion, mute, tilt and controller focus. Contrast tests check color pairs only. Inspect real overlays against a bright wall and a dark entrance.
 
+## Courtyard ascent and evidence, 31 December 2026
+
+The west wall of the kitten's house runs from (8.1, 6) to (6.4, -21.1) in the XZ plane of [Nahlaot.json](../ios/Data/Nahlaot.json). The flat roof is at world Y 7.821 m. Its 0.395 m rim reaches 8.216 m. The landing arc peaks at 8.39 m for this crossing. The second kitten in [Life.json](../ios/Data/Life.json) is at (12.09, 7.821, 1.166). These are game coordinates.
+
+### What the sources justify
+
+- The [National Library of Israel record for Mazkeret Moshe](https://www.nli.org.il/en/archives/nnl_archive_al997009628332005171/NLI) describes homes facing a shared interior courtyard. Use the courtyard as a place the player can recognize on the way back. The catalog does not establish the location of a particular sill, air conditioner or awning. The additions here are invented gameplay scenery. Do not import the archive's photographs as textures.
+- A [local walking guide to Nahlaot](https://www.jerusalem-love.co.il/?page_id=2196) identifies cisterns and family imagery on buildings. Treat these as leads for future reference gathering. Verify the specific lane before adding them and respect image rights.
+- [When cats need to see to step accurately?](https://pmc.ncbi.nlm.nih.gov/articles/PMC9241584/) studies visual input during precise horizontal ladder walking. Disruption depended on step phase. Our design inference is to keep the next support visible before takeoff and avoid camera cuts in flight. It gives no numeric jump range or justification for the game's animation timings.
+- [Apple's RealityKit CPU guidance](https://developer.apple.com/documentation/realitykit/reducing-cpu-utilization-in-your-realitykit-app) motivates profiling actual frame work. The new geometry is constructed once per roaming entry and grouped into seven material batches. This count is neither a measured draw-call count nor an FPS result. Compare frame time, memory, loading time and thermal state with the same walk at 166b123.
+
+### Design and controls
+
+From spawn, head toward positive X at roughly Z 5.25. There is a low limestone bench around (7.63, 5.25). Approach its front from the open yard. Step onto it, then release the stick and tap jump once per rise. An aimed jump can choose a neighbor instead. From the roof, return to the west edge near (8.22, -3.61). Aim back at the striped shade and jump, then aim down the facade for each lower jump. Walk off the bench into the yard. The roof is shared with the original scene. There is no new menu, timer, completion gate or save format.
+
+The visual sequence is the stone bench, a ledge, a teal striped timber shade, a condenser, another ledge, a shade, a ledge and a final shade. A manual camera drag overrides the alley view. A centered jump selects an upper neighbor where possible. The final roof point allows the reverse jump. The resolver checks direction, height, distance, floor and four pad samples. The player's press authorizes one transition. The existing general wall climb remains until the return journey has been demonstrated.
+
+### Limits to examine
+
+- The support planes and the collision slabs use the same source dimensions. Trim, straps and vents do not have independent collision. The legacy facade mesh may have details absent from the map's collision data.
+- The numerical test follows the center path. It does not model every whisker, leg, player timing, moving NPC or GPU draw. The Swift harness moves a walker with simulated inputs. It does not establish visual quality, the kitten's full return trip or touch performance.
+- This is one prototype on one facade. Never infer universal climbability. A second independent path and material-specific grip require separate validation. Keep verification status in [TASKS](../TASKS.md).
+
 ## Device acceptance protocol
 
 1. Start with a legacy save. Check only one reachable activity from touch, keyboard and controller. Map credits must still open. Confirm no lost discoveries.

@@ -1,5 +1,7 @@
 # The app
 
+> **Start every session with [CONTINUE.md](../docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](../TASKS.md) is the only live queue.
+
 Swift and RealityKit, no browser and no outside libraries. One city entrance and free exploration in Nahlaot. Course code remains for regression tests and reuse. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
 
 ## Run it

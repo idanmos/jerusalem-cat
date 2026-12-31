@@ -1,5 +1,7 @@
 # Instructions for every agent on this branch
 
+> **Start every session with [CONTINUE.md](docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](TASKS.md) is the only live queue.
+
 > **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
@@ -14,6 +16,10 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
 | physics of things, what is not true to reality yet, the round of details, weight | [docs/realism.md](docs/realism.md) |
 | how to run it, how the code is laid out, every test and tool | [ios/README.md](ios/README.md) |
+
+## Permanent handoff requirement
+
+Keep the project resumable without any chat history. Every agent updates the Markdown in the same branch as the work. Claim the work in TASKS before editing. For each delivery record the agent, decisions, affected files, commands, observed results, missing evidence and next reproducible action. Keep the current snapshot and milestone ledger in [CONTINUE](docs/CONTINUE.md) in sync at handoff. Use a preceding verified source SHA or git history, never guess the hash of a pending commit. Link research and record how it influenced a decision, with uncertainty. Mark obsolete material as historical and preserve it. Never paste private logs, tokens, device identifiers or private share links into this public repository. Verify the remote head and changed files after pushing.
 
 ## The first principle
 
