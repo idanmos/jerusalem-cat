@@ -287,7 +287,13 @@ def make(i):
         a=Person(7,mix('male',old=.3,thin=.12,nose__nose_scale_vert_incr=.4,nose__nose_curve_convex=.3,head__head_scale_vert_incr=.2),0xe6bd9a); a.iris=0x44505a
         a.top(0xf0f0ee,out=-.002,inner=True); a.top(0x15161a,open_=True,out=.011,hemline=.80,collar=False); a.ny=1.462; a.head(0x2a1d16,'crop',0x3a281e,beard=.6); a.beard_(0x33231a,.012); a.hands(False); a.trousers(0x15161a); a.feet(0x121010); a.hat(0x111114,.068)
     a.light(); n=a.done('body%d'%i,1); return small(n) if a.child else n
+def far(piece, cell=.032):                               # the same person for the other end of the street: points in one small cube, of one stuff, one bone and nearly one colour, become one
+    name, p, n, uv, e, c, f = piece; p, n, uv, e, c = (np.asarray(x, float) for x in (p, n, uv, e, c)); f = np.asarray(f)
+    fine = np.where(p[:, 1:2] > p[:, 1].max() * .84, cell * .6, cell); key = np.concatenate([np.floor(p / fine), np.round(e[:, :1]), np.floor(np.mod(e[:, 1:], 32)), np.floor(c / 52)], 1).astype(int)
+    _, first, group = np.unique(key, axis=0, return_index=True, return_inverse=True); group = group.ravel(); many = np.bincount(group)[:, None]; mean = lambda x: np.stack([np.bincount(group, x[:, i]) for i in range(x.shape[1])], 1) / many
+    m = mean(n); m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-6); g = group[f]; g = g[(g[:, 0] != g[:, 1]) & (g[:, 1] != g[:, 2]) & (g[:, 0] != g[:, 2])]; g = g[np.unique(np.sort(g, 1), axis=0, return_index=True)[1]]
+    return (name.replace('body', 'far'), mean(p), m, uv[first], e[first], mean(c).round(), g)
 if __name__ == '__main__':
     from multiprocessing import Pool
     with Pool(4) as pool: all = pool.map(make, range(8), 1)
-    print(', '.join(f'{len(a[1])} points {len(a[6])} faces' for a in all), '|', write(all, 'people') // 1000, 'KB packed')
+    print(', '.join(f'{len(a[1])} points {len(a[6])} faces' for a in all), '|', sum(len(far(a)[6]) for a in all), 'faces of all from far |', write(all + [far(a) for a in all], 'people') // 1000, 'KB packed')

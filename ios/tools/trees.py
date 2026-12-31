@@ -100,7 +100,8 @@ class Tree:
             run = [k] if parent[k] is None else [parent[k], k]
             while kids[run[-1]]: run.append(max(kids[run[-1]], key=lambda c: load[c]))
             rad = R[run]; rad[0] = min(rad[0], R[run[1]] * 1.15) if len(run) > 1 else rad[0]; keep = [i for i in range(len(run)) if rad[i] > least]
-            if len(keep) > 1: self.tube(P[np.array(run)[keep]], rad[keep], max(3, min(around, int(3 + rad[keep].max() * (60 if around > 6 else 14)))))
+            if around > 6 and len(keep) > 2 and rad[keep].max() < thick * .45: keep = keep[:-1:2] + keep[-1:]                # a thin branch needs fewer bends
+            if len(keep) > 1: self.tube(P[np.array(run)[keep]], rad[keep], max(3, min(around, int(3 + rad[keep].max() * (42 if around > 6 else 14)))))
         return R
     def out(self):
         w, c = [], []
@@ -123,25 +124,25 @@ def make(kind, seed, h, full):
         if full:
             b = Body(h * .012, lambda p: .010 * h / 5 * np.sin(np.arctan2(p[..., 2], p[..., 0]) * 7 + p[..., 1] * 5) + .012 * h / 5 * np.sin(p[..., 1] * 9 + p[..., 0] * 11) * np.cos(p[..., 2] * 13))
             for i in range(5): a = i * 1.257 + r.random() * .5; q = np.array([np.cos(a), 0, np.sin(a)]); a2 = a + .75; q2 = np.array([np.cos(a2), 0, np.sin(a2)]); b.cone(0, q * R * 1.25 - [0, .1, 0], q2 * R * .62 + fork * .55, R * .62, R * .50); b.cone(0, q2 * R * .62 + fork * .55, q2 * R * .75 + fork * 1.02, R * .50, R * .36)
-            b.dent((R * .9, h * .075, R * .3), (R * .55, h * .05, R * .5), melt=.03); p, n, f = b.skin((-R * 2.6 + min(0, lean[0]), -.06, -R * 2.6 + min(0, lean[1])), (R * 2.6 + max(0, lean[0]), h * .30, R * 2.6 + max(0, lean[1])), R * .16, 1500); t.wood.append((p, n, np.concatenate([f, -np.ones((len(f), 1), int)], 1)))
+            b.dent((R * .9, h * .075, R * .3), (R * .55, h * .05, R * .5), melt=.03); p, n, f = b.skin((-R * 2.6 + min(0, lean[0]), -.06, -R * 2.6 + min(0, lean[1])), (R * 2.6 + max(0, lean[0]), h * .30, R * 2.6 + max(0, lean[1])), R * .16, 700); t.wood.append((p, n, np.concatenate([f, -np.ones((len(f), 1), int)], 1)))
         else: t.tube([[0, -.1, 0], fork * .5, fork], [R * 1.5, R * 1.1, R], 6)
         crown = np.concatenate([blob(r, 90, (np.cos(a) * h * .20 + lean[0], h * y, np.sin(a) * h * .20 + lean[1]), np.array([.24, .20, .24]) * h) for a, y in ((r.random(), .62), (2.0 + r.random() * .5, .70), (4.2 + r.random() * .6, .60), (3.1, .80))])
         base = [(fork * .9, None)] + [(fork + np.array([np.cos(a), .5, np.sin(a)]) * R * .8, 0) for a in (r.random(), 2.1 + r.random() * .5, 4.2 + r.random() * .5)]; g = t.grow(base, crown, h * .055, h * .032, h * .6); t.branches(*g, R * .95, .46, 8 if full else 4, h * (.012 if full else .024))
-        leaf_out(t, 'olive', *g, np.array([lean[0], h * .62, lean[1]]), np.array([.42, .32, .42]) * h, 1500 if full else 150, .50 if full else 1.25, 4 if full else 12)
+        leaf_out(t, 'olive', *g, np.array([lean[0], h * .62, lean[1]]), np.array([.42, .32, .42]) * h, 1100 if full else 150, .57 if full else 1.25, 4 if full else 12)
     elif kind == 'cypress':
         t.tube([[0, -.1, 0], [0, h * .3, 0], [0, h * .85, 0]], [h * .021, h * .015, h * .004], 8 if full else 5); lumps = r.random((9, 3)) * 6.3
-        for i in range(1300 if full else 150):
+        for i in range(1000 if full else 150):
             y = r.random() ** 1.12; prof = .088 * h * min(1, (y / .10 + .25)) * max(0, 1 - y) ** .55 * (1 + .16 * sum(np.sin(lumps[k, 0] + y * (7 + k * 3)) for k in range(3)) / 2); a = r.random() * 6.283; k = .55 + .45 * r.random(); s = np.array([np.cos(a), 0, np.sin(a)]); p = s * prof * k + [0, h * (.035 + .93 * y), 0]
-            face = unit((s + r.normal(0, .35, 3))[None])[0]; t.card('cypress', p - [0, .12, 0], np.array([0, 1, 0]) + s * .28 + r.normal(0, .12, 3), face, (.42 if full else 1.05) * (.75 + .5 * r.random()) * (1 - .35 * y), .34 + .66 * k ** 2); t.cards[-1] = (*t.cards[-1][:2], unit((s + [0, .25, 0])[None])[0])
+            face = unit((s + r.normal(0, .35, 3))[None])[0]; t.card('cypress', p - [0, .12, 0], np.array([0, 1, 0]) + s * .28 + r.normal(0, .12, 3), face, (.48 if full else 1.05) * (.75 + .5 * r.random()) * (1 - .35 * y), .34 + .66 * k ** 2); t.cards[-1] = (*t.cards[-1][:2], unit((s + [0, .25, 0])[None])[0])
     elif kind == 'carob':                                                  # wide and dark, its leaves almost down to a man's head
         R = h * .042; fork = np.array([r.normal(0, .02) * h, h * .24, r.normal(0, .02) * h]); t.tube([[0, -.1, 0], [0, .06 * h, 0], fork * .6, fork], [R * 1.7, R * 1.15, R, R], 12 if full else 6)
         crown = np.concatenate([blob(r, 220, (fork[0], h * .62, fork[2]), np.array([.44, .33, .44]) * h, .55), blob(r, 90, (h * .16, h * .74, -h * .06), np.array([.26, .20, .26]) * h), blob(r, 90, (-h * .14, h * .66, h * .16), np.array([.28, .22, .28]) * h)]); crown = crown[crown[:, 1] > h * .33]
-        g = t.grow([(fork * [1, .90, 1], None)], crown, h * .055, h * .032, h * .6); t.branches(*g, R, .46, 8 if full else 4, h * (.0070 if full else .024)); leaf_out(t, 'carob', *g, np.array([fork[0], h * .60, fork[2]]), np.array([.46, .36, .46]) * h, 1700 if full else 170, .56 if full else 1.45, 4 if full else 12, .2)
+        g = t.grow([(fork * [1, .90, 1], None)], crown, h * .055, h * .032, h * .6); t.branches(*g, R, .46, 8 if full else 4, h * (.0070 if full else .024)); leaf_out(t, 'carob', *g, np.array([fork[0], h * .60, fork[2]]), np.array([.46, .36, .46]) * h, 1250 if full else 170, .64 if full else 1.45, 4 if full else 12, .2)
     else:                                                                  # a pine of the city's hills: a bare leaning trunk and flat clouds of needles
         H = h * 1.12; R = h * .030; a = r.random() * 6.283; bow = np.array([np.cos(a), 0, np.sin(a)]) * h * .10; line = [bow * (y ** 1.6) + [0, H * y - .1, 0] for y in np.linspace(0, .80, 9)]; base = [(p, i - 1 if i else None) for i, p in enumerate(line)]
         crown = []
         for i in range(9): y = .46 + .52 * i / 8; a = i * 2.4 + r.random(); q = h * (.30 if y < .8 else .16) * (1.1 - .5 * abs(y - .66)); crown.append(blob(r, 46, bow * min(y, .8) ** 1.6 + [np.cos(a) * q, H * y, np.sin(a) * q], np.array([.19, .075, .19]) * h, .2))
-        g = t.grow(base, np.concatenate(crown), h * .05, h * .032, h * .5, (0, .05, 0)); t.branches(*g, R, .42, 9 if full else 4, h * (.0068 if full else .020)); leaf_out(t, 'pine', *g, np.array([0, H * .62, 0]) + bow * .5, np.array([.44, .46, .44]) * h, 1400 if full else 150, .52 if full else 1.35, 5 if full else 12, .75)
+        g = t.grow(base, np.concatenate(crown), h * .05, h * .032, h * .5, (0, .05, 0)); t.branches(*g, R, .42, 9 if full else 4, h * (.0068 if full else .020)); leaf_out(t, 'pine', *g, np.array([0, H * .62, 0]) + bow * .5, np.array([.44, .46, .44]) * h, 1050 if full else 150, .60 if full else 1.35, 5 if full else 12, .75)
     return t.out()
 
 if __name__ == '__main__':
