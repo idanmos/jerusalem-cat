@@ -411,7 +411,14 @@ val makeAstcPictures by tasks.registering {
 }
 
 // After makeAstcPictures is declared, so the name resolves.
-tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
+// DIAGNOSTIC ONLY, Dec 31: CI #20 still failed with the unit tests not
+// gating, so the failure is in assemble or in these preBuild tasks.
+// For this one push preBuild takes none of them: green means one of
+// them (asset copies, words, matc materials) is the failure, red
+// means compile, resources, dex or packaging. The dependsOn line
+// below comes back in the next push either way; an APK from this push
+// would have no assets or materials and is not for the phone.
+// tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
 
 // Every task above writes into the one shared assets folder, so their
 // outputs overlap: Gradle refuses to run tasks whose outputs overlap
@@ -446,13 +453,6 @@ android {
     testOptions.unitTests.all {
         it.systemProperty("shared", shared.path)
         it.testLogging { showStandardStreams = true; events("passed", "failed") }
-        // DIAGNOSTIC ONLY, Dec 31: CI runs #18/#19 fail at a stage the
-        // logs (sign-in only) do not name, while all 80 tests pass
-        // locally. Letting the tests run without failing the build for
-        // one push tells whether they are the CI failure: green here
-        // means the tests, red means assemble. Remove this line in the
-        // next push either way; the tests must gate the APK again.
-        it.ignoreFailures = true
     }
 }
 
