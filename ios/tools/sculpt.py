@@ -9,7 +9,7 @@ def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e
 
 class Body:
     """Ellipsoids and cones. `melt` is how far, in metres, they flow into each other."""
-    def __init__(self, melt): self.melt, self.parts = melt, []
+    def __init__(self, melt, folds=None): self.melt, self.parts, self.dents, self.folds = melt, [], [], folds # folds: a function that pushes the skin of a cloth in and out
     def ball(self, bone, at, size, tip=0.0, turn=0.0, melt=None):          # tip: about x, turn: about y
         c, s, C, S = np.cos(tip), np.sin(tip), np.cos(turn), np.sin(turn)
         m = np.array([[C, 0, S], [0, 1, 0], [-S, 0, C]]) @ np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -22,16 +22,22 @@ class Body:
         self.parts.append((bone, far, melt or self.melt))
     def far(self, p):                                                       # how far a point is from the skin
         d = np.stack([f(p) for _, f, _ in self.parts]); k = np.array([m for *_, m in self.parts]).reshape(-1, *[1] * (p.ndim - 1))
-        low = d.min(0); return low - self.melt * np.log(np.exp(-np.minimum((d - low) / k, 60)).sum(0)) * (k.min() / self.melt * .5 + .5)
+        low = d.min(0); e = np.exp(-np.minimum((d - low) / k, 60)); all = e.sum(0); low = low - .7 * (e * k).sum(0) / all * np.log(all)
+        for f, m in self.dents: q = -f(p); top = np.maximum(low, q); low = top + m * np.log(np.exp(-np.minimum((top - low) / m, 60)) + np.exp(-np.minimum((top - q) / m, 60)))
+        return low if self.folds is None else low - self.folds(p)
+    def dent(self, at, size, tip=0.0, turn=0.0, melt=.004): self.ball(0, at, size, tip, turn); self.dents.append((self.parts.pop()[1], melt))
     def slope(self, p, h=8e-4): return unit(np.stack([self.far(p + e) - self.far(p - e) for e in np.eye(3) * h], -1))
     def bones(self, p, soft):                                              # the two bones that carry a point, and the weight of the second
-        n = max(b for b, *_ in self.parts) + 1; w = np.zeros((len(p), n)); d = np.stack([f(p) for _, f, _ in self.parts], -1); d -= d.min(-1, keepdims=True)
+        n = max(1, max(b for b, *_ in self.parts)) + 1; w = np.zeros((len(p), n)); d = np.stack([f(p) for _, f, _ in self.parts], -1); d -= d.min(-1, keepdims=True)
         for i, (b, *_ ) in enumerate(self.parts): w[:, b] = np.maximum(w[:, b], np.exp(-d[:, i] / soft))
         o = np.argsort(-w, 1); i = np.arange(len(p)); a, b = o[:, 0], o[:, 1]; k = w[i, b] / (w[i, a] + w[i, b]); return a, np.where(k > .01, b, a), np.where(k > .01, k, 0)
     def skin(self, low, high, step, faces):
         """points, normals and faces of one closed skin"""
-        g = [np.arange(l, h, step) for l, h in zip(low, high)]; d = np.concatenate([self.far(np.stack(np.meshgrid(x, g[1], g[2], indexing='ij'), -1)) for x in np.array_split(g[0], max(1, len(g[0]) // 8))])
-        p, f, *_ = marching_cubes(d.astype(np.float32), 0); p = np.array(low) + p * step
+        n = [int((h - l) / step) // 4 * 4 + 4 for l, h in zip(low, high)]; q = np.stack(np.meshgrid(*[np.arange(k // 4) for k in n], indexing='ij'), -1).reshape(-1, 3)   # blocks of 4 x 4 x 4: only those near the skin are looked at closely
+        mid = self.far(np.array(low) + (q * 4 + 1.5) * step); d = np.repeat(np.repeat(np.repeat(np.sign(mid).reshape([k // 4 for k in n]), 4, 0), 4, 1), 4, 2).astype(np.float32); q = q[np.abs(mid) < step * 5]
+        o = np.stack(np.meshgrid(*[np.arange(4)] * 3, indexing='ij'), -1).reshape(-1, 3)
+        for part in np.array_split(q, len(q) // 4000 + 1): at = (part[:, None] * 4 + o).reshape(-1, 3); d[at[:, 0], at[:, 1], at[:, 2]] = self.far(np.array(low) + at * step)
+        p, f, *_ = marching_cubes(d, 0); p = np.array(low) + p * step
         p, f = fast_simplification.simplify(p.astype(np.float32), f[:, ::1].astype(np.int32), target_count=faces, agg=3); p = p.astype(float)
         for _ in range(3): n = self.slope(p); p -= n * self.far(p)[:, None]
         n = self.slope(p); q = p[f]; out = (np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) * n[f].sum(1)).sum(1) < 0; f[out] = f[out][:, ::-1]

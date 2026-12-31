@@ -367,21 +367,21 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
 static float3 around(float3 v, float3 joint, float place, float a) { return spinX(v - joint * place, a) + joint * place; }
 static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float t) {
     float ph = pose.x, run = saturate(pose.y - 1.0) * 0.75, walk = saturate(pose.y) * (1.0 - saturate(pose.y - 1.0)), leap = pose.z, down = floor(pose.w / 8.0) / 511.0, look = fmod(pose.w, 8.0) - 4.0;
-    float bow = run * 0.2 * sin(ph + 2.2) - leap * 0.1; // the back bends and stretches in a gallop
-    float3 loins = float3(0.0, 0.62, 0.12);
-    if (bone < 0.5) return v;
-    if (bone < 1.5) return around(v, loins, place, -bow);
+    float bow = run * 0.36 * sin(ph + 2.2) - leap * 0.16; // the back bends and stretches in a gallop, chest and loins against each other, and the head stays where it is
+    float3 loins = float3(0.0, 0.61, 0.07);
+    if (bone < 0.5) return around(v, loins, place, bow * 0.45);
+    if (bone < 1.5) return around(v, loins, place, -bow * 0.8);
     if (bone < 4.5) {
         float3 root = float3(0.0, 0.6, -0.25), middle = float3(0.0, 0.735, -0.345), nape = float3(0.0, 0.885, -0.425);
         if (bone > 3.5) { // a head that grazes bites off a mouthful now and then
-            v = around(v, nape, place, down * 0.72 + run * 0.2 + 0.07 * sin(t * 2.1 + ph) * down);
+            v = around(v, nape, place, down * 0.72 + run * 0.2 - bow * 0.25 + 0.07 * sin(t * 2.1 + ph) * down);
             v = spinY(v - nape * place, look * 0.55) + nape * place;
         }
         if (bone > 2.5) { v = around(v, middle, place, -down * 0.36 - run * 0.1); v = spinY(v - middle * place, look * 0.3 * (1.0 - down)) + middle * place; }
-        v = around(v, root, place, -down * 1.98 - run * 0.28 + 0.04 * sin(ph * 2.0) * walk);
-        return spinY(v - root * place, look * 0.25 * (1.0 - down)) + root * place;
+        v = around(v, root, place, -down * 1.98 - run * 0.28 - bow * 0.2 + 0.04 * sin(ph * 2.0) * walk);
+        return around(spinY(v - root * place, look * 0.25 * (1.0 - down)) + root * place, loins, place, bow * 0.45);
     }
-    if (bone < 5.5) return around(around(v, float3(0.0, 0.625, 0.385), place, 0.12 + run * 1.3 + 0.35 * sin(t * 9.0 + ph) * step(0.6, sin(t * 0.9 + ph))), loins, place, -bow); // the tail flicks, and stands up in flight
+    if (bone < 5.5) return around(around(v, float3(0.0, 0.625, 0.335), place, 0.12 + run * 1.3 + 0.35 * sin(t * 9.0 + ph) * step(0.6, sin(t * 0.9 + ph))), loins, place, -bow * 0.8); // the tail flicks, and stands up in flight
     float leg = floor((bone - 6.0) / 4.0), part = bone - 6.0 - leg * 4.0, side = fmod(leg, 2.0);
     bool fore = leg < 1.5;
     float a = ph + side * 3.1416 + (fore ? 0.0 : 1.7), g = ph + side * 0.45 + (fore ? 0.0 : 2.6);
@@ -391,12 +391,12 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
         if (part > 2.5) v = around(v, float3(0.0, 0.078, -0.237), place, bend * 0.6);
         if (part > 1.5) v = around(v, float3(0.0, 0.254, -0.243), place, bend * 1.35);
         if (part > 0.5) v = around(v, float3(0.0, 0.462, -0.212), place, -bend * 0.4);
-        return around(v, float3(0.0, 0.58, -0.235), place, -swing);
+        return around(around(v, float3(0.0, 0.58, -0.235), place, -swing), loins, place, bow * 0.45);
     }
-    if (part > 2.5) v = around(v, float3(0.0, 0.078, 0.371), place, bend * 0.6);
-    if (part > 1.5) v = around(v, float3(0.0, 0.3, 0.4), place, -bend * 1.25);
-    if (part > 0.5) v = around(v, float3(0.0, 0.445, 0.262), place, bend * 0.8);
-    return around(around(v, float3(0.0, 0.575, 0.3), place, -swing), loins, place, -bow);
+    if (part > 2.5) v = around(v, float3(0.0, 0.078, 0.321), place, bend * 0.6);
+    if (part > 1.5) v = around(v, float3(0.0, 0.3, 0.35), place, -bend * 1.25);
+    if (part > 0.5) v = around(v, float3(0.0, 0.445, 0.212), place, bend * 0.8);
+    return around(around(v, float3(0.0, 0.575, 0.25), place, -swing), loins, place, -bow * 0.8);
 }
 [[visible]] void gazelleLimbs(realitykit::geometry_parameters p) {
     float4 pose = p.uniforms().custom_parameter();
@@ -410,6 +410,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     float2 uv = p.geometry().uv0();
     float4 made = p.geometry().color();
     float z = uv.x, y = uv.y, x = abs(p.geometry().uv1().x), part = floor(made.r * 255.0 / 40.0 + 0.5);
+    z += 0.05 * smoothstep(-0.10, 0.20, z);
     float3 back = float3(0.272, 0.158, 0.082), pale = float3(0.40, 0.262, 0.150), white = float3(0.80, 0.75, 0.66), dark = float3(0.045, 0.029, 0.019), c;
     float hair = noise(float2(z * 150.0 + x * 90.0, y * 420.0 + x * 160.0)) - 0.5, patch = noise(float2(z * 9.0, y * 11.0 + x * 7.0)) - 0.5; // short hair that lies close
     float rough = 0.86, wet = 0.0;
@@ -418,7 +419,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
         // the trunk: brown above, a darker band along the side, white below
         float low = 0.487 + 0.10 * z * z - 0.05 * z, band = (1.0 - smoothstep(0.036, 0.050, x) * (1.0 - smoothstep(0.03, 0.06, abs(z + 0.225)))) * smoothstep(low - 0.004, low + 0.008, yy) * (1.0 - smoothstep(low + 0.030, low + 0.056, yy)) * smoothstep(-0.27, -0.17, z) * (1.0 - smoothstep(0.17, 0.27, z));
         c = mix(pale, back, smoothstep(low + 0.03, low + 0.12, yy));
-        float limb = max(smoothstep(0.040, 0.052, x) * (1.0 - smoothstep(0.035, 0.060, abs(z + 0.225))), smoothstep(0.034, 0.046, x) * smoothstep(0.195, 0.225, z)); // shoulder and thigh are brown down to the leg
+        float limb = max(smoothstep(0.034, 0.054, x) * (1.0 - smoothstep(0.025, 0.075, abs(z + 0.225))), smoothstep(0.030, 0.050, x) * smoothstep(0.17, 0.235, z)); // shoulder and thigh are brown down to the leg
         c = mix(white, mix(c, mix(pale, back, 0.45), limb), max(limb, smoothstep(low - 0.006, low + 0.010, yy)));
         c = mix(c, dark * 1.5, band * 0.82);
         // the rump: white around the tail, with a thin dark edge
@@ -433,7 +434,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
         c = mix(c, mix(white * 0.95, mix(pale, back, 0.35), outside), leg);
         c = mix(c, back * 0.8, leg * (1.0 - smoothstep(0.0, 0.02, abs(y - 0.262))) * step(z, 0.0) * 0.5 * outside); // the tuft at the knee
         // the head: a brown blaze, two white stripes from the eyes to the nose, a dark line beside each, white below
-        float head = smoothstep(-0.012, 0.022, -(z + 0.424) + (y - 0.90) * 0.35) * smoothstep(0.80, 0.83, y);
+        float head = smoothstep(-0.022, 0.024, -(z + 0.424) + (y - 0.90) * 0.35 + hair * 0.01) * smoothstep(0.80, 0.83, y);
         if (head > 0.0) {
             float down = saturate((-z - 0.49) / 0.10), ridge = y - (0.950 - down * 0.066), wide = mix(0.030, 0.0125, down);
             float3 h = mix(back * float3(1.15, 0.92, 0.75), back, smoothstep(0.0, 0.3, down));
@@ -445,7 +446,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
             h = mix(h, white, smoothstep(0.018, 0.030, line - 0.022 * smoothstep(-0.52, -0.46, z) + hair * 0.004));
             h = mix(h, dark * 1.6, 0.8 * (1.0 - smoothstep(0.006, 0.014, length(float2(x, (z + 0.558) * 0.8)))) * step(0.875, y)); // the spot above the nose
             float ring = length(float2(z + 0.4965, (y - 0.9205) * 1.12));
-            h = mix(h, dark * 0.7, (1.0 - smoothstep(0.0122, 0.0145, ring)) * step(0.022, x)); h = mix(h, pale * 1.5, 0.6 * smoothstep(0.0140, 0.0155, ring) * (1.0 - smoothstep(0.018, 0.022, ring)) * step(0.022, x));
+            h = mix(h, dark * 0.8, (1.0 - smoothstep(0.0115, 0.0195, ring)) * step(0.022, x));
             float nose = 1.0 - smoothstep(-0.603, -0.596, z);
             h = mix(h, dark * 0.6, nose * smoothstep(0.858, 0.863, y)); wet = nose;
             c = mix(c, h, head);
@@ -453,8 +454,8 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
         c = mix(c, dark, (1.0 - smoothstep(0.545, 0.60, y)) * smoothstep(0.405, 0.412, z) * (1.0 - smoothstep(0.016, 0.02, x)) * step(0.46, y)); // the black end of the tail
         c *= 1.0 + hair * 0.34 + patch * 0.10;
     }
-    else if (part < 1.5) { c = float3(0.012, 0.007, 0.005); wet = 1.0; }
-    else if (part < 2.5) { c = float3(0.028, 0.022, 0.018); rough = 0.5; }
+    else if (part < 1.5) { float3 up = p.geometry().normal(); c = mix(float3(0.016, 0.008, 0.005), float3(0.20, 0.24, 0.29), smoothstep(0.25, 0.95, up.y) * 0.7); wet = 1.0; } // the sky in a wet dark eye
+    else if (part < 2.5) { c = float3(0.034, 0.026, 0.021) * (0.8 + 0.6 * smoothstep(0.0, 0.03, y)); rough = 0.45; }
     else if (part < 4.5) { c = float3(0.070, 0.056, 0.044) * (part < 3.5 ? 0.7 + 0.5 * smoothstep(0.96, 1.18, y) : 1.0); rough = 0.55; }
     else c = mix(pale, back, 0.45) * (1.0 + hair * 0.3);
     Skin s;

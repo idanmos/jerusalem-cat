@@ -44,7 +44,7 @@ Rules for every kind:
 
 **The way it is made:** `tools/sculpt.py` melts a handful of bones and muscles into one skin and gives each point the two bones that carry it. An animal is then one page of numbers (`tools/gazelles.py`), and the next ones use the same tool.
 
-1. [x] **Gazelle** (Dec 31): one skin over 22 bones, 13,000 to 15,000 faces, 0.7 MB for the three of them. Loins that bend in a gallop, elbow and hock and fetlock of their own, a coat painted by its place on the body: flank band, white rump, the two stripes of the face. Drawn from the side, front, back and close to the face. *Not done:* held beside photographs, since no picture source could be opened from here; the proportions are from written descriptions. Cost on a device not known: before it was 5,000 faces each.
+1. [x] **Gazelle** (Dec 31): one skin over 22 bones, 18,000 to 21,000 faces, 1 MB for the three of them. A back that bends and stretches along its whole length in a gallop while the head stays steady, eyes set in their lids, two-toed hooves, elbow and hock and fetlock of their own, a coat painted by its place on the body: flank band, white rump, the two stripes of the face. Drawn from the side, front, back and close to the face. *Not done:* held beside photographs, since no picture source could be opened from here; the proportions are from written descriptions. Cost on a device not known: before it was 5,000 faces each.
 
 Wanted, for each:
 
