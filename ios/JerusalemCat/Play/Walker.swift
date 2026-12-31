@@ -110,7 +110,8 @@ struct Walker: Mover {
         if state == .climb { climb(dt, amount: amount, way: way, press: press); return }
 
         let grounded = state == .ground
-        let pace = Walker.run * amount * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl, grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
+        let pace = Walker.run * amount * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
+        let grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
         velocity.x += (way.x * pace - velocity.x) * grip
         velocity.z += (way.y * pace - velocity.z) * grip
         if speed > 0.12 { let want = turn(from: yaw, to: atan2(-velocity.x, -velocity.z)); yaw += clamp(want * ease(grounded ? Stick.turn : 5, dt), -(grounded ? Stick.turnCap : 5) * dt, (grounded ? Stick.turnCap : 5) * dt) } // capped: the body swings round, it never snaps
