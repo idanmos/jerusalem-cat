@@ -411,14 +411,7 @@ val makeAstcPictures by tasks.registering {
 }
 
 // After makeAstcPictures is declared, so the name resolves.
-// DIAGNOSTIC ONLY, Dec 31: CI #20 still failed with the unit tests not
-// gating, so the failure is in assemble or in these preBuild tasks.
-// For this one push preBuild takes none of them: green means one of
-// them (asset copies, words, matc materials) is the failure, red
-// means compile, resources, dex or packaging. The dependsOn line
-// below comes back in the next push either way; an APK from this push
-// would have no assets or materials and is not for the phone.
-// tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
+tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
 
 // Every task above writes into the one shared assets folder, so their
 // outputs overlap: Gradle refuses to run tasks whose outputs overlap
