@@ -105,21 +105,24 @@ struct PlayView: View {
             if let run = game.hud.run {
                 HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.cobalt.opacity(0.28)) } }
                     .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
-                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue("\(run.hearts)")
+                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
             }
-            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate)
+            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates")
             Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
-            if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate() }
+                .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue("\(game.hud.kittens)")
+            if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
         }
         .monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.run?.hearts).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)
     }
 
     /// a white number is read on any sky; only its sign has a colour
-    private func count(_ number: String, _ sign: String, _ color: Color) -> some View {
+    private func count(_ number: String, _ sign: String, _ color: Color, _ word: LocalizedStringKey) -> some View {
         HStack(spacing: 6) {
             Image(systemName: sign).font(.system(size: 20 * Machine.scale, weight: .heavy)).foregroundStyle(color)
             Text(number).font(.system(size: 20 * Machine.scale, weight: .heavy))
         }.plate()
+        .accessibilityElement(children: .ignore).accessibilityLabel(word).accessibilityValue(number)
     }
 
     /// how much of the way is behind the cat, and the streak while it lasts: a thick bar, a flame and a number, no words
@@ -135,6 +138,7 @@ struct PlayView: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.35), in: .capsule).allowsHitTesting(false)
+        .accessibilityElement(children: .ignore).accessibilityLabel("The way home").accessibilityValue("\(run.way)%")
     }
 
     /// Pictures a second, small in the corner: a touch copies them, a long one opens the strength of the light

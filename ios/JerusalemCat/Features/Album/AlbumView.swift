@@ -56,6 +56,8 @@ struct AlbumView: View {
             Text(LocalizedStringKey(name))
             Text(verbatim: "\(found)/\(all)")
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(LocalizedStringKey(name)).accessibilityValue("\(found)/\(all)")
     }
 
     private var tabs: some View {
