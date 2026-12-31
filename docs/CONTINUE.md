@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 31 December 2026, evening, by Claude (Opus 5.6). Branch `claude/native-ios-game`. Last source described here: `6750c26`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 31 December 2026, evening, by Claude (Opus 5.6). Branch `claude/native-ios-game`. Last source described here: the commit that leaves the retired courses out of the app, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -25,10 +25,16 @@ A native, single-player exploration game seen from a cat's height. Climbing, jum
 | Kitten | The whole trip up and home, and what to do next | `Life`, `OtherCat`, `Courtyard`, `Antics`, `World/Album.swift` |
 | Camera | Comfort, people in front of the lens, frames a second | `FollowCamera`, `Surfaces.metal`, how people are drawn |
 | Menu, three lanes | Play and settings; opening, pause and daylight; kitten home, album and map | `Features`, `TouchPad`, `Style`, `Rendering/World.swift`, `Look`, `Sky` |
+| Stone and ground | Block sizes, asphalt lanes, courts of small stones, the real tower behind the houses, glass | parts of `Surfaces.metal`, `ground_map.png` |
+| Street | Dressed frames, bars, shutters, cables, pipes, letter boxes, number plates, street signs with their real names | new `tools/dress.py` |
+| Park | Sharizli Park north of the start, which was an empty paved area | new `tools/park.py` |
+
+The last three come from a comparison with photographs of these very lanes and with OpenStreetMap: the cat starts on Einayim LaMishpat street, and the open space north of it is Sharizli Park. The meshes are changed by tools that run in this order: `mend.py`, `cut.py`, `dress.py`, `park.py`, `solids.py`.
 
 What fails or was not run at `6750c26`, so nobody takes it for green:
 
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
+- The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
 - `keys` still sends an old input. `bench` still counts posts that only stop the cat as places to stand on. Both belong to the lane Objects.
 - The scenarios `objects`, `kitten` and `camera` are empty and fail on purpose until their lanes fill them.
 - 48 to 56 pictures a second on an iPhone 18 Pro Max, the slowest 31 to 38 ms, read from the counter on the owner's phone. The cause has not been measured.
@@ -48,6 +54,7 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 | 22:06 | `4eba088` | Lamp and jug hang from iron arms on a house wall | Scenario `loose`, simulator pictures. On the phone since 22:09, owner has not said |
 | 22:10 | `6188e93` | Pictures of any spot in the simulator, see [ios/README](../ios/README.md) | No effect outside the simulator |
 | 22:27 | `6750c26` | One flow: the game opens on a roof in Nahlaot instead of the city map, then play, pause, kitten home, album, settings, each in a first plain form. The first day starts at 8:42 instead of 14:24, which was dusk after a few minutes in winter | Simulator pictures of six screens in Hebrew, a Mac build. On the phone since 22:30, owner has not said. "Left-handed" and "Quiet screen" are drawn but do nothing yet |
+| 22:55 | `Leave the retired courses out` | The app is 72 MB instead of 467 in the simulator | File lists compared, three screens compared, Mac and Apple TV builds. Not on a device |
 
 ### The owner's decisions of this day
 
