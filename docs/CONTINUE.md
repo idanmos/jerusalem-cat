@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 31 December 2026 by ChatGPT (OpenAI). Branch `claude/native-ios-game`. Last gameplay source reviewed for this handoff: [849b7dc](https://github.com/idanmos/jerusalem-cat/commit/849b7dcd24fece5da68c89d6defddfce8b818df3). Documentation may be ahead. Check Git before editing. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 31 December 2026, evening, by Claude (Opus 5.6). Branch `claude/native-ios-game`. Last source described here: `6750c26`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -14,6 +14,54 @@ Updated 31 December 2026 by ChatGPT (OpenAI). Branch `claude/native-ios-game`. L
 A native, single-player exploration game seen from a cat's height. Climbing, jumping and remaining fully supported are central. A recognizable Jerusalem courtyard should reward curiosity from street to roof and back. Keep the screen quiet, the controls readable and the world navigable without mandatory checkpoints. Finish Nahlaot first. Reuse proven mechanics across distinct locations later. The title and sunset cat icon in ROAMING are proposals only.
 
 ## Where work stopped
+
+**Work is in progress.** The solid body, the way up and the first form of a new menu are in. Lanes work side by side on what is left, each in a temporary clone on the same Mac. Only what is committed on this branch counts.
+
+| Lane | What it does | Files it owns |
+|---|---|---|
+| Walls | Close the gap in the roof walls, take out flat sheets and the badly built chair | `Data/Places/roaming.mesh`, new `tools/mend.py` |
+| Models | A real chair, round props, real detail for the steps of the climb | `tools/loose.py`, `loose.things`, `LedgeModels` |
+| Objects | Jump on, walk along and leave every object, roofs too | `solids.py`, `Nahlaot.json`, `Place`, `CourtyardLedges`, `Walker`, `Loose`, `RoofFloor`, `CatPose`, `tools/linux` |
+| Kitten | The whole trip up and home, and what to do next | `Life`, `OtherCat`, `Courtyard`, `Antics`, `World/Album.swift` |
+| Camera | Comfort, people in front of the lens, frames a second | `FollowCamera`, `Surfaces.metal`, how people are drawn |
+| Menu, three lanes | Play and settings; opening, pause and daylight; kitten home, album and map | `Features`, `TouchPad`, `Style`, `Rendering/World.swift`, `Look`, `Sky` |
+
+What fails or was not run at `6750c26`, so nobody takes it for green:
+
+- `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
+- `keys` still sends an old input. `bench` still counts posts that only stop the cat as places to stand on. Both belong to the lane Objects.
+- The scenarios `objects`, `kitten` and `camera` are empty and fail on purpose until their lanes fill them.
+- 48 to 56 pictures a second on an iPhone 18 Pro Max, the slowest 31 to 38 ms, read from the counter on the owner's phone. The cause has not been measured.
+
+## Running log, 31 December (Claude, Opus 5.6)
+
+"Owner" means seen and said by the owner on the phone. Everything else was checked on a Mac or in the simulator only.
+
+| Time | Source | What changed | What is known about it |
+|---|---|---|---|
+| 21:06 | `946d15e` | Benches and the old well have their real height, so the cat jumps on, walks along and leaves. A running cat leaps from farther away. Hard falls land on the roof | Rule tests. Nose inside a wall or a top: 4,630 cases in the sweep at the start of the day, 403 after `49f563c` |
+| 21:06 | `2f0bd5e` | Washing on real lines with posts, ropes and pegs instead of floating sheets. The pot no longer hides the cat at the start | Simulator pictures |
+| 21:09 | `2f0bd5e` on the phone | | **Owner:** it works. The cat sits slightly above the ground |
+| 21:53 | `94bc8bd` | Paws and rump on the ground (hind feet were 4.7 cm up). A cat that stops on a raised top keeps its whole body on it (0 of 440 stops past the edge). A jump reaches 1.2 m from a stand and 1.6 m at a run | Rule tests, simulator. Owner has not said |
+| 21:56 | `94bc8bd` on the phone | | **Owner:** lamp and jug hang in the air, a gap in the roof wall, the solar heater cannot be climbed, the chair is badly built |
+| 22:06 | `49f563c` | A glazed paw tile on every step of the climb, the next one glows until the first kitten is home. Leaves between the camera and the cat fall away | Scenario `courtyard`, simulator pictures of every step |
+| 22:06 | `4eba088` | Lamp and jug hang from iron arms on a house wall | Scenario `loose`, simulator pictures. On the phone since 22:09, owner has not said |
+| 22:10 | `6188e93` | Pictures of any spot in the simulator, see [ios/README](../ios/README.md) | No effect outside the simulator |
+| 22:27 | `6750c26` | One flow: the game opens on a roof in Nahlaot instead of the city map, then play, pause, kitten home, album, settings, each in a first plain form. The first day starts at 8:42 instead of 14:24, which was dusk after a few minutes in winter | Simulator pictures of six screens in Hebrew, a Mac build. On the phone since 22:30, owner has not said. "Left-handed" and "Quiet screen" are drawn but do nothing yet |
+
+### The owner's decisions of this day
+
+- The whole menu mock is approved: play screen, arrow, kitten home, pause with a sun to drag, opening, album, settings.
+- Free roaming in Nahlaot is to be the perfect example, true to the real neighborhood in every respect. Every object can be jumped on and walked on as in life.
+- A player finds a few minutes of play and always knows what to do next.
+- Commits stay local. Installs come at finished steps, without launching the game.
+- Later and still open: the cat's name, and leaving the retired courses out of the app.
+
+### Added from outside
+
+The title letters are Frank Ruhl Libre, [SIL Open Font License 1.1](https://github.com/fontef/frankruhllibre), in `ios/Data/Fonts` with its license. No package was added.
+
+## Earlier stopping point, 31 December 18:38 (ChatGPT)
 
 A first two-way ascent has been implemented on the kitten house. The owner previously reported failed and partial bench mounts on an iPhone. The exact tested SHA is unknown. No newer device pass has been recorded. Do not mark this resolved until an actual build demonstrates controlled approaches, full contact, sustained rest, camera clearance, renewed movement, descent and return. Old wall climb is deliberately retained. The new layout is fictional gameplay dressing on a mapped wall. No city-wide coverage is implied.
 
@@ -52,8 +100,9 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | daeef59, 1721b76, ad24aaf | ChatGPT (OpenAI) | Mount probes, listener timing, alignment along wall-backed benches |
 | 166b123 | ChatGPT (OpenAI) | Compact contact, four support samples, held input, prop loss, tree hold, fast falls |
 | 50c6534, 849b7dc | ChatGPT (OpenAI) | Eight visible surfaces, reverse traversal, camera framing, real roof edge, plinth contact and tests |
+| 946d15e to 6750c26 | Claude (Opus 5.6) | Real bench and well heights, washing lines, sitting and stopping, paw tiles on the way up, wall arms, simulator pictures, the new flow of screens. See the running log above |
 
-## Verification at handoff
+## Verification at the handoff of 3ebadb7 (historical)
 
 - Passed here: 16 Python contract and numerical tests including 364 bench projection cases and 1,616 facade trajectory samples, source audit (69 Swift files, 161 bilingual texts), fixture structure check (36 recordings, 217,616 steps), shell syntax and delimiter checks.
 - Pending: compiler, Xcode build, actual Swift simulation including 20/30/60/120 Hz courtyard exercise, Metal and rendering, iPhone touch, performance, thermal load and audio. Fixture structure is not replay parity. The container had no Swift compiler or Xcode.

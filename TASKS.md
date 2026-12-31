@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** Claude (Opus 5.6), Dec 31: solid body, first minute, kitten home, clean up. Local on one Mac, not pushed. See [current handoff](docs/CONTINUE.md). Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Claude (Opus 5.6), Dec 31 evening: solid body, every object, the new menu, a few minutes of things to do, camera and speed, clean up. Lanes and their files: [current handoff](docs/CONTINUE.md). Local on one Mac, not pushed. Device pass pending. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -64,6 +64,24 @@ This is the only task list. The first open item under **Next** is the next step.
 
 - Added eight supports on the west elevation of the existing kitten house. Sources: ios/Data/Nahlaot.json footprint (8.1,6) to (6.4,-21.1), roof 7.821 and rim 0.395, ios/Data/Life.json kitten 1. The architecture added to this elevation is fictional, not verified by on-site photography. 7 static material batches, no measured GPU time. Follow camera, collision and visible surfaces share the layout. The existing direct climb remains available.
 - 16 Python checks passed including 1,616 center trajectory samples against data, plus audit, fixture validation and Swift delimiter checks. Mac Swift round trip at 20/30/60/120 Hz added but not executed. Neither Xcode nor device validation available here. Follow-up to 50c6534: six ground samples exposed up to 8 mm of daylight beneath the drawn bench base. Extended the plinth to match the collision depth, added a ground-contact assertion, and allowed a centered tap to turn back from the roof. Re-ran all 16 checks, fixture and source audit. Mac and device results pending. Source checkpoint 849b7dc. The Markdown handoff now records ownership, release gate, tests, research and physical limitations. Agent entry points link to it. Next: native verification below.
+
+### Solid body, way up, new menu - Claude (Opus 5.6), 31 December 2026
+
+What changed when, and what the owner said, is in the [running log](docs/CONTINUE.md#running-log-31-december-claude-opus-56). Here are the sources and what is open.
+
+- [x] Benches, the old well and stopping on a raised top (`946d15e`, `94bc8bd`). The owner on the phone, `2f0bd5e`: it works. The sitting that was fixed after that is not confirmed yet.
+- [x] Washing on lines (`2f0bd5e`). Washing across the courts of Nahlaot: [ESRA magazine](https://magazine.esra.org.il/esramagazine/look-into-it/latest-esramagazine/entry/nachlaot-magnetic-magical-neighborhoods-of-yesteryear-jerusalem.html), [Jerusalem Insiders Guide](https://jerusalem-insiders-guide.com/nahlaot.html).
+- [x] A paw tile on every step (`49f563c`). Glazed ceramic street signs are real here: [Jerusalem Design](https://jerudesign.org/book/muslim-design-identities/chapter-g-ceramic-tiles/4-ceramic-street-signs/). A paw on one is the game's own idea.
+- [x] Lamp and jug on wall arms (`4eba088`). **Not known:** which fixture really carries the lamps in these lanes. No source found.
+- [x] The flow of the new menu in a first plain form (`6750c26`), as the approved mock has it.
+- [ ] The same screens in the look of the mock, in both languages, upright and on their side.
+- [ ] The gap in the roof walls, flat sheets, the chair, and real detail for the steps of the climb.
+- [ ] Every object: jump on, walk along, leave, on the street and on the roofs.
+- [ ] The kitten's whole trip in a test, and always something to do next.
+- [ ] A camera that never jumps close, and a steady frame rate. Measure on a phone.
+- [ ] Repair the scenarios `keys` and `bench`, then run all of `verify-native.sh`.
+- [ ] Leave the retired courses out of the app, last and alone. They stay in the project.
+- [ ] Known gap: the rows of the settings cannot be reached with a game controller yet.
 
 ## Next, in this order
 

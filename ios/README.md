@@ -39,6 +39,17 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 
 **Speed line** at the top: a touch copies the average, the slowest hundredth, stalls, loading, memory and heat. A long touch opens the strength of the light.
 
+## Pictures of any spot, in the simulator
+
+A simulator build reads these from the environment (`Machine.asked`), any other build ignores them. Put `SIMCTL_CHILD_` before each name with `xcrun simctl launch`.
+
+| Name | What it does |
+|---|---|
+| `CATPOS=x,y,z,yaw;x,y,z,yaw` | Puts the cat there, three seconds a spot, and prints `TOUR n` at each. Yaw 0 looks along -z, -1.5708 along +x |
+| `CATHOUR=16.5` | The hour of the day |
+| `CATSCREEN=opening` | Opens that screen: `opening`, `playing`, `paused`, `home`, `map`, `album` or `settings` |
+| `NOHUD=1` | Hides the buttons |
+
 ## How it is laid out
 
 | Folder | What | Files |
