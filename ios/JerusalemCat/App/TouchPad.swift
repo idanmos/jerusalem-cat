@@ -69,15 +69,15 @@ struct TouchPad: UIViewRepresentable {
 
         private static func disc(_ size: CGFloat, _ alpha: CGFloat) -> UIView {
             let v = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
-            v.backgroundColor = UIColor.white.withAlphaComponent(alpha)
+            v.backgroundColor = UIColor(red: 247 / 255, green: 244 / 255, blue: 234 / 255, alpha: alpha) // glazed, as the other buttons in play
             v.layer.cornerRadius = size / 2
             v.layer.borderWidth = 1.5
-            v.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+            v.layer.borderColor = UIColor(red: 24 / 255, green: 62 / 255, blue: 140 / 255, alpha: 0.5).cgColor
             v.isUserInteractionEnabled = false
             return v
         }
         /// a cat in a leap, on the same glass as the other buttons (Style.swift)
-        private struct Leap: View { var body: some View { Drawing.leap.fill(Color.stone, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass() } }
+        private struct Leap: View { var body: some View { Drawing.leap.fill(Color.cobalt, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass() } }
         private func press(_ down: Bool) {
             UIView.animate(withDuration: down ? 0.06 : 0.3, delay: 0, usingSpringWithDamping: down ? 1 : 0.5, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
                 self.button.transform = down ? CGAffineTransform(scaleX: 0.84, y: 0.84) : .identity

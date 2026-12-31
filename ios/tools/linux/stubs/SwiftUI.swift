@@ -133,3 +133,19 @@ extension View {
   public func accessibilityHidden(_ hidden: Bool) -> Any_ { Any_() }
   public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> Any_ { Any_() }
 }
+
+// the ceramic: ready pictures laid in a canvas
+extension Image { public init(_ name: String) {}; public func resizable() -> Image { self }; public func scaledToFit() -> Image { self } }
+public struct GraphicsContext {
+  public var opacity: Double = 1
+  public struct ResolvedImage {}
+  public struct Shading { public static func color(_ c: Color) -> Shading { Shading() } }
+  public func resolve(_ image: Image) -> ResolvedImage { ResolvedImage() }
+  public func draw(_ image: ResolvedImage, in rect: CGRect) {}
+  public mutating func clip(to path: Path) {}
+  public func stroke(_ path: Path, with shading: Shading, lineWidth: CGFloat = 1) {}
+}
+public struct Canvas: View {
+  public init(_ draw: @escaping (inout GraphicsContext, CGSize) -> Void) {}
+  public typealias Body = Never; public var body: Never { return fatalError() }
+}

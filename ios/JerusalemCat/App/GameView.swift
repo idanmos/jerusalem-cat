@@ -16,10 +16,10 @@ struct GameView: View {
                 if game.screen.isMenu { Color.night.opacity(0.45).ignoresSafeArea().transition(.opacity) }
                 switch game.screen {
                 case .loading: EmptyView()
-                case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
+                case .failed(let why): Text(why).font(.of(.footnote)).foregroundStyle(Color.white).padding().background(Color.brick.opacity(0.92)).padding()
                 case .map: MapScreen(game: game)
                 case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game); LessonView(hint: game.hud.hint, by: game.input.used)
-                case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
+                case .paused: MenuView(title: "Paused", game: game, cat: true) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
                 case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
                 case .result: ResultView(game: game).appears()
                 }
@@ -73,7 +73,7 @@ struct PlayView: View {
             speed
             Spacer()
             Button { game.act() } label: {
-                ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                ZStack { doing.sign.fill(Color.cobalt, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
                     .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                     .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
             }
@@ -101,12 +101,12 @@ struct PlayView: View {
     private var numbers: some View {
         HStack(spacing: 10) {
             if let run = game.hud.run {
-                HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(Color.pomegranate) } }
-                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp)
+                HStack(spacing: 2) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(Color.brick) } }
+                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .brick)
             }
-            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate)
+            count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .brick)
             Paws(found: game.hud.kittens)
-            if game.hud.golden { Image(systemName: "crown.fill").foregroundStyle(Color.lamp) }
+            if game.hud.golden { Image(systemName: "crown.fill").foregroundStyle(Color.brick) }
         }
         .font(.of(.footnote).bold()).monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens).plate()
     }
@@ -117,10 +117,10 @@ struct PlayView: View {
     /// how much of the way is behind the cat, and the streak while it lasts
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 8) {
-            Bar(part: Double(run.way) / 100, color: .stone).frame(width: 120 * Machine.scale, height: 4 * Machine.scale)
+            Bar(part: Double(run.way) / 100, color: .cobalt).frame(width: 120 * Machine.scale, height: 4 * Machine.scale)
             if run.streak > 0 {
-                Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.of(.footnote).bold()).foregroundStyle(Color.lamp)
-                Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 50 * Machine.scale, height: 4 * Machine.scale)
+                Text(run.worth > 1 ? "Streak \(run.streak) · times \(run.worth)" : "Streak \(run.streak)").font(.of(.footnote).bold()).foregroundStyle(Color.brick)
+                Bar(part: Double(run.warm) / 100, color: .brick).frame(width: 50 * Machine.scale, height: 4 * Machine.scale)
             }
         }
         .plate().allowsHitTesting(false)
@@ -166,6 +166,7 @@ struct PlayView: View {
 
 struct MenuView<First: View>: View {
     let title: LocalizedStringKey, game: Game
+    var cat = false
     @ViewBuilder let first: First
     @Environment(\.room) private var room
 
@@ -178,7 +179,7 @@ struct MenuView<First: View>: View {
                 }
             } else { VStack(spacing: 14) { name; first; again; steering; map } }
         }
-        .window(room.low)
+        .window(room.low, cat: cat)
     }
     private var name: some View { Text(title).font(.of(.title).bold()).multilineTextAlignment(.center) }
     @ViewBuilder private var again: some View { if game.screen == .paused { Button { game.take(.again) } label: { Label("From the start", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again))) } }
@@ -209,13 +210,13 @@ struct ResultView: View {
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
         Text("The neighborhood is lit").font(.of(.title).bold())
-        Paws(found: r.score.kittens, spacing: 16, shown: step).font(.of(.largeTitle))
-        HStack(spacing: 26) {
-            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .lamp, 4)
-            number("\(r.score.poms)", "pomegranates", "circle.fill", .pomegranate, 5)
-            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .lamp : .stone, 6)
+        Paws(found: r.score.kittens, spacing: 16, shown: step, onCeramic: true).font(.of(.largeTitle))
+        HStack(spacing: 14) {
+            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .brick, 4)
+            number("\(r.score.poms)", "pomegranates", "circle.fill", .brick, 5)
+            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .brick : .clay, 6)
         }
-        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.lamp).opacity(step > 5 ? 1 : 0) }
+        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.brick).opacity(step > 5 ? 1 : 0) }
     }
     @ViewBuilder private var onward: some View {
         Button { game.take(.onward) } label: { Label("To the next place", systemImage: "map.fill") }.buttonStyle(Big(picked: game.isPicked(.onward)))
@@ -239,14 +240,15 @@ struct SteeringPicker: View {
                 let (way, name, sign) = all[c]!
                 Button { game.take(c) } label: {
                     VStack(spacing: 4) { Image(systemName: sign).font(.of(.headline)); Text(name).font(.of(.footnote)) }
-                        .frame(maxWidth: .infinity).padding(.vertical, 9).foregroundStyle(game.save.steering == way ? Color.night : Color.stone)
-                        .background(game.save.steering == way ? Color.lamp : .clear, in: .rect(cornerRadius: 15))
+                        .frame(maxWidth: .infinity).padding(.vertical, 9).foregroundStyle(game.save.steering == way ? Color.glazed : Color.cobalt)
+                        .background(game.save.steering == way ? Color.cobalt : Color.white.opacity(0.85), in: .rect(cornerRadius: 15))
+                        .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(Color.cobalt.opacity(game.save.steering == way ? 0 : 0.7), lineWidth: 1.5).allowsHitTesting(false) }
                         .ring(game.isPicked(c), 15)
                 }
                 .buttonStyle(Bare())
             }
         }
-        .padding(4).background(Color.night.opacity(0.55), in: .rect(cornerRadius: 19)).animation(.spring(duration: 0.3, bounce: 0.3), value: game.save.steering)
+        .padding(4).background(Color.glazed.opacity(0.7), in: .rect(cornerRadius: 19)).overlay { RoundedRectangle(cornerRadius: 19).strokeBorder(Color.cobalt.opacity(0.45), lineWidth: 1).allowsHitTesting(false) }.animation(.spring(duration: 0.3, bounce: 0.3), value: game.save.steering)
         .frame(maxWidth: room.line)
     }
 }
@@ -259,10 +261,10 @@ struct MapCredit: View {
     var links = false
     var body: some View {
         Group {
-            if links { Text("Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)").tint(Color.stone) }
+            if links { Text("Map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org)").tint(Color.cobalt) }
             else { Text("Map: © OpenStreetMap contributors, Overture Maps Foundation").allowsHitTesting(false) }
         }
-        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).opacity(0.9).frame(maxWidth: .infinity)
+        .font(.system(size: 11 * Machine.scale)).multilineTextAlignment(.center).plate().frame(maxWidth: .infinity)
     }
 }
 private struct Bar: View {
