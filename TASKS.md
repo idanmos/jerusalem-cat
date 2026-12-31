@@ -9,7 +9,7 @@ This is the only task list. The first open item under **Next** is the next step.
 Idan set the order on Dec 30. Here is only the list; the steps, numbers and sources are in the plan that each line links.
 
 1. [ ] **3 Gazelle Valley**, what is left of it. Everything is in the app and its pin opens, with rough light.
-   - [ ] Bake its light in full: `export.js` and `pack.py` for 3, without `QUICK=1` (about 3 minutes, up to 26 MB).
+   - [x] Its light is baked in full (Dec 31, 26.4 MB).
    - [ ] Draw six moments of each recorded run (`view`, then the previewer) and look: gazelles from the way, birds from the side, the dam around the raised pond, reeds, the thin new grass (163,000 triangles, thin it further if it costs frames).
    - [ ] A picture for Idan.
 2. [ ] **All animals, in every place, more realistic** (Idan, Dec 30: "תהפוך את הצבאים ובכלל כל החיות ליותר ריאליסטיות", "לכל חיה בכל מקום"). It comes before the free roaming. [docs/living-things.md](docs/living-things.md), "How the animals look".
