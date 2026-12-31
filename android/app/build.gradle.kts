@@ -31,8 +31,11 @@ val copyLoading by tasks.registering(Sync::class) {
 // The city map (plan 4.4): where the pins stand, the small city itself
 // (7.6 MB squeezed, about 0.6 million triangles, thinned on the low
 // level), and its sheet. The credit that goes with them is in the words
-// and is never taken out.
-val copyCity by tasks.registering(Sync::class) {
+// and is never taken out. Copy, not Sync: it writes into the assets root
+// and into places/ and pictures/, which other tasks own parts of, and a
+// Sync there would sweep their files away (the cat's body, the place,
+// the pictures) depending on the order the tasks happen to run in.
+val copyCity by tasks.registering(Copy::class) {
     from(shared.resolve("Data")) { include("City.json") }
     from(shared.resolve("Data/Places")) {
         include("city.mesh")
@@ -78,7 +81,9 @@ val checkWords by tasks.registering {
 }
 
 // The cat's body, as it stands in ios/Data; never a second copy here.
-val copyCat by tasks.registering(Sync::class) {
+// Copy, not Sync, for the same reason as copyCity: the assets root is
+// shared, and a Sync would delete everything else that lives there.
+val copyCat by tasks.registering(Copy::class) {
     from(shared.resolve("Data/cat.body"))
     into(assets)
 }
@@ -407,6 +412,19 @@ val makeAstcPictures by tasks.registering {
 
 // After makeAstcPictures is declared, so the name resolves.
 tasks.named("preBuild") { dependsOn(copyCourses, copyPlace, copyCat, copyPictures, copyLoading, copyCity, copySounds, checkWords, compileMaterials, makeAstcPictures) }
+
+// Every task above writes into the one shared assets folder, so their
+// outputs overlap: Gradle refuses to run tasks whose outputs overlap
+// without a declared order between them, and the Sync tasks would sweep
+// away files a later task put in their folder (copyPlace would take
+// places/city.mesh, copyPictures pictures/Places/city.jpg). One fixed
+// order settles both: the folder-owning Sync tasks first, then the two
+// Copy tasks that write into the shared root and into those folders,
+// then the materials and the ASTC packs that live beside the pictures.
+val assetOrder = listOf(copyCat, copyCourses, copyPlace, copyLoading, copySounds, copyPictures, copyCity)
+assetOrder.zipWithNext { before, after -> after.configure { mustRunAfter(before) } }
+compileMaterials.forEach { it.configure { mustRunAfter(copyCity) } }
+makeAstcPictures.configure { mustRunAfter(copyCity) }
 
 android {
     namespace = "com.idanmoshe.jerusalemcat"
