@@ -46,9 +46,10 @@ final class CourseThings {
         awnings = course.plats.filter { $0.kind == .tramp }.enumerated().map { i, q in
             let e = make("awning\(i)")
             // the baked awning is neon green; faded canvas instead, one shared material per tone
-            if var model = e.components[ModelComponent.self] { let c = canvas[i % canvas.count]
+            let c = canvas[i % canvas.count] // the model lives on child entities, not on e itself
+            for child in e.children { if var model = child.components[ModelComponent.self] {
                 model.materials = [SimpleMaterial(color: .init(red: CGFloat(c.0), green: CGFloat(c.1), blue: CGFloat(c.2), alpha: 1), roughness: 0.92, isMetallic: false)]
-                e.components.set(model) }
+                child.components.set(model) } }
             e.position = V3(SIMD3<Float>(D3(q.x, q.y, q.z)))
             return (q, e, 0, 0)
         }
@@ -201,7 +202,7 @@ final class CourseThings {
         return (mesh, e)
     }
     /// Canvas stripes: every other band a little paler, as woven cloth in the sun.
-    private func stripe(_ i: Int, _ tint: V3) -> (Float, Float, Float, Float) { let k: Float = i % 2 == 0 ? 1 : 0.78; return (tint.x * k, tint.y * k, tint.z * k, 1) }
+    private func stripe(_ i: Int, _ tint: V3) -> (Float, Float, Float, Float) { let k: Float = i % 2 == 0 ? 1 : 0.88; return (tint.x * k, tint.y * k, tint.z * k, 1) }
     private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near eye: D3) {
         let middle = cloth.middle * CourseCat.size
         entity.isEnabled = hypot(middle.x - Float(eye.x), middle.z - Float(eye.z)) < 70

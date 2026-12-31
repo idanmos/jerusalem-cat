@@ -90,14 +90,15 @@ extension RoofFloor {
             }
         }
         // the awnings themselves, as cloth pinned round their frames; the throw is the rules', unchanged
-        let canvas: [V3] = [[0.62, 0.52, 0.38], [0.55, 0.42, 0.32], [0.48, 0.52, 0.44], [0.58, 0.46, 0.42], [0.44, 0.48, 0.52]] // faded canvas against the stone, never neon
+        let canvas: [V3] = [[0.62, 0.52, 0.38], [0.55, 0.42, 0.32], [0.60, 0.44, 0.34], [0.58, 0.46, 0.42], [0.44, 0.48, 0.52]] // faded canvas against the stone, never neon
         for (n, q) in course.plats.filter({ $0.kind == .tramp }).enumerated() {
             let across = 10, down = 6
             var grid: [V3] = [], pinned: [Bool] = []
             for j in 0...down { for i in 0...across {
                 let x = -q.halfX + 2 * q.halfX * Double(i) / Double(across), z = -q.halfZ + 2 * q.halfZ * Double(j) / Double(down)
                 let w = q.world(x, z)
-                grid.append([Float(w.x / k), Float((q.y + q.slope * z) / k), Float(w.z / k)])
+                let sag = 0.22 * sin(.pi * Double(i) / Double(across)) * sin(.pi * Double(j) / Double(down)) + 0.03 * sin(Double(i) * 2.1) * sin(.pi * Double(j) / Double(down)) // cloth hangs, it is not a board
+                grid.append([Float(w.x / k), Float((q.y + q.slope * z - sag) / k), Float(w.z / k)])
                 pinned.append(i == 0 || j == 0 || i == across || j == down)
             } }
             cloths.append(.init(.awning, grid: grid, across: across, down: down, pinned: pinned, colour: canvas[n % canvas.count]))

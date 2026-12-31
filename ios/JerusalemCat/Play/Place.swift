@@ -150,7 +150,7 @@ final class Place {
                 let d = V2(p.x - s[0], p.z - s[2]), l = max(simd_length(d), 1e-3), out = s[3] + radius - l
                 if out > 0 { p.x += d.x / l * out; p.z += d.y / l * out; moved = true
                     // a bench or a statue base taller than a step is a wall to climb, with its top to land on
-                    if s.count > 4, hit == nil || s[1] + s[4] > hit!.top { hit = Wall(normal: d / l, top: s[1] + s[4]) } }
+                    if s.count > 4, hit == nil || s[1] + s[4] < hit!.top { hit = Wall(normal: d / l, top: s[1] + s[4]) } } // the bench before the house wall behind it
             }
             for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork - 0.35 {
                 let d = V2(p.x, p.z) - t.at, l = max(simd_length(d), 1e-3), out = t.trunk + radius - l

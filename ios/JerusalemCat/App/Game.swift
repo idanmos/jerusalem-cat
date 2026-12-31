@@ -96,7 +96,7 @@ final class Game {
         case .course(let n): try Run(tools, n, steering: save.steering, aspect: aspect, taught: { [weak self] in self?.save.taught ?? [] }) { [weak self] in self?.save.taught.insert($0); self?.keep() }
         }
         pace.mark("life", since: built)
-        problems += world.takeProblems()
+        problems = world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile

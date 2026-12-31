@@ -21,7 +21,7 @@ struct CityCamera {
 
     init(_ at: V3, far: Float, aspect: Float) { (target, goal, self.far, goalFar, self.aspect) = (at, at, far, far, aspect); goalFar = usual }
 
-    private var usual: Float { aspect > 1 ? 24 : 36 } // Idan: more zoomed out, more of the city at once
+    private var usual: Float { aspect > 1 ? 28 : 48 } // Idan: more zoomed out, more of the city at once
     private var reach: ClosedRange<Float> { 4...(aspect > 1 ? 40 : 60) } // a wide picture would see past the end of the city
     /// on a wide picture the words stand on the left, so a place is looked at to the right of them
     private var aside: Float { aspect > 1 ? 0.17 * 2 * half * goalFar * aspect : 0 }
@@ -41,7 +41,7 @@ struct CityCamera {
         pan(from * (to / goalFar - 1))
         goalFar = to
     }
-    mutating func go(to at: V3) { goal = at - V3(aside, 0, 0) }
+    mutating func go(to at: V3) { goal = at - V3(aside, 0, 0); goalFar = usual } // a new place is seen from the usual height, not wherever a pinch left it
 
     /// It has arrived: nothing moves, so the map screen can rest and draw less
     var settled: Bool { target == goal && far == goalFar }
