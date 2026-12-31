@@ -88,7 +88,7 @@ What changed when, and what the owner said, is in the [running log](docs/CONTINU
 - [ ] A camera that never jumps close, and a steady frame rate. Measure on a phone.
 - [ ] Repair the scenarios `keys` and `bench`, then run all of `verify-native.sh`.
 - [x] The retired courses are left out of the app and stay in the project (`ios/Retired.xcconfig`): 467 MB before, 72 MB after, in the simulator. The files in the two apps differ only by the courses. The opening, play and the city map look and report the same. Not on a device yet.
-- [ ] Known gap: the rows of the settings cannot be reached with a game controller yet.
+- [x] The rows of the settings are reached with keys and a game controller: a step goes to the next row, the button of the jump turns it to its next value. Seen in the simulator with `CATKEYS`, not with a real controller.
 
 ## Next, in this order
 

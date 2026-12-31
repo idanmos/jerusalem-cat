@@ -45,7 +45,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     key(.jump, false); check("the finger still jumps", hands.jumping); hands.finger.jump = false; check("no more", !hands.jumping)
     key(.jump, true); key(.jump, false); check("a short press counts", hands.takePress() && !hands.jumping)
 
-    device.lean([0.1, 0.05]); check("the dead middle", hands.stick == .zero)
+    device.lean([Stick.dead * 0.8, Stick.dead * 0.4]); check("the dead middle", hands.stick == .zero)
     device.lean([0.2, 0]); check("starts softly", hands.stick.x > 0 && hands.stick.x < 0.08); device.lean([1, 0]); check("whole", hands.stick.x == 1); device.lean(.zero); check("now a controller", used == [.keyboard, .controller])
     device.turn([1, 0]); var turned: Float = 0; for _ in 0..<60 { turned += hands.takeDrag(1 / 60).x }
     var slow: Float = 0; for _ in 0..<30 { slow += hands.takeDrag(1 / 30).x }

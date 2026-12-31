@@ -14,7 +14,7 @@ struct SettingsView: View {
                 Spacer()
             }
             .besideWindowButtons().padding(.horizontal, 20).padding(.top, room.low ? 12 : 8).padding(.bottom, room.low ? 6 : 14).frame(maxWidth: line)
-            ScrollView {
+            ScrollViewReader { page in ScrollView {
                 Group {
                     if room.wide && hands { HStack(alignment: .top, spacing: 28) { VStack(spacing: 14) { holding }.frame(maxWidth: .infinity); VStack(spacing: 14) { size; view; switches }.frame(maxWidth: .infinity) } }
                     else { VStack(spacing: 18) { if hands { holding; size }; view; switches } }
@@ -22,7 +22,9 @@ struct SettingsView: View {
                 .padding(.horizontal, 22).frame(maxWidth: line).padding(.vertical, 8).frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .onChange(of: game.picked) { if case .turn(let row)? = game.pick { withAnimation(.smooth(duration: 0.25)) { page.scrollTo(row) } } }
             .overlay(alignment: .top) { LinearGradient(colors: [Color.night, Color.night.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) } // what scrolls away fades
+            }
         }
         .background { Color.night.ignoresSafeArea() }
         #if !os(tvOS)
@@ -35,10 +37,9 @@ struct SettingsView: View {
     // MARK: the hands
 
     private typealias Way = Save.Controls.Way
-    private var ways: [Way] { game.canTilt ? [.one, .two, .tilt] : [.one, .two] }
 
     @ViewBuilder private var holding: some View {
-        HStack(spacing: 10) { ForEach(ways, id: \.self) { card($0) } }
+        HStack(spacing: 10) { ForEach(game.ways, id: \.self) { card($0) } }.reached(.way, game)
         Text(says).font(.of(.callout)).foregroundStyle(Color.stone.opacity(0.9)).multilineTextAlignment(.center).frame(minHeight: 22)
         Strip(controls: game.controls)
     }
@@ -65,16 +66,16 @@ struct SettingsView: View {
 
     // MARK: the rest
 
-    private var size: some View { FewWays<Int>(name: "Button size", all: [(0, "Small"), (1, "Medium"), (2, "Large")], now: game.controls.size) { game.controls.size = $0 } }
-    private var view: some View { FewWays<FollowCamera.View>(name: "Camera", all: [(.close, "Close"), (.middle, "In between"), (.far, "From far")], now: game.view) { game.see(from: $0) } }
+    private var size: some View { FewWays<Int>(name: "Button size", all: [(0, "Small"), (1, "Medium"), (2, "Large")], now: game.controls.size) { game.controls.size = $0 }.reached(.size, game) }
+    private var view: some View { FewWays<FollowCamera.View>(name: "Camera", all: [(.close, "Close"), (.middle, "In between"), (.far, "From far")], now: game.view) { game.see(from: $0) }.reached(.view, game) }
     private var switches: some View {
         VStack(spacing: 2) {
             if hands {
-                row("Left-handed", "Swaps the stick and the jump", \.left)
-                row("Quiet screen", "Buttons fade until you touch", \.quiet)
+                row("Left-handed", "Swaps the stick and the jump", \.left).reached(.left, game)
+                row("Quiet screen", "Buttons fade until you touch", \.quiet).reached(.quiet, game)
             }
-            row("Paw marks", "Show the next step", \.marks)
-            row("Numbers for testing", "Pictures a second, in the corner", \.numbers)
+            row("Paw marks", "Show the next step", \.marks).reached(.marks, game)
+            row("Numbers for testing", "Pictures a second, in the corner", \.numbers).reached(.numbers, game)
         }
         .toggleStyle(Switch())
     }
@@ -86,6 +87,11 @@ struct SettingsView: View {
 }
 
 // MARK: - parts
+
+private extension View {
+    /// A row that keys and a controller go to
+    func reached(_ row: Game.Row, _ game: Game) -> some View { padding(9).ring(game.isPicked(.turn(row)), 24).padding(-9).id(row) }
+}
 
 /// A small phone that shows what the thumbs do. The one that is chosen does it.
 private struct Phone: View {

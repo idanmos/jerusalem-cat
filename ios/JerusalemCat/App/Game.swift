@@ -102,12 +102,15 @@ final class Game {
             content.audioListener = eye
             pace.loaded(in: Date().timeIntervalSince(from))
             if Machine.asked("CATPOS") != nil { begin() } else { screen = .opening }
-            wish(Machine.asked("CATSCREEN"))
+            wish(Machine.asked("CATSCREEN"), keys: Machine.asked("CATKEYS"))
         } catch { screen = .failed("\(error)") }
     }
 
-    /// CATSCREEN, for pictures of a screen in the simulator
-    private func wish(_ name: String?) {
+    /// CATSCREEN, for pictures of a screen in the simulator, and CATKEYS, what a controller does there
+    private func wish(_ name: String?, keys: String?) {
+        if let keys { Task { try? await Task.sleep(for: .seconds(3)); for key in keys.split(separator: ",").compactMap({ Device.Key(rawValue: String($0)) }) {
+            for down in [true, false] { input.device.press(-99, key, .controller, down); try? await Task.sleep(for: .seconds(0.2)) }
+        } } }
         guard let name else { return }
         if ["playing", "paused", "home"].contains(name), screen == .opening { (stage as? Roaming)?.arrive(); begin() }
         switch name {
@@ -264,11 +267,14 @@ final class Game {
     // MARK: without touch
 
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
-    enum Choice { case resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings }
+    enum Choice: Hashable { case resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
+    /// The settings for a hand that cannot point: a step goes to the next row, a choice turns it to its next value.
+    enum Row: CaseIterable { case way, size, view, left, quiet, marks, numbers }
     private(set) var picked = 0
     var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
     private var choices: [Choice] {
         let ways = site == .roaming ? [] : steerings
+        if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.view, .marks, .numbers]).map(Choice.turn) }
         if sheet != nil { return [] }
         return switch screen {
         case .opening: [.enter, .album, .map, .settings]
@@ -280,7 +286,8 @@ final class Game {
         default: []
         }
     }
-    func isPicked(_ c: Choice) -> Bool { input.inUse && choices.indices.contains(picked) && choices[picked] == c }
+    var pick: Choice? { input.inUse && choices.indices.contains(picked) ? choices[picked] : nil }
+    func isPicked(_ c: Choice) -> Bool { pick == c }
     func take(_ c: Choice) {
         switch c {
         case .resume: screen == .home ? goOn() : resume()
@@ -294,6 +301,19 @@ final class Game {
         case .hour: hourHeld.toggle(); world?.stay(atHour: hourHeld ? world?.roamingHour : nil); hourSkyQuarter = -1
         case .map: toMap()
         case .onward: onward()
+        case .turn(let row): turn(row)
+        }
+    }
+    var ways: [Save.Controls.Way] { canTilt ? [.one, .two, .tilt] : [.one, .two] }
+    private func turn(_ row: Row) {
+        switch row {
+        case .way: controls.way = ways[((ways.firstIndex(of: controls.way) ?? 0) + 1) % ways.count]
+        case .size: controls.size = (controls.size + 1) % 3
+        case .view: nextView()
+        case .left: controls.left.toggle()
+        case .quiet: controls.quiet.toggle()
+        case .marks: controls.marks.toggle()
+        case .numbers: controls.numbers.toggle()
         }
     }
 
@@ -308,7 +328,7 @@ final class Game {
     }
     func go(_ way: Device.Go) {
         let step = way == .back ? -1 : 1
-        if sheet != nil { if way == .leave || way == .choose { sheet = nil }; return }
+        if sheet != nil, way == .leave || choices.isEmpty { if way == .leave || way == .choose { sheet = nil }; return }
         switch (screen, way) {
         case (.map, .back), (.map, .on): break
         case (.map, .choose): if chosen.ready { play(chosen) }

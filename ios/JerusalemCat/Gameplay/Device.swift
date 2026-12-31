@@ -4,7 +4,7 @@ import Foundation
 /// The keys are those of the browser game. PadAndKeys brings the presses; nothing here is Apple's. First written by Gemini.
 @MainActor
 final class Device {
-    enum Key { case left, right, up, down, jump, second, act, pause, view } // second: jumps in the game, leaves a menu
+    enum Key: String { case left, right, up, down, jump, second, act, pause, view } // second: jumps in the game, leaves a menu
     enum Go { case back, on, choose, leave }
     enum From { case keyboard, controller, remote } // the remote of a television
 

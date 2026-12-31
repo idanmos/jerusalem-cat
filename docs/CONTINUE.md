@@ -63,6 +63,8 @@ What fails or was not run at `6750c26`, so nobody takes it for green:
 | 00:15, 1 January | no code | Eight complete styles for the menus and buttons were drawn, four screens each, for the owner to choose from | Pictures only, nothing of them is in the game |
 | 00:35, 1 January | `6564027` | Asphalt lanes and hand laid courts, courses of 28 cm, windows with bars, curtains and the sky in them, the pale office tower, and the light of the real hour: pale stone, cool shade, blue sky | 16 regression checks, `stones.py`, `streets.py --check`, `panes.py --check`, simulator pictures at 9, 12, 16 and 21. The Linux previewer of the shaders needs seven more stand-ins. Frame time measured on a Mac only: about 0.1 ms more. See the next line |
 | 00:41, 1 January | `6564027` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet. Known: narrow lanes are too dark in the shade |
+| 00:52, 1 January | `84f94d7` | The play screen (pause and meow, numbers that come and leave, one layout for the thumbs) and the settings (one thumb, two thumbs, tilt, sizes, left-handed, quiet screen). The stones of the climb lost their swirls | Scenario `layout`: 16 screens, no fault. `check-models.py`, 16 regression checks, simulator pictures in both languages. One thumb and tilt were not tried on a phone |
+| 00:59, 1 January | `84f94d7` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet |
 
 ### The owner's decisions of this day
 
