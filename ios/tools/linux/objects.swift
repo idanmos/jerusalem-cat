@@ -6,6 +6,7 @@ import simd
 // Then what is drawn is held against what the rules know: no top that a paw sinks into, no floor in the air, and a cat and a
 // kitten that sit there with nothing of them under the surface.
 //     play Nahlaot.json objects x          with AT=x,z: only the thing nearest to that place, every step of the cat printed
+//                                          with SPOTS=1: where it sits on each, as x,y,z,yaw for a picture
 // It cannot prove how it looks and feels on a device, what a person, another cat or a loose thing in the way changes, or that
 // a real cat would choose to do it. The drawn place is read on a Mac only.
 
@@ -142,11 +143,11 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
     }
 
     // ---- driven
-    var reached = 0, high = 0, shut = 0, tries = 0, up = 0, leaving = 0, left = 0, walks = 0, walked = 0, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: Float = 0, spinning: Float = 0, spins = 0, rests: [(String, Walker)] = []
+    var reached = 0, high = 0, shut = 0, lawns = 0, tries = 0, up = 0, leaving = 0, left = 0, walks = 0, walked = 0, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: Float = 0, spinning: Float = 0, rests: [(String, Walker)] = [], tries_: [(Walker, V2)] = []
     for thing in things {
         func under(_ q: V2) -> Shape? { thing.filter { $0.far(q) < 0.02 }.max { $0.height(q) < $1.height(q) } }
         func on(_ c: Walker) -> Bool { c.state == .ground && !c.mounting && thing.contains { $0.far([c.position.x, c.position.z]) < 0.02 && abs($0.height([c.position.x, c.position.z]) - c.position.y) < 0.05 } }
-        func count(_ d: Driver) { snaps += d.snaps; if d.worst.share > worst.share { worst = d.worst }; nose = max(nose, d.nose); spinning = max(spinning, d.spinning); if d.spinning > 0.5 { spins += 1; print("spins", d.spinning, d.cat.position) }; if d.snaps > 0 { print("snaps", d.snaps, d.worst.how) } }
+        func count(_ d: Driver) { snaps += d.snaps; if d.worst.share > worst.share { worst = d.worst }; nose = max(nose, d.nose); spinning = max(spinning, d.spinning); if d.snaps > 0 { print("snaps", d.snaps, d.worst.how) } }
         let main = thing[0], name = String(format: "%.1f, %.1f (%.2f x %.2f, ", main.middle.x, main.middle.y, main.size.x, main.size.y)
         var low: Float = 99, starts: [(out: V2, cat: Walker, goal: V2, top: Float)] = [], ups: [(out: V2, from: V2)] = []
         for s in thing { for i in s.p.indices {
@@ -164,11 +165,12 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
                 }
             }
         } }
+        if low < 0.05, min(main.size.x, main.size.y) > 1 { lawns += 1; continue } // no step up at all: ground
         if starts.isEmpty { if low < 99 { high += 1 } else { shut += 1 }; continue }
         var rest: Walker?
         for s in starts {
             if Driver.trace { print("from", s.cat.position, "to", s.goal, s.top) }
-            var d = Driver(s.cat); tries += 1
+            var d = Driver(s.cat); tries += 1; tries_ += [(s.cat, -s.out), (s.cat, s.out)]
             guard d.go(s.goal, over: s.top, for: 5, until: on) else { count(d); continue }
             up += 1
             if rest == nil { for _ in 0..<150 { d.step(.zero) }; if on(d.cat) { rest = d.cat } }
@@ -178,6 +180,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
         guard !ups.isEmpty else { fails.append("not reached from \(starts.count) places beside it: \(about)"); continue }
         guard let rest else { fails.append("reached, but no rest there: \(about)"); continue }
         reached += 1; rests.append((about, rest))
+        if ProcessInfo.processInfo.environment["SPOTS"] != nil { print(String(format: "spot %.3f,%.3f,%.3f,%.2f  ", rest.position.x, rest.position.y, rest.position.z, rest.yaw) + about) }
         // along it, to one end and to the other: it stays on
         let at = V2(rest.position.x, rest.position.z), room = thing.first { $0.far(at) < 0.02 } ?? main
         for way in [room.long, -room.long] {
@@ -193,18 +196,77 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
             count(d); if gone { left += 1 } else { fails.append("cannot leave towards \(out): \(about)") }
         }
     }
-    print("\(things.count) things carry a cat: up on \(reached) of the \(things.count - high - shut) that it can get at. \(high) are more than \(Walker.leap) m over all that is beside them, \(shut) have no room beside them")
+    print("\(things.count) things carry a cat: up on \(reached) of the \(things.count - high - shut - lawns) that it can get at. \(lawns) are lawns, no higher than 5 cm. \(high) are more than \(Walker.leap) m over all that is beside them, \(shut) have no room beside them")
     print("from \(up) of \(tries) places beside them, along \(walked) of \(walks), down again on \(left) of \(leaving) sides. \(snaps) snaps\(snaps > 0 ? ", the worst " + worst.how : ""), the nose at most \(nose) m inside something, at most \(spinning) s of running on the spot")
-    if snaps > 0 { fails.append("\(snaps) snaps") }
 
-    // ---- what carries nobody: a pot, a gas bottle, a post. It slips off, gently
-    var pots = 0, stays = 0
-    for s in shapes where !s.carries && s.tilt == .zero && s.plan > 0.01 && simd_length(s.middle) < Place.reach - 1.5 {
-        let c = Walker(place: place, on: [s.middle.x, s.top, s.middle.y], yaw: 1); guard abs(c.position.y - s.top) < 0.02, !place.carries(s.middle, at: s.top) else { continue }
-        pots += 1; var d = Driver(c); for _ in 0..<150 { d.step(.zero) }
-        if !place.carries(d.at, at: d.cat.position.y) || d.snaps > 0 { stays += 1; fails.append(String(format: "%@: %.2f, %.2f top %.2f, %.2f x %.2f, now at %.2f, %.2f, %.2f", d.snaps > 0 ? "snaps off, " + d.worst.how : "does not slip off", s.middle.x, s.middle.y, s.top, s.size.x, s.size.y, d.at.x, d.at.y, d.cat.position.y)) }
+    // ---- beneath: what stands high enough over the ground or a roof, from one side to the other, without a jump
+    var gaps = 0, through = 0, shutters: [String] = []
+    for s in shapes where s.thick > 0 && min(s.size.x, s.size.y) > 0.25 && simd_length(s.middle) < Place.reach - 1.5 {
+        let under = s.top - s.thick, base = place.walkingFloor(s.middle, below: under - 0.02); guard under - base > Place.tall, under - base < 0.8 else { continue }
+        for way in [s.long, V2(-s.long.y, s.long.x)] {
+            let half = s.p.map { abs(simd_dot($0 - s.middle, way)) }.max()!, ends = [s.middle - way * (half + 0.45), s.middle + way * (half + 0.45)].map { Walker(place: place, on: [$0.x, base + 0.1, $0.y], yaw: atan2(-way.x, -way.y)) }
+            guard ends.allSatisfy({ var p = $0.position; place.push(&p, radius: Walker.radius, step: Walker.step); return simd_length(p - $0.position) < 0.02 && abs(p.y - base) < 0.2 }) else { continue }
+            gaps += 1; var d = Driver(ends[0]); let to = ends[1].position
+            for _ in 0..<240 where simd_dot(V2(to.x, to.z) - d.at, way) > 0.05 { d.step(simd_normalize(V2(to.x, to.z) + way * 0.3 - d.at) * 0.7) }
+            snaps += d.snaps; nose = max(nose, d.nose)
+            if simd_dot(V2(to.x, to.z) - d.at, way) < 0.06, abs(d.cat.position.y - base) < 0.2 { through += 1 } else { shutters.append(String(format: "%.1f, %.1f (%.2f m of air)", s.middle.x, s.middle.y, under - base)) }
+        }
     }
-    print("put down on \(pots) that carry nobody, it slips off \(pots - stays)")
+    print("beneath \(through) of \(gaps) ways under something. Its legs or its sides are in the way: \(shutters.joined(separator: "; "))")
+
+    // ---- a full water tank in the street: solid from every side, and a top to stand on
+    let life = try Life(Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json")), place: place)
+    place.setSupports(life.loose.things)
+    for tank in life.loose.things where tank.kind.fixed {
+        var stops = 0, tops = 0, sides = 0
+        for k in 0..<8 {
+            let a = Float(k) * .pi / 4, out = V2(sin(a), cos(a)), from = V2(tank.at.x, tank.at.z) + out * 1.3; guard place.open(from, wide: 0.15) else { continue }
+            sides += 1; var d = Driver(Walker(place: place, at: from, yaw: a)), near: Float = 9
+            for _ in 0..<150 { d.step(-out * 0.5); if !d.cat.mounting, d.cat.position.y < tank.at.y + 0.6 { near = min(near, simd_length(d.at - V2(tank.at.x, tank.at.z))) } }
+            if near > tank.reach + 0.1 { stops += 1 }
+            d = Driver(Walker(place: place, at: from, yaw: a)); if d.go([tank.at.x, tank.at.z], over: tank.at.y + tank.kind.height, for: 4, until: { $0.state == .ground && !$0.mounting && $0.position.y > tank.at.y + 0.8 }) { tops += 1 }
+            snaps += d.snaps
+        }
+        print("the water tank is solid on \(stops) of \(sides) sides, and it gets onto it from \(tops)"); if stops < sides || tops < sides { fails.append("the water tank") }
+    }
+    place.setSupports([])
+
+    // ---- the jump button glows when a jump would land on something: held against the real cat, at three paces and with three presses
+    var asked = 0, yes = 0, wrong = [Int](repeating: 0, count: 9), spent = 0.0
+    for (cat, way) in tries_ {
+        let from = Date(), says = cat.reaches(way); spent -= from.timeIntervalSinceNow; asked += 1; yes += says ? 1 : 0
+        for (i, hz) in [Float(30), 60, 120].enumerated() { for (j, held) in [Float(0.02), 0.15, 4].enumerated() {
+            var d = Driver(cat, hz: hz, held: held), low = cat.position.y, left = false, does = false
+            for n in 0..<Int(4 * hz) {
+                d.step(way, press: n == 0)
+                if d.cat.state == .climb { does = true; break }
+                let under = d.cat.floor(d.at, below: d.cat.position.y + 0.1), y = d.cat.position.y; low = min(low, under)
+                if d.cat.state == .air { left = true } else if left { does = place.carries(d.at, at: y) && y > place.ground(d.at) + 0.14 && (y > cat.position.y + 0.14 || low < min(y, cat.position.y) - Walker.step); break } else if Float(n) > 0.3 * hz { break }
+            }
+            if does != says { wrong[i * 3 + j] += 1 }
+        } }
+    }
+    print("the glow of the jump button: asked \(asked) times, yes \(yes), \(String(format: "%.2f", spent / Double(max(asked, 1)) * 1000)) ms each. The real jump differs at 30, 60 and 120 Hz with a tap, a press and held: \(wrong)")
+    if wrong[4] > 0 { fails.append("the glow of the jump button says something else than the jump does, \(wrong[4]) times") }
+
+    // ---- what carries nobody: a pot, a gas bottle, a post. It slips off, gently: put down on it, whichever way it faces with its whole
+    // body in the air, and when it came there by itself, at a run or with a jump from every side that is free, and the thumb lets go
+    var pots = 0, stays = 0, runs = 0, sticks = 0
+    for s in shapes where !s.carries && s.tilt == .zero && s.plan > 0.01 && simd_length(s.middle) < Place.reach - 1.5 {
+        guard abs(place.walkingFloor(s.middle, below: s.top + 0.02) - s.top) < 0.02, !place.carries(s.middle, at: s.top) else { continue }
+        func off(_ d: inout Driver) -> Bool { for _ in 0..<150 { d.step(.zero) }; return place.carries(d.at, at: d.cat.position.y) && d.snaps == 0 }
+        func say(_ d: Driver) -> String { String(format: "%@: %.2f, %.2f top %.2f, %.2f x %.2f, now at %.2f, %.2f, %.2f", d.snaps > 0 ? "snaps off, " + d.worst.how : "does not slip off", s.middle.x, s.middle.y, s.top, s.size.x, s.size.y, d.at.x, d.at.y, d.cat.position.y) }
+        func room(_ yaw: Float) -> Bool { [Float(-0.2), 0, 0.21].allSatisfy { var p = V3(s.middle.x - sin(yaw) * $0, s.top, s.middle.y - cos(yaw) * $0); let was = p; place.push(&p, radius: 0.09, step: Walker.step, cat: true); return simd_length(p - was) < 0.02 } }
+        if let yaw = (0..<16).map({ 1 + Float($0) * .pi / 8 }).first(where: room) { pots += 1; var d = Driver(Walker(place: place, on: [s.middle.x, s.top, s.middle.y], yaw: yaw)); if !off(&d) { stays += 1; fails.append(say(d)) } }
+        for k in 0..<8 {
+            let a = Float(k) * .pi / 4, out = V2(sin(a), cos(a)), far = s.p.map { simd_dot($0 - s.middle, out) }.max()! + 0.7, q = s.middle + out * far, c = Walker(place: place, on: [q.x, s.top - 0.3, q.y], yaw: a); var p = c.position
+            place.push(&p, radius: Walker.radius, step: Walker.step); guard simd_length(p - c.position) < 0.02, s.top - p.y < Walker.leap else { continue }
+            runs += 1; var d = Driver(c); _ = d.go(s.middle, over: s.top, for: 1.5) { s.far([$0.position.x, $0.position.z]) < 0 && abs($0.position.y - s.top) < 0.03 }
+            if !off(&d) { sticks += 1; if sticks < 20 { fails.append("came from \(k * 45) degrees, " + say(d)) } }
+        }
+    }
+    print("put down on \(pots) that carry nobody, it slips off \(pots - stays). It runs or jumps at them from \(runs) places and lets go: \(sticks) times it stays there")
+    if snaps > 0 { fails.append("\(snaps) snaps") }; if spinning > 0.5 { fails.append("it runs on the spot for \(spinning) s") }; if nose > 0.06 { fails.append("its nose is \(nose) m inside something") }
 
     // ---- drawn
     guard let drawn = Drawn(beside: file) else { print("the drawn place is not beside the file: heights not compared"); return fails.isEmpty }

@@ -340,18 +340,19 @@ final class Place {
     func carries(_ p: V2, at y: Float) -> Bool { block(p, at: y)?.carries ?? true }
     /// How far its middle keeps from a wall. On a sill that is as wide as it is drawn: 7 cm at the thighs, 9 at a run.
     func girth(_ p: V2, at y: Float) -> Float { block(p, at: y) == nil ? Walker.radius : 0.09 }
-    /// On a pot or a gas bottle there is no place to stand: the way off, to the nearest side with room.
-    func slip(_ p: V2, at y: Float) -> V2? {
+    /// On a pot or a gas bottle there is no place to stand: the way off, to the nearest side with room for the whole cat.
+    func slip(_ p: V2, at y: Float, facing: V2) -> V2? {
         guard let b = block(p, at: y), !b.carries else { return nil }
         let ways = b.p.indices.map { i -> (way: V2, far: Float) in
             let a = b.p[i], d = b.p[(i + 1) % b.p.count] - a, out = simd_normalize(V2(d.y, -d.x)) * (simd_dot(V2(d.y, -d.x), a - b.middle) > 0 ? 1 : -1)
             return (out, simd_dot(a - p, out))
         }.sorted { $0.far < $1.far }
-        return ways.first { side in
-            let from = V3(p.x + side.way.x * (side.far + 0.16), y, p.y + side.way.y * (side.far + 0.16)); var to = from
+        func room(_ side: (way: V2, far: Float), _ along: Float) -> Bool {
+            let q = p + side.way * (side.far + 0.16) + facing * along, from = V3(q.x, y, q.y); var to = from
             push(&to, radius: 0.1, step: 0.05)
             return simd_length(to - from) < 0.02
-        }?.way ?? ways.first?.way
+        }
+        return (ways.first { side in [Float(0), 0.21, -0.2].allSatisfy { room(side, $0) } } ?? ways.first { room($0, 0) } ?? ways.first)?.way
     }
     /// The underside of what is over a point: a cat that jumps beneath a shelf meets it with its head.
     func lid(_ p: V2, over y: Float) -> Float {

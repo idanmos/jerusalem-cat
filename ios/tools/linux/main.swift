@@ -661,7 +661,7 @@ if CommandLine.arguments[2] == "life" {
 }
 // up on every bench and off again: play <json> bench <folder>
 if CommandLine.arguments[2] == "solid" { // walks and jumps against everything from sixteen sides: how deep does the body go in
-    var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, over: [String: Int] = [:]
+    var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, shut: [V3] = [], over: [String: Int] = [:]
     for (at, name) in place.bumps where simd_length(at) < 40 {
         for side in 0..<16 {
             let a = Float(side) * .pi / 8, from = at + V2(sin(a), cos(a)) * 1.6
@@ -681,18 +681,19 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
                 }
             }
             let a0 = cat.position
-            for _ in 0..<60 { cat.move(1 / 60, wish: V2(sin(a), cos(a)), press: false, held: false) }
-            if simd_length(cat.position - a0) < 0.25 { stuck += 1 }
+            func gets(_ way: V2) -> Bool { var c = cat; for _ in 0..<60 { c.move(1 / 60, wish: way, press: false, held: false) }; return simd_length(c.position - a0) > 0.25 }
+            if !gets(V2(sin(a), cos(a))) { stuck += 1; if !(0..<8).contains(where: { gets(V2(sin(Float($0) * .pi / 4), cos(Float($0) * .pi / 4))) }) { shut.append(a0) } } // a wall may stand that way; caught is who gets away on no side
         }
     }
-    print(runs, "walks,", stuck, "could not walk away again")
+    print(runs, "walks,", stuck, "could not walk straight away again,", shut.count, "on no side at all", shut)
     for (name, w) in worst.sorted(by: { $0.key < $1.key }) { print(name, "deepest", w.deep, "m at", w.middle, "m along the body, near", w.at, "| pictures with the nose over 5 cm in:", over[name] ?? 0) }
-    exit(0)
+    exit(shut.isEmpty ? 0 : 1)
 }
 if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }
     let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }
-    let samples = all.filter { $0[3] == 0.2 && $0[4] == 0.42 }
+    let samples = all.filter { $0[3] == 0.2 && $0[4] == 0.42 }, benches = samples.count / 3 // three rounds to a bench
+    precondition(benches >= 4 && samples.count == benches * 3)
     var seams = 0
     for a in samples {
         for b in samples {
@@ -703,7 +704,7 @@ if CommandLine.arguments[2] == "bench" {
             seams += 1
         }
     }
-    precondition(seams == 16)
+    precondition(seams == benches * 4)
     // Approach each plank across both old gaps, with no jump button. Check actual landing.
     var crossings = 0
     for mid in samples {
@@ -712,7 +713,8 @@ if CommandLine.arguments[2] == "bench" {
         guard axis.count == 2 else { continue }
         let tangent = axis[0] / simd_length(axis[0])
         let side = V2(-tangent.y, tangent.x)
-        let outward = place.solid([mid[0] + side.x * 0.5, mid[1] + 0.2, mid[2] + side.y * 0.5]) ? -side : side
+        func shut(_ way: V2) -> Int { stride(from: Float(0.2), through: 0.5, by: 0.05).reduce(0) { n, far in n + [Float(0.2), 0.57, 0.7].filter { place.blocked([mid[0] + way.x * far, mid[1] + $0, mid[2] + way.y * far]) }.count } }
+        let outward = shut(side) > shut(-side) ? -side : side // its own back, a wall or a planter stands behind it
         for offset in axis {
             let gap = center + offset * 0.5
             for hz in [30, 60, 120] {
@@ -744,7 +746,7 @@ if CommandLine.arguments[2] == "bench" {
             }
         }
     }
-    precondition(crossings == 24)
+    precondition(crossings == benches * 6)
     // Exercise actual input through landing, including a tap after releasing the stick.
     let flat = try Place(Data(#"{"ground":{"x":-2,"z":-2,"step":4,"n":2,"h":[0,0,0,0]},"houses":[],"streets":[],"solids":[]}"#.utf8))
     for kind in [Loose.Thing.Kind.chair, .crate, .tank] {
@@ -836,11 +838,12 @@ if CommandLine.arguments[2] == "bench" {
         for a in [Float(0), .pi / 2, .pi, 3 * .pi / 2] {
             let n = V2(sin(a), cos(a))
             guard place.open(c + n * 1.3, wide: 0.15) else { continue }
-            tried += 1; var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), pose = CatPose(), t: Float = 0, on = false
-            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = l <= s[3] + 0.07 && abs(cat.position.y - top) < 0.05 && cat.state == .ground; on = on || there
-                cat.move(1 / 60, wish: there ? .zero : d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); pose.update(1 / 60, cat, act: .init(loaf: t > 5)); t += 1 / 60 }
-            if on { up += 1; if up == 1 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
-            for _ in 0..<90 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < top - 0.15 { down += 1 }
+            tried += 1; var d = Driver(Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y))), pose = CatPose() // a thumb on the stick, as a player has
+            let on = d.go(c, over: top, for: 5) { simd_length(V2($0.position.x, $0.position.z) - c) <= s[3] + 0.07 && abs($0.position.y - top) < 0.05 && $0.state == .ground }
+            for i in 0..<300 { d.step(.zero); pose.update(1 / 60, d.cat, act: .init(loaf: i > 60)) }
+            if on, abs(d.cat.position.y - top) < 0.05 { up += 1; if up == 1 { try scene(d.cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), d.cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
+            else { print("not lying on", c, "top", top, "from", c + n * 1.3, on ? "came up" : "never up", "now at", d.cat.position) }
+            for _ in 0..<90 { d.step(n) }; if d.cat.position.y < top - 0.15 { down += 1 }
             break // one open side per disc is the proof; the solid test walks every side
         }
     }

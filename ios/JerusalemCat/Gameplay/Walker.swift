@@ -66,7 +66,8 @@ struct Walker: Mover {
     private var mountInput: V2?
     private var holdingSeat = false
     private var landingBrake: Float = 0
-    private var girth = Walker.radius      // on a sill it keeps closer to the wall
+    private var girth = Walker.radius      // on a sill it keeps closer to the wall, and between a pot and a wall it makes itself thin
+    private var jammed = false             // it asks to go and hardly moves
     private var whirl: (from: Float, most: Float)? // what it brushes against turns it no further in one picture, and moves it instead
     private var rest: (at: V2, facing: V2)?, looked = false // where it gathers itself after it stopped
     var mounting: Bool { activeHop != nil }
@@ -129,9 +130,9 @@ struct Walker: Mover {
         let amount = min(1, simd_length(wish)), way = amount > 0.05 ? wish / simd_length(wish) : .zero
         if state == .climb {
             climb(dt, amount: amount, way: way, press: press)
-            if perched, let stick = playerStick, simd_length(stick) > 0.12 {
+            if perched || mounting, let stick = playerStick, simd_length(stick) > 0.12 {
                 mountInput = stick / simd_length(stick)
-                holdingSeat = true
+                holdingSeat = perched
             }
             return
         }
@@ -150,15 +151,15 @@ struct Walker: Mover {
             let y = floor([position.x, position.z], below: position.y + 0.04)
             let here = V2(position.x, position.z)
             let facing = V2(-sin(yaw), -cos(yaw))
-            if abs(y - position.y) < 0.04, perched || place.supportsPaws(at: here, top: y, facing: facing) {
+            let goesOn = amount > 0.12 && y < place.ground(here) + 0.6 && place.ledges?.surface(here) == nil && stride(from: Float(0.2), through: 0.6, by: 0.1).allSatisfy { abs(floor(here + way * $0, below: y + 0.04) - y) < 0.03 } // along a bench it walks on; high up and on the way to a roof it waits for the thumb
+            if !goesOn, abs(y - position.y) < 0.04, perched || place.supportsPaws(at: here, top: y, facing: facing) {
                 position.y = y
                 velocity = .zero
                 return
             }
-            // The object moved or tipped. Lose support immediately.
             holdingSeat = false
             mountInput = nil
-            state = .air
+            if !goesOn { state = .air } // The object moved or tipped. Lose support immediately.
         }
         // A touch player often releases the stick to tap jump. Aim along the face then.
         let aim = amount > 0.12 ? way : V2(-sin(yaw), -cos(yaw))
@@ -194,10 +195,19 @@ struct Walker: Mover {
         let grip = ease(grounded ? (amount > 0 ? Stick.accel : Stick.brake) : Stick.air, dt)
         // Stopped on a bench or a wall, it steps back until nothing of it is past the edge.
         let here = V2(position.x, position.z), facing = yaw
-        if grounded { girth = place.girth(here, at: position.y) }
+        if grounded {
+            let full = place.girth(here, at: position.y); var p = position
+            if jammed { girth = max(0.09, min(full, girth) - 0.3 * dt) }
+            else if girth < full { place.push(&p, radius: full, step: Walker.step, cat: true); if simd_length(p - position) < 0.002 { girth = min(full, girth + 0.3 * dt) } }
+            else { girth = full }
+        }
         if !grounded || amount > 0.05 || asked > 0 || crouch != nil || tree != nil { rest = nil; looked = false }
         else if !looked, speed < 0.3 { looked = true; if position.y > place.ground(here) + 0.14 { rest = place.rest(from: here, top: position.y, facing: V2(-sin(yaw), -cos(yaw))) } }
         var aimed = way * pace
+        // near the end of the place the way out gets slower and slower. The place is a rectangle
+        // in its file (Nahlaot joined to the market), so the edge is the nearest side of it.
+        let (out, room) = place.edge(here), raised = grounded && room < 3 && position.y > place.ground(here) + 0.14
+        if raised { aimed *= lerp(1, clamp(room / 3), clamp(2 * simd_dot(way, out))) } // on a sill it keeps its way, or it would slide off
         if let rest {
             let d = rest.at - here, l = simd_length(d)
             aimed = d / max(l, 0.001) * min(0.6, l * 6)
@@ -207,7 +217,7 @@ struct Walker: Mover {
         velocity.z += (aimed.y - velocity.z) * grip
         if rest == nil, speed > 0.12 { let want = turn(from: yaw, to: atan2(-velocity.x, -velocity.z)); yaw += clamp(want * ease(grounded ? Stick.turn : 5, dt), -(grounded ? Stick.turnCap : 5) * dt, (grounded ? Stick.turnCap : 5) * dt) } // capped: the body swings round, it never snaps
 
-        if grounded, let off = place.slip(here, at: position.y) { // the rim of a pot, a gas bottle: off to the nearest side
+        if grounded, let off = place.slip(here, at: position.y, facing: V2(-sin(yaw), -cos(yaw))) { // the rim of a pot, a gas bottle: off to the nearest side
             let push = (1.3 - simd_dot(V2(velocity.x, velocity.z), off)) * ease(16, dt)
             if push > 0 { velocity.x += off.x * push; velocity.z += off.y * push }
         }
@@ -245,10 +255,8 @@ struct Walker: Mover {
             velocity.y = max(velocity.y, -16)
         }
 
-        // near the end of the place the way out gets slower and slower. The place is a rectangle
-        // in its file (Nahlaot joined to the market), so the edge is the nearest side of it.
-        let (out, room) = place.edge([position.x, position.z]), leaving = simd_dot(V2(velocity.x, velocity.z), out)
-        if leaving > 0 { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
+        let leaving = simd_dot(V2(velocity.x, velocity.z), out)
+        if leaving > 0, !raised { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
         if velocity.y > 0 { // its head meets a shelf, and its nose or its rump does
             let ahead = V2(-sin(yaw), -cos(yaw)), lid = min(place.lid(here, over: position.y + 0.1), place.lid(here + ahead * 0.25, over: position.y + 0.23), place.lid(here - ahead * 0.2, over: position.y + 0.23))
@@ -265,8 +273,7 @@ struct Walker: Mover {
             let ends = keepOut()                                    // it stops when its nose is there, not its middle
             wall = wall ?? ends.wall; shove += ends.shove
         }
-        let gone = V2(position.x, position.z) - here, far = simd_length(gone), most = (speed + 3) * dt
-        if far > most { position.x = here.x + gone.x * most / far; position.z = here.y + gone.y * most / far } // what it falls beside moves it aside, never at once
+        let far = gently(from: here, most: (speed + 3) * dt)
         position.y += fall // last, so a roof it falls onto is never taken for a wall
         if let n = wall?.normal { let into = velocity.x * n.x + velocity.z * n.y; if into < 0 { velocity.x -= n.x * into; velocity.z -= n.y * into } }
         // pressed against something and still asking to go that way: slip along it towards the open side,
@@ -283,12 +290,17 @@ struct Walker: Mover {
         }
 
         whirl = nil
-        if grounded, simd_length(shove) > 0.004, place.carries(here, at: previousY), place.walkingFloor([position.x, position.z], below: position.y + 0.1) < position.y - 0.3,
-           place.walkingFloor(here + way * 0.1, below: position.y + 0.1) > position.y - 0.14 { // it walks off a sill, but nothing shoves it off
-            position.x = here.x; position.z = here.y; yaw = facing
+        // it walks off a sill only where the player sends it: neither what shoves it nor its own swing takes it over the edge
+        func drop(_ p: V2) -> Bool { place.walkingFloor(p, below: previousY + 0.1) < previousY - 0.3 }
+        if grounded, place.carries(here, at: previousY), drop([position.x, position.z]), !drop(here + way * 0.1) {
+            let along = here + way * max(0, simd_dot(V2(position.x, position.z) - here, way)); var free = V3(along.x, position.y, along.y)
+            place.push(&free, radius: girth, step: Walker.step, cat: true)
+            if !drop(along), simd_length(V2(free.x, free.z) - along) < 0.005 { let go = way * max(0, simd_dot(V2(velocity.x, velocity.z), way)); position.x = along.x; position.z = along.y; velocity.x = go.x; velocity.z = go.y }
+            else { position.x = here.x; position.z = here.y; yaw = facing }
         }
         let slower = simd_length(V2(position.x, position.z) - here) / max(speed * dt, 1e-6)
         if grounded, slower < 1 { velocity.x *= slower; velocity.z *= slower } // in a corner its legs stand still, they do not run on the spot
+        jammed = grounded && amount > 0.3 && simd_length(V2(position.x, position.z) - here) < 0.15 * pace * dt
 
         // A drop from a seat is a fall, never a grounded blend through the edge.
         // At 20 Hz a fast fall can travel 80 cm, beyond the old 50 cm query.
@@ -323,7 +335,7 @@ struct Walker: Mover {
                 return
             }
             events.append(.land(-velocity.y))
-            position.y = min(floor, max(position.y, previousY + max(0.05, min(far, most) * 1.2 + 0.9 * dt))) // paws on an edge above it: it pulls itself up
+            position.y = min(floor, max(position.y, previousY + max(0.05, far * 1.2 + 0.9 * dt))) // paws on an edge above it: it pulls itself up
             velocity.y = 0; state = .ground; gliding = false; soar = false
         }
     }
@@ -438,12 +450,17 @@ struct Walker: Mover {
         var hit: Place.Wall?, shove = V2.zero
         for _ in 0..<3 {
             var moved: Float = 0
-            for (along, wide) in [(Float(-0.2), Float(0.09)), (0, girth), (0.21, 0.09)] {   // the head last, since it is what one looks at
-                let ahead = V2(-sin(yaw), -cos(yaw)), end = position + V3(ahead.x, 0, ahead.y) * along
-                var free = end
+            for (part, wide) in [(Float(-0.2), Float(0.09)), (0, girth), (0.21, 0.09)] {   // the head last, since it is what one looks at
+                let ahead = V2(-sin(yaw), -cos(yaw))
+                var along = part, end = position + V3(ahead.x, 0, ahead.y) * along, free = end
                 if let wall = place.push(&free, radius: wide, step: Walker.step, cat: true), along > 0 { hit = wall }
+                guard simd_length(free - end) > 1e-5 else { continue }
+                if part != 0 { for share in [Float(0.35), 0.7] { // round a corner or beyond a railing the nose would be pushed to the wrong side: then what is nearer to the middle counts
+                    let q = position + V3(ahead.x, 0, ahead.y) * (part * share); var r = q
+                    place.push(&r, radius: wide, step: Walker.step, cat: true)
+                    if simd_length(r - q) > 1e-5, simd_dot(r - q, free - end) < 0.5 * simd_length(r - q) * simd_length(free - end) { along = part * share; end = q; free = r; break }
+                } }
                 let d = V2(free.x - end.x, free.z - end.z)
-                guard simd_length(d) > 1e-5 else { continue }
                 moved = max(moved, simd_length(d)); shove += d
                 if along != 0 {
                     let side = V2(-cos(yaw), sin(yaw))              // where the head goes when the yaw grows
@@ -459,6 +476,13 @@ struct Walker: Mover {
             if moved < 0.0005 { break }
         }
         return (hit, shove)
+    }
+
+    /// What it falls or climbs beside moves it aside, never at once. Says how far it went.
+    @discardableResult private mutating func gently(from here: V2, most: Float) -> Float {
+        let gone = V2(position.x, position.z) - here, far = simd_length(gone)
+        if far > most { position.x = here.x + gone.x * most / far; position.z = here.y + gone.y * most / far }
+        return min(far, most)
     }
 
     // up a wall, paw over paw. Pulling away or another press lets go of it
@@ -477,7 +501,8 @@ struct Walker: Mover {
         if position.y < wall.top - 0.4 { // upright it is closer to the wall than on four legs
             let move = place.berth(position, n, radius: Walker.radius, tall: 0.8).map { $0 > 0 ? $0 * ease(14, dt) : max($0, -dt * 2) } ?? -dt * 2 // round a sill, and back to the wall
             position.x += n.x * move; position.z += n.y * move
-            _ = place.push(&position, radius: Walker.radius, step: Walker.step, cat: true)
+            let here = V2(position.x, position.z)
+            _ = place.push(&position, radius: Walker.radius, step: Walker.step, cat: true); gently(from: here, most: 3 * dt)
         }
         position.y += Walker.climbing * dt
         if position.y > wall.top - 0.12 { position.y = wall.top - 0.12; velocity = [-n.x * 2, 3, -n.y * 2]; state = .air; self.wall = nil; events.append(.top) }
@@ -491,7 +516,7 @@ extension Walker {
         var out = V2(position.x, position.z) - t.at
         let l = simd_length(out)
         out = l > 1e-5 ? out / l : V2(sin(yaw), cos(yaw))
-        yaw += turn(from: yaw, to: atan2(out.x, out.y)) * ease(14, dt)   // facing the trunk
+        yaw += clamp(turn(from: yaw, to: atan2(out.x, out.y)) * ease(14, dt), -15 * dt, 15 * dt) // facing the trunk
         if press, amount > 0.2, simd_dot(way, out) > 0.2 {
             velocity = [out.x * 2.2, 2.4, out.y * 2.2]; state = .air; tree = nil; events.append(.jump); return
         }
@@ -514,10 +539,9 @@ extension Walker {
             velocity = [0, 2.0, 0]
             position.y += 2.0 * dt
             if position.y >= t.base + t.fork - 0.04 {                    // into the fork, and sit
-                position.y = t.base + t.fork
                 let seat = t.at + out * 0.12
-                position.x = seat.x; position.z = seat.y
-                state = .ground; velocity = .zero; events.append(.top)
+                activeHop = Hop(start: position, goal: [seat.x, t.base + t.fork, seat.y], compact: true, clearance: 0.04, duration: 0.32, initialYaw: yaw, yawChange: 0)
+                state = .air; velocity = .zero; events.append(.top)
             }
         }
     }
