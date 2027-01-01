@@ -115,6 +115,12 @@ node ios/tools/course.js ios/Data/Courses                             # the rule
 python3 ios/tools/loose.py                                          # what rolls, tips and hangs -> Data/Places/loose.things
 python3 ios/tools/mend.py ios/Data                                  # repairs of roaming.mesh, --check only looks. The order on that mesh: mend, cut, then what is added
 python3 ios/tools/cut.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # takes out two old models of the web game
+python3 ios/tools/dress.py <in.mesh> ios/Data <out.mesh>               # shutters, bars, pipes, cables, letter boxes, signs and numbers on the walls. --signs draws Places/roaming.jpg
+python3 ios/tools/park.py ios/Data                                  # Sharizli Park
+python3 ios/tools/court.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # garden walls, gates, the tree in its ring. --check only looks
+python3 ios/tools/cars.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json    # parked cars, scooters, a bicycle. --check only looks
+python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
+python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
 python3 ios/tools/check-models.py                                   # holds both packs to what was measured and to the rules
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones

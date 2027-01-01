@@ -56,7 +56,7 @@ struct PauseView: View {
                 plate(.map, "City map", .map, .turquoise, k).position(iron.at(side, wide ? 166 : 535))
                 plate(.settings, "Settings", .gear, .red, k).position(iron.at(side + 116 * turned, wide ? 166 : 535))
                 Button { game.take(.again) } label: {
-                    Label("From the start", systemImage: "arrow.counterclockwise").font(.street(18 * k / Machine.scale)).foregroundStyle(Color.glazed).calm(Paint.coat[3]).padding(.horizontal, 18).frame(minHeight: 44).contentShape(.rect)
+                    Label("From the start", systemImage: "arrow.counterclockwise").font(.street(18 * k / Machine.scale)).foregroundStyle(Color.glazed).calm(Paint.coat[3]).padding(.horizontal, 18).fixedSize(horizontal: true, vertical: false).frame(minHeight: 44).contentShape(.rect)
                 }
                 .buttonStyle(Bare()).ring(game.isPicked(.again), 12).environment(\.layoutDirection, words).position(iron.at(side, wide ? 258 : 615))
             }
