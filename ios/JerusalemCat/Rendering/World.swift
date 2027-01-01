@@ -47,6 +47,10 @@ final class World {
         return look
     }
 
+    /// The hour for who carries a pose in the four numbers of the shaders: the walls' light, and the sun's height from 0 to 1.
+    /// Surfaces.metal reads them in hourOf.
+    var poseLight: (walls: Float, height: Float) { let look = self.look; return (min(1, look.forShaders.x), (look.sunHeight + 1) / 2) }
+
     init(library: MTLLibrary) { self.library = library }
 
     /// what all places share
@@ -231,6 +235,7 @@ final class World {
             if let t = loaded[pictures.shade] { m.ambientOcclusion = .init(texture: t) } // the slot is free, and the shader reads it as it likes
             if let t = loaded[pictures.custom] { m.custom.texture = t }
             m.custom.value = look.forShaders
+            if ["person", "gazelle", "beast"].contains(name) { m.roughness = .init(scale: 1, texture: nil); m.metallic = .init(scale: (look.sunHeight + 1) / 2, texture: nil) } // see poseLight
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
             if name == "sky" { m.writesDepth = false }

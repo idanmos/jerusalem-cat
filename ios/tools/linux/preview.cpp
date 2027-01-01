@@ -78,15 +78,15 @@ int main(int argc, char **av) {
   // works it out: Jerusalem's sun, the lamps, the moon. Keep the two in step.
   vec3 SUNV = normalize(SUN), sunLight = vec3(1.f, .624f, .333f) * 1.655f; const bool EVENING = place && string(place) == "11";
   auto packed = [](float bearing, float height) { return (floorf(fmodf(fmodf(bearing, 360.f) + 360.f, 360.f) * 10.f) * 1000.f + floorf((glm::clamp(height, -1.f, 1.f) + 1.f) / 2.f * 900.f) + 50.f) / 3600000.f; };
-  vec4 look4(1.f, 1, 1, (place ? 1.f : 0.f) + packed(220.f, .454f)); float daylight = 1;
-  if (EVENING) { sunLight = vec3(.48f, .68f, 1.f) * 1.655f * .075f; look4 = vec4(3.4f, 1, 1, 2.f + packed(220.f, -.2f)); daylight = 0; }
+  vec4 look4(1.f, 1, 1, (place ? 1.f : 0.f) + packed(220.f, .454f)); float daylight = 1, sunHigh = .454f;
+  if (EVENING) { sunLight = vec3(.48f, .68f, 1.f) * 1.655f * .075f; look4 = vec4(3.4f, 1, 1, 2.f + packed(220.f, -.2f)); daylight = 0; sunHigh = -.2f; }
   if (const char *h = getenv("HOUR")) {
     float hour = atof(h), doy = getenv("DAYOFYEAR") ? atof(getenv("DAYOFYEAR")) : 365.f;
     float lat = 31.7767f * 3.14159265f / 180.f, decl = -23.44f * cosf(6.2831853f / 365.f * (doy + 10.f)) * 3.14159265f / 180.f, ang = 15.f * (hour - 12.f) * 3.14159265f / 180.f;
     float s = sinf(lat) * sinf(decl) + cosf(lat) * cosf(decl) * cosf(ang);
     float bearing = fmodf(atan2f(sin(ang), cos(ang) * sin(lat) - tan(decl) * cos(lat)) + 3.14159265f, 6.2831853f) * 180.f / 3.14159265f; if (bearing < 0) bearing += 360.f;
     auto smooth = [](float lo, float hi, float v) { return glm::smoothstep(lo, hi, v); };
-    daylight = smooth(-.10f, .08f, s); float lamps = 1.f - smooth(-.07f, .05f, s), dark = 1.f - smooth(-.28f, .01f, s);
+    sunHigh = s; daylight = smooth(-.10f, .08f, s); float lamps = 1.f - smooth(-.07f, .05f, s), dark = 1.f - smooth(-.28f, .01f, s);
     float strength = smooth(-.02f, .09f, s) * glm::min(1.18f, .55f + .99f * s);
     float lux = strength * (1.f - dark) + .075f * dark;
     float b = (bearing + 180.f * dark) * 3.14159265f / 180.f, alt = asinf(glm::clamp(s, -1.f, 1.f)) * (1.f - dark) + .663f * dark;
@@ -109,7 +109,7 @@ int main(int argc, char **av) {
     vec3 from = o; float gone = 0; open = false; static thread_local vector<int> through; through.clear(); // hairs that this look went between. The skin may lie in the same place, so it does not step past them
     for (int bounce = 0; bounce < 200; bounce++) {
       Hit h; bool hit = T.walk(v3(o), v3(d), 9000, h, [&](const Hit &x) { const Tri &r = tris[x.tri]; if (r.fur && find(through.begin(), through.end(), x.tri) != through.end()) return 0; return r.leaf || dot(glm::cross(V[r.b].p - V[r.a].p, V[r.c].p - V[r.a].p), d) <= 0 ? 1 : 0; }); // the back of a face is not there, and its twin may lie in the same place
-      realitykit::Values q; q.custom = look4; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
+      realitykit::Values q; q.custom = look4; q.roughScale = glm::min(look4.x, 1.f); q.metalScale = (sunHigh + 1) / 2; q.toView = view; q.time = 1.3; q.view = -d; vec3 at, n, t(1, 0, 0), b(0, 1, 0); const Material *m;
       if (!hit) { open = true; return sky(d); }
       else { const Tri &r = tris[h.tri]; const Vertex &A = V[r.a], &B = V[r.b], &C = V[r.c]; float w = 1 - h.u - h.v; auto I = [&](auto x, auto y, auto z) { return x * w + y * h.u + z * h.v; }; at = o + d * h.t; vec3 g = normalize(glm::cross(B.p - A.p, C.p - A.p)); if (dot(g, d) > 0 && !r.leaf) { gone += h.t + 4e-6f; o = at + d * on(at); continue; }
         n = normalize(I(A.n, B.n, C.n)); t = I(A.t, B.t, C.t); b = I(A.b, B.b, C.b); q.uv0 = I(A.uv0, B.uv0, C.uv0); q.uv1 = I(A.uv1, B.uv1, C.uv1); q.color = I(A.c, B.c, C.c); q.model = at; m = r.m; if (r.leaf && dot(n, d) > 0) n = -n; }

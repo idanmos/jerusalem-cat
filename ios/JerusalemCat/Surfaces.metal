@@ -43,7 +43,6 @@ struct Skin {
 // the hour follows from the sun's height, with the same edges as in Look.swift, so nothing jumps at sunset.
 constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
 constant float3 LAMPWARM = float3(1.90, 1.15, 0.55);       // the colour of a lamp's light on stone
-constant float DAY_LOOK = 1.611307;                        // the baked afternoon, for surfaces whose custom_parameter is a pose (people, animals)
 static float placeOf(float4 look) { return floor(look.w); } // only the integer stores the mode
 static float sunHeightOf(float4 look) { float code = fract(look.w) * 3600000.0; return clamp((code - floor(code / 1000.0) * 1000.0 - 50.0) / 450.0 - 1.0, -1.0, 1.0); }
 static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 / 1000.0) / 10.0; } // degrees from north
@@ -51,6 +50,9 @@ static float3 sunDirOf(float4 look) { float b = sunBearingOf(look) * 0.0174533, 
 static float daylightOf(float4 look) { return smoothstep(-0.10, 0.08, sunHeightOf(look)); }
 static float lampsOf(float4 look) { return 1.0 - smoothstep(-0.07, 0.05, sunHeightOf(look)); }
 static float darknessOf(float4 look) { return 1.0 - smoothstep(-0.28, 0.01, sunHeightOf(look)); }
+// People and animals keep a pose in custom_parameter, so the hour reaches them by two numbers they have no other use for
+// (World.poseLight): the walls' light as the roughness scale, and the sun's height, from 0 to 1, as the metallic scale.
+static float4 hourOf(realitykit::surface_parameters p) { return float4(p.material_constants().roughness_scale(), 1.0, 1.0, 1.0 + (2200000.0 + floor(p.material_constants().metallic_scale() * 900.0) + 50.0) / 3600000.0); }
 static float day(realitykit::surface_parameters p) { return daylightOf(p.uniforms().custom_parameter()); }
 static float lamps(realitykit::surface_parameters p) { return lampsOf(p.uniforms().custom_parameter()); }
 static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
@@ -421,7 +423,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     if (kind < 1.0) { // blood under the skin: the edge of the light is warm
         s.rough = 0.52;
         float edge = dot(n, SUN);
-        s.glow = c * float3(0.85, 0.22, 0.12) * 0.16 * smoothstep(-0.35, 0.05, edge) * (1.0 - smoothstep(0.05, 0.5, edge)) * s.sky;
+        s.glow = c * float3(0.85, 0.22, 0.12) * 0.16 * smoothstep(-0.35, 0.05, edge) * (1.0 - smoothstep(0.05, 0.5, edge)) * s.sky * daylightOf(hourOf(p));
         c *= 1.0 + 0.10 * (noise(q * 260.0) - 0.5);
     }
     else if (kind < 2.0) c *= 0.93 + 0.14 * noise(float2(q.x * 900.0, q.y * 320.0)) + 0.06 * (noise(q * 14.0) - 0.5);
@@ -436,8 +438,8 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     }
     else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
     s.color = c;
-    s.back = 0.13 * (1.0 - 0.5 * s.sky);
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    s.back = mix(0.13, 0.26, lampsOf(hourOf(p))) * (1.0 - 0.5 * s.sky); // at night the lamps of the street stand for more of it
+    finish(p, s, hourOf(p));
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
 // custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
@@ -541,7 +543,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    finish(p, s, hourOf(p));
 }
 
 // ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
@@ -650,7 +652,7 @@ static float patches(float2 p) {
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    finish(p, s, hourOf(p));
 }
 // ---- the sky: a photograph, brighter than the screen where the sun is. On a course it is the baked afternoon
 // as it always was; in the roaming the same clouds dim and cool through twilight, the last light stands where the

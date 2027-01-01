@@ -257,7 +257,7 @@ final class Run: Stage {
             allLanterns: score.lanternsInAll,
             worth: score.worth,
             streak: score.flow >= 4 ? score.flow : 0,
-            warm: score.flow >= 4 ? Int(score.warm * 100) : 0,
+            warm: score.flow >= 4 ? Int(score.warm * 20) * 5 : 0,
             way: Int(clamp(cat.s / course.long) * 100)
         )
         if now != hud { hud = now }

@@ -8,6 +8,7 @@ import RealityKit
 @MainActor
 final class PeopleBodies {
     let root = Entity()
+    private let world: World
     private var all: [(entity: Entity, models: [Entity], material: CustomMaterial, lids: [Entity], body: Int)] = []
     private let lidMesh = MeshResource.generateSphere(radius: 1)
 
@@ -22,6 +23,7 @@ final class PeopleBodies {
     ]
 
     init(_ world: World, count: Int) throws {
+        self.world = world
         let bodies = try Shapes(world, file: "Places/people", "things")
         for i in 0..<count {
             let e = Entity(), models = ["body", "far"].flatMap { bodies.make("\($0)\(i % 8)").children.map { $0 } }
@@ -42,7 +44,7 @@ final class PeopleBodies {
     }
 
     func show(_ figures: [Figure], from eye: V3, reach: Float = 60, may: (V3) -> Bool = { _ in true }) {
-        let now = Date().timeIntervalSinceReferenceDate
+        let now = Date().timeIntervalSinceReferenceDate, hour = world.poseLight
         for (i, p) in figures.enumerated() where i < all.count {
             let away = simd_length(p.position - eye), seen = p.isOut && away < reach && may(p.position), far = away > (all[i].models[1].isEnabled ? 12 : 13) ? 1 : 0
             all[i].entity.isEnabled = seen
@@ -53,6 +55,8 @@ final class PeopleBodies {
             all[i].entity.scale = V3(repeating: p.size)
             let step = min(1, p.speed / 1.25)
             all[i].material.custom.value = [p.stride, step, p.wave, p.head]
+            all[i].material.roughness = .init(scale: hour.walls, texture: nil)
+            all[i].material.metallic = .init(scale: hour.height, texture: nil)
             all[i].models[far].components[ModelComponent.self]?.materials = [all[i].material]
             blink(i, p, step: step, near: far == 0, now: now)
         }
