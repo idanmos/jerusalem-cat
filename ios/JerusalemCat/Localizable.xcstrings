@@ -2187,6 +2187,17 @@
         }
       }
     },
+    "You know every corner here" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אתם מכירים כאן כל פינה"
+          }
+        }
+      }
+    },
     "You lead" : {
       "extractionState" : "manual",
       "localizations" : {

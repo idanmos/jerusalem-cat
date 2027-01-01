@@ -33,6 +33,9 @@ WORDS = [("cobalt", "glazed"), ("clay", "glazed"), ("brick", "glazed"),
          ("glazed", "cobalt"), ("stone", "night"), ("lamp", "night"),
          ("night", "amberTin"), ("glazed", "cobaltTin"), ("glazed", "turquoiseTin"), ("glazed", "redTin"),
          ("night", "whiteTin"), ("glazed", "greyTin"), ("stone", "patch")]
+# The signs of the opening in a low sun, in the shade and under the lamp of the door, where their colours are multiplied by these (Lit in OpeningView.swift)
+DOOR = [("night", "amberTin"), ("glazed", "cobaltTin"), ("glazed", "turquoiseTin"), ("glazed", "redTin")]
+LIGHTS = re.findall(r"(sun|shade|lamp) = V3\(([\d.]+), ([\d.]+), ([\d.]+)\)", (LOOK[0].parent.parent / "Features/Opening/OpeningView.swift").read_text())
 PAINT = [("pomegranate", "glazed"), ("turquoise", "glazed")]
 
 if __name__ == "__main__":
@@ -42,6 +45,12 @@ if __name__ == "__main__":
         r = ratio(c[a], c[b])
         print(f"words {a} on {b}: {r:.2f}", "OK" if r >= 4.5 else "TOO LOW")
         bad += r < 4.5
+    bad += len(LIGHTS) != 3
+    for light, *by in LIGHTS:
+        for a, b in DOOR:
+            r = ratio(*([x * float(y) for x, y in zip(c[name], by)] for name in (a, b)))
+            print(f"words {a} on {b}, {light}: {r:.2f}", "OK" if r >= 4.5 else "TOO LOW")
+            bad += r < 4.5
     for a, b in PAINT:
         print(f"paint {a} on {b}: {ratio(c[a], c[b]):.2f} (no words, for the record)")
     sys.exit(1 if bad else 0)

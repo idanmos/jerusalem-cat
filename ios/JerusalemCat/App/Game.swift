@@ -184,6 +184,7 @@ final class Game {
     /// From the opening down into the lanes.
     func enter() {
         guard screen == .opening, !veiled else { return }
+        (stage as? Roaming)?.rise()
         through { (self.stage as? Roaming)?.arrive(); self.begin() }
     }
     /// A change that nobody sees happen: the picture goes to night and comes back.
@@ -266,6 +267,8 @@ final class Game {
     // MARK: the hour of the day
 
     var hour: Float { access(keyPath: \.hour); return world?.roamingHour ?? 12 }
+    /// Whether the sun reaches a point of the street now
+    func sunny(_ p: V3) -> Bool { (stage as? Roaming)?.sunny(p) ?? false }
     /// The light of this season at another hour, for the sun that is drawn on the pause screen
     func light(at hour: Float) -> Look { var look = world?.roamingLook ?? Look(); look.hour = hour; return look }
     /// The sun moved by a finger on the pause screen. `done`: it was let go.
@@ -320,7 +323,7 @@ final class Game {
         if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.view, .marks, .numbers]).map(Choice.turn) }
         if sheet != nil { return [] }
         return switch screen {
-        case .opening: [.enter, .album, .map, .settings]
+        case .opening: [.enter, .map, .album, .settings]
         case .map: [.enter]
         case .home: homecoming?.tile == nil ? [.resume] : [.resume, .album]
         case .paused where site == .roaming: [.resume, .album, .map, .settings, .again, .hour]

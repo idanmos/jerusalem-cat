@@ -71,12 +71,20 @@ final class Roaming: Stage {
         walker = Walker(place: walker.place, on: at, yaw: yaw); camera = FollowCamera(behind: walker, view)
         (pose, cape, leisure, over) = (CatPose(), Cape(), Leisure(), 0)
     }
-    /// The opening: the cat sits on a roof, and the place lives on below it.
-    func wait() { shot = .opening; word = nil; put(OpeningShot.spot, yaw: OpeningShot.yaw) }
+    /// The opening: the cat sits on the step of a doorway, and the place lives on around it.
+    func wait() {
+        let cat = OpeningShot.cat
+        shot = .opening; word = nil; life.opening = true; rising = false
+        put([cat.at.x, walker.floor([cat.at.x, cat.at.z], below: cat.at.y + 0.2), cat.at.z], yaw: cat.yaw)
+        for _ in 0..<160 { pose.update(0.05, walker) } // it has sat there for a while
+    }
+    /// The player comes in, and the cat gets up.
+    func rise() { rising = true }
+    private var rising = false
     /// They sing in the trees of the lanes.
     func birds() { tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]]) }
     /// Down to the start of every visit.
-    func arrive() { shot = .follow; put(life.start, yaw: 0); guide = Guide(); greet() }
+    func arrive() { shot = .follow; life.opening = false; put(life.start, yaw: 0); guide = Guide(); greet() }
     /// The eye goes over to both cats at home, and back to the player.
     func look(home on: Bool) { shot = on ? .home : .follow; if on { scene = nil } else { leisure = Leisure(); scene?.part() } }
 
@@ -96,7 +104,7 @@ final class Roaming: Stage {
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
         life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour, stick: thumb)
         tools.feel.sing(hour: tools.world.roamingHour)   // dawn chorus, night silence
-        lampLight.position = walker.position + (scene?.lamp(over) ?? [0, 2.2, 0])
+        lampLight.position = shot == .opening ? OpeningShot.on(0, 2.1, out: 0.5) : walker.position + (scene?.lamp(over) ?? [0, 2.2, 0]) // there the lamp over the door
         lightLamp()
         tell()
         if shot == .home, scene == nil, walker.state == .ground, walker.speed < 0.3 {
@@ -113,9 +121,10 @@ final class Roaming: Stage {
         }
         if frame % 6 == 0 { hud.near = walker.reaches(wish) }
         pose.capeOpen = cape.open
-        let rest = leisure.update(dt, walker)
+        var rest = leisure.update(dt, walker)
+        if shot == .opening { rest = .init(wash: rest.wash && !rising, stretch: rising) } // before a guest it does not lie down
         if let scene, !scene.parting { pose.update(dt, scene.host(walker), act: scene.act, gaze: scene.gaze) }
-        else { pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position)) }
+        else { pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: shot == .opening && sin(time * 0.4) > -0.2 ? eye.position : life.gaze(from: walker.position)) } // it looks up at whoever stands there, and away again
         cape.update(dt, pose, gliding: walker.gliding && walker.state == .air,
                     floor: { walker.floor([$0.x, $0.z], below: $0.y + 0.3) },
                     push: { if !walker.clear($0) { _ = walker.place.push(&$0, radius: 0.015, step: 0) } })
@@ -135,12 +144,17 @@ final class Roaming: Stage {
     }
 
     private func lightLamp() { lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.beside }
+    /// Whether the sun reaches a point now, or a house stands before it
+    func sunny(_ p: V3) -> Bool {
+        let way = tools.world.roamingLook.toLight
+        return tools.world.roamingLook.daylight > 0.3 && !stride(from: Float(0.2), to: 60, by: 0.25).contains { walker.place.blocked(p + way * $0) }
+    }
     /// The hour was turned by hand while everything stands still.
     func relight() { lightLamp() }
 
     private var lastShot = Eye()
     private func shotEye(_ dt: Float) -> Eye {
-        if shot == .opening { lastShot = OpeningShot.eye(walker, time: time, aspect: aspect) }
+        if shot == .opening { lastShot = OpeningShot(aspect: aspect).eye }
         return lastShot
     }
 

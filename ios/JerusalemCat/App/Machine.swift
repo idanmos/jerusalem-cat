@@ -37,9 +37,9 @@ enum Machine {
     #endif
 
     #if os(tvOS)
-    static let isTV = true
+    nonisolated static let isTV = true
     #else
-    static let isTV = false
+    nonisolated static let isTV = false
     #endif
     /// a television is seen from the sofa: what is drawn by hand grows as much as the words do
     static let scale: CGFloat = isTV ? 1.6 : 1

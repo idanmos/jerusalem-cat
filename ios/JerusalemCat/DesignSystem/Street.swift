@@ -32,7 +32,7 @@ extension Font {
 /// A word as the city writes it: large in the language of the phone, and small under it in the other one, which is not read aloud.
 struct Bilingual: View {
     private let word: String, other: String?, size: CGFloat
-    private static let hebrew = Bundle.main.preferredLocalizations.first == "he", across = Bundle.main.path(forResource: hebrew ? "en" : "he", ofType: "lproj").flatMap(Bundle.init(path:))
+    static let hebrew = Bundle.main.preferredLocalizations.first == "he", across = Bundle.main.path(forResource: hebrew ? "en" : "he", ofType: "lproj").flatMap(Bundle.init(path:))
 
     init(_ key: String.LocalizationValue, size: CGFloat, second: Bool = true) {
         (word, self.size) = (String(localized: key), size)

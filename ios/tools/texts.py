@@ -12,7 +12,7 @@ literals = {m for s in code.values() for m in re.findall(r'"((?:[^"\\]|\\.)*)"',
 as_mark = lambda k: re.sub('%lld|%@', '%@', k)
 places = {v for p in json.load(open(f'{app}/Data/City.json'))['courses'] for v in (p['name'], p['hint'], p['find'])}
 for k, v in catalog.items():
-    he = v.get('localizations', {}).get('he', {}).get('stringUnit', {}).get('value', '')
+    he = v.get('localizations', {}).get('he', {}); he = he.get('variations', {}).get('plural', {}).get('other', he).get('stringUnit', {}).get('value', '')
     if not hebrew.search(he): bad.append(f'no Hebrew: {k}')
     if re.findall('%lld|%@', k) != re.findall('%lld|%@', he): bad.append(f'the numbers differ: {k}')
     if as_mark(k) not in literals and k not in places: bad.append(f'not used: {k}')

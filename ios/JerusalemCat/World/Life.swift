@@ -18,6 +18,9 @@ struct Life {
     let lanes: Lanes
     private(set) var antics: Antics
     private(set) var loose: Loose
+    static let doorway = V2(-5.55, -36.2)  // before it the game opens
+    var opening = false                    // it is there still: whoever comes near waits outside the picture, or the signs would lie over them
+    private static func seen(_ p: V2) -> Bool { simd_length(p - doorway) < 6 }
     private(set) var events: [Event] = []
     private var trail = Trail(), order: [Int] = []
 
@@ -43,7 +46,7 @@ struct Life {
                       things: dress.things, hanging: dress.hanging, cloths: dress.lines.flatMap(\.washing), lines: dress.lines)
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
-        var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && place.open($0, wide: 0.45) }.shuffled()
+        var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && !Life.seen($0) && place.open($0, wide: 0.45) }.shuffled()
         func corner() -> V2 { let p = free.popLast() ?? home; free.removeAll { simd_length($0 - p) < 5 }; return p }
         people = file.people.enumerated().map { Person(at: corner(), place: place, size: $1, met: $0 < known.count ? known[$0] : 0) }
         lanes = Lanes(place)
@@ -114,7 +117,7 @@ struct Life {
             let time = Float.random(in: 5...11); people[i].talk(to: people[j].position, for: time); people[j].talk(to: people[i].position, for: time); break
         } }
         let outCount = Int((Float(people.count) * Person.outShare(hour: hour)).rounded())
-        for i in people.indices {
+        for i in people.indices where !opening || !Life.seen(V2(people[i].position.x, people[i].position.z)) {
             people[i].update(dt, hero.place, lanes, hero: hero.position, others: people.indices.filter { $0 != i && people[$0].isOut }.map { people[$0].position }, hour: hour, out: i < outCount)
             if people[i].stepped { events.append(.foot(people[i].position)) }
         }

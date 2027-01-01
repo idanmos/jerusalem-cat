@@ -324,10 +324,39 @@ for (byte, value) in malformed {
 }
 print("Actual Swift Pack: valid and 7 malformed inputs passed")
 '''
+    run_swift("import Foundation\ntypealias V3 = SIMD3<Float>\n" + pack + tests)
+
+def run_swift(text):
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "main.swift"
-        file.write_text("import Foundation\ntypealias V3 = SIMD3<Float>\n" + pack + tests)
+        file.write_text(text)
         subprocess.run(["swift", str(file)], check=True)
+
+def swift_doorway():
+    """The first screen on sixteen screens: what is pressed is big enough for a thumb, nothing lies over anything else, and all of it is inside the safe room."""
+    stage = source("App/Stage.swift")
+    eye = stage[stage.index("struct Eye {"):stage.index("\n/// The arrow to what comes next")]
+    door = re.search(r"static let doorway = V2\(.*?\)", source("World/Life.swift")).group()
+    tests = r'''
+let screens: [(Float, Float, Float, Float, Float)] = [ // width, height, and what the system keeps at the top, on both sides and at the bottom
+    (375, 667, 20, 0, 0), (390, 844, 47, 0, 34), (402, 874, 59, 0, 34), (440, 956, 62, 0, 34), (744, 1133, 24, 0, 20), (820, 1180, 24, 0, 20), (1032, 1376, 24, 0, 20), (700, 720, 0, 0, 0),
+    (667, 375, 0, 0, 0), (844, 390, 0, 47, 21), (874, 402, 0, 59, 21), (956, 440, 0, 62, 21), (1180, 820, 24, 0, 20), (1376, 1032, 24, 0, 20), (1280, 800, 0, 0, 0), (1920, 1080, 60, 80, 60)]
+for (width, height, top, side, bottom) in screens {
+    Machine.isTV = width == 1920
+    let shot = OpeningShot(aspect: width / height), k = shot.point * height
+    var hung: [(OpeningShot.Thing, SIMD4<Float>)] = []
+    for thing in OpeningShot.Thing.allCases {
+        let p = shot.place(thing), at = shot.eye.seen(OpeningShot.on(p.u, p.v), aspect: shot.aspect), half = V2(p.wide, p.high) * k / 2
+        let middle = V2((1 + at.x) / 2 * width, (1 + at.y) / 2 * height), r = SIMD4(lowHalf: middle - half, highHalf: middle + half), what = "\(thing) on \(width) x \(height): \(r)"
+        precondition(r.x >= side && r.z <= width - side && r.y >= top && r.w <= height - bottom, "out of the room, " + what)
+        if [.enter, .map, .album, .settings].contains(thing) { precondition(half.x >= 54 && half.y >= 29.5, "small, " + what) }
+        for (other, o) in hung { precondition(r.x >= o.z || o.x >= r.z || r.y >= o.w || o.y >= r.w, "over \(other), " + what) }
+        hung.append((thing, r))
+    }
+}
+print("Actual Swift OpeningShot: nine things on \(screens.count) screens passed")
+'''
+    run_swift("import simd\ntypealias V2 = SIMD2<Float>\ntypealias V3 = SIMD3<Float>\nenum Life { " + door + " }\nenum Machine { static var isTV = false }\n" + eye + source("Features/Opening/OpeningShot.swift") + tests)
 
 if __name__ == "__main__":
     result = unittest.main(argv=[sys.argv[0]], exit=False)
@@ -335,3 +364,4 @@ if __name__ == "__main__":
         sys.exit(1)
     if "--swift" in sys.argv:
         swift_pack()
+        swift_doorway()

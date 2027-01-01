@@ -19,7 +19,7 @@ struct LoadingScreen: View {
         .allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel("Jerusalem is waking up").accessibilityHidden(!closed)
         .onChange(of: closed) { _, closed in
             if closed { there = true }
-            withAnimation(closed ? nil : .easeInOut(duration: calm ? 0.3 : 0.65)) { down = closed } completion: { if !down { there = false } }
+            withAnimation(closed ? nil : .easeInOut(duration: calm ? 0.3 : 0.65).delay(0.35)) { down = closed } completion: { if !down { there = false } } // what is behind it is drawn first, or the shutter would jump
         }
     }
 

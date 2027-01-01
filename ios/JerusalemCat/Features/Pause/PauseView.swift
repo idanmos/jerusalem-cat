@@ -283,11 +283,11 @@ private struct Bitten: Shape {
 // MARK: - what hangs on it
 
 /// A tin plate that is pressed
-private struct Pressed: ButtonStyle {
+struct Pressed: ButtonStyle {
     let colour: Enamel, picked: Bool
     init(_ colour: Enamel, picked: Bool) { (self.colour, self.picked) = (colour, picked) }
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect).enamel(colour, down: configuration.isPressed, ready: picked).ring(picked, 8)
+        configuration.label.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect).enamel(colour, down: configuration.isPressed, ready: picked).ring(picked, 8).ticks(configuration.isPressed ? 1 : 0)
     }
 }
 
