@@ -6,7 +6,71 @@ struct SettingsView: View {
     @Environment(\.room) private var room
     private let hands = Machine.bare == nil        // what is held by thumbs is not asked before a Mac or a television
 
+    /// Native touch controls use the same saved values and controller navigation as the cabinet.
     var body: some View {
+        #if os(iOS)
+        VStack(spacing: 0) {
+            HStack {
+                Button { game.sheet = nil } label: {
+                    Image(systemName: "chevron.backward").frame(width: 46, height: 46)
+                        .background(CourtyardPrint.ink, in: Circle()).foregroundStyle(CourtyardPrint.paper)
+                }.accessibilityLabel("Back")
+                Text("Settings").titled(32).accessibilityAddTraits(.isHeader)
+                Spacer()
+            }.padding(.horizontal, 20).padding(.vertical, 10)
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        row("Auto-rotate camera", "Turn behind the cat while moving", \.autoTurn).reached(.autoTurn, game)
+                        Divider()
+                        row("Vibration", "Feel taps and purring", \.vibration).reached(.vibration, game)
+                        Divider()
+                        Picker(says, selection: Binding(get: { game.controls.way }, set: { game.controls.way = $0 })) {
+                            ForEach(game.ways, id: \.self) { way in Text(name(way)).tag(way) }
+                        }.pickerStyle(.segmented).reached(.way, game)
+                        Text(says).font(.subheadline)
+                        Strip(controls: game.controls)
+                        option("Button size", [(0, "Small"), (1, "Medium"), (2, "Large")],
+                               Binding(get: { game.controls.size }, set: { game.controls.size = $0 })).reached(.size, game)
+                        option("Camera", [(.close, "Close"), (.middle, "In between"), (.far, "From far")],
+                               Binding(get: { game.view }, set: { game.see(from: $0) })).reached(.view, game)
+                        Divider()
+                        row("Left-handed", "Swaps the stick and the jump", \.left).reached(.left, game)
+                        row("Quiet screen", "Buttons fade until you touch", \.quiet).reached(.quiet, game)
+                        row("Paw marks", "Show the next step", \.marks).reached(.marks, game)
+                        row("Numbers for testing", "Pictures a second, in the corner", \.numbers).reached(.numbers, game)
+                    }
+                    .padding(24).frame(maxWidth: 620)
+                }
+                .onChange(of: game.picked) {
+                    if case .turn(let row)? = game.pick { page.scrollTo(row, anchor: .center) }
+                }
+            }
+        }
+        .environment(\.colorScheme, .light)
+        .tint(CourtyardPrint.ink).foregroundStyle(CourtyardPrint.ink)
+        .background(CourtyardPrint.paper.ignoresSafeArea())
+        .sensoryFeedback(.selection, trigger: game.controls) { _, now in now.vibration }
+        .sensoryFeedback(.selection, trigger: game.view) { _, _ in game.controls.vibration }
+        #else
+        cabinet
+        #endif
+    }
+
+    #if os(iOS)
+    /// A labeled group keeps camera and control size choices distinct for VoiceOver.
+    private func option<Value: Hashable>(_ title: LocalizedStringKey, _ values: [(Value, LocalizedStringKey)], _ selected: Binding<Value>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            Picker(title, selection: selected) {
+                ForEach(values, id: \.0) { value, label in Text(label).tag(value) }
+            }.pickerStyle(.segmented)
+        }
+    }
+    #endif
+
+    /// The hardware-style controls remain on the non-touch platforms.
+    private var cabinet: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button { game.sheet = nil } label: { Image(systemName: "chevron.backward") }.buttonStyle(Round(size: 48)).accessibilityLabel("Back")
@@ -88,7 +152,7 @@ struct SettingsView: View {
     }
     private func row(_ name: LocalizedStringKey, _ note: LocalizedStringKey, _ part: WritableKeyPath<Save.Controls, Bool>) -> some View {
         Toggle(isOn: Binding(get: { game.controls[keyPath: part] }, set: { game.controls[keyPath: part] = $0 })) {
-            VStack(alignment: .leading, spacing: 2) { Text(name).font(.street(18)); Text(note).font(.street(15, heavy: false)).foregroundStyle(Color.stone.opacity(0.8)) }
+            VStack(alignment: .leading, spacing: 2) { Text(name).font(.street(18)); Text(note).font(.street(15, heavy: false)).foregroundStyle((hands ? CourtyardPrint.ink : Color.stone).opacity(0.85)) }
         }
     }
 }
