@@ -14,8 +14,8 @@ import RealityKit
 /// The baked light of a place (tools/bake.cpp) is not made again for every hour. What was worked out ahead is how
 /// much of the sky a point sees and how much light the walls around give back on that one afternoon; here those two
 /// numbers are only scaled by the hour (`forShaders`), which is exact at the baked hour and near enough away from
-/// it. The lamps of the roaming have no bake of their own yet: at night the walls' number, scaled and warmed in
-/// the shader, stands in for their light in the alleys.
+/// it. The lanterns of the roaming have a bake of their own, kept beside the day's: the shader turns it up as the
+/// sun sets.
 struct Look: Equatable {
     var sun: Float = 1         // 1 is the strength in the web game
     var walls: Float = 1       // light that comes back from the walls around, worked out ahead
@@ -99,7 +99,7 @@ struct Look: Equatable {
         let packed = (floor(bearing * 10) * 1000 + floor((clamp(sunHeight, -1, 1) + 1) / 2 * 900) + 50) / 3_600_000
         guard live, !night else { return [night ? walls * 3.4 : walls, sky, haze, place + packed] }
         let skyScale = environmentFollowsHour ? 1 : lerp(0.045, 1, daylight)
-        let wallsScale = (0.25 * daylight + 0.75 * sunStrength) * (1 - lamps) + 0.42 * lamps
+        let wallsScale = (0.25 * daylight + 0.75 * sunStrength) * (1 - lamps) + 0.26 * lamps // what the lanterns give to walls and paving is baked (bake.cpp); this is the rest of the evening
         return [walls * wallsScale, sky * skyScale, haze * lerp(0.55, 1, daylight), place + packed]
     }
 

@@ -11,7 +11,8 @@ final class Roaming: Stage {
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
     private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(), leisure = Leisure()
     private var frame = 0, time: Float = 0, field: Float
-    private let lampLight = Entity()   // one real light at dusk, carried with the cat like the evening course's
+    private let lampLight = Entity()   // one real light at dusk, at the lantern nearest to the cat, for the fur and the people: on the walls that light is baked
+    private var lampAt: V3?
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
@@ -63,8 +64,11 @@ final class Roaming: Stage {
         life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour, stick: thumb)
         tools.feel.sing(hour: tools.world.roamingHour)   // dawn chorus, night silence
         let lamps = tools.world.roamingLook.lamps
-        lampLight.position = walker.position + [0, 2.2, 0]
-        lampLight.components[PointLightComponent.self]?.intensity = lamps * 1800
+        if lamps > 0, let lamp = walker.place.lamps.min(by: { simd_length($0 - walker.position) < simd_length($1 - walker.position) }) {
+            lampAt = lampAt.map { simd_mix($0, lamp, V3(repeating: ease(3, dt))) } ?? lamp // the nearest lantern takes over smoothly
+            lampLight.position = lampAt! + [0, -0.3, 0]
+            lampLight.components[PointLightComponent.self]?.intensity = lamps * 1500 * min(1, 5 / (simd_length(lamp - walker.position) + 1))
+        } else if lampAt != nil { lampAt = nil; lampLight.components[PointLightComponent.self]?.intensity = 0 }
         tell()
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)

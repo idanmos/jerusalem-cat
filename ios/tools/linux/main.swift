@@ -671,12 +671,12 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
                 if i == 120 { way = [way.y, -way.x] }            // then along it, and turning on the spot
                 if i == 180 { way = -way }
                 cat.move(1 / 60, wish: way * (side % 3 == 0 ? 0.6 : 1), press: side % 4 == 3 && i % 50 == 20, held: false)
-                guard cat.state != .climb else { continue }
+                guard cat.state != .climb, cat.position.y < place.ground(V2(cat.position.x, cat.position.z)) + 2.5 else { continue } // on a tiled roof the house under it is no wall
                 let ahead = V3(-sin(cat.yaw), 0, -cos(cat.yaw))
                 for (k, along) in [Float(0.29), 0.2, 0, -0.2, -0.28].enumerated() {
                     let deep = place.depth(cat.position + ahead * along + V3(0, 0.26, 0))
                     if deep > 0.05 { over[name, default: 0] += k == 0 ? 1 : 0 }
-                    if deep > worst[name]?.deep ?? 0 { worst[name] = (deep, along, at) }
+                    if deep > worst[name]?.deep ?? 0 { worst[name] = (deep, along, at); if deep > 0.3 { print("deep", deep, name, "cat", cat.position, cat.state, "side", side, "picture", i, "ground", place.ground(V2(cat.position.x, cat.position.z))) } }
                 }
             }
             let a0 = cat.position

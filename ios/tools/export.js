@@ -274,8 +274,10 @@ async function gather({cx, cz, joined, path, bounds}) {
   };
   const BLOOM = [[.52, .03, .20, .75], [.60, .05, .04, .5], [.62, .56, .50, .4], [.48, .10, .42, .6], null];
   let q2 = null; // the dice of the house in hand
+  const beside = (p, far) => stands.some(([x, , z]) => hypot(x - p[0], z - p[2]) < far); // is something there already
   const pot = (V, land, u, d, size, r) => { // a pot with a plant, on the ground beside a wall
-    const p = V(u, land(u), d), at = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r() * 6), new T.Vector3(2.5 * size, 2.5 * size, 2.5 * size)); roll.pots++;
+    const p = V(u, land(u), d); if (!course && beside(p, .36)) return;
+    const at = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r() * 6), new T.Vector3(2.5 * size, 2.5 * size, 2.5 * size)); roll.pots++;
     for (const [g, m] of S.kinds.pot.parts) add(kindOf(typeof m === 'string' ? M[m] : m), lighter(g, 4), at, {tint: [1, 1, 1]});
     const y = p[1] + .42 * size, kind = r() < .5 ? 'carob' : 'olive', tall = 1 + r() * .9;
     green(V, 26, r, (r) => { const a = r() * 6.28, w = Math.sqrt(r()) * .16 * size; return [u + Math.cos(a) * w, y + r() * .34 * size * tall, d + Math.sin(a) * w * .7, .9]; }, .26 * size, kind, BLOOM[floor(r() * 5)]);
@@ -304,6 +306,8 @@ async function gather({cx, cz, joined, path, bounds}) {
   };
   // a bush: cards of leaves over a ball, standing on `y`; `high` is its height
   const bush = (V, u, y, d, high, wide, r, bloom) => { const kind = r() < .55 ? 'olive' : 'carob'; green(V, round(16 + 60 * high * wide), r, (r) => { const a = r() * 6.28, k = Math.sqrt(r()), h = r(); return [u + Math.cos(a) * k * wide * (1 - h * .35), y + h * high * .8, d + Math.sin(a) * k * wide * .7 * (1 - h * .35), .9]; }, .17 + .06 * r(), kind, bloom); };
+  const lanterns = []; // what gives light at night: [x, y, z, power], over the doors and on the walls of the alleys
+  const glow = (V, u, y, d, w, h) => { const q = V(u, 0, d); add('plain', new T.CylinderGeometry(w, w * .72, h, 6), new T.Matrix4().setPosition(q[0], y, q[2]), {tint: [.95, .78, .5], shine: 1}); };
   const SOIL = [.13, .085, .05], slabs = []; // what is low and wide enough to walk on: [x, z, its axis, half its length and depth, the height of its top at both ends]
   const ways = L.streets || [], onWay = (x, z, far) => ways.some(([a, b]) => hypot(a - x, b - z) < far);
   const bed = ({V, land, u0, u1, lo, box, tone}) => { // a strip of garden along a wall, behind a low edge of stone
@@ -318,8 +322,17 @@ async function gather({cx, cz, joined, path, bounds}) {
     for (let u = u0 + .1; u < u1 - .05; u += .16 + .1 * r()) bush(V, u, land(u) + high - .09, deep * (.15 + .7 * r()), .12 + .08 * r(), .13, r, null); // low herbs cover the soil
     for (let u = u0 + .2; u < u1 - .15; u += .26 + .26 * r()) { const g = land(u) + high - .08; bush(V, u, g, deep * (.35 + .3 * r()), .22 + .55 * r() * r() + (r() < .18 ? .35 : 0), .2 + .1 * r(), r, r() < .6 ? same || BLOOM[floor(r() * 5)] : null); }
   };
-  const foot = ({len, V, land, covered, lo, box, tone}) => { // weeds in the joint between wall and paving, as they grow where nobody steps; a grate; a bicycle
+  const foot = ({len, V, land, covered, lo, box, tone, cols, cw, high}) => { // weeds in the joint between wall and paving, as they grow where nobody steps; a grate; a bicycle
     const r = q2, door = (u) => { const q = V(u, 0, .75); return sills.some(([x, z]) => hypot(x - q[0], z - q[2]) < .95); }, free = (u) => { const g = land(u); return g - lo < .75 && !covered(u, g + .4) && !climb(V, u); };
+    if (len > 3) { // a street lantern on an iron arm, between two columns of windows, where no other lamp is near
+      const u = cols > 1 ? cw * (1 + floor(r() * (cols - 1))) : .45, g = land(u), y = g + min(3.15, high - (g - lo) - .55), q = V(u, 0, .5);
+      if (high - (g - lo) > 3.1 && !covered(u, y) && !climb(V, u) && !lanterns.some((l) => hypot(l[0] - q[0], l[2] - q[2]) < (l[3] > 1 ? 9.5 : 5.5))) {
+        const iron = [.05, .05, .05]; box('metal', u - .012, u + .012, y + .18, y + .205, 0, .5, iron); box('metal', u - .03, u + .03, y - .12, y + .26, 0, .02, iron);
+        for (let i = 0; i < 5; i++) { const a = i / 5, b = (i + 1) / 5; box('metal', u - .008, u + .008, y - .08 + .26 * a * a, y - .08 + .26 * b * b + .012, .42 * a, .42 * b, iron); }
+        glow(V, u, y, .5, .085, .24); { const p = V(u, 0, .5); add('metal', new T.ConeGeometry(.135, .1, 6), new T.Matrix4().setPosition(p[0], y + .165, p[2]), {tint: iron}); add('metal', new T.CylinderGeometry(.06, .035, .05, 6), new T.Matrix4().setPosition(p[0], y - .14, p[2]), {tint: iron}); }
+        lanterns.push([q[0], y - .05, q[2], 1.15]); roll.lanterns = (roll.lanterns || 0) + 1;
+      }
+    }
     // beds first: where three metres of wall and more stand free, nobody walks and no door opens
     const apart = (u) => free(u) && !door(u) && !stands.some(([x, , z]) => { const q = V(u, 0, .35); return hypot(x - q[0], z - q[2]) < .62; }) && (() => { const q = V(u, 0, .6), w = V(u, 0, 2.3); return !onWay(q[0], q[2], 1.15) && !near.some((h) => inside(h.p, w[0], w[2])); })();
     const beds = [];
@@ -345,7 +358,7 @@ async function gather({cx, cz, joined, path, bounds}) {
     if (door) {
       box('metal', R + .045, R + .068, b + 1.38, b + 1.50, .03, .045, [.62, .60, .54]);                                                                   // a mezuza, on the right as one comes in
       box('plain', R + .24, R + .42, b + 1.55, b + 1.67, 0, .012, [.80, .80, .78]); box('plain', R + .252, R + .408, b + 1.562, b + 1.658, .012, .015, [.03, .12, .42]);  // the blue plate of the number
-      box('metal', mid - .02, mid + .02, t + .30, t + .34, 0, .16, [.05, .05, .05]); box('metal', mid - .075, mid + .075, t + .27, t + .29, .09, .24, [.05, .05, .05]); box('plain', mid - .055, mid + .055, t + .09, t + .27, .11, .22, [.95, .78, .50]); // a lamp
+      box('metal', mid - .02, mid + .02, t + .30, t + .34, 0, .16, [.05, .05, .05]); box('metal', mid - .075, mid + .075, t + .27, t + .29, .09, .24, [.05, .05, .05]); glow(V, mid, t + .18, .165, .062, .18); { const q = V(mid, 0, .2); lanterns.push([q[0], t + .1, q[2], .55]); } // a lamp
       if (r() < .75 && !covered(l - .5, b + .4)) pot(V, land, l - .46, .25, .75 + .35 * r(), r); if (r() < .5 && !covered(R + .5, b + .4)) pot(V, land, R + .46, .25, .65 + .4 * r(), r); if (r() < .3 && !covered(l - 1, b + .4)) pot(V, land, l - .9, .22, .55 + .2 * r(), r);
       if (r() < .45) { // a glazed tile beside the door, of our own pattern: white, a blue border, a turquoise middle
         roll.tiles++; const u = l - .34, y = b + 1.42;
@@ -387,7 +400,7 @@ async function gather({cx, cz, joined, path, bounds}) {
       roll.gas++; const tube = new T.CylinderGeometry(.155, .155, 1.0, 14), cap = new T.SphereGeometry(.155, 14, 5, 0, 6.2832, 0, 1.5708), neck = new T.CylinderGeometry(.06, .06, .16, 10);
       for (const s of [-.18, .18]) { const p = V(u + s, land(u + s), .22), M4 = (y, k = 1) => new T.Matrix4().makeScale(1, k, 1).setPosition(p[0], p[1] + y, p[2]), c = [.36, .37, .36]; add('metal', tube, M4(.53), {tint: c}); add('metal', cap, M4(1.03, .7), {tint: c}); add('metal', neck, M4(1.2), {tint: [.25, .25, .24]}); stands.push([p[0], p[1], p[2], .17]); }
       box('metal', u - .2, u + .2, g + 1.38, g + 1.40, .02, .04, [.45, .28, .16]); box('metal', u + .18, u + .20, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]); box('metal', u - .20, u - .18, g + 1.2, g + 1.4, .02, .22, [.45, .28, .16]);
-    } else if (what < .44) { roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2, .42]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
+    } else if (what < .44) { if (!course && [-.6, 0, .6].some((s) => beside(V(u + s, 0, .24), .42))) return; roll.benches++; const y = g + .42; for (const s of [-.62, .42]) box('plaster', u + s, u + s + .2, g - .3, y - .08, .05, .36, tone.map((q) => q * .9), .5); box('plaster', u - .72, u + .72, y - .08, y, .02, .42, tone, .5); for (const s of [-.5, 0, .5]) { const p = V(u + s, g, .24); stands.push([p[0], p[1], p[2], .2, .42]); } if (r() < .5) pot(V, land, u + 1.0, .24, .8, r); }
     else if (what < .58) { box('metal', u - .28, u + .28, g + .55, g + 1.35, 0, .2, [.50, .49, .44]); box('metal', u - .005, u + .005, g + .58, g + 1.32, .2, .204, [.15, .15, .14]); box('metal', u + .05, u + .08, g + .9, g + 1.0, .2, .22, [.1, .1, .1]); box('metal', u - .02, u + .02, g + 1.35, lo + fh - .2, .0, .03, [.12, .12, .12]); }
     else if (what < .80) { pot(V, land, u, .26, .8 + .4 * r(), r); if (r() < .6) pot(V, land, u + .48, .24, .6 + .3 * r(), r); }
     else { // crates left by the wall, one on another, with bottles in the top one
@@ -469,7 +482,7 @@ async function gather({cx, cz, joined, path, bounds}) {
       }
       if (fine && h.para) box('plaster', -.06, len + .06, top - .03, top + .09, -.24, .09, pale, .5); // the stones that close the wall on top
       if (fine) corners({len, cols, cw, box, V, covered, land, fh, lo: h.lo, floors, tone});
-      if (fine && !course) foot({len, V, land, covered, lo: h.lo, box, tone});
+      if (fine && !course) foot({len, V, land, covered, lo: h.lo, box, tone, cols, cw, high});
       // a rain pipe at some corners
       if (e % 3 === 0 && len > 4 && !covered(.35, h.lo + 1.5)) for (let i = 0; i < 6; i++) { const w = i * PI / 3, q = w + PI / 3, R = .045, F = (z) => [.35 + R * cos(z), .07 + R * sin(z)], [p, s] = [F(w), F(q)]; face('metal', [[p[0], h.lo - .5, p[1]], [p[0], top - .1, p[1]], [s[0], top - .1, s[1]], [s[0], h.lo - .5, s[1]]], [.34, .33, .30]); }
     });
@@ -573,7 +586,7 @@ async function gather({cx, cz, joined, path, bounds}) {
   const people = Array.from({length: 8}, () => ({size: +(.92 + any() * .12).toFixed(3)})); // their shapes: tools/people.py
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
   return {...pack({centre: [cx, cz], cy: G.at(cx, cz), way: path || [[cx, cz]], bounds: bounds || undefined,
-    ground: groundRect || {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, slabs: slabs.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 75),
+    ground: groundRect || {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, lanterns: lanterns.filter(([x, , z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 75).map((q) => q.map((v) => +v.toFixed(3))), slabs: slabs.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 75),
     doors: sills.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 50),
     streets: L.streets.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
 }

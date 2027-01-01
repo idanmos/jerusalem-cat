@@ -31,7 +31,7 @@ final class Place {
     /// how high its fork or a thick branch is, and how wide a seat that fork makes.
     struct Tree { let at: V2, base: Float, trunk: Float, fork: Float, seat: Float }
     private struct Ground: Decodable { let x, z: Float; let n: Int; let m: Int?; let step: Float?; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let trees: [[Float]]?; let slabs: [[Float]]?; let bounds: [Float]? }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let trees: [[Float]]?; let slabs: [[Float]]?; let lamps: [[Float]]?; let bounds: [Float]? }
 
     static let reach: Float = 46   // the heart of the place: who lives there stays this close to the middle
     /// Where the cat may go: [west, east, north, south]. Nahlaot alone is the disc of `reach`;
@@ -47,6 +47,7 @@ final class Place {
     private let solids: [[Float]]                    // what stands in the street: place, radius, and for a thing to stand on its height
     let trees: [Tree]
     let slabs: [Slab]
+    let lamps: [V3]                // the lanterns on the walls and over the doors
     private var slabNet: [SIMD2<Int32>: [Int]] = [:]
     // Legacy seat exports use three discs 50 cm apart for a continuous 144 x 40 cm plank.
     private struct Seat {
@@ -180,6 +181,7 @@ final class Place {
         let file = try JSONDecoder().decode(File.self, from: data)
         (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
         trees = (file.trees ?? []).filter { $0.count > 5 }.map { Tree(at: [$0[0], $0[2]], base: $0[1], trunk: $0[3], fork: $0[4], seat: $0[5]) }
+        lamps = (file.lamps ?? []).filter { $0.count > 2 }.map { V3($0[0], $0[1], $0[2]) }
         slabs = (file.slabs ?? []).filter { $0.count > 7 }.map(Slab.init)
         bounded = file.bounds?.count == 4
         bounds = bounded ? file.bounds! : [-Place.reach, Place.reach, -Place.reach, Place.reach]

@@ -43,6 +43,7 @@ if os.environ.get('ONLY') == 'life': sys.exit()
 exe = raw + '/bake'
 subprocess.check_call(['g++', '-O3', '-march=native', '-std=c++17', '-pthread', here + '/bake.cpp', '-o', exe])
 if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lamps'])); os.environ['LAMPS'] = raw + '/lamps.txt' # an evening: no sun, but these
+if d.get('lanterns'): open(raw + '/lanterns.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lanterns'])); os.environ['LANTERNS'] = raw + '/lanterns.txt' # a place with a day and a night: their light is kept beside that of the day
 if d.get('bounds'): # a place the cat roams in, joined to another: its way is the seam, and its light
     os.environ['ROAM'] = '1'; os.environ['REACH'] = '95'   # is worked out that far from the way, as in Nahlaot alone
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
@@ -61,6 +62,7 @@ P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
 gx, gz, gw = d['guide']
 place = {'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r, *h] for x, y, z, r, *h in d['solids']], 'doors': [[R(x - cx), R(z - cz), round(a, 3)] for x, z, a in d.get('doors', [])], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}
+if d.get('lanterns'): place['lamps'] = [[R(x - cx), R(y - cy), R(z - cz), k] for x, y, z, k in d['lanterns']]
 if d.get('slabs'): place['slabs'] = [[R(x - cx), R(z - cz), round(a, 4), round(b, 4), R(l), R(w), R(y0 - cy), R(y1 - cy)] for x, z, a, b, l, w, y0, y1 in d['slabs']]  # garden beds and planters
 if g.get('m'): place['ground']['m'] = g['m']              # a rectangle of ground, when the place is two places joined
 if g.get('step'): place['ground']['step'] = g['step']

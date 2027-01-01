@@ -43,6 +43,7 @@ struct Skin {
 // the hour follows from the sun's height, with the same edges as in Look.swift, so nothing jumps at sunset.
 constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
 constant float3 LAMPWARM = float3(1.90, 1.15, 0.55);       // the colour of a lamp's light on stone
+constant float3 NIGHTFILL = float3(1.15, 1.02, 0.92);      // the rest of a town at night: windows, sky and far lamps together
 static float placeOf(float4 look) { return floor(look.w); } // only the integer stores the mode
 static float sunHeightOf(float4 look) { float code = fract(look.w) * 3600000.0; return clamp((code - floor(code / 1000.0) * 1000.0 - 50.0) / 450.0 - 1.0, -1.0, 1.0); }
 static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 / 1000.0) / 10.0; } // degrees from north
@@ -61,7 +62,8 @@ static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     float far = length(seen);
     float haze = (1.0 - exp(-pow(max(far - 12.0, 0.0) / 2600.0, 1.15))) * look.z;
     float toSun = fifth(max(dot(-p.geometry().view_direction(), sunDirOf(look)), 0.0)) * daylightOf(look);
-    float3 light = s.color * mix(LAMPWARM, WARM, daylightOf(look)) * s.back * look.x + s.glow;
+    float3 dark = placeOf(look) < 1.0 ? NIGHTFILL : LAMPWARM; // where the lanterns are baked, what is left of the night is cooler than they are
+    float3 light = s.color * mix(dark, WARM, daylightOf(look)) * s.back * look.x + s.glow;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
     out.set_emissive_color(half3(light * (1.0 - haze) + mix(DUSK, HAZE + GLOW * toSun * 0.16, daylightOf(look)) * haze));
@@ -97,6 +99,9 @@ static Skin lit(realitykit::surface_parameters p, float3 color) {
     return s;
 }
 
+// The light of the lanterns on a wall, worked out ahead like that of the day (bake.cpp): nothing until dusk, and nothing in a place that has none.
+static Skin lanternLit(realitykit::surface_parameters p, Skin s) { s.glow += s.color * LAMPWARM * (p.geometry().uv1().y * 0.30 * lamps(p)); return s; }
+
 // ---- stone: walls, roofs, tiles. The picture is seen again, much smaller, close to the eye: a cat looks at it from a hand away
 static Skin stone(realitykit::surface_parameters p, float bump, float upright, float fine) {
     float2 uv = p.geometry().uv0();
@@ -112,7 +117,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     }
     Skin s = lit(p, weather(p, c * tint(p), at, upright));
     s.bump = n;
-    return s;
+    return lanternLit(p, s);
 }
 [[visible]] void wallSurface(realitykit::surface_parameters p) { finish(p, stone(p, 1.0, 1.0, 1.0)); }
 [[visible]] void roofSurface(realitykit::surface_parameters p) { finish(p, stone(p, 0.8, 0.0, 1.0)); }
@@ -197,6 +202,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.rough = mix(0.93, 0.78, k.b);
     s.sky = mix(0.85, light.r * light.r, here);
     s.back = mix(0.08, light.g * light.g, here);
+    if (!course) s.glow = s.color * LAMPWARM * (light.b * light.b * 0.9 * lamps(p) * here);
     if (course) { s.sky = p.geometry().color().a; s.back = p.geometry().uv1().x; }
     finish(p, s);
 }
@@ -234,7 +240,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.smooth = true;
     finish(p, s);
 }
-[[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+[[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, lanternLit(p, s)); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
     s.glow = float3(1.0, 0.60, 0.27) * lamps(p) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
@@ -270,14 +276,14 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
     s.smooth = true;
-    finish(p, s);
+    finish(p, lanternLit(p, s));
 }
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
-    finish(p, s);
+    finish(p, lanternLit(p, s));
 }
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0().yx;
@@ -285,7 +291,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     Skin s = lit(p, tint(p) * (0.45 + dot(c, float3(0.42)))); // old paint over wood
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.8);
     s.rough = 0.72;
-    finish(p, s);
+    finish(p, lanternLit(p, s));
 }
 
 // ---- leaves: they let the low sun through, and the wind moves them
@@ -445,7 +451,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     }
     else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
     s.color = c;
-    s.back = mix(0.13, 0.26, lampsOf(hourOf(p))) * (1.0 - 0.5 * s.sky); // at night the lamps of the street stand for more of it
+    s.back = mix(0.13, 0.42, lampsOf(hourOf(p))) * (1.0 - 0.5 * s.sky); // at night the lamps of the street stand for more of it
     finish(p, s, hourOf(p));
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
