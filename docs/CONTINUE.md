@@ -1,10 +1,10 @@
 # Jerusalem Cat | Current handoff
 
-Written 1 January 2027, 08:15, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
+Written 1 January 2027, 08:50, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
 
 ## In one minute
 
-A native game for iPhone: an orange cat explores Nahlaot in Jerusalem, from the lane to the roofs, looks for three lost kittens and brings them home. No courses, no timer, no way to fail. It builds for iPhone, iPad, Mac and Apple TV from one target, without any package. The owner tests on an iPhone 18 Pro Max. Install 15 (`ccd7c8d`, the same app as this handoff) is on it since 08:13 on 1 January. Nobody has said yet how it plays.
+A native game for iPhone: an orange cat explores Nahlaot in Jerusalem, from the lane to the roofs, looks for three lost kittens and brings them home. No courses, no timer, no way to fail. It builds for iPhone, iPad, Mac and Apple TV from one target, without any package. The owner tests on an iPhone 18 Pro Max. Install 16 (`ea7109b`, built from this folder by `phone.sh`, the same game as `ccd7c8d`) is on it since 08:21 on 1 January. Nobody has said yet how it plays.
 
 The street is made by our own tools out of the real map. All menus are new since 1 January. By our own weights about 91 % of what the owner asked for on 31 December is in.
 
@@ -60,15 +60,16 @@ Measured on 1 January with the street of this commit, on a Mac. Nothing here say
 
 | Check | Result |
 |---|---|
-| `kitten` | Passes. 60 of 60 trips and 8 of 8 whole visits end at home, 999 of 1,000 kittens set down alone come to the cat |
-| `keys` `cape` `tree` `bench` `solid` `courtyard` `loose` `camera` `guide` `models` `layout` `home` `courts` `cars` `feel` | Pass |
+| `kitten` | 60 of 60 trips and 8 of 8 whole visits end at home, every time. **Fails by chance**, 2 runs of 8: a kitten stands inside the cat for 3 to 43 pictures. People and cats decide by real dice, so no two runs are the same |
+| `camera` | **Fails by chance**, 2 runs of 8: a house hides the cat for 0.38 to 0.45 % of the time, 0.4 is allowed, and once it did so for 2.3 s. Run both three times before you believe a change made them better or worse |
+| `keys` `cape` `tree` `bench` `solid` `courtyard` `loose` `guide` `models` `layout` `home` `courts` `cars` `feel` | Pass |
 | `objects` | **Fails** by one place: the nose 10 cm inside something at (32.564, -0.227, 11.133) |
 | `roofs` | 55 of 56 walls, house 51 wall 4 is left. All 28 houses are reached |
 | The 36 recordings of the old courses | 29 match. Course 3 with tilt and courses 9 and 10 in all three ways do not. At `3ebadb7` (31 December) the same seven did not, to the last digit |
 | Static checks above | Pass |
 | `verify-native.sh` as a whole | **Not run** since `3ebadb7`, where it ended with 1 |
-| iPhone | Built and installed from `ccd7c8d` |
-| Mac and Apple TV | Built last at `82fb0d5`, not since. Nobody looked at them |
+| iPhone | Built and installed from `ea7109b` |
+| Mac and Apple TV | Both build from the final code (08:50). Nobody looked at them |
 | On a phone | The owner has said nothing yet about anything after 05:38 on 1 January |
 
 ## Work that is not in the game yet
@@ -79,12 +80,17 @@ Five lanes worked until the handoff. Each is kept in this clone's git as `refs/l
 |---|---|---|
 | [objects](lanes/objects.md) | The last wall of 56, the last nose inside a thing, no falling through the slit between two pots, and a body for everything that hangs higher than 3.2 m | Finished: `f54f9f6` `85e710e` `ae7f84b` `d602034`. 16 of 17 scenarios pass. `camera` is hidden 0.40 % of the time where less than 0.4 is allowed, by the luck of the dice |
 | [camera](lanes/camera.md) | The eye stays 0.67 m away (0.44 before), goes round posts, and two of the three hiding places are gone. 0.1 to 0.3 ms less a picture on a Mac | Finished: `5f60908` `6bafca3` `01072ee`. The bench `b438f05` is UNFINISHED and not needed by the game |
-| [stone](lanes/stone.md) | Houses of rubble, dressed stone, plaster and cement beside the rock-faced ones, and stone frames round the windows of the outer houses | Finished: `ea51cce` `1a527b3`. Brings two pictures from Poly Haven (CC0), 2.3 MB: tell the owner. The cost of a picture is not measured |
-| [street](lanes/street.md) | No climb starts under something the cat cannot get round, and the first three balconies | `c3326d0` and `07ff281` finished, `7afe29e` (the higher balconies, closed porches) UNFINISHED |
+| [stone](lanes/stone.md) | Houses of rubble, dressed stone, plaster and cement beside the rock-faced ones, and stone frames round the windows of the outer houses | Finished: `ea51cce` `1a527b3`. Brings two pictures from Poly Haven (CC0), 2.3 MB: tell the owner. Costs 0.03 to 0.08 ms a picture on a Mac in calm moments; that it stays under the agreed 0.15 is not proven |
+| [street](lanes/street.md) | No climb starts under something the cat cannot get round, and the first three balconies | `c3326d0` finished. `07ff281` has one open fault: the floor of the balcony at 12/5 is not reached from one place beside it. `7afe29e` (the higher balconies, closed porches) UNFINISHED |
 | [green](lanes/green.md) | Four cream trunks are bark. Cupboards, crates and troughs along the sunny walls | `a27149f` finished, `3fca078` UNFINISHED: a kitten is thrown aside twice in 60 trips |
 | [kitten](lanes/kitten.md) | Joined. The page holds the proposal for the quiet minutes | Needs the owner's yes |
 
-A good order, with one run of `street.sh` and of `scenarios.sh` at the end: `objects`, `camera`, `a27149f`, `c3326d0` (it collides with `85e710e` in one line of `Walker.swift`: keep both conditions, [how](lanes/objects.md#next-and-how)), `07ff281`, `stone`. They were made side by side on `ccd7c8d` and **never tried together**. Then look at the first view, the three balconies and a street of houses by day and at 21:30, and put it on the phone.
+**The finished ones are joined already, for a trial, in `refs/lanes/next`:** twelve commits on `ea7109b` (`objects`, `camera`, the bark, the climb rule, the three balconies, `stone`), with the two lines solved in which `c3326d0` collides with the lane `objects` (`Walker.swift` and the list of scenarios). All 19 scenarios passed there in one run, `roofs` climbs 1,097 of 1,097 places, and the app builds for the simulator. Not done: the street is not made again with them, so balconies, stones and bark are not to be seen yet, and nobody has looked at it. To take it in:
+
+1. `git cherry-pick ea7109b..refs/lanes/next`
+2. `PY=<python> zsh ios/tools/street.sh $W/street bring`
+3. `zsh ios/tools/scenarios.sh $W/rules`. `objects` will name the balcony at 12/5: [why](lanes/street.md).
+4. `look.sh`: the first view, the three balconies and a lane of houses, by day and at 21:30. Then `phone.sh`.
 
 ## Traps
 
@@ -95,6 +101,7 @@ A good order, with one run of `street.sh` and of `scenarios.sh` at the end: `obj
 - RealityKit compiles its programs at first sight. What is new in a scene has to be known to `Game.makePrograms`, or it pops in on the first start.
 - Four simulators at once ran this Mac (24 GB) out of memory, and every app stopped at its first picture. One at a time.
 - After a new build the first picture is lost behind the shutter. `look.sh` knows it.
+- The first install after a while may end with "the tunnel was interrupted". The same command a second time worked.
 - Map credit (OpenStreetMap contributors, Overture Maps Foundation) stays on the loading screen and the city map.
 - The repository is public: no device ids, logs, pictures from the owner's phone, or names.
 
@@ -131,4 +138,4 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | b9d047e to 93dad9b | Claude (Opus 5.6) | The street of Nahlaot: dressed walls, park, courts, cars, plants, lamps, winter clothes, the doorway of the opening; the camera; the kitten's whole trip |
 | 4328872 to the handoff | Claude (Opus 5.6) | Clothes on the lines, 85 % of the dots, mirrors on cars, a body under every top, a kitten's own way down, furnished roofs, tools and documents for the next agent |
 
-The running log of 31 December and 1 January, line by line, and older stopping points: [history](HISTORY.md).
+What the session of 31 December and 1 January did, in short: [summary](SUMMARY-2027-01-01.md). Its running log, line by line, and older stopping points: [history](HISTORY.md).

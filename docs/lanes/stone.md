@@ -11,7 +11,7 @@ so the courses, garden walls and steps are drawn as before. No draw call, triang
 
 **Where it runs.** `python3 ios/tools/finishes.py [mesh json]` after steps.py and before lamps.py, mast.py and cells.py; it may also run on the finished, cut street, and twice is the same as once.
 `--check` only looks (one number a house, shares, neighbours, seams clear of windows, rows of the picture where the shader expects them and as pale as block.jpg). `--paint <folder>` makes the two pictures again.
-The street itself is NOT in the commits: run the tool once on roaming.mesh. Without that everything looks as before.
+The street itself is NOT in the commits: run the tool once on roaming.mesh. Without that the walls look as before, and only the painted windows of the outer houses change.
 
 **Which house wears what.** Numbers as in Nahlaot.json. Left as they are: 34 (opening), 53 (climb, its steps are cut from that rock), 68, 69, 73, 75 (places of worship).
 By address on a photograph: 5 terracotta (P1060257, 9 Rabbi Aryeh Levin), 32 dressed (P1060250, 10 Einayim La-Mishpat). Likely, the camera stood a few metres away (good to some 10 m): 58 worn (123397), 56 rock (123400),
@@ -22,7 +22,11 @@ Second finish on 7 of 46: 9 and 12 white foot under cream and ochre, 6 and 28 pl
 **Sources.** 77 photographs on Wikimedia Commons, counted twice by eye (ref/notes.json has page, author, licence; ref/geo.json the camera places). Stones: Poly Haven, CC0,
 polyhaven.com/a/medieval_blocks_05, white_sandstone_blocks_02, medieval_blocks_03. One call to their list API was made with a generic name; its terms ask for the project's name.
 
-**Cost.** Not measured at the handoff.
+**Cost: NOT settled.** GPU of this Mac at the start, 10:00, median of a picture. Calm moments: 5.91 ms with the finishes against 5.83 without (same code base), and 5.91 against 5.88 (older base): +0.03 to +0.08.
+But the quietest tenth of the frames says 5.63 against 5.36, and the Mac was busy: six of the eight runs with the finishes read 6.7 to 8.9 ms, the seven without 5.8 to 7.1. That can be chance or a real cost.
+The park was not measured. Under 0.15 is NOT proven.
+Measure again when the Mac is quiet: `H=<pid of the SimMetalHost that works for the simulator> stone.out/gpu.sh 3 <x,y,z,yaw@hour>` (apps stone0 and stone; both were taken off the simulator, build them again).
+If it is too much, take out first the sample for cement over rough stone (`look > 1.5 && fract(house * 0.29) < 0.4` in madeOf), then the colour sample of the plaster.
 
 **Checked.** finishes, stones, light, contrast, `solids --check`, scenarios solid and roofs: all exit 0 on the joined code. It compiles for iOS, macOS and tvOS
 (the last two before the rebase onto ccd7c8d, the simulator after it). Two runs give the same bytes; triangles the same, 135 points more (edges between houses). Pictures: stone.out/FINAL.jpg, eight places, 10:00 and 21:30,

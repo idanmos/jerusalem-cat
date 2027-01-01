@@ -66,6 +66,8 @@ Moved here word for word from TASKS.md and CONTINUE.md on 1 January 2027, to kee
 | 07:50, 1 January | `f067eb3` | Beside his leap a kitten is never pushed past a pot, and it finds its way round the open leaf of a gate | Scenario `kitten` passes without a fault on the newest street: 60 of 60, 32 of 32, 8 of 8, 200 of 200. Nobody has looked at the new ways down |
 | 08:03, 1 January | `ccd7c8d` | The flat roofs are sealed with white sheets and furnished: two pipes from every tank, vents, aerials, a shed, a table with two chairs. 167 heaters stand on the houses further off (`tools/roofs.py`) | The tool run twice is the same as once. Twelve scenarios: `objects` fails by the one nose it had before, `roofs` 55 of 56. Eleven places looked at in the simulator at 10:30, none at night. What it costs is not measured. 863,619 triangles |
 | 08:13, 1 January | `ccd7c8d` on the phone | Installed on the iPhone 18 Pro Max, not opened (install 15) | Build and install exit 0, the street in the built app is the one of this commit. The owner has not said yet |
+| 08:21, 1 January | `ea7109b` on the phone | The same game, built from the owner's own folder with `tools/phone.sh`, not opened (install 16) | Build exit 0, its street is the one of the folder. The first install timed out on the way to the phone, the second went through |
+| 08:50, 1 January | The last two commits | `tools/street.sh` copies everything that its steps need, `tools/look.sh` leaves no empty half in its sheet, and the [summary](SUMMARY-2027-01-01.md) | `street.sh` ran from its start street to the end: the street of the game to the byte. `look.sh`: two places by day and at 21:30, settings and pause. `scenarios.sh`: `objects` fails by its one place. `kitten` and `camera` failed here and passed an hour before with the same code: 2 of 8 runs each, by chance. The finished lanes joined for a trial (`refs/lanes/next`): 19 scenarios pass, the app builds |
 
 #### The owner's decisions of this day
 
@@ -151,7 +153,7 @@ The cat starts on Einayim LaMishpat street, and the open space north of it is Sh
 
 Work went on at 03:50. What is joined since then is in the running log above; the table below is the state at the stop.
 
-Work stopped because the usage limit was reached, not because it was done. About 72 % by our own weights. Every lane is kept in this clone's git storage as `refs/lanes/<name>` (see it with `git log refs/lanes/objects`). They are no branches and are never pushed. The last commit of a lane named "Unfinished work" holds files that were open: nobody has checked them. Briefs, notes and the scripts that build, photograph and install lie in `.git/lanes`, on this Mac only.
+Work paused here, it was not done. About 72 % by our own weights. Every lane is kept in this clone's git storage as `refs/lanes/<name>` (see it with `git log refs/lanes/objects`). They are no branches and are never pushed. The last commit of a lane named "Unfinished work" holds files that were open: nobody has checked them. Briefs, notes and the scripts that build, photograph and install lie in `.git/lanes`, on this Mac only.
 
 | Lane | Kept in | State |
 |---|---|---|

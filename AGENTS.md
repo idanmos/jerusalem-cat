@@ -12,6 +12,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 |---|---|
 | what is being done now, what is next, what is open | [TASKS.md](TASKS.md), the only task list |
 | how it stands right now, commands, what fails, traps | [docs/CONTINUE.md](docs/CONTINUE.md) |
+| what the long session of 31 December and 1 January did, in short | [docs/SUMMARY-2027-01-01.md](docs/SUMMARY-2027-01-01.md) |
 | what was done until 1 January 2027, how it was tested, every source, the plan of the retired courses | [docs/HISTORY.md](docs/HISTORY.md) |
 | work that is begun or finished but not in the game yet | [docs/lanes](docs/lanes) |
 | why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md) |
