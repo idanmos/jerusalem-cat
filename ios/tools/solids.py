@@ -161,6 +161,21 @@ def rim(p, q):                                     # how far points are from the
     a, d = p, np.roll(p, -1, 0) - p; t = np.clip(((q[:, None] - a) * d).sum(2) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
     return np.hypot(*(q[:, None] - a - d * t[:, :, None]).transpose(2, 0, 1)).min(1)
 
+def straight(t, q, least=.25):                               # a pipe, a gutter, a cable that goes round a corner, stretch by stretch: as one it would be as wide as its bend
+    e = t[q][:, :, [0, 2]]; p = outline(e.reshape(-1, 2)); a, b = e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]
+    if p is None or len(q) < 4 or area(p) < .15 or np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 4 > least * area(p): return [q]
+    f = np.linspace(0, 1, 12)[:, None]; line = np.concatenate([a + (b - a) * f for a, b in zip(p, np.roll(p, -1, 0))]); ink = np.concatenate([e[:, i] + (e[:, (i + 1) % 3] - e[:, i]) * g for i in range(3) for g in f])
+    if area(p) < 4 and (np.array([np.hypot(*(ink - s).T).min() for s in line]) < .05).mean() > .75: return [q]      # it closes a ring: a frame, the slats of a crate
+    c, best = e.mean(1), None
+    for way in np.concatenate([sides(p)[1], sides(p)[1][:, ::-1] * [1, -1]]):
+        d = c @ way
+        for at in np.unique(np.quantile(d, np.linspace(.04, .96, 13)).round(4)):
+            left = d < at
+            if not 0 < left.sum() < len(q): continue
+            s = [outline(e[k].reshape(-1, 2)) for k in (left, ~left)]; much = sum(area(s) for s in s if s is not None) + .02 * area(p) * abs(left.mean() - .5)
+            if best is None or much < best[0]: best = much, left
+    return straight(t, q[best[1]], .6) + straight(t, q[~best[1]], .6) if best else [q]
+
 def pieces():                                     # what hangs together in one material
     for name in MADE:
         t = np.concatenate([p for k, p, _ in drawn if k == name]); n = np.concatenate([q for k, _, q in drawn if k == name])
@@ -169,7 +184,8 @@ def pieces():                                     # what hangs together in one m
         k = np.unique(np.round(t.reshape(-1, 3) / .0005).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1, 3)
         lab = connected_components(coo_matrix((np.ones(len(k) * 2), (k[:, :2].ravel(), k[:, 1:].ravel())), (k.max() + 1,) * 2), directed=False)[1][k[:, 0]]
         order = np.argsort(lab, kind='stable')
-        for q in np.split(order, np.flatnonzero(np.diff(lab[order])) + 1): yield name, t[q], n[q]
+        for q in np.split(order, np.flatnonzero(np.diff(lab[order])) + 1):
+            for s in straight(t, q): yield name, t[s], n[s]
 
 def tops(t, up, size):                            # the planes of a piece that would carry a cat: outline, height in its middle, slope, is it a heap
     found, left = [], up[:, 1] > .77              # not steeper than a tiled roof
@@ -266,8 +282,8 @@ for name, t, n in pieces():
     if wide.max() < .1 or np.sort(wide)[1] < .025 or whole is None or narrow(whole) < .028: continue   # a leaf, a wire
     if name == 'plain' and narrow(whole) < .08 and wide[1] > .3 and area(whole) > .01 and lo[1] > stand(*at, lo[1]) + .3 and len(t) < 20: continue   # washing: it gives way
     if any(h['box'] and beyond(at[None], h['p'])[0] < .05 and lo[1] < h['top'] + .1 for h in houses): continue             # measured already
-    if any(h['full'] > h['top'] and abs(hi[1] - h['full']) < .13 and (rim(h['p'], whole) < .3).all() for h in houses): continue   # the stones that close a roof wall: the house has them
-    if wide.max() < .5 and any(len(h['tris']) and h['top'] - .35 < hi[1] < h['top'] + .6 and (rim(h['p'], at[None]) < .45).all() for h in houses): continue   # the rafters under an eave: the roof has them
+    if any(h['full'] > h['top'] and abs(hi[1] - h['full']) < .13 and (rim(h['p'], whole) < .46).all() for h in houses): continue   # the stones that close a roof wall: the house has them
+    if any(len(h['tris']) and h['top'] - .35 < hi[1] < h['top'] + .6 and (rim(h['p'], at[None]) < .45 if wide.max() < .5 else name in ('wood', 'metal') and wide.max() > 1.6 and wide[1] < .5 and (rim(h['p'], whole) < .9).all()) for h in houses): continue   # the rafters, the boards and the gutter of an eave: the roof has them
     w = wall(at, hi[1])
     if w and w[4] < 0 and lo[1] > houses[w[0]]['top'] - .3: w = None                # on the roof, beside its low wall
     base = stand(*(w[2] + w[3] * .5 if w else at), lo[1])                          # what one jumps from
@@ -339,7 +355,8 @@ def fits(b):                                      # is there a spot on it for fo
         if ok.any(): return True
     return False
 for b in blocks: b.append(bool(b[6]) and fits(b))
-for b in blocks: b[6] = b.pop()
+side_ = [b for b in blocks if b[6] and not b[7] and any(c[7] and (np.abs(height(c, b[0]) - height(b, b[0])) < .03).all() and beyond(b[0], c[0]).min() < .02 for c in close(b, blocks, .02))]   # the floor of a recess behind a sill: two paws stand there
+for b in blocks: b[6] = b.pop() or any(b is c for c in side_)
 def spots(b):                                     # a lattice of points on a top, of a long one a coarser one
     step = max(.03, np.sqrt(area(b[0]) / 600)); x, z = np.meshgrid(*(np.arange(b[4][i] + step / 2, b[5][i], step) for i in (0, 1))); q = np.stack([x.ravel(), z.ravel()], 1); return q[beyond(q, b[0]) < -.005]
 off = 0

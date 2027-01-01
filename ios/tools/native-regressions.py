@@ -61,7 +61,7 @@ class Contracts(unittest.TestCase):
                 gap = [(x+y)/2 for x,y in zip(mid[:3], end[:3])]
                 self.assertGreater(min(math.dist(gap,x[:3]) for x in samples), .20)
                 self.assertLess(math.dist(gap,mid[:3]), .72)
-        self.assertEqual(centers,4)
+        self.assertEqual(centers,6)  # four at the walls, two in the park
         self.assertIn("seat.covers(p)",source("World/Place.swift"))
 
     def test_wall_backed_seats(self):
@@ -82,11 +82,12 @@ class Contracts(unittest.TestCase):
             if len(ends)!=2:
                 continue
             x,_,z = mid[:3]
-            self.assertLess(clearance(x,z),.30)
+            near = clearance(x,z)
+            self.assertTrue(near < .30 or near > .40)  # at a wall, or room behind it for a cat
             for end in ends:
                 for reach in [.29,.30,.70]:
                     self.assertGreater(clearance(x+(end[0]-x)*2*reach,z+(end[2]-z)*2*reach),.14)
-            checked += 1
+            checked += near < .30
         self.assertEqual(checked,4)
         self.assertIn("place.furnitureLanding(",source("Gameplay/Walker.swift"))
 
@@ -124,7 +125,7 @@ class Contracts(unittest.TestCase):
                             self.assertLess(abs(px*dx+pz*dz),.72)
                             self.assertLess(abs(px*dz-pz*dx),.20)
                     cases += 1
-        self.assertEqual(cases,364)
+        self.assertEqual(cases,6*91)
 
     def test_touch_hold_and_fast_fall(self):
         walker = source("Gameplay/Walker.swift")

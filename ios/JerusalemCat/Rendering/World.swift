@@ -200,7 +200,7 @@ final class World {
         await fetch(Set([site.map, site.sheet].compactMap { $0 }))
         if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = loaded[name] { ground.custom.texture = map; materials["ground"] = ground }
         guard let sheet = site.sheet, let picture = loaded[sheet] else { return }
-        for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
+        for name in site == .roaming ? ["sign"] : ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } } // its washing has colours of its own
     }
 
     private func makeMaterials(_ look: Look) async {

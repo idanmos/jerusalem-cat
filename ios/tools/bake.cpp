@@ -18,7 +18,7 @@ struct P { V3 p, n; float u, v; V3 c; float a[3]; };
 struct Part { string name; int kind; vector<P> t; };
 // the mean colour of each picture, and how its v runs (1: up, as in WebGL; the app's pictures run down)
 struct Kind { const char *name; float albedo; int flip; };
-static const Kind KINDS[] = {{"wall", .52f, 1}, {"facade", .45f, 1}, {"roof", .55f, 0}, {"tiles", .2f, 0}, {"ashlar", .5f, 1}, {"plaster", .6f, 1}, {"leaf", .1f, 1}, {"plain", 1, 1}, {"prop", .3f, 0}, {"ground", .28f, 1}, {"hill", .3f, 1}, {"glass", .05f, 1}, {"metal", .5f, 1}, {"wood", .4f, 1}, {"bark", .3f, 1}, {"cloth", .4f, 0}, {"sign", .4f, 0}, {"water", .05f, 1}, {"grass", .2f, 1}};
+static const Kind KINDS[] = {{"wall", .52f, 1}, {"facade", .45f, 1}, {"roof", .55f, 0}, {"tiles", .2f, 0}, {"ashlar", .5f, 1}, {"plaster", .6f, 1}, {"leaf", .1f, 1}, {"plain", 1, 1}, {"prop", .3f, 0}, {"ground", .28f, 1}, {"hill", .3f, 1}, {"glass", .05f, 1}, {"metal", .5f, 1}, {"wood", .4f, 1}, {"bark", .3f, 1}, {"cloth", .4f, 0}, {"sign", .4f, 0}, {"water", .05f, 1}, {"grass", .2f, 1}, {"plume", 1, 1}};
 #pragma pack(push, 1)
 struct Out { float p[3]; int8_t n[4], t[4], b[4]; float uv[2]; uint8_t c[4]; float e[2]; }; // 44 bytes, as World.layout in the app: they go to the GPU as they are
 #pragma pack(pop)

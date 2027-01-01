@@ -57,7 +57,7 @@ enum Machine {
 
     static var sign: String { isPad ? "ipad" : "iphone.gen3" }
 
-    /// A wish for pictures in the simulator: CATPOS (x,y,z,yaw;...), CATHOUR, NOHUD. Always nil on a device.
+    /// A wish for pictures in the simulator: CATPOS (x,y,z,yaw;... or x,y,z,yaw,pitch,field for a camera alone), CATHOUR, NOHUD. Always nil on a device.
     static func asked(_ name: String) -> String? {
         #if targetEnvironment(simulator)
         ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
