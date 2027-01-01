@@ -351,13 +351,14 @@ final class Place {
             let a = b.p[i], d = b.p[(i + 1) % b.p.count] - a, out = simd_normalize(V2(d.y, -d.x)) * (simd_dot(V2(d.y, -d.x), a - b.middle) > 0 ? 1 : -1)
             return (out, simd_dot(a - p, out))
         }.sorted { $0.far < $1.far }
-        func room(_ side: (way: V2, far: Float), _ along: Float) -> Bool {
-            let q = p + side.way * (side.far + 0.16) + facing * along, from = V3(q.x, y, q.y); var to = from
-            push(&to, radius: 0.1, step: 0.05)
+        func room(_ side: (way: V2, far: Float), _ end: V2 = .zero, down: Bool = false) -> Bool {
+            let q = p + side.way * (side.far + 0.16) + end, from = V3(q.x, down ? walkingFloor(q, below: y) : y, q.y); var to = from
+            push(&to, radius: 0.1, step: down ? Walker.step : 0.05)
             return simd_length(to - from) < 0.02
         }
-        if ways.prefix(2).allSatisfy({ $0.far < 0.15 && !room($0, 0) }) { return nil }
-        return (ways.first { side in [Float(0), 0.21, -0.2].allSatisfy { room(side, $0) } } ?? ways.first { room($0, 0) } ?? ways.first)?.way
+        if ways.prefix(2).allSatisfy({ $0.far < 0.15 && !room($0) }) { return nil }
+        let free = ways.filter { side in [.zero, side.way * 0.25].allSatisfy { room(side, $0) && room(side, $0, down: true) } } // on its way down it turns to where it goes
+        return (free.first { room($0, facing * 0.21) && room($0, facing * -0.2) } ?? free.first ?? ways.first { room($0) } ?? ways.first)?.way
     }
     /// Whether the whole cat finds room there, whichever way it then faces.
     func room(_ p: V3) -> Bool {
