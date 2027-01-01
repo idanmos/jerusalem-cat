@@ -17,13 +17,13 @@ struct OpeningView: View {
                 GeometryReader { space in
                     let size = space.size
                     let split = size.width > size.height * 0.72
-                    let width = split ? min(size.width * 0.5, 430) : size.width
+                    let printWidth = min(size.width * 0.54, size.height * 0.77)
                     ZStack {
                         CourtyardPrint.paper.ignoresSafeArea()
                         if split {
                             HStack(spacing: 0) {
-                                menu.frame(width: width)
-                                CourtyardPrint().ignoresSafeArea()
+                                menu.frame(maxWidth: 460).frame(maxWidth: .infinity)
+                                CourtyardPrint().frame(width: printWidth).ignoresSafeArea()
                             }
                         } else {
                             CourtyardPrint().ignoresSafeArea()
@@ -321,8 +321,10 @@ struct CourtyardPrint: View {
             ZStack {
                 Image(decorative: "CourtyardPoster").resizable()
                     .frame(width: max(3.025 * w, 1.51 * height), height: height)
-                Text("Jerusalem Cat")
+                Text(verbatim: String(localized: "Jerusalem Cat").replacingOccurrences(of: " ", with: "\n"))
                     .font(.system(size: min(w * 0.122, height * 0.061), weight: .black, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.65)
+                    .accessibilityLabel("Jerusalem Cat")
                     .fontDesign(nil).multilineTextAlignment(.center)
                     .foregroundStyle(Self.paper).shadow(color: Self.ink, radius: 2, y: 3)
                     .frame(width: min(w * 0.55, height * 0.265))
