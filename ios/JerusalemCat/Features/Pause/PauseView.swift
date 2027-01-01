@@ -13,7 +13,19 @@ struct PauseView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     static let fall = Animation.spring(duration: 0.42, bounce: 0.1), pull = Animation.easeIn(duration: 0.3)
 
+    /// Keep the game still behind a short menu and reveal daylight controls on demand.
     var body: some View {
+        #if os(iOS)
+        if game.screen == .paused {
+            CourtyardPause(game: game)
+        }
+        #else
+        shutter
+        #endif
+    }
+
+    /// Keep the operable shutter on Mac and TV.
+    @ViewBuilder private var shutter: some View {
         let paused = game.screen == .paused
         GeometryReader { space in
             if shown {
@@ -325,3 +337,88 @@ extension Float {
     /// An hour of the day as a clock writes it: 16.6 is 16:36
     var clock: String { let m = Int(self * 60 + 0.01) % 1440; return String(format: "%02d:%02d", m / 60, m % 60) }
 }
+
+#if os(iOS)
+/// A single-language pause sheet with a live hour preview and a deliberate restart.
+private struct CourtyardPause: View {
+    @Bindable var game: Game
+    @State private var adjustingTime = false
+
+    var body: some View {
+        GeometryReader { space in
+            let wide = space.size.width > space.size.height
+            ZStack(alignment: wide ? .trailing : .bottom) {
+                Color.black.opacity(adjustingTime ? 0 : 0.16).ignoresSafeArea()
+                    .contentShape(.rect).onTapGesture { adjustingTime = false }
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }
+                }
+                .frame(maxWidth: wide ? 380 : 540)
+                .background(CourtyardPrint.paper, in: RoundedRectangle(cornerRadius: 25))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+            }
+        }
+        .foregroundStyle(CourtyardPrint.ink)
+        .confirmationDialog("From the start", isPresented: $game.confirmingRestart, titleVisibility: .visible) {
+            Button("From the start", role: .destructive) { game.again() }
+        }
+    }
+
+    /// Keep resume first and separate destructive actions from navigation.
+    private var content: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text("Paused").titled(31)
+                Spacer()
+                Button { adjustingTime.toggle() } label: {
+                    HStack {
+                        Image(systemName: game.hourHeld ? "lock.fill" : "sun.max")
+                        Text(verbatim: game.hour.clock).monospacedDigit()
+                        Image(systemName: adjustingTime ? "chevron.up" : "chevron.down")
+                    }.frame(minHeight: 44)
+                }
+                .accessibilityLabel("Hour of the day").accessibilityValue(game.hour.clock)
+            }
+            if adjustingTime || game.isPicked(.hour) {
+                Slider(value: Binding(get: { game.hour }, set: { game.turnDay(to: $0, done: false) }),
+                       in: 0...23.98, onEditingChanged: { editing in
+                    if !editing { game.turnDay(to: game.hour, done: true) }
+                }) { Text("Hour of the day") }
+                Toggle("Stay in this hour", isOn: Binding(get: { game.hourHeld }, set: { _ in game.take(.hour) }))
+                    .frame(minHeight: 44)
+            }
+            Button { game.take(.resume) } label: {
+                Label("Keep going", systemImage: "play.fill").font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .buttonStyle(CourtyardAction(picked: game.isPicked(.resume)))
+            if !adjustingTime {
+                item(.album, "Album", "book.closed")
+                Divider()
+                item(.map, "City map", "map")
+                Divider()
+                item(.settings, "Settings", "slider.horizontal.3")
+                Divider()
+                item(.again, "From the start", "arrow.counterclockwise")
+                    .foregroundStyle(Color(red: 0.53, green: 0.17, blue: 0.1))
+            }
+        }
+        .tint(CourtyardPrint.ink).padding(.horizontal, 22).padding(.vertical, 14)
+    }
+
+    /// A full-width row keeps text and symbol on one accessible button.
+    private func item(_ choice: Game.Choice, _ key: LocalizedStringKey, _ symbol: String) -> some View {
+        Button {
+            game.take(choice)
+        } label: {
+            HStack {
+                Image(systemName: symbol).frame(width: 26)
+                Text(key).font(.body.weight(.medium))
+                Spacer()
+                Image(systemName: "chevron.forward").font(.caption)
+            }.frame(minHeight: 46).contentShape(.rect)
+        }.buttonStyle(.plain).ring(game.isPicked(choice), 8)
+    }
+}
+#endif

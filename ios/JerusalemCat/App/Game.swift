@@ -30,6 +30,8 @@ final class Game {
     var sheet: Sheet? { didSet { picked = 0; wake() } }
     var lifted = 0                                        // the tile of the album that is lifted, by its place on the wall
     private(set) var veiled = false                       // a moment of night between two places
+    /// Touch and controller restart requests use the same confirmation dialog.
+    var confirmingRestart = false
     private(set) var sunk: CGFloat = 0                    // how far the still picture sinks behind the shutter of the pause, in parts of its height
     private(set) var homecoming: Homecoming?
     private(set) var mark: Mark?                          // moves with every picture, so it is not among the numbers
@@ -278,7 +280,8 @@ final class Game {
             self.hud = new.hud; self.word = nil; self.sheet = nil; self.world?.holdClock(false); self.hands.letGo(); self.begin()
         }
     }
-    func pause() { if screen == .playing { pace.keep(); sunk = Machine.calm ? 0 : (stage as? Roaming)?.sunk ?? 0; screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    /// Only the original non-touch shutter needs to reposition the view.
+    func pause() { if screen == .playing { pace.keep(); sunk = Machine.bare == nil || Machine.calm ? 0 : (stage as? Roaming)?.sunk ?? 0; screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); sheet = nil; world?.holdClock(false); if tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         guard screen != .loading else { return }
@@ -423,7 +426,12 @@ final class Game {
             if screen == .home, let new = AlbumView.wall.firstIndex(where: { $0.id == homecoming?.tile }) { lifted = new }
             sheet = .album
         case .settings: sheet = .settings
-        case .again: again()
+        case .again:
+            if Machine.bare == nil, screen == .paused, site == .roaming {
+                confirmingRestart = true
+            } else {
+                again()
+            }
         case .stick: steer(.stick)
         case .swipe: steer(.swipe)
         case .tilt: steer(.tilt)
@@ -458,7 +466,12 @@ final class Game {
         input.device.onGo = { [weak self] in if let self, !(Machine.isTV && self.screen.isTop) { self.go($0) } } // there the system moves the focus (MapScreen)
         input.wheel = { [weak self] in if self?.screen == .map { self?.city?.zoom(exp($0), from: .zero) } }
     }
+    /// Ignore game navigation while the system is confirming a restart.
     func go(_ way: Device.Go) {
+        if confirmingRestart {
+            if way == .leave { confirmingRestart = false }
+            return
+        }
         let step = way == .back ? -1 : 1
         if sheet != nil, way == .leave || choices.isEmpty {
             if way == .leave || way == .choose { sheet = nil } else if sheet == .album { lifted = (lifted + step + AlbumView.wall.count) % AlbumView.wall.count }
