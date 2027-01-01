@@ -68,12 +68,17 @@ struct RunView: View {
     @Environment(\.layoutDirection) private var words
     @Environment(\.room) private var room
 
+    /// Measured before scaling so digit changes and the bonus icon cannot cover Pause.
+    @State private var counterWidth: CGFloat = 540 * Machine.scale
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 GeometryReader { bounds in
-                    numbers.fixedSize().scaleEffect(min(1, bounds.size.width / (410 * Machine.scale)), anchor: words == .rightToLeft ? .trailing : .leading)
-                        .frame(width: bounds.size.width, height: bounds.size.height, alignment: .leading)
+                    numbers.fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { counterWidth = $0 }
+                        .scaleEffect(min(1, bounds.size.width / max(1, counterWidth)))
+                        .frame(width: bounds.size.width, height: bounds.size.height)
                 }
                 .frame(maxWidth: 410 * Machine.scale, maxHeight: 48 * Machine.scale)
                 if room.low, let run = game.hud.run { way(run) }
