@@ -323,7 +323,13 @@ final class Game {
         if let run = stage as? Run { run.steering = how; how == .tilt ? tilt.start() : tilt.stop(); input.device.strokes = how == .swipe }
     }
     /// from where the free roaming's cat is seen
-    var view: FollowCamera.View { save.view ?? .middle }
+    /// Preview a camera preset in the simulator without changing saved preferences.
+    var view: FollowCamera.View {
+        #if targetEnvironment(simulator)
+        if let preset = Machine.asked("CATVIEW"), let requested = FollowCamera.View(rawValue: preset) { return requested }
+        #endif
+        return save.view ?? .middle
+    }
     func nextView() { see(from: view.next) }
     func see(from new: FollowCamera.View) { save.view = new; keep(); (stage as? Roaming)?.view = new }
     /// how the free roaming is held, and what is drawn over it

@@ -768,7 +768,11 @@ OPENS(bark, opens(p, 0.35, 1.2, 1.4, 100.0))
 [[visible]] void capeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0();
     float hem = max(smoothstep(0.90, 0.92, abs(uv.x * 2.0 - 1.0)) * (1.0 - smoothstep(0.96, 0.98, abs(uv.x * 2.0 - 1.0))), smoothstep(0.935, 0.945, uv.y) * (1.0 - smoothstep(0.972, 0.982, uv.y)));
-    float weave = 0.92 + 0.08 * sin(uv.x * 420.0) * sin(uv.y * 640.0);
+    // Fade subpixel threads instead of letting the weave sparkle during camera movement.
+    float2 frequency = float2(420.0, 640.0);
+    float2 footprint = fwidth(uv) * frequency;
+    float visibility = 1.0 - smoothstep(1.0, 3.14, max(footprint.x, footprint.y));
+    float weave = 0.92 + visibility * 0.08 * sin(uv.x * frequency.x) * sin(uv.y * frequency.y);
     Skin s;
     s.color = mix(float3(0.392, 0.013, 0.019), float3(0.68, 0.39, 0.08), hem) * weave;
     s.sky = 0.9;
@@ -1170,7 +1174,7 @@ static float4 liveSky(realitykit::surface_parameters p, float3 v, float3 sun, fl
 }
 
 // the eyes are balls in the skin of the head; `o` is the way from the middle of the ball
-static Skin eye(float3 rest, float3 iris) {
+static Skin eye(float3 rest, float3 iris, float daylight) {
     float side = sign(rest.x), turn = side * 0.24;
     float3 d = normalize(rest - float3(side * 0.18, 2.965, -2.33));
     float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
@@ -1179,7 +1183,9 @@ static Skin eye(float3 rest, float3 iris) {
     float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 + chance(float2(floor(a * 57.0), 2.0)) * 0.5;
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
     c = mix(c, float3(0.78, 0.62, 0.2), (1.0 - smoothstep(0.28, 0.5, r)) * 0.55) * mix(0.75, 1.15, (1.0 - smoothstep(-0.5, 0.5, q.y)));
-    c *= smoothstep(0.9, 1.14, length(q / float2(0.17, 0.5))) * 0.985 + 0.015; // in the sun the pupil is a slit
+    // The pupil broadens at dusk while its rim stays crisp in close shots.
+    float2 pupil = mix(float2(0.57, 0.63), float2(0.15, 0.5), smoothstep(0.04, 0.94, daylight));
+    c *= smoothstep(0.94, 1.06, length(q / pupil)) * 0.985 + 0.015;
     c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
     if (o.z > -0.05) c = float3(0.08, 0.045, 0.03);
     Skin s;
@@ -1197,7 +1203,7 @@ static Skin eye(float3 rest, float3 iris) {
     float h = p.geometry().uv1().y, fur = coat.a;
     float3 c = coat.rgb;
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
-    if (h < -0.5) { finish(p, eye(rest, c)); return; }
+    if (h < -0.5) { finish(p, eye(rest, c, day(p))); return; }
     const float FINE = 46.0; // hairs in a decimetre
     float3 q = rest * FINE, cell = floor(q);
     if (h > 0.0) { // most dots of a layer are the air between hairs, so the cheapest question comes first

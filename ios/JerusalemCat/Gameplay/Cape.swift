@@ -30,7 +30,7 @@ struct Cape {
         open += ((gliding ? 1 : 0) - open) * ease(gliding ? 3.5 : 8, dt) // unrolls, does not pop
         guard cut == .shoulder || open > 0.04 else { points.removeAll(keepingCapacity: true); return }
         drift += (pose.trail - drift) * ease(5, dt)
-        let length = cut == .shoulder ? lerp(0.53, 1, open) : open
+        let length = cut == .shoulder ? lerp(0.34, 1, open) : open
         let t = time, chest = pose.body * pose.skin[2], hips = pose.body * pose.skin[0], n = Cape.across + 1
         var place = [V3](); place.reserveCapacity(n * (Cape.along + 1))
         for j in 0...Cape.along {
@@ -39,7 +39,10 @@ struct Cape {
             for i in 0...Cape.across {
                 let u = Float(i) / Float(Cape.across) * 2 - 1
                 let wave = free * (0.38 * sin(t * 5 - v * 7 + u * 2.2) + 0.14 * sin(t * 9 - v * 12 - u * 3.4)) - 0.12 * (1 - u * u) * free + 0.02 * sin(t * 7 - v * 9) * v // the sheet folds and ripples across, it does not flap as one board
-                let p = V3(u * wide + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) + (cut == .shoulder ? 0.13 * (1 - open) : 0) - u * u * drop + wave, z)
+                // Short folds follow the shoulder and relax as the gliding fabric stretches.
+                let fold = cut == .shoulder ? (1 - open) * smooth(0, 0.23, v) : 0
+                let crease = fold * (0.036 * sin(14 * v + 2 * u) + 0.024 * cos(10 * u - 4 * v))
+                let p = V3(u * wide * (1 + 0.12 * fold) + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) + (cut == .shoulder ? 0.13 * (1 - open) : 0) - u * u * drop + wave + crease, z + 0.055 * fold * u)
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
         }
