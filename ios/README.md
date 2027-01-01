@@ -123,6 +123,8 @@ python3 ios/tools/green.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   
 python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
+python3 ios/tools/cells.py ios/Data/Places/roaming.mesh                 # the very last: cuts the street into pieces that the eye can leave out. With 0 it joins them again: do that before any tool above runs on a finished street
+sh ios/tools/pace.sh <device> <bundle id>                               # what a phone really did: ten seconds of play to a line, fetched over the cable. For this Mac only, never into the repository
 python3 ios/tools/check-models.py                                   # holds both packs to what was measured and to the rules
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones
 node ios/tools/export.js /tmp/raw5 5 && python3 ios/tools/pack.py /tmp/raw5 ios/Data 5   # what is seen of course 5: light, shapes, pictures

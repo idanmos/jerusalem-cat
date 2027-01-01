@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import Observation
+import QuartzCore
 import RealityKit
 import SwiftUI
 
@@ -211,7 +212,7 @@ final class Game {
             self.hud = new.hud; self.word = nil; self.sheet = nil; self.world?.holdClock(false); self.hands.letGo(); self.begin()
         }
     }
-    func pause() { if screen == .playing { sunk = Machine.calm ? 0 : (stage as? Roaming)?.sunk ?? 0; screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
+    func pause() { if screen == .playing { pace.keep(); sunk = Machine.calm ? 0 : (stage as? Roaming)?.sunk ?? 0; screen = .paused; world?.holdClock(true); rest(); if let roaming = stage as? Roaming { save.known = roaming.known; if let secret = save.keepRoaming(kittens: roaming.visit.kittens, golden: roaming.visit.golden, poms: roaming.visit.poms, spots: roaming.visit.spots, known: roaming.known).last { word = String(localized: String.LocalizationValue(secret.name)); wordLeft = 3.5 }; keep() }; if Machine.isTV { Machine.copy(pace.makeReport()) } } }
     func resume() { hands.letGo(); sheet = nil; world?.holdClock(false); if tilt.isOn { tilt.start() }; screen = .playing }
     func toMap() {
         guard screen != .loading else { return }
@@ -424,6 +425,8 @@ final class Game {
         if screen == .paused, hands.turning.x != 0 { turnDay(to: min(23.98, max(0, hour + hands.turning.x * min(delta, 1 / 20) * 5)), done: false) } // the right stick turns the day
         guard screen != .paused else { return }
         pace.tick(Double(delta))
+        let began = CACurrentMediaTime()
+        defer { if screen == .playing, let roaming = stage as? Roaming { pace.note(Double(delta), work: CACurrentMediaTime() - began, at: roaming.heroAt) } }
         let dt = min(delta, 1 / 20)
         guard dt > 0 else { return }
         let lean = tilt.isOn ? tilt.read() : nil

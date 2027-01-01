@@ -78,6 +78,8 @@ Nothing below was seen on a device since Idan's video of Dec 30. It passed the t
 
 - [ ] The round of Dec 30, noon: the three views and their button, the glide in the free roaming, the new buttons and what their glass costs, the smaller stick, red pomegranates, and whether music and wind are heard (they started before the scene could play them).
 - [ ] Loading time. It was 8 seconds. The new time is in the copied numbers (touch the speed line at the top of the screen).
+- [x] The game keeps its own speed (`Services/Pace.swift`): ten seconds of play to a line, with the place of the slowest picture and the heat. Written at a pause into the app's cache, read with `tools/pace.sh`. Seen to work in the simulator; not yet read from a phone.
+- [x] The street is drawn in 172 pieces of 8,000 triangles at the most, not 121 (`tools/cells.py`). On the graphics chip of an M5 Mac, a picture of 1320x2868: start 5.66 to 5.42 ms, well 4.86 to 4.63, roof 4.60 to 4.30, before the park 5.56 to 5.58. The real street costs 0.7 to 1.5 ms more than the old one, so this is no way back by itself. 4,000 to a piece costs the processor about 1 ms more, 16,000 wins less.
 - [ ] Pictures a second, heat and memory. First a steady 60 with room to spare on iPhone 16 and iPhone 18 Pro Max, then see whether 120 on Pro models is worth it.
 - [ ] The softer movement, the cape, the loading screen, the white numbers.
 - [ ] Landscape: turning the phone during a run, both ways, with a thumb on the stick and with tilt.

@@ -142,13 +142,16 @@ class Mesh:
             a = np.zeros(len(q), [('p', '<f4', 3), ('n', '<f4', 3), ('rays', '<i4'), ('seed', '<i4')]); a['p'] = v['p'][q]; a['n'] = v['n'][q, :3] / 127.; a['rays'] = np.where(far(v['p'][q]) < 55, 128, 32); a['seed'] = q * 7 + 1; asks.append(a); whose.append((name, q))
         lit = s.trace('light', s.soup('leaf', 'hill', 'grass')[0], np.concatenate(asks), '<f4').reshape(-1, 2); n = 0
         for name, q in whose: v = s.parts[name][0]; v['c'][q, 3] = np.round(255 * np.clip(lit[n:n + len(q), 0], 0, 1)); v['e'][q, 0] = lit[n:n + len(q), 1]; n += len(q)
+        v0, i0, size = s.pack(); print(f'{n} points lit, {v0} points, {i0 // 3} triangles, {size / 1e6:.1f} MB')
+
+    def pack(s):  # the file as pack.py writes it
         heads, points, index, v0, i0 = [], [], [], 0, 0
         for name in sorted(s.parts):
             v, i = s.parts[name]; keep, i = np.unique(i, return_inverse=True); v = v[keep]; i = i.astype('<u4').reshape(-1)
             if not len(i): continue
             heads.append(np.array((name.encode(), v0, len(v), i0, len(i), tuple(v['p'].min(0)), tuple(v['p'].max(0))), HEAD).tobytes()); points.append(v.tobytes()); index.append(i.tobytes()); v0 += len(v); i0 += len(i)
         z = zlib.compressobj(9, wbits=-15); whole = z.compress(b'CAT1' + np.uint32(len(heads)).tobytes() + b''.join(heads + points + index)) + z.flush()
-        open(s.path, 'wb').write(whole); print(f'{n} points lit, {v0} points, {i0 // 3} triangles, {len(whole) / 1e6:.1f} MB')
+        open(s.path, 'wb').write(whole); return v0, i0, len(whole)
 
 
 def joined(P):  # which faces hang together by their corners: one number for each part

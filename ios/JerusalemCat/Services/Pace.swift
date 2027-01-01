@@ -62,6 +62,25 @@ final class Pace {
         return report
     }
 
+    // Ten seconds of play to a line, and where the slowest picture was. At a pause they go into the app's own cache and nowhere else; tools/pace.sh fetches them over the cable.
+    @ObservationIgnored private var lines: [String] = []
+    @ObservationIgnored private var span = (time: 0.0, count: 0, work: 0.0, slow: 0.0, at: V3.zero)
+    /// `work`: how long the game itself took for this picture
+    func note(_ dt: Double, work: Double, at p: V3) {
+        span.time += dt; span.count += 1; span.work += work
+        if dt > span.slow { (span.slow, span.at) = (dt, p) }
+        guard span.time > 10 else { return }
+        lines.append(String(format: "%.0f a second, own work %.1f ms, slowest %.0f ms at %.0f %.0f %.0f, heat %d", Double(span.count) / span.time, 1000 * span.work / Double(span.count), 1000 * span.slow,
+                            span.at.x, span.at.y, span.at.z, ProcessInfo.processInfo.thermalState.rawValue))
+        span = (0, 0, 0, 0, .zero)
+    }
+    func keep() {
+        guard !lines.isEmpty, let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appending(path: "pace.txt") else { return }
+        let old = (try? String(contentsOf: file, encoding: .utf8))?.split(separator: "\n").suffix(400).map(String.init) ?? []
+        try? (old + ["\(Date.now.formatted(.iso8601)) \(Machine.name)"] + lines).joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        lines = []
+    }
+
     private static var memory: Double {
         var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
         let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
