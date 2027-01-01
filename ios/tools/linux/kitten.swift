@@ -52,13 +52,13 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
     print("\(whole) of \(wholes) whole visits found all and brought all three home, \(long.min() ?? 0) to \(long.max() ?? 0) s")
     waits.sort()
     print("\(homes) of \(runs) trips came home, \(times.min() ?? 0) to \(times.max() ?? 0) s | the cat waited for the kitten \(waits[waits.count / 2]) s in the middle, \(waits.last!) at most | faults \(faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
-    let laid = trail(try Life(data, place: place), place), corners = try corners({ try Life(data, place: place) }, place)
+    let laid = trail(try Life(data, place: place), place, ways), corners = try corners({ try Life(data, place: place) }, place)
     return homes == runs && brought == brings && whole == wholes && faults.isEmpty && laid && corners
 }
 
-/// Every pomegranate lies level on something that is really there, clear of everything else. On the ground each one is in the picture
-/// of a cat that came to the one before it along the trail; up a wall the voice leads. It cannot say that a person notices them.
-private func trail(_ life: Life, _ place: Place) -> Bool {
+/// Every pomegranate lies level on something that is really there, clear of everything else, and is reached on foot. On the ground each one comes into
+/// the picture of a cat that runs to the one before it, and so does the kitten in the lane; up a wall the voice leads. It cannot say that a person notices them.
+func trail(_ life: Life, _ place: Place, _ ways: Ways) -> Bool {
     let poms = life.poms.map(\.at)
     var wrong = poms.count == Album.pomegranates ? [String]() : ["\(poms.count) of them"]
     for (i, p) in poms.enumerated() {
@@ -66,13 +66,27 @@ private func trail(_ life: Life, _ place: Place) -> Bool {
         if round.contains(where: { abs(place.walkingFloor($0, below: p.y + 0.3) - p.y) > 0.02 }) { wrong.append("\(i) does not lie level") }
         if place.depth(p + [0, 0.06, 0]) > 0 { wrong.append("\(i) is inside something") }
     }
+    // the cat comes from `a` to `b`: does it see `c` before it gets there, or just after
+    func shows(_ a: V3, _ b: V3, _ c: V3, _ name: String) {
+        guard max(abs(b.y - a.y), abs(c.y - b.y)) < 0.6, max(simd_length(b - a), simd_length(c - b)) < 13 else { return }
+        var way = ways.route(from: [a.x, a.z], to: [b.x, b.z]), t: Float = 0, over: Float = 0
+        let first = way.first(where: { simd_length($0 - V2(a.x, a.z)) > 0.6 }) ?? [b.x, b.z]
+        var cat = Walker(place: place, on: a, yaw: atan2(a.x - first.x, a.z - first.y)), eyes = Eyes(camera: FollowCamera(behind: cat), pointed: false, known: [])
+        while over < 0.6 {
+            let here = V2(cat.position.x, cat.position.z), goal = way.first ?? [b.x, b.z], d = goal - here, l = simd_length(d), far = simd_length(V2(b.x, b.z) - here)
+            if way.count > 1, l < 0.4 { way.removeFirst(); continue }
+            if far < 0.3 || over > 0 { over += 1 / 30 }
+            cat.move(1 / 30, wish: over > 0 ? .zero : d / max(l, 0.01), press: false, held: false); eyes.camera.update(1 / 30, cat); t += 1 / 30
+            if far < 3, eyes.sees(c, 14, place) { return }
+            if t > 12 { wrong.append("\(name): \(b) is not reached on foot"); return }
+        }
+        wrong.append("\(name) is not seen on the way")
+    }
+    let lane = life.kittens.map(\.walker.position).first { k in k.y < 2 && poms.contains { simd_length($0 - k) < 8 } }
+    let last = lane.flatMap { k in poms.indices.min { simd_length(poms[$0] - k) < simd_length(poms[$1] - k) } }   // from there to the kitten and back
     for i in 1..<poms.count - 1 {
-        let came = poms[i] - poms[i - 1], on = poms[i + 1] - poms[i]
-        guard max(abs(came.y), abs(on.y)) < 0.6, max(simd_length(came), simd_length(on)) < 13 else { continue }
-        let cat = Walker(place: place, on: poms[i], yaw: atan2(-came.x, -came.z))
-        var eyes = Eyes(camera: FollowCamera(behind: cat), pointed: false, known: [])
-        for _ in 0..<60 { eyes.camera.update(1 / 30, cat) }
-        if !eyes.sees(poms[i + 1], 14, place) { wrong.append("\(i) does not show \(i + 1)") }
+        if i == last, let lane { shows(poms[i - 1], poms[i], lane, "the kitten after \(i)"); shows(lane, poms[i], poms[i + 1], "\(i + 1) after the kitten") }
+        else { shows(poms[i - 1], poms[i], poms[i + 1], "\(i + 1)") }
     }
     print("\(poms.count) pomegranates \(wrong.isEmpty ? "lie well, and each shows the next" : "| " + wrong.joined(separator: ", "))")
     return wrong.isEmpty
@@ -179,9 +193,11 @@ struct Trip {
             if simd_length(goal - here) < near || eyes?.stop == true { return true } // something new came into view
             if l < 0.4, !way.isEmpty { way.removeFirst(); continue }
             let a = atan2(d.x, d.y) + sway * 0.4 + (aside > 0 ? side : 0), was = here
-            frame(V2(sin(a), cos(a)) * pace, jump: slow > 1.5 && Int(slow / dt) % max(1, Int(0.7 / dt)) == 0)
+            let over = way.count < 2 && simd_length(goal - here) > 2 // out of a closed court one goes over the wall, as any cat does
+            frame(V2(sin(a), cos(a)) * pace, jump: over ? Int(t / 0.7) != Int((t - dt) / 0.7) : slow > 1.5 && Int(slow / dt) % max(1, Int(0.7 / dt)) == 0)
+            if over, Int(t) != Int(t - dt) { way = ways.route(from: here, to: goal) }
             slow = simd_length(here - was) < 0.25 * dt ? slow + dt : max(0, slow - dt); aside -= dt
-            if slow > 0.5, aside < -0.5 { aside = 0.5 + roll(); side = (roll() < 0.5 ? 1 : -1) * (1.2 + roll() * 1.6) } // around what stands in the way
+            if slow > 0.5, aside < -0.5, !over { aside = 0.5 + roll(); side = (roll() < 0.5 ? 1 : -1) * (1.2 + roll() * 1.6) } // around what stands in the way
             if slow > 3 { way = ways.route(from: here, to: goal); slow = 0 }
         }
         return simd_length(goal - here) < near
@@ -295,7 +311,7 @@ struct Trip {
 
     /// Back to the courtyard, and each of these comes along.
     mutating func home(with them: [Int]) -> Bool {
-        guard walk(to: [life.start.x, life.start.z], near: 1, for: 150) else { note += " never got back"; return false }
+        guard walk(to: [life.start.x, life.start.z], near: 0.5, for: 150) else { note += " never got back"; return false } // the last of three stands 1.7 m behind him
         return gather(them, "at home", home: true)
     }
 
@@ -349,6 +365,7 @@ struct Trip {
             let a = roll() * 2 * .pi, way = V2(sin(a), cos(a))
             var t: Float = 0
             while t < 14, hero.position.y > hero.place.ground(here) + 1 || hero.state != .ground { frame(way, jump: hero.state == .ground && Int(t / dt) % max(1, Int(0.7 / dt)) == Int(0.4 / dt), held: true); t += dt }
+            if hero.position.y > hero.place.ground(here) + 1 { off(cape: true) } // and from a ledge on into the street
             for _ in 0..<Int((4 + roll() * 14) / dt) { frame(.zero) }   // and he stands where he came down
         case .jump, .glide:
             let from = CourtyardLedges.point(4 + roll() * 12, -2.5, 0)
@@ -359,7 +376,7 @@ struct Trip {
         var t: Float = 0
         while hero.state != .ground, t < 12 { frame(out * 0.6, held: down == .glide); t += dt }
         for _ in 0..<Int(0.5 / dt) { frame(.zero) }
-        return hero.state == .ground && hero.position.y < 1
+        return hero.state == .ground && hero.position.y < 1.7 // in the street, or on a garden wall
     }
 }
 
@@ -521,16 +538,16 @@ extension Trip {
     }
 }
 
-/// Ways over the open ground in half metres, as a person's eye finds them. What is open is looked up once.
+/// Ways over the open ground in quarter metres, through every gate, as a person's eye finds them. What is open is looked up once.
 final class Ways {
-    private let place: Place, side = 220, cell: Float = 0.5
+    private let place: Place, side = 440, cell: Float = 0.25
     private var known: [Int8]                     // 0 not looked up, 1 open, 2 not
     init(_ place: Place) { self.place = place; known = Array(repeating: 0, count: side * side) }
 
     private func key(_ p: V2) -> Int { func i(_ v: Float) -> Int { min(side - 2, max(1, Int((v / cell).rounded()) + side / 2)) }; return i(p.y) * side + i(p.x) }
     private func point(_ k: Int) -> V2 { [Float(k % side - side / 2) * cell, Float(k / side - side / 2) * cell] }
     private func open(_ k: Int) -> Bool {
-        if known[k] == 0 { known[k] = place.open(point(k), wide: 0.24) ? 1 : 2 }
+        if known[k] == 0 { known[k] = place.open(point(k), wide: 0.2) && place.edge(point(k)).room > 1 ? 1 : 2 }
         return known[k] == 1
     }
 
@@ -563,7 +580,7 @@ final class Ways {
                 while i > 0, heap[(i - 1) / 2].0 > heap[i].0 { heap.swapAt(i, (i - 1) / 2); i = (i - 1) / 2 }
             } }
         }
-        guard back[to] >= 0 else { return [b] }
+        guard back[to] >= 0 else { return [b] }   // there is none on foot
         var way = [b], k = to
         while back[k] >= 0, Int(back[k]) != from { k = Int(back[k]); way.append(point(k)) }
         return way.reversed()

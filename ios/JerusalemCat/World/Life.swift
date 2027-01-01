@@ -98,7 +98,7 @@ struct Life {
 
         var line = [hero.position], until = trail.last // one behind the other
         for i in order {
-            kittens[i].follow(dt, trail, lanes, hero: hero, cats: line, bodies: bodies, until: until)
+            kittens[i].follow(dt, trail, hero: hero, cats: line, bodies: bodies, until: until)
             line.append(kittens[i].walker.position); if kittens[i].leads { until = min(until, kittens[i].at) }
             if kittens[i].calls { events.append(.call(kittens[i].walker.position, kitten: true)) }
         }
