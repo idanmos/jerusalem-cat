@@ -194,8 +194,11 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     slab *= 0.86 + 0.28 * chance(floor(w * float2(10.0, 5.0)));
     float3 n = bumpFrom(float3(p.textures().normal().sample(tiled, w).rgb), 1.3 * k.b);
     n += float3(grain.rg - grain.gb, 0.0) * 0.5 * near;
-    float4 light = float4(p.textures().roughness().sample(framed, q / 124.0 + 0.5));
-    float here = step(max(abs(q.x), abs(q.y)), 61.5);
+    // the light on the ground is a picture: a square of 124 metres around Nahlaot, or the whole rectangle when the market is joined to it
+    bool joined = p.textures().roughness().get_width() != p.textures().roughness().get_height();
+    float2 on = joined ? (q - float2(-166.0, -298.0)) / float2(224.0, 354.0) : q / 124.0 + 0.5;
+    float4 light = float4(p.textures().roughness().sample(framed, on));
+    float here = step(max(abs(on.x - 0.5), abs(on.y - 0.5)), 0.496);
     Skin s;
     s.color = soil * k.g + road * k.r + slab * k.b;
     s.bump = n;

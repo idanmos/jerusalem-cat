@@ -25,7 +25,7 @@ struct sampler { bool wrap = false; constexpr void set(address a) { wrap = a == 
 struct Picture { int w = 1, h = 1; bool srgb = false; std::vector<vec4> px{vec4(1)}; // read as the phone would: colour pictures straightened first
   vec4 at(int x, int y) const { return px[y * w + x]; }
   vec4 look(vec2 uv, bool wrap) const { float x = uv.x * w - .5f, y = uv.y * h - .5f; int i = (int)std::floor(x), j = (int)std::floor(y); float a = x - i, b = y - j; auto k = [&](int v, int n) { return wrap ? ((v % n) + n) % n : std::min(n - 1, std::max(0, v)); }; int i0 = k(i, w), i1 = k(i + 1, w), j0 = k(j, h), j1 = k(j + 1, h); return mix(mix(at(i0, j0), at(i1, j0), a), mix(at(i0, j1), at(i1, j1), a), b); } };
-template <class T> struct texture2d { const Picture *p; half4 sample(sampler s, float2 uv, level = level(0)) const { return p->look(uv, s.wrap); } };
+template <class T> struct texture2d { const Picture *p; half4 sample(sampler s, float2 uv, level = level(0)) const { return p->look(uv, s.wrap); } uint get_width() const { return p->w; } uint get_height() const { return p->h; } };
 }
 
 inline thread_local bool discarded = false; inline void discard_fragment() { discarded = true; }

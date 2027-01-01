@@ -96,19 +96,23 @@ if not mesh_mode:
     for s in place.get('slabs', []):                  # a bed or a planter has its own exact shape
         (x, z, a, b, l, w), g1 = s[:6], .12
         draw.polygon([at(x + a * i * (l + g1) - b * j * (w + g1), z + b * i * (l + g1) + a * j * (w + g1)) for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))], fill=1)
-    def bare(): return seen & (np.asarray(covered) == 0)   # drawn once, then each new solid is drawn in
-
-    left = bare()
+    left = seen & (np.asarray(covered) == 0)
     print(f'{seen.sum()} spots of 10 cm are drawn at the height of a cat, {left.sum()} of them without a solid')
-    added = 0
-    while left.any():                                 # the thickest rest first
-        near = ndimage.uniform_filter(left.astype(np.float32), 3) * left
-        j, i = np.unravel_index(near.argmax(), near.shape)
+    added, rows, cols = 0, *N
+    def thick(j0, j1, i0, i1):                        # how many of the nine spots around each bare one are bare
+        w = np.pad(left, 1)[j0:j1 + 2, i0:i1 + 2] if j0 == i0 == 0 else left[j0 - 1:j1 + 1, i0 - 1:i1 + 1]
+        w = w.astype(np.int8)
+        return sum(w[a:w.shape[0] - 2 + a, b:w.shape[1] - 2 + b] for a in range(3) for b in range(3)) * w[1:-1, 1:-1]
+    near = np.zeros(N, np.int8); near[:] = thick(0, rows, 0, cols); best = near.max(1)
+    while best.max():                                 # the thickest rest first; only the surroundings of a new solid are counted again
+        j = int(best.argmax()); i = int(near[j].argmax())
         js, is_ = np.where(left[max(0, j - 1):j + 2, max(0, i - 1):i + 2])
         x, z = (max(0, i - 1) + is_.mean() + .5) * CELL + OX, (max(0, j - 1) + js.mean() + .5) * CELL + OZ
         place['solids'].append([round(x, 3), round(float(ground(x, z)), 3), round(z, 3), .11]); added += 1
-        px, pz = at(x, z); r = (.11 + .08) / CELL; draw.ellipse((px - r, pz - r, px + r, pz + r), fill=1)
-        left = bare()
+        px, pz = at(x, z); r = (.11 + .08) / CELL
+        disc = Image.new('L', (13, 13)); ImageDraw.Draw(disc).ellipse((px - r - (i - 6), pz - r - (j - 6), px + r - (i - 6), pz + r - (j - 6)), fill=1)
+        left[j - 6:j + 7, i - 6:i + 7] &= np.asarray(disc) == 0
+        near[j - 7:j + 8, i - 7:i + 8] = thick(j - 7, j + 8, i - 7, i + 8); best[j - 7:j + 8] = near[j - 7:j + 8].max(1)
     print(f'{added} solids added, {len(place["solids"])} in all')
 
 # ---- flat tops to stand on, and the fork of a tree: up-facing triangles, sampled onto a 5 cm net
@@ -139,18 +143,20 @@ def patches():
     q = np.where(net > -9, np.round(net / .07).astype(np.int32), -999)
     for v in np.unique(q[q > -999]):
         lab, count = ndimage.label(q == v, np.ones((3, 3)))
-        for i in range(1, count + 1):
-            sel = lab == i; area = sel.sum() * PCELL * PCELL
+        for i, box in enumerate(ndimage.find_objects(lab), 1):   # each patch in its own small window
+            sel = lab[box] == i; area = sel.sum() * PCELL * PCELL
             if area < .03: continue
-            ys, xs = np.where(sel)
+            ys, xs = np.where(sel); ys, xs = ys + box[0].start, xs + box[1].start
             cells = np.stack([xs * PCELL + OX, ys * PCELL + OZ], 1)
-            yield {'area': float(area), 'cells': cells, 'at': cells.mean(0), 'y': float(np.median(net[sel])),
-                   'mat': MATS[int(np.median(mat[sel])) - 1],
+            yield {'area': float(area), 'cells': cells, 'at': cells.mean(0), 'y': float(np.median(net[box][sel])),
+                   'mat': MATS[int(np.median(mat[box][sel])) - 1],
                    'wide': float((xs.max() - xs.min() + 1) * PCELL), 'deep': float((ys.max() - ys.min() + 1) * PCELL)}
 all_patches = list(patches())
 
+FRAMES = [(min(q[0] for q in h['p']), max(q[0] for q in h['p']), min(q[1] for q in h['p']), max(q[1] for q in h['p'])) for h in place['houses']]
 def inside_house(x, z):
-    for house in place['houses']:
+    for house, (x0, x1, z0, z1) in zip(place['houses'], FRAMES):
+        if not (x0 <= x <= x1 and z0 <= z <= z1): continue
         p, answer, j = house['p'], False, len(house['p']) - 1
         for i in range(len(p)):
             if (p[i][1] > z) != (p[j][1] > z) and x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]: answer = not answer
@@ -196,8 +202,11 @@ place['solids'] = [s for s in place['solids'] if not any(np.hypot(s[0] - t[0], s
 
 # ---- standable tops, tiled with discs of 16 cm (the benches of the exporter are 20 cm and stay)
 place['solids'] = [s for s in place['solids'] if not (len(s) > 4 and s[3] < .19)]  # discs of an earlier run of this tool
-have = [(s[0], s[2]) for s in place['solids'] if len(s) > 4]
-discs = []
+have, discs = {}, []                                  # the seats there are, by the metre they stand in
+def keep_seat(x, z): have.setdefault((int(x // 1), int(z // 1)), []).append((x, z))
+def taken(x, z): return any(np.hypot(x - a, z - b) < .3 for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in have.get((int(x // 1) + i, int(z // 1) + j), ()))
+for s in place['solids']:
+    if len(s) > 4: keep_seat(s[0], s[2])
 for p in all_patches:
     h = p['y'] - float(ground(*p['at']))
     thin = min(p['wide'], p['deep'])
@@ -210,9 +219,9 @@ for p in all_patches:
     for t in np.arange(along.min() + .1, along.max() - .05, .3):
         at = p['at'] + axis * t
         if np.min(np.hypot(*(cells - at).T)) > .12 or inside_house(*at): continue
-        if any(np.hypot(at[0] - x, at[1] - z) < .3 for x, z in have + [(d[0], d[2]) for d in discs]): continue
+        if taken(*at): continue
         gy = float(ground(*at)); hh = p['y'] - gy
-        if .12 < hh < 1.4: discs.append([round(float(at[0]), 3), round(gy, 3), round(float(at[1]), 3), .16, round(float(hh), 3)])
+        if .12 < hh < 1.4: discs.append([round(float(at[0]), 3), round(gy, 3), round(float(at[1]), 3), .16, round(float(hh), 3)]); keep_seat(discs[-1][0], discs[-1][2])
 place['solids'] += discs
 
 # ---- a thing is as high as it is drawn, no more: the leg of a bench is no post of a man's height beside the seat
