@@ -14,6 +14,8 @@ Codex, January 2. Player input now requires jump for assisted mounts. Autonomous
 
 Codex, January 2. Simulator build and native courtyard test passed with a blocked pot at the nose. Fallen and broken objects remain exempt. Next compare the cape and fur. Physical contact needs field testing.
 
+Codex, January 2. Debug build passed. Compared folded cloth from the side and rear against the measured cat.body profile. Flight keeps its original full extension. Next inspect contact and fur, including device motion.
+
 ## Next
 
 1. Owner and QA. Validate preview 19 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.

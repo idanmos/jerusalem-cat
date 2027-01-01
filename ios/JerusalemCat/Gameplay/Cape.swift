@@ -22,6 +22,13 @@ struct Cape {
         return lerp(a.y, b.y, clamp((z - a.x) / (b.x - a.x)))
     }
 
+    /// Resting profile measured from the hero mesh in cat.body, with clearance for the combed coat.
+    /// - Parameter z: Distance along the spine in decimetres.
+    /// - Returns: Height of the folded cloth in model coordinates.
+    private static func shoulderHeight(_ z: Float) -> Float {
+        2.645 + 0.18 * (1 - smooth(-1.25, 0.12, z)) + 0.29 * (1 - smooth(-1.45, -1.03, z))
+    }
+
     /// `floor` and `push` keep the free cloth out of the ground and the walls, in the
     /// caller's own metres; without them it still keeps off the body.
     mutating func update(_ dt: Float, _ pose: CatPose, gliding: Bool,
@@ -31,6 +38,7 @@ struct Cape {
         guard cut == .shoulder || open > 0.04 else { points.removeAll(keepingCapacity: true); return }
         drift += (pose.trail - drift) * ease(5, dt)
         let length = cut == .shoulder ? lerp(0.34, 1, open) : open
+        let folded = cut == .shoulder ? 1 - open : 0
         let t = time, chest = pose.body * pose.skin[2], hips = pose.body * pose.skin[0], n = Cape.across + 1
         var place = [V3](); place.reserveCapacity(n * (Cape.along + 1))
         for j in 0...Cape.along {
@@ -40,9 +48,11 @@ struct Cape {
                 let u = Float(i) / Float(Cape.across) * 2 - 1
                 let wave = free * (0.38 * sin(t * 5 - v * 7 + u * 2.2) + 0.14 * sin(t * 9 - v * 12 - u * 3.4)) - 0.12 * (1 - u * u) * free + 0.02 * sin(t * 7 - v * 9) * v // the sheet folds and ripples across, it does not flap as one board
                 // Short folds follow the shoulder and relax as the gliding fabric stretches.
-                let fold = cut == .shoulder ? (1 - open) * smooth(0, 0.23, v) : 0
-                let crease = fold * (0.036 * sin(14 * v + 2 * u) + 0.024 * cos(10 * u - 4 * v))
-                let p = V3(u * wide * (1 + 0.12 * fold) + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) + (cut == .shoulder ? 0.13 * (1 - open) : 0) - u * u * drop + wave + crease, z + 0.055 * fold * u)
+                let fold = folded * smooth(0, 0.23, v)
+                let crease = fold * (0.025 * cos(11 * u - v * 2) + 0.014 * sin(19 * u + 5 * v))
+                let height = lerp(2.2 + Cape.high(z), Cape.shoulderHeight(z), folded)
+                let fall = lerp(drop, 0.10 + 0.255 * sin(.pi * v * 0.86), folded)
+                let p = V3(u * wide * (1 + 0.10 * fold) + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), height - u * u * fall + wave * (1 - folded * 0.82) + crease, z + fold * (0.055 * u - 0.15 * v * u * u))
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
         }
@@ -52,7 +62,7 @@ struct Cape {
         for k in place.indices where k / n >= 4 {   // the neck rows stay pinned
             var p = place[k]
             let ab = spineB - spineA, t = clamp(simd_dot(p - spineA, ab) / simd_dot(ab, ab))
-            let c = spineA + ab * t, d = p - c, l = simd_length(d), r = 0.62 * scale
+            let c = spineA + ab * t, d = p - c, l = simd_length(d), r = lerp(0.62, 0.445, folded) * scale
             if l < r, l > 1e-5 { p = c + d / l * r }
             // The folded part is inside the cat's collision envelope.
             if open > 0.04 {

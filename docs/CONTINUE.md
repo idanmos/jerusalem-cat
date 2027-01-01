@@ -10,6 +10,8 @@ Codex, January 2. Player input now requires jump for assisted mounts. Autonomous
 
 Codex, January 2. Simulator build and native courtyard test passed with a blocked pot at the nose. Fallen and broken objects remain exempt. Next compare the cape and fur. Physical contact needs field testing.
 
+Codex, January 2. Debug build passed. Compared folded cloth from the side and rear against the measured cat.body profile. Flight keeps its original full extension. Next inspect contact and fur, including device motion.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |
