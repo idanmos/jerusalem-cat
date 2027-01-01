@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 /// The view behind the cat: never thrown close, never in a wall, and the cat always in it.
-/// It cannot prove how it feels in the hand, nor that what stands in the way is drawn as open: `opened` only says the same as the shader. Pictures and the phone do.
+/// It cannot prove how it feels in the hand, nor that what stands in the way is drawn as open: `opened` only says the same as the shader, for what is drawn of a surface that opens. Pictures and the phone do.
 func camera(_ place: Place, _ file: String) throws -> Bool {
     struct Map: Decodable { let houses: [Place.House]; let solids: [[Float]]; let blocks: [[Float]]? }
     let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
@@ -15,7 +15,7 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     let things = blocks.isEmpty ? map.solids : blocks.map(round).filter { $0[4] > 0.25 && $0[3] < 1 }
     let living = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     Watch.drawn = Insides(URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Places/roaming.mesh"))
-    place.ledges = CourtyardLedges(); Watch.houses = map.houses; Watch.slim = (blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
+    place.ledges = CourtyardLedges(); Watch.houses = map.houses; Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
     var walks: [Watch] = []
     var seed: UInt64 = 7
     func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
@@ -105,6 +105,20 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
         }
         walks.append(watch)
     }
+    // beneath what hangs low, a water tank on its feet, and out again on the other side
+    do {
+        var watch = Watch("beneath", .middle)
+        for s in things where s[3] > 0.4 && simd_length(V2(s[0], s[2])) < heart {
+            let floor = place.floor([s[0], s[2]], below: s[1]); guard (0.27...0.6).contains(s[1] - floor) else { continue }
+            for k in 0..<8 {
+                let a = Float(k) * .pi / 4, go = V2(sin(a), cos(a)), from = V2(s[0], s[2]) - go * 2
+                guard abs(place.floor(from, below: s[1]) - floor) < 0.05, !place.blocked([from.x, floor + 0.2, from.y]) else { continue }
+                var cat = Walker(place: place, on: [from.x, floor + 0.05, from.y], yaw: atan2(-go.x, -go.y)), eye = FollowCamera(behind: cat); watch.begin()
+                for _ in 0..<150 { cat.move(1 / 60, wish: go * 0.6, press: false, held: false, playerStick: go * 0.6); eye.update(1 / 60, cat); watch.see(eye, cat, 1 / 60) }
+            }
+        }
+        walks.append(watch)
+    }
     // round the old well, away from it and back to it
     do {
         var watch = Watch("the well", .middle); let well = V2(9.025, -36.025)
@@ -184,7 +198,7 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     var good = true
     func must(_ holds: Bool, _ what: String) { if !holds { good = false; print("NOT SO: \(what)") } }
     must(all.inside == 0 && all.under == 0, "the eye is never inside anything nor under the floor")
-    must(Watch.drawn.map { $0.holds([-6.67, 0.83, 6.21]) && !$0.holds([-6.3, 0.83, 6.21]) } ?? false, "it is known when the eye is inside the cabinet by the start")
+    must(Watch.drawn.map { $0.within([-6.67, 0.83, 6.21]) && !$0.within([-6.3, 0.83, 6.21]) } ?? false, "it is known when the eye is inside the cabinet by the start")
     must(all.swallowed < all.pictures / 10000, "nor inside what is only drawn: a cabinet or flowers on a wall")
     must(all.near > 0.45 && all.close < all.seconds * 0.01, "it hardly ever comes nearer than 0.9 m, and never nearer than 0.45 m")
     must(all.quick < 10 && all.thrown < all.pictures / 4000, "it glides in: 999 pictures of 1000 under 10 m/s, and it is only faster when a falling cat jumps up again")
@@ -199,7 +213,9 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
 
 /// What is drawn along the streets. The rules know nothing of a cabinet, a flower box or an iron arm on a wall
 struct Insides {
-    private var cells: [SIMD2<Int32>: [(V3, V3, V3)]] = [:]
+    /// How a surface opens up before the cat, as the numbers of `opens` in Surfaces.metal
+    enum Way { case stays, thing, bark }
+    private var cells: [SIMD2<Int32>: [(V3, V3, V3, Way)]] = [:]
     init?(_ file: URL) {
         #if canImport(Darwin)
         guard let packed = try? Data(contentsOf: file), let data = try? (packed as NSData).decompressed(using: .zlib) as Data else { return nil }
@@ -208,11 +224,12 @@ struct Insides {
             let count = number(4), points = 8 + count * 64, indices = points + (0..<count).reduce(0) { $0 + number(36 + $1 * 64) } * 44
             for h in (0..<count).map({ 8 + $0 * 64 }) {
                 let name = String(decoding: raw[h..<h + 24].prefix { $0 != 0 }, as: UTF8.self), from = number(h + 24), first = number(h + 32)
-                guard name.contains(".near."), ["metal", "plain", "prop", "wood", "plaster", "bark"].contains(String(name.prefix { $0 != "." })) else { continue }
+                guard name.contains(".near."), ["metal", "plain", "prop", "plume", "wood", "plaster", "bark"].contains(String(name.prefix { $0 != "." })) else { continue }
+                let opens: Way = ["metal", "plain", "prop", "plume"].contains(String(name.prefix { $0 != "." })) ? .thing : name.hasPrefix("bark") ? .bark : .stays
                 for t in stride(from: 0, to: number(h + 36), by: 3) {
                     let p = (0..<3).map { k in let at = points + (from + number(indices + (first + t + k) * 4)) * 44; return V3(raw.loadUnaligned(fromByteOffset: at, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 4, as: Float.self), raw.loadUnaligned(fromByteOffset: at + 8, as: Float.self)) }
                     let low = simd_min(p[0], simd_min(p[1], p[2])), high = simd_max(p[0], simd_max(p[1], p[2])); guard simd_length(V2(low.x, low.z)) < 60, high.x - low.x < 12, high.z - low.z < 12 else { continue }
-                    for x in Int32(low.x.rounded(.down))...Int32(high.x.rounded(.down)) { for z in Int32(low.z.rounded(.down))...Int32(high.z.rounded(.down)) { cells[[x, z], default: []].append((p[0], p[1], p[2])) } }
+                    for x in Int32(low.x.rounded(.down))...Int32(high.x.rounded(.down)) { for z in Int32(low.z.rounded(.down))...Int32(high.z.rounded(.down)) { cells[[x, z], default: []].append((p[0], p[1], p[2], opens)) } }
                 }
             }
         }
@@ -220,20 +237,26 @@ struct Insides {
         return nil
         #endif
     }
-    /// From inside a thing one sees the backs of its sides, whichever way one looks
-    func holds(_ e: V3) -> Bool {
+    /// From inside a thing one sees the backs of its sides, whichever way one looks. Not those that are so near to the eye that they are not drawn
+    func holds(_ e: V3) -> Bool { sides(e).count { $0.back && $0.far > ($0.opens == .bark ? 0.7 : $0.opens == .thing ? 0.29 : 0) } >= 4 }
+    /// The same of all its sides, drawn or not
+    func within(_ e: V3) -> Bool { sides(e).count { $0.back } >= 4 }
+    /// How what is at this point opens up: as the side that is nearest to it
+    func opens(_ q: V3) -> Way { sides(q).min { $0.far < $1.far }?.opens ?? .stays }
+    /// The first side from a point in six directions
+    private func sides(_ e: V3) -> [(far: Float, back: Bool, opens: Way)] {
         let x = Int32(e.x.rounded(.down)), z = Int32(e.z.rounded(.down)), reach: Float = 0.7
         let near = (-1...1).flatMap { i in (-1...1).flatMap { j in (cells[[x + Int32(i), z + Int32(j)]] ?? []).filter { min($0.0.y, $0.1.y, $0.2.y) < e.y + reach && max($0.0.y, $0.1.y, $0.2.y) > e.y - reach } } }
-        guard near.count > 3 else { return false }
-        return ([[1, 0.03, 0.05], [-1, 0.04, -0.03], [0.05, 1, 0.03], [0.03, -1, 0.04], [0.04, 0.03, 1], [-0.03, 0.05, -1]] as [V3]).count { way in
-            var first = reach, back = false
-            for (a, b, c) in near {
+        guard near.count > 3 else { return [] }
+        return ([[1, 0.03, 0.05], [-1, 0.04, -0.03], [0.05, 1, 0.03], [0.03, -1, 0.04], [0.04, 0.03, 1], [-0.03, 0.05, -1]] as [V3]).compactMap { way in
+            var first = reach, back = false, opens = Way.stays
+            for (a, b, c, soft) in near {
                 let u = b - a, v = c - a, h = simd_cross(way, v), k = simd_dot(u, h); guard abs(k) > 1e-7 else { continue }
                 let s = e - a, m = simd_dot(s, h) / k, q = simd_cross(s, u), n = simd_dot(way, q) / k, t = simd_dot(v, q) / k
-                if m >= 0, n >= 0, m + n <= 1, t > 0, t < first { first = t; back = simd_dot(simd_cross(u, v), way) > 0 }
+                if m >= 0, n >= 0, m + n <= 1, t > 0, t < first { first = t; back = simd_dot(simd_cross(u, v), way) > 0; opens = soft }
             }
-            return back
-        } >= 4
+            return first < reach ? (first, back, opens) : nil
+        }
     }
 }
 
@@ -277,15 +300,15 @@ struct Watch {
         } else { last = (rel, far, gaze, .zero) }
         let rim = Watch.houses.contains { $0.rim > 0 && e.y > $0.top && e.y < $0.full && Place.inside($0.p, [e.x, e.z]) && Place.nearest($0.p, [e.x, e.z]).distance < 0.2 }
         if far < 0.7, near == far { hides.append((90 - far, "NEAR " + here)); if let i = hides.lastIndex(where: { $0.1.hasPrefix("NEAR") && $0.0 < 90 - far }) { hides.remove(at: i) } }
-        if place.blocked(e) || rim { inside += 1; if inside < 4 { hides.append((99, "INSIDE " + here)) } }
+        if place.blocked(e, eye: true) || rim { inside += 1; if inside < 4 { hides.append((99, "INSIDE " + here)) } }
         if Watch.drawn?.holds(e) == true { swallowed += 1; if swallowed < 4 { hides.append((97, "SWALLOWED " + here)) } }
-        if e.y < place.floor([e.x, e.z], below: e.y + 0.25) + 0.05 { under += 1; if under < 4 { hides.append((98, "UNDER " + here)) } }
-        // the cat's head, its middle and its rump: seen from the eye?
+        if e.y < place.floor([e.x, e.z], below: e.y + 0.25, eye: true) + 0.05 { under += 1; if under < 4 { hides.append((98, "UNDER " + here)) } }
+        // the cat's head, its middle and its rump, at the back and at the legs: seen from the eye? A rail or a low crate hides one row of them only
         let nose = V3(-sin(cat.yaw), 0, -cos(cat.yaw)), body = [cat.position + nose * 0.2 + [0, 0.26, 0], middle, cat.position - nose * 0.2 + [0, 0.2, 0]]
-        let covered = body.count { p in
+        let covered = [0, 0.14].map { low in body.map { $0 - [0, low, 0] }.count { p in
             let d = p - e, l = simd_length(d), n = Int(l / 0.05); guard n > 3 else { return false }
-            return (1..<n - 1).contains { let q = e + d * (Float($0) / Float(n)); return place.blocked(q) && !opened(q, eye, simd_length(e - cat.position - [0, 0.2, 0])) }
-        }
+            return (1..<n - 1).contains { let q = e + d * (Float($0) / Float(n)); return place.blocked(q, eye: true) && !opened(q, eye, simd_length(e - cat.position - [0, 0.2, 0])) }
+        } }.min()!
         if covered >= 2 { hidden += dt; now += dt; if now > longest { longest = now }; } else { if now > 0.1 { hides.append((now, String(format: "HIDDEN %.2f s until ", now) + here)) }; now = 0 }
         blind = max(blind, now); path.append("\(name.replacingOccurrences(of: " ", with: "_")) \(cat.position.x) \(cat.position.z) \(cat.position.y) \(e.x) \(e.z) \(e.y) \(covered)")
         let ahead = simd_normalize(eye.target - e), right = simd_normalize(simd_cross(ahead, [0, 1, 0])), up = simd_cross(right, ahead), tall = tan(Float(31) * .pi / 180)
@@ -303,10 +326,12 @@ struct Watch {
     }
     /// Has a pot, a post or a trunk opened up there? As `opens` in Surfaces.metal; that it is drawn so, only a picture shows
     private func opened(_ q: V3, _ eye: FollowCamera, _ far: Float) -> Bool {
-        guard Watch.slim.contains(where: { simd_length(V2($0[0] - q.x, $0[2] - q.z)) < $0[3] + 0.01 && abs(q.y - $0[1]) < 1.5 }) else { return false }
+        let trunk = Watch.slim.contains { simd_length(V2($0[0] - q.x, $0[2] - q.z)) < $0[3] + 0.01 && abs(q.y - $0[1]) < 1.5 }, house = Watch.houses.contains { $0.top > q.y && Place.inside($0.p, [q.x, q.z]) }
+        let way: Insides.Way = trunk ? .thing : house ? .stays : Watch.drawn?.opens(q) ?? .stays; guard way != .stays else { return false }
+        let (wide, near, low): (Float, Float, Float) = way == .bark ? (0.35, 1.2, 100) : (0.24, 0.5, 0.46)
         let v = q - eye.position, ahead = simd_normalize(eye.target - eye.position), right = simd_normalize(simd_cross(ahead, [0, 1, 0])), up = simd_cross(right, ahead), z = max(simd_dot(v, ahead), 0.01)
         let beside = V2(simd_dot(v, right), simd_dot(v, up)) / z * far, l = simd_length(v)
-        return smooth(0.29, 0.5, l) * max(max(smooth(far - 0.15, far + 0.05, l), smooth(0.322, 0.46, -beside.y)), smooth(0.24, 0.48, simd_length(beside))) < 0.5
+        return smooth(near * 0.583, near, l) * max(max(smooth(far - 0.15, far + 0.05, l), smooth(low * 0.7, low, -beside.y)), smooth(wide, wide * 2, simd_length(beside))) < 0.5
     }
     mutating func add(_ o: Watch) {
         name = "everything"; pictures += o.pictures; seconds += o.seconds; speeds += o.speeds; away = max(away, o.away); sweep += o.sweep; jolts += o.jolts; swings += o.swings; near = min(near, o.near); close += o.close

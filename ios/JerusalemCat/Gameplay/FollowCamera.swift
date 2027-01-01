@@ -51,10 +51,15 @@ struct FollowCamera {
         if onFacade || !onSteps { ahead += ((next ?? .zero) * 0.45 - ahead) * ease(2.5, dt) }
         let p = cat.position + ahead, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : onSteps ? max(3.7, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0)
         // from the cat itself to where the eye would be, so that the edge of a roof is seen coming in a fall
-        let low = p.y + 0.34, high = max(height, cat.position.y) + ahead.y + 0.34
+        let low = p.y + 0.34, high = max(height, cat.position.y) + ahead.y + 0.34, foot = cat.position.y + Place.tall
+        // what the look meets; a fence is nothing, one sees through it.
+        // Beneath what hangs the cat passes. Where the eye can too, beneath an arch or an awning, it takes the same way; where it cannot, beneath a water tank on its feet, that is no wall: the tank opens up in the picture
+        func blocked(_ q: V3) -> Bool { place.blocked(q, eye: true) }
+        func under(_ q: V3, _ tall: Float) -> Bool { q.y > foot + tall && !blocked([q.x, foot + tall, q.z]) }
+        func blocks(_ q: V3) -> Bool { blocked(q) && (!under(q, 0) || under(q, 0.3)) }
         func room(_ yaw: Float, soon: V3 = .zero) -> Float {
             let way = V3(sin(yaw) * cos(pitch), sin(pitch) + (high - low) / wide, cos(yaw) * cos(pitch)), from = V3(p.x, low, p.z) + soon
-            func shut(_ t: Float) -> Bool { onSteps ? place.solid(from + way * t) : place.blocked(from + way * t) } // the slabs of the steps are thin
+            func shut(_ t: Float) -> Bool { onSteps ? place.solid(from + way * t) : blocks(from + way * t) } // the slabs of the steps are thin
             var t: Float = 0.2
             while t < wide + 0.2 { if shut(t) { for h in [0.06, 0.03, 0.015] as [Float] { t += shut(t - h) ? -h : 0 }; return max(0, t - 0.2) }; t += 0.12 }
             return wide
@@ -66,7 +71,7 @@ struct FollowCamera {
         var free = rooms.indices.reduce(wide) { min($0, rooms[$1] + abs(FollowCamera.feelers[$1]) * 2.2) }
         // and where the cat will be in a moment
         let soon = V3(cat.velocity.x, 0, cat.velocity.z) * 0.22
-        if !onSteps, simd_length(soon) > 0.2, !place.blocked([p.x + soon.x, low, p.z + soon.z]) { free = min(free, max(room(yaw - 0.12, soon: soon), room(yaw + 0.12, soon: soon)) + 0.3) }
+        if !onSteps, simd_length(soon) > 0.2, !blocked([p.x + soon.x, low, p.z + soon.z]) { free = min(free, max(room(yaw - 0.12, soon: soon), room(yaw + 0.12, soon: soon)) + 0.3) }
         held = max(0, held - dt); settling = max(0, settling - dt)
         var want: Float = 0
         if held <= 0 && onSteps {
@@ -94,44 +99,57 @@ struct FollowCamera {
         aim += ((cat.position.y - height) * 0.6 - aim) * ease(10, dt)
         // without room behind the cat it rises and looks down at it
         var air: Float = 0.2
-        while air < 1.15, !place.blocked([p.x, low + air + 0.15, p.z]) { air += 0.1 }
+        while air < 1.15, !blocked([p.x, low + air + 0.15, p.z]) { air += 0.1 }
         above += (air - above) * (fresh ? 1 : ease(8, dt))
         let eye = height + 0.34 + ahead.y, rise = lerp(above, sin(pitch) * distance, smooth(0, 0.6, distance / wide)) + over
         // something low between the two, a bench or the low wall of a roof: it looks over it
         func hides(_ more: Float) -> Bool {
             let from = cat.position + [0, 0.16, 0], to = V3(p.x + sin(yaw) * cos(pitch) * distance, eye + rise - over + more, p.z + cos(yaw) * cos(pitch) * distance)
-            return (1..<8).contains { place.blocked(from + (to - from) * (Float($0) / 8)) }
+            let n = max(8, Int(simd_length(to - from) / 0.1))
+            return (1..<n).contains { blocked(from + (to - from) * (Float($0) / Float(n))) }
         }
         let lift: Float = onSteps || !hides(0) ? 0 : !hides(0.5) ? 0.5 : !hides(1.1) ? 1.1 : 0
         over += (lift - over) * ease(lift > over ? 5 : 2, dt)
         let goal = V3(p.x + sin(yaw) * cos(pitch) * distance, eye + rise, p.z + cos(yaw) * cos(pitch) * distance)
         // The eye is a small body: it goes round a post, slides along a wall, stands on a roof, and is never in anything
-        func shut(_ a: V3, _ b: V3, _ test: (V3) -> Bool) -> Bool { let n = max(2, Int(simd_length(b - a) / 0.1)); return (0...n).contains { test(a + (b - a) * (Float($0) / Float(n))) } }
-        if trail.isEmpty || simd_length(trail[trail.count - 1] - cat.position) > 0.46 { trail.append(cat.position + [0, 0.36, 0]); if trail.count > 30 { trail.removeFirst(); if after > 0 { after -= 1 } } }
-        lag -= clamp(lag * ease(6, dt), -6 * dt, 6 * dt)
+        func passes(_ a: V3, _ b: V3) -> Bool { let n = max(2, Int(simd_length(b - a) / 0.06)); return !(0...n).contains { blocked(a + (b - a) * (Float($0) / Float(n))) } }
+        if trail.isEmpty || simd_length(trail[trail.count - 1] - cat.position) > 0.46 { trail.append(cat.position + [0, 0.36, 0]); if trail.count > 60 { trail.removeFirst(); if after > 0 { after -= 1 } } }
+        lag -= clamp(lag * ease(6, dt), -2.5 * dt, 6 * dt) // down after the cat at once, up again without hurry
         var q = goal + [0, lag, 0]; let was = position
-        // a corner comes between, or will in a moment: after the cat, the way it went
+        // a corner comes between, or will in a moment, or something has held it back: after the cat, the way it went
         let body = cat.position + [0, 0.28, 0], then = body + V3(cat.velocity.x, 0, cat.velocity.z) * 0.15
-        func wall(_ a: V3, _ b: V3) -> Bool { // a house, or something as thick as the well; not a post
-            let n = max(2, Int(simd_length(b - a) / 0.1)); var deep = 0
-            for i in 0...max(0, n - 4) { let at = a + (b - a) * (Float(i) / Float(n)); deep = place.blocked(at) ? deep + 1 : 0; if deep > 3 || deep > 0 && place.solid(at) { return true } }
+        func wall(_ a: V3, _ b: V3) -> Bool { // a house, something as thick as the well, or a broad thing that hangs; not a post
+            let n = max(2, Int(simd_length(b - a) / 0.1)), side = V3(a.z - b.z, 0, b.x - a.x) * (0.25 / max(0.1, simd_length(b - a))); var deep = 0
+            for i in 0...max(0, n - 4) {
+                let at = a + (b - a) * (Float(i) / Float(n)); deep = blocks(at) ? deep + 1 : 0
+                if deep > 3 || deep > 0 && (place.solid(at) || under(at, 0.3) && blocks(at + side) && blocks(at - side)) { return true }
+            }
             return false
         }
-        if !fresh, !onSteps, simd_length(was - body) > 0.75, wall(q, body) || !place.blocked(then) && wall(q, then) {
-            if after < 0 { after = trail.indices.min { simd_length(trail[$0] - was) < simd_length(trail[$1] - was) } ?? 0; pace = min(pace, cat.speed + 4) }
-            while after < trail.count - 1, simd_length(trail[after] - was) < 0.3 || !shut(was, trail[after + 1], place.blocked) { after += 1 }
+        let left = settling <= 0 && simd_length(V2(was.x - p.x, was.z - p.z)) > wide + 0.9
+        if !fresh, !onSteps, simd_length(was - body) > 0.75, left || wall(q, body) || !blocked(then) && wall(q, then) {
+            if after < 0 { after = trail.indices.last { passes(was, trail[$0]) } ?? trail.count - 1; pace = min(pace, cat.speed + 4) }
+            while after < trail.count - 1, simd_length(trail[after] - was) < 0.3 || passes(was, trail[after + 1]) { after += 1 }
             pace = min(simd_length(cat.velocity) + 4, 9, pace + 60 * dt)
-            let way = trail[after] - was
-            q = was + way * min(1, pace * dt / max(simd_length(way), 0.01))
+            if passes(was, trail[after]), simd_length(V2(was.x - p.x, was.z - p.z)) < wide + 2.5 {
+                let way = trail[after] - was
+                q = was + way * min(1, pace * dt / max(simd_length(way), 0.01))
+                q.y = clamp(q.y, was.y + (min(0, cat.velocity.y) - 1.5) * dt, was.y + (max(0, cat.velocity.y) + 1.5) * dt) // the way is for the ground, the height takes its time
+            } else { q = was + [0, 4 * dt, 0] } // it cannot follow there: up, until it sees over
         } else { after = -1; pace = simd_length(q - was) / max(dt, 0.001) }
         if !fresh { q.y = clamp(q.y, was.y - 8 * dt, was.y + 8 * dt) } // softly down after a long fall
-        if !fresh, place.solid(q), !place.blocked(q) { q.y = max(q.y, was.y + 4 * dt) } // over a roof it rises above its low wall
-        if !fresh { var more = q; place.push(&more, radius: 0.4, step: 0); q += (more - q) * ease(9, dt) } // gently off a wall
+        if !fresh, place.solid(q), !blocked(q) { q.y = max(q.y, was.y + 4 * dt) } // over a roof it rises above its low wall
+        // what it meets from beneath or from above, an awning or the roof of a car, stops it there; only from the side does a thing push it off
+        if !fresh {
+            let lid = ([[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]] as [V2]).map { place.lid([q.x + $0.x, q.z + $0.y], over: was.y + Place.tall - 0.08, eye: true) }.min()!
+            q.y = min(max(q.y, place.floor([q.x, q.z], below: was.y, eye: true) + 0.12), lid - Place.tall - 0.01)
+        }
+        if !fresh { var more = q; place.push(eye: &more, radius: 0.4); q += (more - q) * ease(9, dt) } // gently off a wall
         // and quickly by as much as what hangs on the wall of a house, a cabinet or a box of flowers: the rules know nothing of those
         var clear = q
-        if let wall = place.push(&clear, radius: 0.3, step: 0) { q += V3(wall.normal.x, 0, wall.normal.y) * max(0, simd_dot(V2(clear.x - q.x, clear.z - q.z), wall.normal)) * (fresh ? 1 : ease(25, dt)) }
-        place.push(&q, radius: 0.12, step: 0)
-        q.y = max(q.y, place.floor([q.x, q.z], below: (fresh ? q.y : max(was.y, q.y)) + 0.1) + 0.12)
+        if let wall = place.push(eye: &clear, radius: 0.3) { q += V3(wall.normal.x, 0, wall.normal.y) * max(0, simd_dot(V2(clear.x - q.x, clear.z - q.z), wall.normal)) * (fresh ? 1 : ease(25, dt)) }
+        place.push(eye: &q, radius: 0.12)
+        q.y = max(q.y, place.floor([q.x, q.z], below: (fresh ? q.y : max(was.y, q.y)) + 0.1, eye: true) + 0.12)
         // where a wall has put it, there it is: nothing pulls it back
         let off = V2(q.x - p.x, q.z - p.z)
         if simd_length(off) > 0.15 { yaw += turn(from: yaw, to: atan2(off.x, off.y)) }

@@ -49,11 +49,12 @@ What changed when, and what the owner said, is in the [running log](docs/CONTINU
 - [ ] Every object, second round: the four that the scenario `objects` names, `bench` 11 of 12, under a bench and under a parked car, the tail in the shoulder of a tank, a paw over a narrow edge.
 - [x] The things on the roofs are whole, second round of `mend.py`. Solar collectors here [look south](https://www.energy.gov/node/1265711), dishes to [4 degrees west](https://satbeams.com/satellites/2368-amos-3), bearing 237 by our own sum.
 - [ ] The kitten's whole trip in a test, and always something to do next.
-- [ ] A camera that never jumps close, and a steady frame rate. Measure on a phone.
+- [x] A camera that never jumps close (`FollowCamera`, held by the scenario `camera`, 5,065 seconds of play): 14.0 m/s at the most, 1 picture in 1,000 faster than 8.1 (limit 10), the cat hidden for 0.52 s at the longest (limit 0.6). A fence or a net is nothing to the eye, a parked car opens up before the cat. **Not good yet:** in eleven hours of play by lot the eye rose into the sky twice, and three places hide the cat for 0.8 to 1.5 s.
+- [ ] A steady frame rate, measured on a phone. On a Mac a picture costs 5.8 ms: sun shadows 1.4, leaves 0.55 at the start and 1.1 in the park, plain things 0.5 to 0.7, the ground 0.4 to 0.55. The shadows are no way back: what can go unseen saves 3 % at the most.
 - [x] The scenario `keys` passes again.
 - [x] The scenario `bench` counts the seats from the data: 18 of 18.
 - [ ] Run all of `verify-native.sh`.
-- [ ] Settings over the opening: listen with VoiceOver whether the buttons beneath are read. A candidate is `.isModal` on the sheet.
+- [x] What lies under the album or the settings is hidden from VoiceOver (`GameView`). Not listened to on a device.
 - [x] The retired courses are left out of the app and stay in the project (`ios/Retired.xcconfig`): 467 MB before, 72 MB after, in the simulator. The files in the two apps differ only by the courses. The opening, play and the city map look and report the same. Not on a device yet.
 - [x] The rows of the settings are reached with keys and a game controller: a step goes to the next row, the button of the jump turns it to its next value. Seen in the simulator with `CATKEYS`, not with a real controller.
 

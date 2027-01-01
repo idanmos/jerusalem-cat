@@ -23,6 +23,7 @@ final class Place {
         let p: [V2], top, thick: Float, tilt: V2, carries: Bool      // `top` over the middle; no thickness is a floor that lies on another body
         let middle, low, high, long: V2, half: Float                 // `long`: the way of its longest side, `half` as far as it goes from the middle
         var crown: Float?                                            // the coping on it, where a cat that climbs it comes out
+        let sheer: Bool                                              // a fence or a net, 3 cm thick: one sees through it, and the eye passes
         init(_ s: [Float]) {
             (top, thick, tilt, carries) = (s[0], s[1], [s[2], s[3]], s[4] > 0)
             p = stride(from: 5, to: s.count - 1, by: 2).map { [s[$0], s[$0 + 1]] }
@@ -30,6 +31,7 @@ final class Place {
             let sides = p.indices.map { [p] in p[($0 + 1) % p.count] - p[$0] }
             let long = simd_normalize(sides.max { simd_length_squared($0) < simd_length_squared($1) }!), reach = p.map { [middle] in simd_dot($0 - middle, long) }
             self.long = long; half = min(reach.max()!, -reach.min()!)
+            sheer = thick > 1 && half > 0.4 && p.allSatisfy { [middle] in abs(($0.x - middle.x) * long.y - ($0.y - middle.y) * long.x) < 0.025 }
         }
         func height(_ q: V2) -> Float { top + simd_dot(tilt, q - middle) }
         func near(_ q: V2, _ r: Float) -> Bool { q.x > low.x - r && q.x < high.x + r && q.y > low.y - r && q.y < high.y + r }
@@ -318,7 +320,8 @@ final class Place {
     }
 
     /// The highest thing to stand on that is not above `y`.
-    func floor(_ p: V2, below y: Float) -> Float {
+    func floor(_ p: V2, below y: Float) -> Float { floor(p, below: y, eye: false) }
+    func floor(_ p: V2, below y: Float, eye: Bool) -> Float {
         var best = ground(p)
         if let top = ledges?.surface(p), top.height <= y { best = max(best, top.height) }
         for seat in seats where seat.top > best && seat.top <= y && seat.covers(p) { best = seat.top }
@@ -327,7 +330,7 @@ final class Place {
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
         for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[3] > 0.12 /* a post at the edge ends there, it carries nobody */, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
-        for i in bodies(p) where blocks[i].near(p, 0) { let top = blocks[i].height(p); if top > best, top <= y, Place.inside(blocks[i].p, p) { best = top } }
+        for i in bodies(p) where blocks[i].near(p, 0) && !(eye && blocks[i].sheer) { let top = blocks[i].height(p); if top > best, top <= y, Place.inside(blocks[i].p, p) { best = top } }
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }
@@ -355,9 +358,9 @@ final class Place {
         return (ways.first { side in [Float(0), 0.21, -0.2].allSatisfy { room(side, $0) } } ?? ways.first { room($0, 0) } ?? ways.first)?.way
     }
     /// The underside of what is over a point: a cat that jumps beneath a shelf meets it with its head.
-    func lid(_ p: V2, over y: Float) -> Float {
+    func lid(_ p: V2, over y: Float, eye: Bool = false) -> Float {
         bodies(p).reduce(.infinity) { low, i in
-            let b = blocks[i]; guard b.thick > 0, b.near(p, 0) else { return low }
+            let b = blocks[i]; guard b.thick > 0, b.near(p, 0), !(eye && b.sheer) else { return low }
             let under = b.height(p) - b.thick
             return under > y && under < low && Place.inside(b.p, p) ? under : low
         }
@@ -368,18 +371,18 @@ final class Place {
         let q = V2(p.x, p.z)
         return around(q).contains { houses[$0].full > p.y && Place.inside(shape($0, q, from: p.y, to: p.y), q) }
     }
-    /// Is this point inside anything at all: a house, a thing in the street, a trunk? For the camera.
-    func blocked(_ p: V3) -> Bool { depth(p) > 0 }
+    /// Is this point inside anything at all: a house, a thing in the street, a trunk? For the `eye` of the camera a fence is nothing.
+    func blocked(_ p: V3, eye: Bool = false) -> Bool { depth(p, eye: eye) > 0 }
 
     /// How deep a point is inside a house or a thing in the street; 0 outside. For the tests.
-    func depth(_ p: V3) -> Float {
+    func depth(_ p: V3, eye: Bool = false) -> Float {
         let q = V2(p.x, p.z)
         var deep: Float = 0
         if let top = ledges?.surface(q), p.y < top.height, p.y > top.height - top.thickness {
             deep = min(top.height - p.y, p.y - top.height + top.thickness)
         }
         for i in around(q) where houses[i].full > p.y && houses[i].top > p.y { let walls = shape(i, q, from: p.y, to: p.y); if Place.inside(walls, q) { deep = max(deep, Place.nearest(walls, q).distance) } }
-        for i in bodies(q) where blocks[i].near(q, 0) {
+        for i in bodies(q) where blocks[i].near(q, 0) && !(eye && blocks[i].sheer) {
             let b = blocks[i], down = b.height(q) - p.y
             if down > 0, down < b.thick, Place.inside(b.p, q) { deep = max(deep, min(down, b.thick - down, Place.nearest(b.p, q).distance)) }
         }
@@ -417,9 +420,12 @@ final class Place {
     /// pushing out of one thing alone would push into the next. Gives back the highest wall it touched.
     @discardableResult
     func push(_ p: inout V3, radius: Float, step: Float) -> Wall? { push(&p, radius: radius, step: step, cat: false) }
+    /// The eye of the camera, off everything but a fence.
+    @discardableResult
+    func push(eye p: inout V3, radius: Float) -> Wall? { push(&p, radius: radius, step: 0, cat: false, eye: true) }
     /// A full water tank stops a cat. What lies loose is not stopped by itself.
     @discardableResult
-    func push(_ p: inout V3, radius: Float, step: Float, cat: Bool) -> Wall? {
+    func push(_ p: inout V3, radius: Float, step: Float, cat: Bool, eye: Bool = false) -> Wall? {
         var hit: Wall?
         for _ in 0..<5 {
             var moved = false
@@ -460,7 +466,7 @@ final class Place {
                     // a bench or a statue base taller than a step is a wall to climb, with its top to land on
                     if s.count > 4, hit == nil || s[1] + s[4] < hit!.top { hit = Wall(normal: normal, top: s[1] + s[4]) } } // the bench before the house wall behind it
             }
-            for i in bodies([p.x, p.z]) where blocks[i].thick > 0 && blocks[i].near([p.x, p.z], radius) {
+            for i in bodies([p.x, p.z]) where blocks[i].thick > 0 && blocks[i].near([p.x, p.z], radius) && !(eye && blocks[i].sheer) {
                 let b = blocks[i], q = V2(p.x, p.z), part = b.part(over: p.y + (b.carries ? step : min(step, 0.05)), under: p.y + Place.tall)
                 guard part.count > 2 else { continue }
                 let (near, distance) = Place.nearest(part, q), within = Place.inside(part, q), out = within ? distance + radius : radius - distance

@@ -485,6 +485,7 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
 [[visible]] void plumageSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment(); // a parked car
     float2 q = p.geometry().uv0(), how = p.geometry().uv1();
     float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
     float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
