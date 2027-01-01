@@ -468,9 +468,13 @@ struct Walker: Mover {
             activeHop = nil; mountInput = nil; velocity = .zero
             return
         }
-        velocity = (next - position) / max(dt, 0.0001)
+        let was = position, far = simd_length(V2(next.x - was.x, next.z - was.z))
         yaw = h.initialYaw + h.yawChange * smooth(0, 0.8, t)
         position = next
+        whirl = (yaw, 0); _ = keepOut(); whirl = nil // it turns beside a wall, not through it, and lands where it meant to
+        position = next + (position - next) * (1 - smooth(0.7, 1, t))
+        gently(from: [was.x, was.z], most: far + 3 * dt)
+        velocity = (position - was) / max(dt, 0.0001)
         activeHop = h
         if t >= 1 {
             position.y = support

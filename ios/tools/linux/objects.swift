@@ -95,7 +95,7 @@ struct Skin {
 /// Drives one cat, and writes down what a player would see as a fault.
 struct Driver {
     static var trace = false
-    var cat: Walker, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: Float = 0, spinning: Float = 0
+    var cat: Walker, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: (deep: Float, at: V3) = (0, .zero), spinning: Float = 0
     private var wait: Float = 0, still: Float = 0, sincePress: Float = 9
     let hz: Float, held: Float
     init(_ cat: Walker, hz: Float = 60, held: Float = 0.15) { self.cat = cat; self.hz = hz; self.held = held }
@@ -112,7 +112,7 @@ struct Driver {
         if hopping || cat.mounting { return }
         let aside = flat - max(cat.speed, before) / hz, up = d.y - max(cat.velocity.y, 0) / hz
         for (how, much, most) in [("aside", aside, Float(0.08)), ("up", up, 0.12), ("round", abs(turn(from: yaw, to: cat.yaw)), 0.3)] where much > most * 60 / hz { snaps += 1; if much / most > worst.share { worst = ("\(how) \(much) at \(cat.position)", much / most) } }
-        if cat.state == .ground { nose = max(nose, cat.place.depth(cat.position + V3(-sin(cat.yaw) * 0.29, 0.16, -cos(cat.yaw) * 0.29))) }
+        if cat.state == .ground { let deep = cat.place.depth(cat.position + V3(-sin(cat.yaw) * 0.29, 0.16, -cos(cat.yaw) * 0.29)); if deep > nose.deep { nose = (deep, cat.position) } }
     }
     /// Walks towards a place, and jumps when it is stopped or close and has to go higher, or whenever it is stopped.
     mutating func go(_ goal: V2, over top: Float?, thumb: Float = 1, for long: Float, until there: (Walker) -> Bool) -> Bool {
@@ -143,11 +143,11 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
     }
 
     // ---- driven
-    var reached = 0, high = 0, shut = 0, lawns = 0, tries = 0, up = 0, leaving = 0, left = 0, walks = 0, walked = 0, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: Float = 0, spinning: Float = 0, rests: [(String, Walker)] = [], tries_: [(Walker, V2)] = []
+    var reached = 0, high = 0, shut = 0, lawns = 0, tries = 0, up = 0, leaving = 0, left = 0, walks = 0, walked = 0, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: (deep: Float, at: V3) = (0, .zero), noses = 0, spinning: Float = 0, rests: [(String, Walker)] = [], tries_: [(Walker, V2)] = []
     for thing in things {
         func under(_ q: V2) -> Shape? { thing.filter { $0.far(q) < 0.02 }.max { $0.height(q) < $1.height(q) } }
         func on(_ c: Walker) -> Bool { c.state == .ground && !c.mounting && thing.contains { $0.far([c.position.x, c.position.z]) < 0.02 && abs($0.height([c.position.x, c.position.z]) - c.position.y) < 0.05 } }
-        func count(_ d: Driver) { snaps += d.snaps; if d.worst.share > worst.share { worst = d.worst }; nose = max(nose, d.nose); spinning = max(spinning, d.spinning); if d.snaps > 0 { print("snaps", d.snaps, d.worst.how) } }
+        func count(_ d: Driver) { snaps += d.snaps; if d.worst.share > worst.share { worst = d.worst }; if d.nose.deep > nose.deep { nose = d.nose }; noses += d.nose.deep > 0.06 ? 1 : 0; spinning = max(spinning, d.spinning); if d.nose.deep > 0.06 { print("nose", d.nose) }; if d.snaps > 0 { print("snaps", d.snaps, d.worst.how) } }
         let main = thing[0], name = String(format: "%.1f, %.1f (%.2f x %.2f, ", main.middle.x, main.middle.y, main.size.x, main.size.y)
         var low: Float = 99, starts: [(out: V2, cat: Walker, goal: V2, top: Float)] = [], ups: [(out: V2, from: V2)] = []
         for s in thing { for i in s.p.indices {
@@ -197,7 +197,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
         }
     }
     print("\(things.count) things carry a cat: up on \(reached) of the \(things.count - high - shut - lawns) that it can get at. \(lawns) are lawns, no higher than 5 cm. \(high) are more than \(Walker.leap) m over all that is beside them, \(shut) have no room beside them")
-    print("from \(up) of \(tries) places beside them, along \(walked) of \(walks), down again on \(left) of \(leaving) sides. \(snaps) snaps\(snaps > 0 ? ", the worst " + worst.how : ""), the nose at most \(nose) m inside something, at most \(spinning) s of running on the spot")
+    print("from \(up) of \(tries) places beside them, along \(walked) of \(walks), down again on \(left) of \(leaving) sides. \(snaps) snaps\(snaps > 0 ? ", the worst " + worst.how : ""), the nose at most \(nose.deep) m inside something, at \(nose.at), over 6 cm on \(noses) ways, at most \(spinning) s of running on the spot")
 
     // ---- beneath: what stands high enough over the ground or a roof, from one side to the other, without a jump
     var gaps = 0, through = 0, shutters: [String] = []
@@ -208,7 +208,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
             guard ends.allSatisfy({ var p = $0.position; place.push(&p, radius: Walker.radius, step: Walker.step); return simd_length(p - $0.position) < 0.02 && abs(p.y - base) < 0.2 }) else { continue }
             gaps += 1; var d = Driver(ends[0]); let to = ends[1].position
             for _ in 0..<240 where simd_dot(V2(to.x, to.z) - d.at, way) > 0.05 { d.step(simd_normalize(V2(to.x, to.z) + way * 0.3 - d.at) * 0.7) }
-            snaps += d.snaps; nose = max(nose, d.nose)
+            snaps += d.snaps; if d.nose.deep > nose.deep { nose = d.nose }
             if simd_dot(V2(to.x, to.z) - d.at, way) < 0.06, abs(d.cat.position.y - base) < 0.2 { through += 1 } else { shutters.append(String(format: "%.1f, %.1f (%.2f m of air)", s.middle.x, s.middle.y, under - base)) }
         }
     }
@@ -271,7 +271,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
         }
     }
     print("put down on \(pots) that carry nobody, it slips off \(pots - stays). It runs or jumps at them from \(runs) places and lets go: \(sticks) times it stays there, \(grooves) times it stands in a groove between two things, \(astride) times astride a rail or a low pot")
-    if snaps > 0 { fails.append("\(snaps) snaps") }; if spinning > 0.5 { fails.append("it runs on the spot for \(spinning) s") }; if nose > 0.06 { fails.append("its nose is \(nose) m inside something") }
+    if snaps > 0 { fails.append("\(snaps) snaps") }; if spinning > 0.5 { fails.append("it runs on the spot for \(spinning) s") }; if nose.deep > 0.06 { fails.append("its nose is \(nose.deep) m inside something, at \(nose.at)") }
 
     // ---- drawn
     guard let drawn = Drawn(beside: file) else { print("the drawn place is not beside the file: heights not compared"); return fails.isEmpty }
