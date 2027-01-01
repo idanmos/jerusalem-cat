@@ -149,6 +149,8 @@ struct FollowCamera {
         lost = shut ? lost + dt : 0
         if !fresh { q.y = clamp(q.y, was.y - 8 * dt, was.y + 8 * dt) } // softly down after a long fall
         if !fresh, place.solid(q), !blocked(q) { q.y = max(q.y, was.y + 4 * dt) } // over a roof it rises above its low wall
+        // a cat that jumps up at it does not reach it
+        if !onSteps { q.y = max(q.y, cat.position.y + 0.22 + sqrt(max(0, 0.45 - simd_length_squared(V2(q.x - cat.position.x, q.z - cat.position.z))))) }
         // what it meets from beneath or from above, an awning or the roof of a car, stops it there; only from the side does a thing push it off
         if !fresh {
             let lid = ([[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]] as [V2]).map { place.lid([q.x + $0.x, q.z + $0.y], over: was.y + Place.tall - 0.08, eye: true) }.min()!

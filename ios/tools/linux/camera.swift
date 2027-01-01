@@ -15,7 +15,9 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     let things = blocks.isEmpty ? map.solids : blocks.map(round).filter { $0[4] > 0.25 && $0[3] < 1 }
     let living = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     Watch.drawn = Insides(URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Places/roaming.mesh"))
-    place.ledges = CourtyardLedges(); Watch.houses = map.houses; Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
+    place.ledges = CourtyardLedges(); Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
+    // a crate is a small house to the rules, but it is drawn as a thing and opens up
+    Watch.houses = map.houses.filter { h in h.p.contains { simd_length($0 - h.p[0]) > 1 } || Watch.drawn?.opens([h.centre.x, h.top - 0.06, h.centre.y]) != .thing }
     var walks: [Watch] = []
     var seed: UInt64 = 7
     func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
