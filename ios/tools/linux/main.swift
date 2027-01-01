@@ -447,7 +447,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 // scenarios in files of their own beside this one
-let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera, "guide": guide, "models": models, "layout": layout, "home": home, "courts": courts, "cars": cars]
+let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera, "guide": guide, "models": models, "layout": layout, "home": home, "courts": courts, "cars": cars, "feel": feel]
 if CommandLine.arguments.count > 2, let scenario = scenarios[CommandLine.arguments[2]] {
     let passed = try scenario(place, CommandLine.arguments[1])
     print(passed ? "PASS" : "FAIL", CommandLine.arguments[2]); exit(passed ? 0 : 1)
@@ -1017,7 +1017,7 @@ if CommandLine.arguments[2] == "shot" {
     let seconds = Float(CommandLine.arguments[2])!; seed = UInt64(CommandLine.arguments[3])! &* 977 &+ 3
     var cat = Walker(place: place, at: start, yaw: 0), pose = CatPose(), camera = FollowCamera(behind: cat), wish = V2.zero
     var under = 0, inwall = 0, camera_in = 0, climbs = 0, jumps = 0, lands = 0, stuck = 0, roofs = 0, bad = 0, quiet = 0, steps = 0, widest: Float = 0, worst: Float = 0, slip: Float = 0, slips = 0, jerk: Float = 0, swing: Float = 0
-    var last = cat.position, eye = camera.position, gaze = camera.yaw, soles = [V3?](repeating: nil, count: 4), seen = Set<SIMD2<Int32>>(), spent = 0.0
+    var last = cat.position, eye = camera.position, gaze = camera.yaw, soles = [V3?](repeating: nil, count: 4), seen = Set<SIMD2<Int32>>(), spent = 0.0, was: Float = 0
     let dt: Float = 1 / 60, n = Int(seconds * 60)
     for i in 0..<n {
         if i % 45 == 0 { let a = random() * 6.28, k: Float = random() < 0.85 ? 0.3 + 0.7 * random() : 0; wish = V2(sin(a), cos(a)) * k }
@@ -1025,6 +1025,13 @@ if CommandLine.arguments[2] == "shot" {
         let from = Date()
         cat.move(dt, wish: wish, press: press, held: random() < 0.7); camera.update(dt, cat); pose.update(dt, cat)
         spent += Date().timeIntervalSince(from)
+        // what the eye takes for a jolt: farther in one picture than the cat is fast, aside, up, or up at a landing
+        if !cat.mounting, !cat.events.contains(where: { if case .land = $0 { return true }; return false }) {
+            let d = cat.position - last, flat = simd_length(V2(d.x, d.z)) - max(cat.speed, was) * dt, up = d.y - max(cat.velocity.y, 0) * dt
+            if flat > 0.08 { print("JOLT side", flat, i, last, "->", cat.position, cat.state) }
+            if up > 0.12 { print("JOLT up", up, i, last, "->", cat.position, cat.state) }
+        } else if !cat.mounting, cat.position.y - last.y > 0.12 { print("JOLT landing", cat.position.y - last.y, i, last, "->", cat.position, cat.state) }
+        was = cat.speed
         let p = cat.position, g = place.ground([p.x, p.z])
         if !(p.x + p.y + p.z + pose.body.place.y + pose.skin[7].place.x + camera.position.y).isFinite { bad += 1; break }
         if p.y < g - 0.2 { under += 1 }
