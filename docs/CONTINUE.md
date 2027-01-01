@@ -58,7 +58,7 @@ What fails or was not run, so nobody takes it for green:
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
 - `keys` passes since 1 January: its stick stood outside the dead middle. `bench` passes too: 18 places of 18.
-- On the street of 06:50 on 1 January 14 of the 17 scenarios pass. `camera` fails by one centimetre (the eye comes as near as 0.44 m once, the limit is 0.45), `kitten` by two trips of 60 in which the kitten moves too far in one picture (all 60 come home), `objects` by one place where the nose is 10 cm inside something (32.56, 11.13).
+- On the street of 06:50 on 1 January 15 of the 17 scenarios pass. `camera` fails by one centimetre (the eye comes as near as 0.44 m once, the limit is 0.45), `objects` by one place where the nose is 10 cm inside something (32.56, 11.13).
 - The pace is not steady: on an iPhone 18 Pro Max 57 to 59 pictures a second at rest, 46 to 53 in motion, the slowest 33 to 42 ms, on the streets of installs 12 and 13 alike (`tools/pace.sh`). The game's own work is 0.4 to 1.6 ms of that. In the simulator the main thread needs 2.5 ms a picture whether the cat moves or not, so the drawing is the suspect, **a hypothesis** until the next log from the phone.
 
 ## Running log, 31 December (Claude, Opus 5.6)
@@ -116,6 +116,9 @@ What fails or was not run, so nobody takes it for green:
 | 06:50, 1 January | `93dad9b` on the phone | Installed on the iPhone 18 Pro Max, not launched. 85 MB | Build and install exit 0, the street in the built app is the one of this commit. The same build lying on its side was looked at in the simulator: opening, pause and settings are whole |
 | 07:15, 1 January | The two commits after `93dad9b` | Shirts, trousers, socks and sheets on the lines instead of striped towels, and on iron arms under three upper windows | Scenario `loose`: each of the 25 pieces hangs free of its neighbour and over the ground. Seen from five places in the simulator |
 | 07:15, 1 January | The same | The finest screens are drawn with 85 % of their dots along each side. The speed log counts late pictures and the work of the processor | The same picture with all, 85 % and 70 % of the dots side by side, dot for dot: no difference at a normal distance. No gap at the edges. iOS simulator, macOS and tvOS build. What it brings on a phone is not known yet |
+| 07:30, 1 January | The four commits after `82fb0d5` | A kitten finds its own way down from any roof, tiled ones too. A cat that swings round a wall in the middle of a hop swings back at three metres a second instead of all at once | Scenario `kitten` passes without a fault for the first time: 60 of 60 trips, 999 of 1,000 kittens set down alone. `courtyard`, `home`, `guide`, `bench`, `tree`, `keys`, `cape`, `loose`, `courts`, `cars` pass, `roofs` 55 of 56 walls. The 36 recordings are the same as before the change |
+| 07:30, 1 January | The same | The next visit knows which secrets were found, and the voice no longer leads to them again. They were kept in the save all along, but not handed on | `native-regressions.py` holds the two lines. Not played over two visits |
+| 07:30, 1 January | The same | The paint and glass of the parked cars mirror sky, houses and road | Five places in the simulator before and after. What it costs is not measured |
 
 ### The owner's decisions of this day
 

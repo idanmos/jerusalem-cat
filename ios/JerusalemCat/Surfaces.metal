@@ -522,6 +522,15 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
     s.glow = s.color * lamps(p) * (shine > 1.5 ? float3(9.0, 8.6, 7.8) : shine * float3(5.0, 3.6, 2.2)); // a lamp, lit as the sun sets; 2 is a white one
     finish(p, s);
 }
+// What something polished mirrors in a lane: the sky over the roofs, house beside house, and the road. The light that RealityKit brings back knows the sky alone,
+// the same on every side, and in that a parked car looks like clay.
+static float3 laneAround(float3 r, float3 at, float day) {
+    float round = atan2(r.x, r.z) * 2.6 + dot(at.xz, float2(0.06, 0.05)), house = floor(round), roof = 0.32 + 0.22 * chance(float2(house, 3.0));
+    float3 sky = mix(float3(0.62, 0.74, 0.88), float3(0.18, 0.32, 0.62), smoothstep(0.3, 1.0, r.y));
+    float3 wall = float3(0.40, 0.33, 0.24) * (0.55 + 0.6 * chance(float2(house, 7.0))), road = float3(0.17, 0.16, 0.15);
+    float3 seen = mix(road, mix(wall, sky, smoothstep(roof - 0.02, roof + 0.02, r.y)), smoothstep(-0.06, 0.02, r.y));
+    return mix(DUSK + seen * 0.015, seen, day);
+}
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
 [[visible]] void plumageSurface(realitykit::surface_parameters p) {
     if (thingOpens(p)) discard_fragment(); // a parked car
@@ -535,6 +544,11 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
     s.color = mix(s.color, float3(0.22, 0.26, 0.31), smoothstep(0.75, 1.0, how.y) * smoothstep(0.25, 0.95, p.geometry().normal().y) * 0.7); // the sky in an eye
     s.rough = mix(0.58, 0.14, saturate(how.y));
     s.smooth = true;
+    float polish = smoothstep(0.45, 0.75, how.y);
+    if (polish > 0.0) {
+        float3 v = p.geometry().view_direction(), n = normalize(p.geometry().normal());
+        s.glow = laneAround(reflect(-v, n), p.geometry().world_position(), day(p)) * (0.16 + 0.84 * fifth(1.0 - saturate(dot(n, v)))) * polish * mix(0.4, 1.0, s.sky); // more than lacquer gives back by the book: a lane is brighter than our numbers for it
+    }
     finish(p, s);
 }
 [[visible]] void metalSurface(realitykit::surface_parameters p) { if (thingOpens(p)) discard_fragment(); Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
