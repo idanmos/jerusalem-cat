@@ -1,0 +1,4 @@
+// Who signs the app. The team is not kept in git: write one line in ios/Team.xcconfig, beside this file,
+//     DEVELOPMENT_TEAM = <the ten letters of your team>
+// and the project file stays as it is, so that a pull has nothing to quarrel with.
+#include? "Team.xcconfig"

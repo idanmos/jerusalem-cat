@@ -5,3 +5,5 @@ tools/data/*.json
 .DS_Store
 tools/data/*.npy
 .venv/
+ios/Team.xcconfig
+xcuserdata/

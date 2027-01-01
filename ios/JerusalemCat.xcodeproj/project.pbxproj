@@ -14,6 +14,7 @@
 /* Begin PBXFileReference section */
 		CA7000000000000000000003 /* Data */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Data; sourceTree = "<group>"; };
 		CA7000000000000000000004 /* Sound */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sound; sourceTree = "<group>"; };
+		CA700000000000000000001A /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		CA7000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		CA7000000000000000000006 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		CA7000000000000000000007 /* TASKS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = TASKS.md; path = ../TASKS.md; sourceTree = "<group>"; };
@@ -48,6 +49,7 @@
 				CA7000000000000000000003 /* Data */,
 				CA7000000000000000000004 /* Sound */,
 				CA7000000000000000000005 /* Info.plist */,
+				CA700000000000000000001A /* Signing.xcconfig */,
 				CA700000000000000000000C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -143,6 +145,7 @@
 /* Begin XCBuildConfiguration section */
 		CA7000000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CA700000000000000000001A /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -167,6 +170,7 @@
 		};
 		CA7000000000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = CA700000000000000000001A /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
