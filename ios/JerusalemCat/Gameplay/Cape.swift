@@ -4,6 +4,11 @@ import simd
 /// The hero's cape: in a glide the kerchief unrolls into a long red cape, tied at the neck. It lies over the back as the back bends,
 /// and past the hips it is free in the wind. The shape comes from the web game (cape.js); new here is that it follows the spine and swings into a turn.
 struct Cape {
+    /// A folded shoulder cape in the lanes, a kerchief on the race course.
+    enum Cut { case shoulder, kerchief }
+    var cut: Cut = .kerchief
+    /// Fraction of the kerchief tail tucked under the visible cloth.
+    var tucked: Float { cut == .shoulder ? max(0.62, open) : open }
     static let across = 14, along = 22
     struct Point { var place, normal: V3; var uv: V2 }   // in the world
     private(set) var points: [Point] = []
@@ -23,17 +28,18 @@ struct Cape {
                          floor: (V3) -> Float = { _ in -1e6 }, push: (inout V3) -> Void = { _ in }) {
         time += dt
         open += ((gliding ? 1 : 0) - open) * ease(gliding ? 3.5 : 8, dt) // unrolls, does not pop
-        guard open > 0.04 else { points.removeAll(keepingCapacity: true); return }
+        guard cut == .shoulder || open > 0.04 else { points.removeAll(keepingCapacity: true); return }
         drift += (pose.trail - drift) * ease(5, dt)
+        let length = cut == .shoulder ? lerp(0.53, 1, open) : open
         let t = time, chest = pose.body * pose.skin[2], hips = pose.body * pose.skin[0], n = Cape.across + 1
         var place = [V3](); place.reserveCapacity(n * (Cape.along + 1))
         for j in 0...Cape.along {
-            let v = Float(j) / Float(Cape.along), z = -1.42 + 5.3 * v * open, free = max(0, v - 0.4) / 0.6
-            let wide = lerp(0.4, 0.72, 1 - pow(1 - v, 1.7)) * (1 - 0.35 * smooth(0.8, 1, v)) * lerp(0.6, 1, open), drop = lerp(0.5, 0.3, v), follow = smooth(-0.6, 1, z) // a kerchief cape, not a sail: the hem narrows, no square corners
+            let v = Float(j) / Float(Cape.along), z = -1.42 + 5.3 * v * length, free = max(0, v - 0.4) / 0.6 * open
+            let wide = lerp(0.4, 0.72, 1 - pow(1 - v, 1.7)) * (1 - 0.35 * smooth(0.8, 1, v)) * lerp(0.6, 1, length), drop = lerp(0.5, 0.3, v), follow = smooth(-0.6, 1, z) // a kerchief cape, not a sail: the hem narrows, no square corners
             for i in 0...Cape.across {
                 let u = Float(i) / Float(Cape.across) * 2 - 1
                 let wave = free * (0.38 * sin(t * 5 - v * 7 + u * 2.2) + 0.14 * sin(t * 9 - v * 12 - u * 3.4)) - 0.12 * (1 - u * u) * free + 0.02 * sin(t * 7 - v * 9) * v // the sheet folds and ripples across, it does not flap as one board
-                let p = V3(u * wide + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) - u * u * drop + wave, z)
+                let p = V3(u * wide + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), 2.2 + Cape.high(z) + (cut == .shoulder ? 0.13 * (1 - open) : 0) - u * u * drop + wave, z)
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
         }
@@ -45,14 +51,18 @@ struct Cape {
             let ab = spineB - spineA, t = clamp(simd_dot(p - spineA, ab) / simd_dot(ab, ab))
             let c = spineA + ab * t, d = p - c, l = simd_length(d), r = 0.62 * scale
             if l < r, l > 1e-5 { p = c + d / l * r }
-            push(&p)
-            p.y = max(p.y, floor(p) + 0.15 * scale)
+            // The folded part is inside the cat's collision envelope.
+            if open > 0.04 {
+                push(&p)
+                p.y = max(p.y, floor(p) + 0.15 * scale)
+            }
             place[k] = p
         }
         points = place.indices.map { k in
             let i = k % n, j = k / n
             let a = place[j * n + min(i + 1, n - 1)] - place[j * n + max(i - 1, 0)], b = place[min(j + 1, Cape.along) * n + i] - place[max(j - 1, 0) * n + i]
-            return Point(place: place[k], normal: simd_normalize(simd_cross(b, a)), uv: [Float(i) / Float(n - 1), Float(j) / Float(Cape.along)])
+            let normal = simd_cross(b, a)
+            return Point(place: place[k], normal: simd_length_squared(normal) > 1e-16 ? simd_normalize(normal) : [0, 1, 0], uv: [Float(i) / Float(n - 1), Float(j) / Float(Cape.along)])
         }
     }
 

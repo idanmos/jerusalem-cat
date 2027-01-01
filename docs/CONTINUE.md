@@ -145,3 +145,5 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | 4328872 to the handoff | Claude (Opus 5.6) | Clothes on the lines, 85 % of the dots, mirrors on cars, a body under every top, a kitten's own way down, furnished roofs, tools and documents for the next agent |
 
 What the session of 31 December and 1 January did, in short: [summary](SUMMARY-2027-01-01.md). Its running log, line by line, and older stopping points: [history](HISTORY.md).
+
+Codex built a signed Release with the red shoulder cape. The former mesh disappeared whenever glide fell below 4%. The short cut stays above the spine without applying airborne collision queries to every grounded vertex. Simulator review confirmed a gold-edged red back in roaming. Race kerchief unchanged.

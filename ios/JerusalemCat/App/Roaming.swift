@@ -9,7 +9,7 @@ final class Roaming: Stage {
     private(set) var hud = Hud()
     private(set) var eye = Eye()
     private let tools: Tools, things: Things, body: CatBody, kittens: [CatBody], cats: [CatBody]
-    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(), leisure = Leisure()
+    private var life: Life, walker: Walker, camera: FollowCamera, pose = CatPose(), cape = Cape(cut: .shoulder), leisure = Leisure()
     private var frame = 0, time: Float = 0, field: Float
     private let glow = LedgeModels.glow(), returned: Bool
     /// Whose eye it is: the player's, the opening on a roof, or a look at both cats home.
@@ -69,7 +69,7 @@ final class Roaming: Stage {
     }
     private func put(_ at: V3, yaw: Float) {
         walker = Walker(place: walker.place, on: at, yaw: yaw); camera = FollowCamera(behind: walker, view)
-        (pose, cape, leisure, over) = (CatPose(), Cape(), Leisure(), 0)
+        (pose, cape, leisure, over) = (CatPose(), Cape(cut: .shoulder), Leisure(), 0)
     }
     /// The opening: the cat sits on the step of a doorway, and the place lives on around it.
     func wait() {
@@ -120,7 +120,7 @@ final class Roaming: Stage {
                                                roof: life.kittens[i].walker.position, start: life.start)
         }
         if frame % 6 == 0 { hud.near = walker.reaches(wish) }
-        pose.capeOpen = cape.open
+        pose.capeOpen = cape.tucked
         var rest = leisure.update(dt, walker)
         if shot == .opening { rest = .init(wash: rest.wash && !rising, stretch: rising) } // before a guest it does not lie down
         if let scene, !scene.parting { pose.update(dt, scene.host(walker), act: scene.act, gaze: scene.gaze) }
