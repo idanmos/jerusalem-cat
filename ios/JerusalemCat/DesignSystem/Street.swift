@@ -14,7 +14,7 @@ enum Enamel {
 }
 extension Color {
     static let amberTin = Color(red: 1, green: 0.70, blue: 0.20), cobaltTin = Color(red: 0.10, green: 0.27, blue: 0.74), turquoiseTin = Color(red: 0, green: 0.42, blue: 0.44)
-    static let redTin = Color(red: 0.78, green: 0.10, blue: 0.11), whiteTin = Color(red: 0.95, green: 0.93, blue: 0.88), greyTin = Color(red: 0.32, green: 0.35, blue: 0.40)
+    static let redTin = Color(red: 0.78, green: 0.10, blue: 0.11), whiteTin = Color(red: 0.95, green: 0.93, blue: 0.88), greyTin = Color(red: 0.32, green: 0.35, blue: 0.40), cupboard = Color(red: 0.21, green: 0.23, blue: 0.27) // the inside of the electricity box
     static let iron = Color(red: 0.60, green: 0.62, blue: 0.63), patch = Color(red: 0.045, green: 0.055, blue: 0.115) // bare slats, and the calm ground under words that are painted on them
 }
 
@@ -89,7 +89,18 @@ struct Glow: View {
     }
 }
 
-/// A breaker of an electricity box: up and lit is on
+/// An open electricity box on a stone wall. It fills the screen between the safe areas, and what stands in it keeps clear of its edge.
+struct Cupboard: View {
+    var body: some View {
+        ZStack {
+            Image(decorative: "Pavement").resizable(resizingMode: .tile).overlay(Color.night.opacity(0.35)).ignoresSafeArea()
+            RoundedRectangle(cornerRadius: 8, style: .circular).fill(Color.cupboard.shadow(.inner(color: .black.opacity(0.55), radius: 9, y: 5)).shadow(.drop(color: .black.opacity(0.6), radius: 7, y: 5)))
+                .overlay { Image(decorative: "Tin").resizable(capInsets: EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20), resizingMode: .tile) }.padding(6)
+        }
+        .accessibilityHidden(true)
+    }
+}
+/// A breaker of the box: up and lit is on
 struct Breaker: View {
     let on: Bool
     var body: some View {
@@ -135,7 +146,7 @@ private struct Patch: Shape {
     }
 }
 
-/// Painted iron that hangs from the top and fills the screen, safe areas too. `foot`: how far down it reaches, 0 to 1 of the height; its slats run with it.
+/// Painted iron that hangs from the top and fills the screen, safe areas too. `foot`: how far down it reaches, 0 to 1 of the height; its slats run with it. Below 0 its box leaves the screen as well.
 /// The painting is laid out over the whole screen, stays where it is and is cut by the lower edge. With `rest` it goes up and down with the iron, as real paint does, from the place where it is right.
 struct Shutter<Paint: View>: View, Animatable {
     private var foot: CGFloat
@@ -149,11 +160,12 @@ struct Shutter<Paint: View>: View, Animatable {
     var body: some View {
         GeometryReader { space in
             let k = Machine.scale, size = space.full, edge = max(0, size.height * foot), rail = 15 * k, bar = 18 * k, case_ = max(space.safeAreaInsets.top, 26 * k)
+            let moved = rest.map { size.height * (max(0, foot) - $0) } ?? 0 // the sheet, with all that is painted on it. In its own places nothing changes meanwhile, so nothing is drawn again
             ZStack(alignment: .top) {
                 Color.iron.frame(height: edge)
-                paint.frame(width: size.width, height: size.height).offset(y: rest.map { size.height * (foot - $0) } ?? 0)
-                    .overlayPreferenceValue(Hung.self) { hung in GeometryReader { here in slats(size, edge - bar, hung.map { (here[$0.at], $0.slats) }) }.allowsHitTesting(false) }
-                    .mask(alignment: .top) { Rectangle().frame(height: edge) }.contentShape(Upper(height: edge))
+                paint.frame(width: size.width, height: size.height)
+                    .overlayPreferenceValue(Hung.self) { hung in GeometryReader { here in slats(size, edge - bar - moved, hung.map { (here[$0.at], $0.slats) }) }.allowsHitTesting(false) }
+                    .clipShape(Upper(height: edge - moved)).contentShape(Upper(height: edge - moved)).modifier(Lift(y: moved).ignoredByLayout())
                 Group {
                     if foot < 1 { shade(0.55).frame(height: 30 * k).offset(y: edge) } // it hangs a little before the wall
                     HStack { Repeated(name: "Rail").frame(width: rail); Spacer(); Repeated(name: "Rail").frame(width: rail) }.frame(height: edge)
@@ -163,7 +175,8 @@ struct Shutter<Paint: View>: View, Animatable {
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
-            .frame(width: size.width, height: size.height, alignment: .top).clipped().ignoresSafeArea()
+            .frame(width: size.width, height: size.height, alignment: .top).clipped()
+            .modifier(Lift(y: size.height * min(0, foot)).ignoredByLayout()).ignoresSafeArea()
             .ticks(calm ? 0 : Int(edge / (2 * slat)), 0.35)
         }
         .fontDesign(nil)
@@ -185,6 +198,11 @@ struct Shutter<Paint: View>: View, Animatable {
                 }
             }
     }
+}
+/// Up and down only for the eye: the layout, and with it the safe areas and the places of what hangs on the iron, does not see it
+private struct Lift: GeometryEffect {
+    let y: CGFloat
+    func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: 0, y: y)) }
 }
 private struct Upper: Shape {
     let height: CGFloat

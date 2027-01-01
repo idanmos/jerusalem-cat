@@ -6,7 +6,7 @@ import simd
 struct CatPose {
     static let decimetre: Float = 0.1   // life size: the model is measured in decimetres
     /// What the cat does besides walking.
-    struct Act { var scratch = false, nap = false, glad = false, wash = false, loaf = false, stretch = false; var paw: Float = 0; var twist: Float = 0 }   // twist: the spine bends aside where a wall would clip head or hind
+    struct Act { var scratch = false, nap = false, glad = false, wash = false, loaf = false, stretch = false; var paw: Float = 0; var twist: Float = 0; var doze: Float = 0 }   // twist: the spine bends aside where a wall would clip head or hind; doze: the eyes close, 0 to 1
     static let names = ["hips", "spine", "chest", "neck", "head", "fl1L", "fl2L", "fl3L", "fl1R", "fl2R", "fl3R", "hl1L", "hl2L", "hl3L", "hl4L", "hl1R", "hl2R", "hl3R", "hl4R",
                         "t0", "t1", "t2", "t3", "t4", "t5", "earL", "earR", "cape"]
     private static let parents = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 13, 0, 15, 16, 17, 0, 19, 20, 21, 22, 23, 4, 4, 2]
@@ -212,7 +212,7 @@ struct CatPose {
         if capeOpen > 0 { local[27] = local[27] * float4x4(scale: V3(repeating: max(0.01, 1 - capeOpen * 1.6))) }
         blink -= dt
         if blink < 0 { blink = .random(in: 1.6...5.6) }
-        lid = min(1 - 0.85 * nap - 0.45 * loaf - 0.6 * wash, blink < 0.1 ? 0.12 : 1)
+        lid = min(1 - 0.85 * nap - 0.45 * loaf - 0.6 * wash - 0.8 * act.doze, blink < 0.1 ? 0.12 : 1)
         if kitten { // a large head on a small body
             local[4] = local[4] * float4x4(scale: [1.3, 1.3, 1.3])
             for i in 25...26 { local[i] = local[i] * float4x4(scale: [0.88, 0.88, 0.88]) }

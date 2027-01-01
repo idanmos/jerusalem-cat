@@ -922,6 +922,17 @@
         }
       }
     },
+    "Home, all of you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הביתה, כולכם."
+          }
+        }
+      }
+    },
     "Home, both of you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1138,17 +1149,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ליד שמאל"
-          }
-        }
-      }
-    },
-    "Let the day move" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לתת ליום לזוז"
           }
         }
       }

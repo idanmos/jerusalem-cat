@@ -195,6 +195,8 @@ final class Feel {
     }
 
     func meow() { play("meow", -6); tap(0.3, 0.2) }
+    /// a tile set into a wall: clay on clay
+    func stamp() { play("push", -12); tap(0.5, 0.4) }
     func rest() { stopPurr() }
 
     private func play(_ name: String, _ gain: Double) {

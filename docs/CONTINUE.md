@@ -17,20 +17,20 @@ A native, single-player exploration game seen from a cat's height. Climbing, jum
 
 **Work is in progress.** The solid body, the way up and the first form of a new menu are in. Lanes work side by side on what is left, each in a temporary clone on the same Mac. Only what is committed on this branch counts.
 
-| Lane | What it does | State on 1 January, 01:30 |
+| Lane | What it does | State on 1 January, 02:10 |
 |---|---|---|
-| Walls | The gap in the roof walls, flat sheets (`tools/mend.py`) | First round joined. Second: solar heaters, dishes, hidden faces |
+| Walls | The gap in the roof walls, flat sheets (`tools/mend.py`) | Two rounds joined. Third ready: solar heaters with white tanks in place of black tanks, as in a photograph of the neighborhood |
 | Models | The chair, loose things, the climb (`workshop.py`, `loose.py`, `steps.py`) | Joined. Now `court.py`: the walled-up door, garden walls, gates, tree rings |
-| Stone, ground, glass, light | `Surfaces.metal`, `Look.swift`, `streets.py`, `panes.py`, `stones.py` | Joined. Now the open shade of narrow lanes, paler asphalt, lamps at night |
+| Stone, ground, glass, light | `Surfaces.metal`, `Look.swift`, `streets.py`, `panes.py`, `stones.py` | Joined, the open shade and the pale asphalt too. Now lamps at night |
 | Menu: play, settings | `Features/Play`, `Features/Settings`, `Gameplay/Thumbs.swift` | Joined |
-| Menu: the look | `DesignSystem/Street.swift`, `Style.swift`, `tools/street-art.py` | Plates and shutter joined. Now the loading screen |
-| Menu: opening, pause | `Features/Opening`, `Features/Pause` | In work: the shutter with a sun to drag, then the doorway |
-| Menu: home, album, city map | `Features/Home`, `Features/Album`, `Features/Map` | In work, close to done |
-| Objects | Jump on, walk along and leave every object (`solids.py`, `Nahlaot.json`, `Place`, `Walker`, scenario `objects`) | In work |
+| Menu: the look | `DesignSystem/Street.swift`, `Style.swift`, `tools/street-art.py` | Joined: plates, breakers, the loading screen, settings as an open electricity box |
+| Menu: opening, pause | `Features/Opening`, `Features/Pause` | Pause joined. Now the doorway of the opening |
+| Menu: home, album, city map | `Features/Home`, `Features/Album`, `Features/Map`, scenario `home` | Joined |
+| Objects | Jump on, walk along and leave every object (`solids.py`, `Nahlaot.json`, `Place`, `Walker`, scenario `objects`) | First round joined. Now beneath a bench and a parked car |
 | Kitten | The whole trip up and home, and what to do next (`Life`, `OtherCat`, `Courtyard`) | In work |
 | Camera | Comfort, people in front of the lens, frames a second (`FollowCamera`) | In work, close to done |
-| Street | Shutters, cables, pipes, letter boxes, number plates, street signs with their real names (`tools/dress.py`) | In work, close to done |
-| Park | Sharizli Park north of the start (`tools/park.py`) | In work |
+| Street | Shutters, cables, pipes, letter boxes, number plates, street signs with their real names (`tools/dress.py`) | Ready, joins with the next mesh |
+| Park | Sharizli Park north of the start (`tools/park.py`) | Ready, joins with the next mesh |
 | Cars, plants, winter clothes | `tools/cars.py`, `tools/green.py`, `tools/people.py` | In work |
 
 The comparison with photographs of these very lanes and with OpenStreetMap started the last ones: the cat starts on Einayim LaMishpat street, and the open space north of it is Sharizli Park. The mesh is changed by tools that run in this order: `mend.py`, `cut.py`, `dress.py`, `park.py`, `court.py`, `cars.py`, `green.py`, `solids.py`, and `panes.py` last, because it numbers the glass. After them `steps.py` runs again, since its shade comes from the street.
@@ -40,7 +40,7 @@ What fails or was not run, so nobody takes it for green:
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
 - `keys` passes since 1 January: its stick stood outside the dead middle. `bench` still counts posts that only stop the cat as places to stand on. It belongs to the lane Objects.
-- The scenarios `objects`, `kitten` and `camera` are empty and fail on purpose until their lanes fill them.
+- The scenarios `kitten` and `camera` are empty and fail on purpose until their lanes fill them. `objects` names 4 faults at the far edge.
 - 48 to 56 pictures a second on an iPhone 18 Pro Max, the slowest 31 to 38 ms, read from the counter on the owner's phone. The cause has not been measured.
 
 ## Running log, 31 December (Claude, Opus 5.6)
@@ -74,7 +74,8 @@ What fails or was not run, so nobody takes it for green:
 | 01:24, 1 January | `3e03ca6` | Tin plates, a breaker switch and an iron shutter (`DesignSystem/Street.swift`, drawn by `tools/street-art.py`). Play and settings wear them | `contrast.py`: every pair of words above 4.5. Simulator pictures of five screens. How the ticks feel, iPad, Mac window and phone: not checked |
 | 01:28, 1 January | `3e03ca6` on the phone | Installed on the iPhone 18 Pro Max, not launched | Build and install exit 0. The owner has not said yet |
 | 01:40, 1 January | `ffa5f5a` | Every wall in the shade was half as light as it should be: the half of the sky that a wall can see was counted twice. Asphalt is pale with dust | `tools/light.py`: the street in the sun is 3.1 to 3.8 times as light as in open shade (a photograph of a lane gives about 4). Simulator pictures at 8:42, 10, 12, 16 and 21. The walled lane is still a little darker than on photographs. No frame time measured |
-| 02:00, 1 January | `Every drawn thing is a body with a top` | `tools/solids.py` measures the drawn street piece by piece: 908 bodies, 418 of them carry a cat, and 184 recesses of windows and doors. The cat climbs solar heaters, tank lids, sills, crates, cabinets and the skylight, lies along a sill and with a slope, slips off pots, meets a shelf with its head. It leaps up to 1.8 m. The jump button glows when a jump would land on something. `mend.py`, second round: heaters, dishes, chairs and crates have their legs and pipes again, all heaters look south, 92,500 faces that nobody can see are gone | Rule tests: nose more than 5 cm inside of something in 59 pictures (403 before, 851 on 30 December). 16 random players: 3 jolts (36 before), none over 20 cm. 196 of 197 things in reach are climbed and left again. Scenario `objects` names 4 at the far edge, `bench` 1 of 12. The glow costs 0.13 ms ten times a second on a busy Mac |
+| 02:00, 1 January | `7936b50` | `tools/solids.py` measures the drawn street piece by piece: 908 bodies, 418 of them carry a cat, and 184 recesses of windows and doors. The cat climbs solar heaters, tank lids, sills, crates, cabinets and the skylight, lies along a sill and with a slope, slips off pots, meets a shelf with its head. It leaps up to 1.8 m. The jump button glows when a jump would land on something. `mend.py`, second round: heaters, dishes, chairs and crates have their legs and pipes again, all heaters look south, 92,500 faces that nobody can see are gone | Rule tests: nose more than 5 cm inside of something in 59 pictures (403 before, 851 on 30 December). 16 random players: 3 jolts (36 before), none over 20 cm. 196 of 197 things in reach are climbed and left again. Scenario `objects` names 4 at the far edge, `bench` 1 of 12. The glow costs 0.13 ms ten times a second on a busy Mac |
+| 02:15, 1 January | `The look of the menus, second part` | Loading is the closed shutter of a shop with the name painted on it, and its sun fills as the game loads; the first slow pictures pass behind it. A pause is that shutter before the street, with a sun that turns the day, a padlock that holds the hour, and plates for album, map and settings. Settings are an open electricity box. Home shows both faces, and a new tile is pressed into the album, a wall of twelve tiles of our own. The city map keeps the lanes waiting behind it, so the way back loads nothing | Real touches, the presses of a controller and Reduce Motion in the simulator, iPhone and iPad, both languages, both ways up. iPhone, Mac and Apple TV build. Scenario `home`: 2,880 visits, 12 with a small fault. Not verified: a device, a real controller, a hardware keyboard, VoiceOver by ear, the look on a Mac and a television |
 
 ### The owner's decisions of this day
 

@@ -12,27 +12,30 @@ struct GameView: View {
             ZStack {
                 RealityView { content in game.aspect = aspect; await game.start(&content) } update: { content in game.light(&content) } placeholder: { LoadingScreen.dawn }
                     .lighter().ignoresSafeArea()
+                    .offset(y: game.screen == .paused ? game.sunk * space.full.height : 0).animation(game.screen == .paused ? PauseView.fall : PauseView.pull, value: game.screen == .paused) // the cat is seen under the shutter
                     .onChange(of: aspect) { _, now in game.aspect = now }
                 if game.screen.isMenu { Color.night.opacity(0.45).ignoresSafeArea().transition(.opacity) }
-                switch game.screen {
+                Group { switch game.screen {
                 case .loading: EmptyView()
                 case .failed(let why): Text(why).font(.of(.footnote)).padding().background(.red.opacity(0.7)).padding()
                 case .opening: OpeningView(game: game).transition(.opacity)
                 case .map: MapScreen(game: game).transition(.opacity)
                 case .playing where game.site == .roaming: if Machine.asked("NOHUD") == nil { HandsView(game: game).ignoresSafeArea().transition(.identity); PlayView(game: game).transition(.opacity) }
-                case .paused where game.site == .roaming: PauseView(game: game).transition(.opacity)
+                case .paused where game.site == .roaming: EmptyView()
                 case .home: HomeView(game: game).transition(.opacity)
                 case .playing: HandsView(game: game).ignoresSafeArea().transition(.identity); RunView(game: game).transition(.opacity); LessonView(hint: game.hud.hint, by: game.input.used).transition(.opacity)
                 case .paused: MenuView(title: "Paused", game: game) { Button { game.take(.resume) } label: { Label("Keep going", systemImage: "play.fill") }.buttonStyle(Big(picked: game.isPicked(.resume))) }.appears()
                 case .out: MenuView(title: "\(Name.cat) needs a little rest", game: game) { Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Big(picked: game.isPicked(.again))) }.appears()
                 case .result: ResultView(game: game).appears()
                 }
+                    if game.site == .roaming, game.screen == .playing || game.screen == .paused { PauseView(game: game).transition(.opacity) }
+                }.accessibilityHidden(game.sheet != nil) // it lies under the sheet
                 switch game.sheet {
                 case .album: AlbumView(game: game).transition(.move(edge: .bottom).combined(with: .opacity))
                 case .settings: SettingsView(game: game).transition(.move(edge: .bottom).combined(with: .opacity))
                 case nil: EmptyView()
                 }
-                if game.screen == .loading { LoadingScreen(progress: game.progress).transition(.opacity) }
+                LoadingScreen(progress: game.progress, closed: game.screen == .loading)
                 if game.veiled { Color.night.ignoresSafeArea().transition(.opacity) }
                 #if targetEnvironment(simulator)
                 if Machine.asked("CATSCREEN") == "look" { KitPage() } // the parts of the look, for pictures

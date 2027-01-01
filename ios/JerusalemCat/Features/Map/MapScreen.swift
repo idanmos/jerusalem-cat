@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The first screen: the city from above, a single gateway into the neighborhood.
+/// The whole city from above, opened only when it is asked for: where the lanes lie in it, and the way back into them.
 struct MapScreen: View {
     let game: Game
-    @Environment(\.layoutDirection) private var words
     @State private var dragged = CGSize.zero
     @State private var pinched: CGFloat = 1
     @Environment(\.room) private var room
@@ -11,31 +10,32 @@ struct MapScreen: View {
     var body: some View {
         GeometryReader { space in
             ZStack {
+                Dusk()
                 pins(space.full).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
-                VStack(spacing: 12) {
-                    head.besideWindowButtons()
+                VStack(alignment: room.wide ? .leading : .center, spacing: room.low ? 8 : 12) {
+                    if !Machine.isTV { back.frame(maxWidth: .infinity, alignment: .leading).besideWindowButtons() }
                     Spacer()
-                    if !room.wide { PlacePanel(game: game) }
+                    words.frame(maxWidth: room.wide ? min(space.size.width * 0.44, room.line) : .infinity, alignment: .leading)
+                    if room.wide, !room.low { Spacer() }
                     MapCredit(links: true)
                 }
-                .overlay(alignment: words == .rightToLeft ? .trailing : .leading) { if room.wide { PlacePanel(game: game).frame(maxWidth: (room.big ? 400 : 300) * Machine.scale) } } // on the left, and the place is seen beside it
-                .padding(.horizontal, 16).padding(.vertical, 8)
+                .padding(.horizontal, room.big ? 56 : 28).padding(.vertical, room.big ? 32 : 8)
             }
         }
     }
 
-    private var head: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Jerusalem Cat").font(.of(room.low ? .title : .largeTitle).weight(.heavy))
-
+    private var back: some View {
+        Button { game.go(.leave) } label: { Image(systemName: "chevron.backward") }.buttonStyle(Round(size: 48)).accessibilityLabel("Back").padding(.horizontal, room.big ? 0 : -8)
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: room.low ? 8 : 12) {
+            Group {
+                Text("City map").kicker()
+                Text("Nahlaot").titled(room.size.height < 700 ? 42 : 54).lineLimit(1).minimumScaleFactor(0.6).padding(.vertical, -8).accessibilityAddTraits(.isHeader)
+                Text("Explore the courtyards and rooftops at your own pace").font(.of(.body)).fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(Color.stone).padding(.horizontal, 18).padding(.vertical, 10)
-            .background(Color.night.opacity(0.94), in: .rect(cornerRadius: 18))
-            Spacer()
-            if !Machine.isTV {
-                Button { game.sheet = .album } label: { Image(systemName: "book.fill") }.buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.album))
-            }
+            .foregroundStyle(Dusk.ink).allowsHitTesting(false) // a finger on the words moves the city as well
+            Button { game.take(.enter) } label: { Label(game.goesOn ? "Back to the lanes" : "Into the lanes", systemImage: "pawprint.fill") }.buttonStyle(Big(picked: game.isPicked(.enter)))
         }
     }
 
@@ -68,29 +68,5 @@ struct MapScreen: View {
             }
             .onEnded { _ in pinched = 1; game.city?.held = false })
         #endif
-    }
-
-}
-
-private struct PlacePanel: View {
-    let game: Game
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Nahlaot", systemImage: "sun.horizon.fill")
-                .font(.of(.title).bold()).foregroundStyle(Color.stone)
-            Text("Explore the courtyards and rooftops at your own pace")
-                .font(.of(.callout)).foregroundStyle(Color.stone)
-            Button { game.play(.roaming) } label: {
-                Label("Enter the courtyard", systemImage: "pawprint.fill")
-                    .font(.of(.headline).bold()).foregroundStyle(Color.night)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.lamp, in: .capsule)
-            }
-            .buttonStyle(Bare())
-        }
-        .padding(20).frame(maxWidth: 400 * Machine.scale)
-        .background(Color.night.opacity(0.96), in: .rect(cornerRadius: 24))
-        .shadow(color: .black.opacity(0.22), radius: 12, y: 4)
     }
 }

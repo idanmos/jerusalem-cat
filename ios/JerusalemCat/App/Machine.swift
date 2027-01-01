@@ -16,6 +16,7 @@ enum Machine {
     static let isPad = false
     static var pictures: Int { NSScreen.main?.maximumFramesPerSecond ?? 60 }     // a second, at the most
     static func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
+    static var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } // Reduce Motion, for what is not a view
     private static var awake: (any NSObjectProtocol)?
     static func stayAwake(_ on: Bool) {
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
@@ -42,6 +43,9 @@ enum Machine {
     #endif
     /// a television is seen from the sofa: what is drawn by hand grows as much as the words do
     static let scale: CGFloat = isTV ? 1.6 : 1
+    #if !os(macOS)
+    static var calm: Bool { UIAccessibility.isReduceMotionEnabled }
+    #endif
     /// The Siri Remote plays best where the cat runs by itself: a thumb strokes and presses.
     static let steering: Save.Steering = isTV ? .swipe : .stick
     /// posted when something else comes before the game

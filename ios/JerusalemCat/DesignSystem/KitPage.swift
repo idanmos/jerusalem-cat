@@ -16,7 +16,7 @@ struct KitPage: View {
             case 1: wall { thumbs }
             case 2: Color.greyTin.overlay { VStack(spacing: 22) { few; switches }.padding(24).frame(maxWidth: 560) }.ignoresSafeArea()
             case 3: ZStack { wall { Spacer() }; iron }
-            default: LoadingScreen(progress: 0.62)
+            default: LoadingScreen(progress: 0.62, closed: true)
             }
         }
         .foregroundStyle(Color.stone)

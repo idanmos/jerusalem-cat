@@ -1,4 +1,4 @@
-// The retired courses stay in the project, for their tests and for later, and out of the app: 395 MB less.
+// The retired courses and the pictures of the first loading screen stay in the project, for their tests and for later, and out of the app: 400 MB less.
 // To build an app with them, empty PBXCP_EXCLUDE_SUBPATHS.
 RETIRED_0 = Places/0.mesh Places/0.jpg Places/0.things Places/0map.png
 RETIRED_1 = Places/1.mesh Places/1.jpg Places/1.things
@@ -12,4 +12,4 @@ RETIRED_8 = Places/8.mesh Places/8.jpg Places/8.things Places/8map.png
 RETIRED_9 = Places/9.mesh Places/9.jpg Places/9.things Places/9map.png
 RETIRED_10 = Places/10.mesh Places/10.jpg Places/10.things Places/10map.png
 RETIRED_11 = Places/11.mesh Places/11.jpg Places/11.things Places/11map.png
-PBXCP_EXCLUDE_SUBPATHS = Courses $(RETIRED_0) $(RETIRED_1) $(RETIRED_2) $(RETIRED_3) $(RETIRED_4) $(RETIRED_5) $(RETIRED_6) $(RETIRED_7) $(RETIRED_8) $(RETIRED_9) $(RETIRED_10) $(RETIRED_11)
+PBXCP_EXCLUDE_SUBPATHS = Courses Loading $(RETIRED_0) $(RETIRED_1) $(RETIRED_2) $(RETIRED_3) $(RETIRED_4) $(RETIRED_5) $(RETIRED_6) $(RETIRED_7) $(RETIRED_8) $(RETIRED_9) $(RETIRED_10) $(RETIRED_11)

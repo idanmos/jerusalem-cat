@@ -26,6 +26,28 @@ private extension Font {
     }()
 }
 
+// MARK: - the words of home, album and map. With the letters above and the buttons below, another look is put on them in this file alone
+
+/// Under words that stand over the place: evening, and clear air over the rest. Below on a phone that is held upright, on a wide screen at the side where one begins to read.
+struct Dusk: View {
+    static let ink = Color.stone, light = Color.lamp            // the words on it, and the few that shine
+    @Environment(\.room) private var room
+    @Environment(\.layoutDirection) private var reading
+    var body: some View {
+        let start: UnitPoint = !room.wide ? .bottom : reading == .rightToLeft ? .trailing : .leading // a gradient does not turn round by itself in Hebrew
+        LinearGradient(stops: [.init(color: .night.opacity(0.95), location: 0), .init(color: .night.opacity(0.74), location: 0.26), .init(color: .night.opacity(0), location: 0.56)], startPoint: start, endPoint: UnitPoint(x: 1 - start.x, y: 1 - start.y))
+            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+extension View {
+    /// The small line above a title. Not lit: what it tells has not happened yet.
+    func kicker(_ lit: Bool = true) -> some View { font(.of(.callout).weight(.semibold)).foregroundStyle(lit ? Dusk.light : Dusk.ink.opacity(0.75)) }
+    /// Words on a sheet of the same evening that rises from below
+    func sheet() -> some View {
+        foregroundStyle(Dusk.ink).background { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34).fill(Color.night).ignoresSafeArea(edges: [.bottom, .horizontal]) }
+    }
+}
+
 /// The window of an old house in the city: straight sides under a low round arch.
 struct Arch: InsettableShape {
     var rise: CGFloat = 0.34, corner: CGFloat = 26, inset: CGFloat = 0    // rise: how high the arch is, as a part of the width
@@ -263,9 +285,9 @@ struct Switch: ToggleStyle {
             HStack(spacing: 16) {
                 configuration.label.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Breaker(on: configuration.isOn)
+                Breaker(on: configuration.isOn).frame(minHeight: 62).background { LinearGradient(colors: [.black.opacity(0.35), .white.opacity(0.28), .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing).frame(width: 20).padding(.vertical, -8) } // on the rail that all of them hang on
             }
-            .frame(minHeight: 62).contentShape(.rect)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain).ticks(configuration.isOn ? 1 : 2, 0.8)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }

@@ -179,7 +179,8 @@ WORDS = {  # the keys of the texts: their Hebrew is in Localizable.xcstrings
     11: ["Evening in Mahane Yehuda", "The market after the rain, among the lamps", "A lamp from the market"],
 }
 def pin(n): c = json.load(open(f'{out}/Courses/{n}.json')); return {'number': n, 'name': WORDS[n][0], 'hint': WORDS[n][1], 'find': WORDS[n][2], 'hard': c.get('hard') or 0, 'at': spot(*PINS[n])}
-json.dump({'courses': [pin(n) for n in PINS], 'roaming': spot(-40, 790)}, open(out + '/City.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+# the paw stands on the street where a visit begins, 31.7827 N 35.2137 E (OpenStreetMap)
+json.dump({'courses': [pin(n) for n in PINS], 'roaming': spot(96, 238)}, open(out + '/City.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 
 np.asarray(soup, '<f4').tofile(work + '/soup.bin'); land.astype('<f4').tofile(work + '/land.bin'); paint.astype('<f4').tofile(work + '/paint.bin')
 exe = work + '/city'

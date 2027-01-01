@@ -10,7 +10,8 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button { game.sheet = nil } label: { Image(systemName: "chevron.backward") }.buttonStyle(Round(size: 48)).accessibilityLabel("Back")
-                Text("Settings").font(.bold(30)).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) { Drawing.gear.fill(style: FillStyle(eoFill: true)).frame(width: 24, height: 24); Text("Settings").font(.street(22)) }
+                    .padding(.horizontal, 18).frame(height: 48).enamel(.red).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 Spacer()
             }
             .besideWindowButtons().padding(.horizontal, 20).padding(.top, room.low ? 12 : 8).padding(.bottom, room.low ? 6 : 14).frame(maxWidth: line)
@@ -23,10 +24,10 @@ struct SettingsView: View {
             }
             .scrollIndicators(.hidden)
             .onChange(of: game.picked) { if case .turn(let row)? = game.pick { withAnimation(.smooth(duration: 0.25)) { page.scrollTo(row) } } }
-            .overlay(alignment: .top) { LinearGradient(colors: [Color.night, Color.night.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) } // what scrolls away fades
+            .overlay(alignment: .top) { LinearGradient(colors: [Color.cupboard, Color.cupboard.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) } // what scrolls away fades
             }
         }
-        .background { Color.night.ignoresSafeArea() }
+        .fontDesign(nil).padding(6).background { Cupboard() }
         #if !os(tvOS)
         .sensoryFeedback(.selection, trigger: game.controls).sensoryFeedback(.selection, trigger: game.view)
         #endif
@@ -40,7 +41,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var holding: some View {
         HStack(spacing: 10) { ForEach(game.ways, id: \.self) { card($0) } }.reached(.way, game)
-        Text(says).font(.of(.callout)).foregroundStyle(Color.stone.opacity(0.9)).multilineTextAlignment(.center).frame(minHeight: 22)
+        Text(says).font(.street(16, heavy: false)).foregroundStyle(Color.stone).multilineTextAlignment(.center).frame(minHeight: 22)
         Strip(controls: game.controls)
     }
     private func card(_ way: Way) -> some View {
@@ -48,7 +49,7 @@ struct SettingsView: View {
         return Button { game.controls.way = way } label: {
             VStack(spacing: 10) {
                 Phone(way: way, left: game.controls.left, moves: on).frame(width: room.low ? 47 : 68, height: room.low ? 72 : 104)
-                Text(name(way)).font(.of(.subheadline).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(name(way)).font(.street(16)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 6)
             .card(on)
@@ -81,7 +82,7 @@ struct SettingsView: View {
     }
     private func row(_ name: LocalizedStringKey, _ note: LocalizedStringKey, _ part: WritableKeyPath<Save.Controls, Bool>) -> some View {
         Toggle(isOn: Binding(get: { game.controls[keyPath: part] }, set: { game.controls[keyPath: part] = $0 })) {
-            VStack(alignment: .leading, spacing: 2) { Text(name).font(.of(.headline)); Text(note).font(.of(.subheadline)).foregroundStyle(Color.stone.opacity(0.75)) }
+            VStack(alignment: .leading, spacing: 2) { Text(name).font(.street(18)); Text(note).font(.street(15, heavy: false)).foregroundStyle(Color.stone.opacity(0.8)) }
         }
     }
 }
@@ -90,7 +91,7 @@ struct SettingsView: View {
 
 private extension View {
     /// A row that keys and a controller go to
-    func reached(_ row: Game.Row, _ game: Game) -> some View { padding(9).ring(game.isPicked(.turn(row)), 24).padding(-9).id(row) }
+    func reached(_ row: Game.Row, _ game: Game) -> some View { padding(9).ring(game.isPicked(.turn(row)), 12).padding(-9).id(row) }
 }
 
 /// A small phone that shows what the thumbs do. The one that is chosen does it.
@@ -144,7 +145,7 @@ private struct Strip: View {
         }
         .frame(maxWidth: .infinity).frame(height: 148)
         .background { Image("Pavement").resizable().scaledToFill().overlay(Color.night.opacity(0.12)) }
-        .clipShape(.rect(cornerRadius: 24)).contentShape(.rect(cornerRadius: 24))
+        .clipShape(.rect(cornerRadius: 8)).contentShape(.rect)
         .animation(.spring(duration: 0.35, bounce: 0.3), value: controls)
         .accessibilityHidden(true)
     }

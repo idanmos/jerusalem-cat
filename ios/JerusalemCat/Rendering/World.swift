@@ -29,6 +29,7 @@ final class World {
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
     private var models: [(entity: Entity, material: String, middle: V3, far: Bool)] = [] // far: a chunk baked far from the way, culled by distance in look(from:)
+    private var lanes: (still: Entity, models: [(entity: Entity, material: String, middle: V3, far: Bool)])? // put aside while one looks at the map
     private var culledAt = V3(repeating: 1e6)
     // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the morning so that the first visit has daylight, and kept while
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
@@ -58,12 +59,14 @@ final class World {
         root.addChild(sun)
     }
 
-    /// Opens a place. The one before it is let go first, so that the memory never holds two.
+    /// Opens a place. The one before it is let go first, so that the memory never holds two. Only the lanes wait behind the small city of the map.
     func open(_ site: Site, _ look: Look, progress: (Double) -> Void) async throws {
         clock?.cancel(); clock = nil
         clockHeld = false
         culledAt = V3(repeating: 1e6)
         root.removeChild(still)
+        lanes = nil
+        if site == .city, self.site == .roaming { lanes = (still, models) }
         still = Entity()
         models.removeAll()
         self.site = site
@@ -80,6 +83,17 @@ final class World {
         }
         apply(look)
         if site == .roaming { startClock() } else { clock?.cancel(); clock = nil }
+    }
+
+    /// Back from the map: the lanes still stand, and only their pictures and their light are put on again.
+    func back(_ look: Look) async {
+        guard let lanes else { return }
+        self.lanes = nil; culledAt = V3(repeating: 1e6)
+        root.removeChild(still)
+        (still, models) = lanes; site = .roaming
+        root.addChild(still)
+        await dress(site)
+        apply(look); startClock()
     }
 
     /// The day turned by hand, on the pause screen: it stays where it was left. `full` also reaches every model that keeps its own light.

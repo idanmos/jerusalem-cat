@@ -16,7 +16,8 @@ final class Roaming: Stage {
     enum Shot { case follow, opening, home }
     private(set) var shot = Shot.follow
     private var over: Float = 0        // how far the eye has gone from the player's view to the shot, 0 to 1
-    private var home: Float = 0        // seconds since both came home
+    private var scene: HomeScene?      // while both sit at home, and until the eye and the kittens are back
+    var free: HomeScene.Free?          // the part of the picture that the words of the home screen leave
     var marks = true                   // paws on the steps, and the arrow to them
     private(set) var pointer: Guide.Goal?
     private var guide = Guide()
@@ -52,12 +53,14 @@ final class Roaming: Stage {
         lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.84, blue: 0.66, alpha: 1), intensity: 0, attenuationRadius: 11))
         root.addChild(lampLight)
         greet()
-        tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]])
+        birds()
     }
 
     func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
     /// where the hero stands, and what this visit has found, for the album
     var heroAt: V3 { walker.position }
+    /// How far the picture sinks in a pause, so that the paws stand under the shutter.
+    var sunk: CGFloat { CGFloat(clamp(0.96 - (eye.seen(walker.position, aspect: aspect).y + 1) / 2, 0, 0.38)) }
     var visit: (kittens: Int, golden: Bool, poms: Int, spots: Int) { (life.kittenBits, life.golden.taken, life.taken, life.antics.used) }
 
     private func greet() {
@@ -69,10 +72,12 @@ final class Roaming: Stage {
     }
     /// The opening: the cat sits on a roof, and the place lives on below it.
     func wait() { shot = .opening; word = nil; put(OpeningShot.spot, yaw: OpeningShot.yaw) }
+    /// They sing in the trees of the lanes.
+    func birds() { tools.feel.birds(at: [[4, 5, -36], [16, 5, -58], [-34, 6, -44]]) }
     /// Down to the start of every visit.
     func arrive() { shot = .follow; put(life.start, yaw: 0); guide = Guide(); greet() }
     /// The eye goes over to both cats at home, and back to the player.
-    func look(home on: Bool) { shot = on ? .home : .follow; home = 0 }
+    func look(home on: Bool) { shot = on ? .home : .follow; if on { scene = nil } else { leisure = Leisure(); scene?.part() } }
 
     private var delivered = false
     func tickCourtyard(_ seconds: Float) { life.tickCourtyard(seconds) }
@@ -90,9 +95,14 @@ final class Roaming: Stage {
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
         life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour, stick: thumb)
         tools.feel.sing(hour: tools.world.roamingHour)   // dawn chorus, night silence
-        lampLight.position = walker.position + [0, 2.2, 0]
+        lampLight.position = walker.position + (scene?.lamp(over) ?? [0, 2.2, 0])
         lightLamp()
         tell()
+        if shot == .home, scene == nil, walker.state == .ground, walker.speed < 0.3 {
+            scene = HomeScene(walker, life, from: eye.position, light: tools.world.roamingLook.toLight, staged: Machine.asked("CATKITTENS").flatMap(Int.init) ?? 0)
+            tools.feel.hear(.kitten(scene?.guests.first?.cat.head ?? walker.position))
+        }
+        scene?.update(dt, &walker, life.kittens)
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
         let next = showNext()
@@ -103,7 +113,8 @@ final class Roaming: Stage {
         if frame % 6 == 0 { hud.near = walker.reaches(wish) }
         pose.capeOpen = cape.open
         let rest = leisure.update(dt, walker)
-        pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position))
+        if let scene, !scene.parting { pose.update(dt, scene.host(walker), act: scene.act, gaze: scene.gaze) }
+        else { pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: life.gaze(from: walker.position)) }
         cape.update(dt, pose, gliding: walker.gliding && walker.state == .air,
                     floor: { walker.floor([$0.x, $0.z], below: $0.y + 0.3) },
                     push: { if !walker.clear($0) { _ = walker.place.push(&$0, radius: 0.015, step: 0) } })
@@ -111,8 +122,11 @@ final class Roaming: Stage {
         draw()
         field = lerp(field, fullField, ease(7, dt))
         eye = Eye(position: camera.position, target: camera.target, field: field)
-        over = min(1, max(0, over + (shot == .follow ? -dt / 0.9 : shot == .home ? dt / 1.8 : 1)))
-        if over > 0 { eye = eye.toward(shotEye(dt), over * over * (3 - 2 * over)) }
+        over = min(1, max(0, over + (shot == .follow ? -dt / 0.9 : shot == .opening ? 1 : dt / (scene?.takes ?? .infinity))))
+        if let scene, shot != .opening {
+            eye = scene.eye(from: eye, over: over * over * (3 - 2 * over), around: walker.position, aspect: aspect, free: free)
+            if shot == .follow, over == 0, scene.guests.isEmpty { self.scene = nil }
+        } else if over > 0 { eye = eye.toward(shotEye(dt), over * over * (3 - 2 * over)) }
         point(dt, next)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
         for event in life.events { tools.feel.hear(event) }
@@ -124,12 +138,7 @@ final class Roaming: Stage {
 
     private var lastShot = Eye()
     private func shotEye(_ dt: Float) -> Eye {
-        home += dt
-        switch shot {
-        case .opening: lastShot = OpeningShot.eye(walker, time: time, aspect: aspect)
-        case .home: lastShot = HomeShot.eye(walker, kitten: life.rooftopKitten.map { life.kittens[$0].walker.position } ?? walker.position, time: home, aspect: aspect)
-        case .follow: break
-        }
+        if shot == .opening { lastShot = OpeningShot.eye(walker, time: time, aspect: aspect) }
         return lastShot
     }
 
@@ -169,13 +178,15 @@ final class Roaming: Stage {
         frame += 1
         var moved = [(body: body, pose: pose)]
         body.place(walker)
-        func other(_ body: CatBody, _ cat: Walker, _ pose: CatPose, _ i: Int, size: Float) {
+        func other(_ body: CatBody, _ cat: some Mover, _ pose: CatPose, _ i: Int, size: Float) {
             let far = simd_length(cat.position - walker.position)
             body.root.isEnabled = far < 45
             guard far < 12 || far < 45 && (frame + i) % 3 == 0 || frame < 4 else { return }
             moved.append((body, pose)); body.place(cat, size: size)
         }
-        for (i, k) in life.kittens.enumerated() { other(kittens[i], k.walker, k.pose, i, size: 0.5) }
+        for (i, k) in life.kittens.enumerated() {
+            if let guest = scene?.guests.first(where: { $0.index == i }) { other(kittens[i], guest.cat, guest.pose, i, size: 0.5) } else { other(kittens[i], k.walker, k.pose, i, size: 0.5) }
+        }
         for (i, k) in life.cats.enumerated() { other(cats[i], k.walker, k.pose, i + 1, size: 1) }
         things.show(life, time: time, near: walker.position)
         tools.fur.draw(moved, time: time)

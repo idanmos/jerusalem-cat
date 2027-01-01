@@ -18,6 +18,7 @@ final class CityMap: Stage {
         city = try JSONDecoder().decode(City.self, from: Files.data("City", "json"))
         place = site
         camera = CityCamera(city.at(site), far: aspect > 1 ? 28 : 40, aspect: aspect) // from high above, down to the place
+        camera.mirrored = Bundle.main.preferredLocalizations.first == "he"
         camera.go(to: city.at(site))
         tools.feel.birds(at: [])
     }
