@@ -257,6 +257,7 @@ struct Walker: Mover {
             }
         }
         if let t = tree, state != .climb, position.y < t.base + t.fork - 0.35 { tree = nil } // it has left the fork
+        if asked > 0, let w = wall, w.thing, w.top - position.y <= 0.45, let house = place.wall(behind: position, w.normal) { wall = house } // pots or gas bottles before a house: it climbs past them
         if asked > 0, let wall, amount > 0.2, -simd_dot(way, wall.normal) > 0.35, wall.top - position.y > 0.45, wall.top - position.y < Walker.tallest {
             asked = 0; crouch = nil; state = .climb; gliding = false; soar = false; velocity = .zero; events.append(.climb); return
         }

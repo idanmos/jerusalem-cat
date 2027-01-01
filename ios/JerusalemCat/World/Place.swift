@@ -502,13 +502,27 @@ final class Place {
         }
         return hit
     }
+    /// The house that a thing in the way stands before.
+    func wall(behind p: V3, _ n: V2) -> Wall? {
+        let q = V2(p.x, p.z), all = around(q).filter { houses[$0].full > p.y + 1 }.map { (top: houses[$0].full, at: Place.nearest(houses[$0].p, q)) }
+        guard let near = all.min(by: { $0.at.distance < $1.at.distance }), near.at.distance < 0.8, near.at.distance > 0.01 else { return nil }
+        let out = (q - near.at.point) / near.at.distance
+        return simd_dot(out, n) > 0.5 ? Wall(normal: out, top: near.top) : nil
+    }
     /// How far a climber has to come out of its wall, or may go back in, for what sticks out between its paws and just over its head.
+    /// It comes out no faster than it goes up: round an air conditioner it begins earlier than round a sill.
     func berth(_ p: V3, _ n: V2, radius: Float, tall: Float) -> Float? {
         if blocks.isEmpty { return nil }
         let q = V2(p.x, p.z), wall = around(q).filter { houses[$0].full > p.y }.map { Place.nearest(houses[$0].p, q).distance }.min() ?? radius
-        let out = bodies(q).map { blocks[$0] }.filter { $0.thick > 0 && $0.near(q, 1) && $0.top > p.y + 0.02 && $0.top - $0.thick < p.y + tall }
-        let from = min(0, radius - wall)
-        return stride(from: from, through: from + 0.8, by: 0.02).first { far in !out.contains { Place.inside($0.p, q + n * far) || Place.nearest($0.p, q + n * far).distance < radius - 0.02 } } ?? 0
+        let back = min(0, radius - wall), ways = stride(from: Float(0), through: 0.8, by: 0.02)
+        func meets(_ b: Block, _ far: Float) -> Bool { Place.inside(b.p, q + n * far) || Place.nearest(b.p, q + n * far).distance < radius - 0.02 }
+        let out = bodies(q).map { blocks[$0] }.filter { b in
+            let over = b.top - b.thick - p.y - tall
+            return b.thick > 0 && b.near(q, 1) && b.top > p.y + 0.02 && (over < 0 || over < 0.8 && over < ways.first { !meets(b, $0) } ?? 0.8)
+        }
+        func free(_ far: Float) -> Bool { !out.contains { meets($0, far) } }
+        if !free(0) { return ways.first(where: free) ?? 0 }
+        return stride(from: -0.02, through: back, by: -0.02).first { !free($0) }.map { $0 + 0.02 } ?? back // to the wall, but not through what stands before it
     }
 
     private func roof(_ h: House, _ p: V2) -> Float {
