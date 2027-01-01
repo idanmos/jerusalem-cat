@@ -24,6 +24,8 @@ struct FollowCamera {
     private var lag: Float = 0         // how much higher than it wants a roof still holds the eye
     private var above: Float = 1       // how much air there is over the cat
     private var over: Float = 0        // how much higher it stands to see over something low
+    private var lost: Float = 0        // how long a wall has hidden the cat
+    private var covered = false        // something low hides it, and to rise does not help
     private var held: Float = 0        // after a finger has turned it, it waits a moment
     private var lead = V2.zero
     private var ahead = V3.zero, step: Float = 0, down = false, steps: Float = 0 // on the steps up the wall it also shows the next one
@@ -31,7 +33,7 @@ struct FollowCamera {
     /// where it feels for room beside the way it looks
     private static let feelers: [Float] = [-1.5, -1.1, -0.75, -0.5, -0.3, -0.15, 0, 0.15, 0.3, 0.5, 0.75, 1.1, 1.5]
 
-    init(behind walker: Walker, _ view: View = .middle) { self.view = view; pitch = view.pitch; distance = 0; yaw = walker.yaw; height = walker.position.y; update(0, walker) }
+    init(behind walker: Walker, _ view: View = .middle, turned: Float = 0) { self.view = view; pitch = view.pitch; distance = 0; yaw = walker.yaw + turned; height = walker.position.y; update(0, walker) }
 
     mutating func drag(_ d: V2) {
         guard d != .zero else { return }
@@ -41,6 +43,8 @@ struct FollowCamera {
     }
 
     mutating func update(_ dt: Float, _ cat: Walker) {
+        // It does not find back: it stands behind the cat anew, on the side with the most room
+        if lost > 0.5 { self = ([0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3, 3.1] as [Float]).map { FollowCamera(behind: cat, view, turned: $0) }.max { $0.distance < $1.distance }!; return }
         let place = cat.place, fresh = distance == 0
         let ledge = place.ledges?.surface(V2(cat.position.x, cat.position.z))
         let onFacade = ledge.map { abs($0.height - cat.position.y) < 0.10 } ?? false
@@ -84,7 +88,7 @@ struct FollowCamera {
             let d = turn(from: yaw, to: cat.yaw), moves = clamp(cat.speed / 3)
             // more air on one side: that way, a little while the cat runs, and more the less there is behind it
             let more = zip([0.15, 0.2, 0.25, 0.2, 0.12, 0.08] as [Float], 1...6).reduce(Float(0)) { $0 + $1.0 * (rooms[mid + $1.1] - rooms[mid - $1.1]) / wide }
-            let tight = max(smooth(0.8, 0.35, free / wide), seen[mid] < distance ? 0.35 : 0)
+            let tight = max(smooth(0.8, 0.35, free / wide), seen[mid] < distance ? 0.35 : 0, covered ? 0.8 : 0)
             if tight == 0 { side = 0 } else if side == 0 || more * side < -0.2 { side = more < 0 ? -1 : 1 }
             want = sin(d) * (abs(d) > 2.7 ? 0.2 : 1) * moves * 1.7 * (1 - tight * 0.6) + more * moves * 1.2 + side * tight * 2
             pitch += ((cat.state == .climb ? -0.1 : view.pitch) - pitch) * (settling > 0 ? ease(5, dt) : ease(0.8, dt) * clamp(cat.speed + (cat.state == .climb ? 3 : 0)))
@@ -109,10 +113,14 @@ struct FollowCamera {
             return (1..<n).contains { blocked(from + (to - from) * (Float($0) / Float(n))) }
         }
         let lift: Float = onSteps || !hides(0) ? 0 : !hides(0.5) ? 0.5 : !hides(1.1) ? 1.1 : 0
+        covered = !onSteps && lift == 0 && hides(0)
         over += (lift - over) * ease(lift > over ? 5 : 2, dt)
         let goal = V3(p.x + sin(yaw) * cos(pitch) * distance, eye + rise, p.z + cos(yaw) * cos(pitch) * distance)
         // The eye is a small body: it goes round a post, slides along a wall, stands on a roof, and is never in anything
-        func passes(_ a: V3, _ b: V3) -> Bool { let n = max(2, Int(simd_length(b - a) / 0.06)); return !(0...n).contains { blocked(a + (b - a) * (Float($0) / Float(n))) } }
+        func passes(_ a: V3, _ b: V3) -> Bool { // a way as wide as the eye
+            let n = max(2, Int(simd_length(b - a) / 0.06)), side = V3(a.z - b.z, 0, b.x - a.x) * (0.1 / max(0.1, simd_length(b - a)))
+            return !(0...n).contains { let at = a + (b - a) * (Float($0) / Float(n)); return blocked(at) || blocked(at + side) || blocked(at - side) }
+        }
         if trail.isEmpty || simd_length(trail[trail.count - 1] - cat.position) > 0.46 { trail.append(cat.position + [0, 0.36, 0]); if trail.count > 60 { trail.removeFirst(); if after > 0 { after -= 1 } } }
         lag -= clamp(lag * ease(6, dt), -2.5 * dt, 6 * dt) // down after the cat at once, up again without hurry
         var q = goal + [0, lag, 0]; let was = position
@@ -126,6 +134,7 @@ struct FollowCamera {
             }
             return false
         }
+        var shut = !fresh && !onSteps && wall(was, body)
         let left = settling <= 0 && simd_length(V2(was.x - p.x, was.z - p.z)) > wide + 0.9
         if !fresh, !onSteps, simd_length(was - body) > 0.75, left || wall(q, body) || !blocked(then) && wall(q, then) {
             if after < 0 { after = trail.indices.last { passes(was, trail[$0]) } ?? trail.count - 1; pace = min(pace, cat.speed + 4) }
@@ -135,8 +144,9 @@ struct FollowCamera {
                 let way = trail[after] - was
                 q = was + way * min(1, pace * dt / max(simd_length(way), 0.01))
                 q.y = clamp(q.y, was.y + (min(0, cat.velocity.y) - 1.5) * dt, was.y + (max(0, cat.velocity.y) + 1.5) * dt) // the way is for the ground, the height takes its time
-            } else { q = was + [0, 4 * dt, 0] } // it cannot follow there: up, until it sees over
+            } else { q = was + [0, 4 * dt, 0]; shut = shut || was.y > cat.position.y + 3.5 } // it cannot follow there: up, until it sees over
         } else { after = -1; pace = simd_length(q - was) / max(dt, 0.001) }
+        lost = shut ? lost + dt : 0
         if !fresh { q.y = clamp(q.y, was.y - 8 * dt, was.y + 8 * dt) } // softly down after a long fall
         if !fresh, place.solid(q), !blocked(q) { q.y = max(q.y, was.y + 4 * dt) } // over a roof it rises above its low wall
         // what it meets from beneath or from above, an awning or the roof of a car, stops it there; only from the side does a thing push it off
