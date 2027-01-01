@@ -36,7 +36,7 @@ final class Things {
         root.addChild(people.root)
     }
 
-    func show(_ life: Life, time: Float, near: V3) {
+    func show(_ life: Life, time: Float, near: V3, eye: V3) {
         for (i, pom) in life.poms.enumerated() {
             poms[i].isEnabled = !pom.taken && simd_length(pom.at - near) < 32
             guard poms[i].isEnabled else { continue }
@@ -73,7 +73,7 @@ final class Things {
             made.entity.isEnabled = simd_length(cloth.middle - near) < 40
             if made.entity.isEnabled, cloth.awake || !made.written { writeCloth(made.mesh, cloth); clothMeshes[i].written = !cloth.awake }
         }
-        people.show(life.people.map(\.figure), from: near)
+        people.show(life.people.map(\.figure), from: near, past: eye)
     }
 
     // MARK: cloth, point by point, as on a course (CourseThings) but at the cat's real size

@@ -22,7 +22,7 @@ struct FurPoint {           // as FurPoint in CatBody.swift: 64 bytes
     float4 color;
 };
 struct FurSetup {           // as Setup in CatBody.swift
-    uint points, first, layers, copies; // the layers of this mesh are first, first + 1 ... ; layer 0 is the skin
+    uint points, first, layers, copies; // the layers of this mesh are first, first + 1 ... ; layer 0 is the skin. More copies than layers: from afar fewer are grown
     float time, lid;                    // lid: 1 is an open eye
     float4x4 body;
 };
@@ -32,6 +32,7 @@ kernel void growFur(device const BodyPoint *body [[buffer(0)]], constant float4x
     if (id >= set.points * set.copies) return;
     BodyPoint p = body[id % set.points];
     uint layer = id / set.points + set.first;
+    if (layer > set.layers) { FurPoint none = {}; none.place = set.body[3].xyz; out[id] = none; return; } // folded up into one point, nothing of it is drawn
     float h = float(layer) / float(set.layers), fur = float(p.coat.a) / 255.0;
     float3 rest = float3(short3(p.place)) / 6000.0, n = normalize(float3(char3(p.normal))), comb = float3(char3(p.comb)) / 127.0, at = rest;
     if (layer > 0) {

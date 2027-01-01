@@ -8,7 +8,8 @@ import RealityKit
 @MainActor
 final class PeopleBodies {
     let root = Entity()
-    private var all: [(entity: Entity, models: [Entity], material: CustomMaterial, lids: [Entity], body: Int)] = []
+    private var all: [(entity: Entity, models: [Entity], material: CustomMaterial, lids: [Entity], body: Int, faded: Float)] = []
+    private var last = 0.0
     private let lidMesh = MeshResource.generateSphere(radius: 1)
 
     // Where each body's eyes sit and the tone of its skin, measured on the bodies tools/people.py makes
@@ -37,12 +38,13 @@ final class PeopleBodies {
             }
             guard models.count == 2, let material = world.material("person") as? CustomMaterial else { e.isEnabled = false; continue }
             root.addChild(e)
-            all.append((e, models, material, lids, i % 8))
+            all.append((e, models, material, lids, i % 8, 0))
         }
     }
 
-    func show(_ figures: [Figure], from eye: V3, reach: Float = 60, may: (V3) -> Bool = { _ in true }) {
-        let now = Date().timeIntervalSinceReferenceDate
+    /// `past`: the eye that looks past them at the cat, which is `from`. Whoever stands between the two fades away
+    func show(_ figures: [Figure], from eye: V3, past: V3? = nil, reach: Float = 60, may: (V3) -> Bool = { _ in true }) {
+        let now = Date().timeIntervalSinceReferenceDate, dt = Float(min(0.1, now - last)); last = now
         for (i, p) in figures.enumerated() where i < all.count {
             let away = simd_length(p.position - eye), seen = p.isOut && away < reach && may(p.position), far = away > (all[i].models[1].isEnabled ? 12 : 13) ? 1 : 0
             all[i].entity.isEnabled = seen
@@ -52,9 +54,10 @@ final class PeopleBodies {
             all[i].entity.orientation = simd_quatf(angle: p.yaw, axis: [0, 1, 0])
             all[i].entity.scale = V3(repeating: p.size)
             let step = min(1, p.speed / 1.25)
-            all[i].material.custom.value = [p.stride, step, p.wave, p.head]
+            if let past { all[i].faded += (FollowCamera.hides(p.position, tall: 1.75 * p.size, from: past, cat: eye) - all[i].faded) * ease(9, dt) }
+            all[i].material.custom.value = [p.stride, step, p.wave + 2 * min(31, (all[i].faded * 33).rounded()), p.head]
             all[i].models[far].components[ModelComponent.self]?.materials = [all[i].material]
-            blink(i, p, step: step, near: far == 0, now: now)
+            blink(i, p, step: step, near: far == 0 && all[i].faded < 0.1, now: now)
         }
     }
 

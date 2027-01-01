@@ -457,7 +457,28 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
 }
 
 // ---- small things
+// How far away the cat is. The roaming writes it into the last digits of the near plane, the one number of the eye that every surface is told; a course and the sun's shadows have none
+static float catAway(realitykit::surface_parameters p) {
+    float4x4 lens = p.uniforms().view_to_projection();
+    float away = (lens[3][2] - 0.05) * 100000.0;
+    return lens[2][3] < -0.5 && away > 0.1 && away < 20.0 ? away : 0.0;
+}
+// Dots that lie evenly, for what fades: neighbours differ as much as they can
+static float grain(realitykit::surface_parameters p) { return fract(52.9829189 * fract(dot(floor(p.geometry().screen_position().xy), float2(0.06711056, 0.00583715)))); }
+// What stands between the eye and the cat opens up softly, so that nothing ever hides it. `wide`: how far around the cat, in metres. `near`: what is closer to the eye than this opens too. `reach`: how far it opens where no cat is told. `low`: how far below the middle of the picture it still does
+static bool opens(realitykit::surface_parameters p, float wide, float near, float reach, float low) {
+    float cat = catAway(p);
+    if (cat > 0.0) reach = cat;
+    if (reach == 0.0) return false;
+    float3 seen = (p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz;
+    float2 beside = seen.xy / max(-seen.z, 0.01) * reach;
+    float far = length(seen), before = max((cat > 0.0 ? smoothstep(cat - 0.15, cat + 0.05, far) : smoothstep(reach - 0.5, reach, far)), smoothstep(low * 0.7, low, -beside.y));
+    float stays = smoothstep(near * 0.5833333, near, far) * max(before, smoothstep(wide, wide * 2.0, length(beside)));
+    return grain(p) >= stays;
+}
+static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24, 0.5, 0.0, 0.46); } // a pot, a post, a pipe; what the cat stands on stays
 [[visible]] void plainSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment();
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
     s.glow = s.color * p.geometry().uv1().y * lamps(p) * float3(5.0, 3.6, 2.2); // a lamp, lit as the sun sets
     finish(p, s);
@@ -476,7 +497,7 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     s.smooth = true;
     finish(p, s);
 }
-[[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+[[visible]] void metalSurface(realitykit::surface_parameters p) { if (thingOpens(p)) discard_fragment(); Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
     float3 lamp = float3(1.0, 0.60, 0.27) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
@@ -521,20 +542,14 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
 }
 [[visible]] void propSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment();
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
     s.smooth = true;
     finish(p, s);
 }
-// Leaves and branches between the eye and the cat open up, so that no crown ever hides it. `reach`: how far from the eye
-static bool opens(realitykit::surface_parameters p, float reach) {
-    float3 seen = (p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz;
-    float far = length(seen), aside = length(seen.xy) / max(-seen.z, 0.01);
-    float stays = smoothstep(0.7, 1.2, far) * max(smoothstep(reach - 0.5, reach, far), smoothstep(0.25, 0.5, aside));
-    return chance(floor(p.geometry().screen_position().xy)) >= stays;
-}
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
-    if (opens(p, 1.4)) discard_fragment();
+    if (opens(p, 0.35, 1.2, 1.4, 100.0)) discard_fragment();
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
@@ -553,7 +568,7 @@ static bool opens(realitykit::surface_parameters p, float reach) {
 // ---- leaves: they let the low sun through, and the wind moves them
 [[visible]] void leafSurface(realitykit::surface_parameters p) {
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
-    if (c.a < CUT || opens(p, 2.4)) discard_fragment();
+    if (c.a < CUT || opens(p, 0.6, 1.2, 2.4, 100.0)) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), sunDirOf(p.uniforms().custom_parameter())), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);
@@ -639,7 +654,7 @@ static bool opens(realitykit::surface_parameters p, float reach) {
 }
 
 // ---- people. The limbs move here; the first texture number says which one a point belongs to: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.
-// custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand, w turn of the head. As LIMBS in people.js
+// custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand and twice how far of 31 the whole person has faded, w turn of the head. As LIMBS in people.js
 static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
 static float3 spinY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 static float3 spinZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
@@ -672,6 +687,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
 }
 [[visible]] void personLimbs(realitykit::geometry_parameters p) {
     float4 pose = p.uniforms().custom_parameter();
+    pose.z = fmod(pose.z, 2.0);
     float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, size = tag > 65536.0 ? 0.72 : 1.0; // a child is marked by one more bit
     tag = fmod(tag, 65536.0);
     float k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
@@ -682,6 +698,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
 }
 // skin, cloth, hair, shoes, eyes and knitting (tools/people.py). uv0: side and height on the resting body
 [[visible]] void personSurface(realitykit::surface_parameters p) {
+    if (grain(p) < floor(p.uniforms().custom_parameter().z / 2.0) / 31.0) discard_fragment(); // stands between the eye and the cat
     float2 q = p.geometry().uv0();
     float kind = p.geometry().uv1().x + 0.5;
     float3 n = p.geometry().normal(), c = tint(p);

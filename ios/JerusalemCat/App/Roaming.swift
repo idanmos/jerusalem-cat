@@ -127,6 +127,7 @@ final class Roaming: Stage {
             eye = scene.eye(from: eye, over: over * over * (3 - 2 * over), around: walker.position, aspect: aspect, free: free)
             if shot == .follow, over == 0, scene.guests.isEmpty { self.scene = nil }
         } else if over > 0 { eye = eye.toward(shotEye(dt), over * over * (3 - 2 * over)) }
+        eye.cat = simd_length(walker.position + [0, 0.2, 0] - eye.position)
         point(dt, next)
         tools.feel.update(walker, pose, purring: pose.sitting || life.antics.act.nap)
         for event in life.events { tools.feel.hear(event) }
@@ -188,8 +189,8 @@ final class Roaming: Stage {
             if let guest = scene?.guests.first(where: { $0.index == i }) { other(kittens[i], guest.cat, guest.pose, i, size: 0.5) } else { other(kittens[i], k.walker, k.pose, i, size: 0.5) }
         }
         for (i, k) in life.cats.enumerated() { other(cats[i], k.walker, k.pose, i + 1, size: 1) }
-        things.show(life, time: time, near: walker.position)
-        tools.fur.draw(moved, time: time)
+        things.show(life, time: time, near: walker.position, eye: camera.position)
+        tools.fur.draw(moved, time: time, eye: (camera.position, simd_normalize(camera.target - camera.position)))
     }
 
     /// What happened, for the numbers and the words on the screen.

@@ -17,6 +17,7 @@ protocol Stage: AnyObject {
 
 struct Eye {
     var position = V3.zero, target = V3(0, 0, -1), tilt: Float = 0, field: Float = 62
+    var cat: Float = 0 // how far away it is: what stands before it opens up
 
     /// Where a point lies from the middle of the picture, right and down, with the edges at 1.
     /// Out of the picture it is measured by angles, so that it also holds behind the eye.

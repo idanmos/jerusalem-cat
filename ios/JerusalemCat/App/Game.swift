@@ -471,7 +471,7 @@ final class Game {
 
     private func look(through stage: any Stage) {
         let now = stage.eye
-        let near: Float = stage is Run ? 0.25 : 0.05
+        let near: Float = stage is Run ? 0.25 : 0.05 + now.cat * 0.00001 // its last digits tell every surface how far the cat is: `opens` in Surfaces.metal
         if now.field != field || near != nearClip { field = now.field; nearClip = near; eye.components.set(PerspectiveCameraComponent(near: near, far: 12000, fieldOfViewInDegrees: field)) }
         eye.look(at: now.target, from: now.position, relativeTo: nil)
         world?.look(from: now.position)
