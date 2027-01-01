@@ -142,6 +142,14 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
         things = [near]; Driver.trace = true; for s in near { print("top", s.top, "thick", s.thick, "tilt", s.tilt, s.p) }
     }
 
+    // ---- a top is a body, or lies on one: nobody stands inside a pot, or comes up through a seat. Lower than a stair one steps onto it, higher than a leap nobody gets to it from below. A recess is open from 15 cm beneath its floor
+    let bare = shapes.filter { s in
+        let m = s.middle, y = s.top - 0.06, up = s.top - place.floor(m, below: y)
+        return s.thick == 0 && up > Walker.step && up < Walker.leap && !place.solid([m.x, y - 0.1, m.y]) && !shapes.contains { $0.thick > 0 && $0.far(m) < 0 && $0.height(m) > s.top - 0.08 && $0.height(m) - $0.thick < y }
+    }
+    print("\(shapes.filter { $0.thick == 0 }.count) of \(shapes.count) tops have no thickness of their own, \(bare.count) of them lie on nothing")
+    for s in bare { fails.append(String(format: "a top that lies on nothing: %.2f, %.2f top %.2f", s.middle.x, s.middle.y, s.top)) }
+
     // ---- driven
     var reached = 0, high = 0, shut = 0, lawns = 0, tries = 0, up = 0, leaving = 0, left = 0, walks = 0, walked = 0, snaps = 0, worst: (how: String, share: Float) = ("", 0), nose: (deep: Float, at: V3) = (0, .zero), noses = 0, spinning: Float = 0, rests: [(String, Walker)] = [], tries_: [(Walker, V2)] = []
     for thing in things {

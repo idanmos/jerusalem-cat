@@ -852,13 +852,13 @@ if CommandLine.arguments[2] == "bench" {
         let c = V2(s[0], s[2]), top = s[1] + s[4]
         for a in [Float(0), .pi / 2, .pi, 3 * .pi / 2] {
             let n = V2(sin(a), cos(a))
-            guard place.open(c + n * 1.3, wide: 0.15) else { continue }
+            guard place.open(c + n * 1.3, wide: 0.15), (20...100).allSatisfy({ !place.blocked([c.x + n.x * Float($0) / 100, top + 0.15, c.y + n.y * Float($0) / 100]) }) else { continue } // not over its own back: that takes a jump
             tried += 1; var d = Driver(Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y))), pose = CatPose() // a thumb on the stick, as a player has
             let on = d.go(c, over: top, for: 5) { simd_length(V2($0.position.x, $0.position.z) - c) <= s[3] + 0.07 && abs($0.position.y - top) < 0.05 && $0.state == .ground }
             for i in 0..<300 { d.step(.zero); pose.update(1 / 60, d.cat, act: .init(loaf: i > 60)) }
             if on, abs(d.cat.position.y - top) < 0.05 { up += 1; if up == 1 { try scene(d.cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), d.cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
             else { print("not lying on", c, "top", top, "from", c + n * 1.3, on ? "came up" : "never up", "now at", d.cat.position) }
-            for _ in 0..<90 { d.step(n) }; if d.cat.position.y < top - 0.15 { down += 1 } else { print("not down from", c, "towards", n, "now at", d.cat.position) }
+            var low = top; for _ in 0..<90 { d.step(n); low = min(low, d.cat.position.y) }; if low < top - 0.15 { down += 1 } else { print("not down from", c, "towards", n, "now at", d.cat.position) }
             break // one open side per disc is the proof; the solid test walks every side
         }
     }

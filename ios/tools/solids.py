@@ -250,11 +250,12 @@ def bodies(t):                                    # a piece as upright blocks: o
         done += live; live = now
     return [tuple(b) for b in done + live]
 
-def thick(t, at):                                 # how thick a piece is at a point, straight down
+def levels(t, at):                                # where a line straight down through a point meets a piece
     a, b, c = t[:, 0], t[:, 1], t[:, 2]; d = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2]); ok = np.abs(d) > 1e-9; a, b, c, d = a[ok], b[ok], c[ok], d[ok]
     u = ((b[:, 2] - c[:, 2]) * (at[0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (at[1] - c[:, 2])) / d; v = ((c[:, 2] - a[:, 2]) * (at[0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (at[1] - c[:, 2])) / d
-    y = (u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[(u >= 0) & (v >= 0) & (u + v <= 1)]
-    return float(np.ptp(y)) if len(y) > 1 else 0.
+    return (u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[(u >= 0) & (v >= 0) & (u + v <= 1)]
+def thick(t, p, top=99.):                         # how thick a piece is under a top, half way to its corners. What is above that top does not count
+    return float(np.median([np.ptp(np.r_[y, y[:1]]) if len(y) else 0. for y in (h[h < top + .01] for h in (levels(t, (p.mean(0) + v) / 2) for v in p))]))
 
 def height(b, q): return b[1] + (q - b[0].mean(0)) @ b[2]                         # of the top of a block over a point
 def close(b, blocks, room):                       # the blocks about another one
@@ -292,15 +293,19 @@ for name, t, n in pieces():
     c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); size = np.linalg.norm(c, axis=1) / 2; ok = size > 1e-8; t, n, c, size = t[ok], n[ok], c[ok], size[ok]
     up = c / (2 * size[:, None]); up[(up * n).sum(1) < 0] *= -1                    # the side that is drawn
     flat = [] if name == 'bark' else tops(t, up, size); heap = next((f for f in flat if f[3]), None); slant = next((f for f in flat if np.hypot(*f[2]) > .03 and area(f[0]) > .6 * area(whole)), None)
+    if slant and thick(t, slant[0]) < .01 and lo[1] < slant[1] - .15: slant = None  # a pot on a slope: its earth leans, its sides go down, and it has no underside
     if w and ((whole - w[2]) @ w[3]).max() < .085: solid = []                      # a frame, a pane, a pipe: its body is the house
-    elif slant: p, y, slope, _ = slant; flat = []; solid = [[p, y, slope, float(np.median([thick(t, (p.mean(0) + v) / 2) for v in p])), 1]]
+    elif slant: p, y, slope, _ = slant; flat = []; solid = [[p, y, slope, thick(t, p) or .02, 1]]
     elif heap: p, y, slope, _ = heap; flat = []; solid = [[whole if area(whole) < 1.3 * area(p) else p, y, slope, y - lo[1], 1]]
     else: solid = [[p, b, np.zeros(2), b - a, 0] for p, a, b in bodies(t) if narrow(p) > .028 and b - a > .05]
     for p, y, slope, _ in flat:                                                    # the top of a body carries; a top of another form is a floor that lies on it
+        inner = w and ((p - w[2]) @ w[3]).min() <= -.1                             # in the wall
         mate = next((b for b in solid if abs(b[1] - y) < .012 and area(p) > .9 * area(b[0]) and not slope.any()), None)
         if mate: mate[1], mate[4] = y, 1
-        elif y > base + .03: solid.append([p, y, slope, 0., 1])
-        if not w or ((p - w[2]) @ w[3]).min() > -.1 or slope.any(): continue
+        elif y > base + .03:                                                       # it lies in the wall, or on a body. Else it is as thick as it is drawn: a seat on legs, the earth of a bed down to the ground, a sheet of cloth
+            lies = inner or any(b[3] and b[1] > y - .05 and area(b[0]) > .5 * area(p) and beyond(p.mean(0)[None], b[0])[0] < 0 for b in solid)
+            solid.append([p, y, slope, 0. if lies else thick(t, p, y) or (y - base if y < base + .3 else .02), 1])
+        if not inner or slope.any(): continue
         # the recess of a window or a door. How deep it is open: the first thing that a level ray meets, at three heights
         side = np.array([-w[3][1], w[3][0]]); u = (p - w[2]) @ side; u0, u1 = u.min(), u.max()
         v = every[(np.abs(middle[:, [0, 2]] - w[2] - side * (u0 + u1) / 2).max(1) < 1.6) & (np.abs(middle[:, 1] - y) < 1.6)]
@@ -368,11 +373,17 @@ for b in blocks:                                  # no invisible floors: a top i
     if len(q) and (np.abs(surface(q, y) - y) < .035).mean() < .5: b[6] = False; off += 1
 def rise(b): return b[1] - stand(*b[0].mean(0), b[1] - b[3])                    # its top over the street or the roof
 blocks = [b for b in blocks if b[6] or b[3] > .05 and rise(b) > .24]              # what carries nobody and is lower than a stair is stepped over
+def hollow(b):                                    # a top that is no body and lies on none: one would stand inside it, or come up through it
+    m, y = b[0].mean(0), b[1] - .06
+    return b[6] and not b[3] and .24 < rise(b) < 1.8 and not any(h['full'] > y and inside(h['p'], m[None])[0] for h in houses) and not any(
+        c[3] and beyond(m[None], c[0])[0] < 0 and height(c, m) > y - .02 and height(c, m) - c[3] < y for c in close(b, blocks, 0))
+bare = [f'{b[0].mean(0).round(2)} at {b[1]:.2f} m' for b in blocks if hollow(b)]
 
 place['blocks'] = sorted([round(float(b[1]), 3), round(float(b[3]), 3), round(float(b[2][0]), 4) + 0., round(float(b[2][1]), 4) + 0., int(b[6]), *(round(float(v), 3) for v in b[0].ravel())] for b in blocks) + place.get('cars', [])
 place['niches'] = sorted([n[0], *(round(float(v), 3) for v in n[1:])] for n in niches)
 place['solids'] = [s for s in place['solids'] if len(s) > 4 and s[3] == .2 and s[4] == .42 and any(b[6] and beyond(np.array([[s[0], s[2]]]), b[0])[0] < 0 and abs(b[1] - s[1] - s[4]) < .03 for b in blocks)]
 print(f'{len(blocks)} blocks, {sum(b[6] for b in blocks)} carry a cat, {off} tops were not drawn there, {len(niches)} recesses, {len(place["solids"])} rounds of the benches, {len(trees)} trees that carry')
 text = json.dumps(place, separators=(',', ':'))
-if check: sys.exit(0 if text == open(file).read() else f'{file} is not what this place measures: run it without --check')
-open(file, 'w').write(text)
+if not check: open(file, 'w').write(text)
+elif text != open(file).read(): sys.exit(f'{file} is not what this place measures: run it without --check')
+if bare: sys.exit(f'{len(bare)} tops lie on nothing: ' + ', '.join(bare))
