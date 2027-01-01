@@ -276,10 +276,10 @@ final class Game {
         }
     }
 
-    /// The sky's own light follows the roaming's hour, a quarter of an hour at a time:
+    /// The sky's own light follows the roaming's hour (Look.skyStep):
     /// the next is made while this one shines, never on the picture's path.
     private func followHour(_ world: World) {
-        let quarter = Int(world.roamingHour * 4) % 96
+        let quarter = world.roamingLook.skyStep
         guard quarter != hourSkyQuarter, !hourSkyMaking else { return }
         hourSkyMaking = true
         let look = world.roamingLook, generation = sceneGeneration

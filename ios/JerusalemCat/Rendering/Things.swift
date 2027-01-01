@@ -9,7 +9,7 @@ final class Things {
     private var poms: [Entity] = [], pots: [Entity?] = []
     private let people: PeopleBodies
     private var golden = Entity(), balls: [Entity] = [], looseThings: [Entity] = [], looseHanging: [Entity] = [], spills: [Entity] = []
-    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int)] = []
+    private var clothMeshes: [(mesh: LowLevelMesh, entity: Entity, cloth: Int, still: Bool)] = []
     private let world: World
 
     init(world: World, life: Life) throws {
@@ -31,7 +31,7 @@ final class Things {
         looseThings = life.loose.things.map { let e = round.make($0.kind.rawValue); root.addChild(e); return e }
         looseHanging = life.loose.hanging.map { let e = round.make("hanging-" + $0.kind.rawValue); root.addChild(e); return e }
         spills = life.loose.things.map { let e = round.make($0.kind == .bucket ? "spill-water" : "spill-earth"); e.isEnabled = false; root.addChild(e); return e }
-        for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i)) } }
+        for i in life.loose.cloths.indices { if let made = try? clothMesh(life.loose.cloths[i]) { clothMeshes.append((made.0, made.1, i, false)) } }
         root.addChild(people.root)
     }
 
@@ -67,7 +67,12 @@ final class Things {
             e.isEnabled = simd_length(shown.at - near) < 40
             if e.isEnabled { e.position = shown.at; e.orientation = shown.turned }
         }
-        for made in clothMeshes { writeCloth(made.mesh, made.entity, life.loose.cloths[made.cloth], near: near) }
+        for i in clothMeshes.indices { // a cloth that hangs still was written once, and is left alone
+            let cloth = life.loose.cloths[clothMeshes[i].cloth], near = simd_length(cloth.middle - near) < 40
+            if clothMeshes[i].entity.isEnabled != near { clothMeshes[i].entity.isEnabled = near }
+            if near, cloth.awake || !clothMeshes[i].still { writeCloth(clothMeshes[i].mesh, cloth) }
+            if near { clothMeshes[i].still = !cloth.awake }
+        }
         people.show(life.people.map(\.figure), from: near)
     }
 
@@ -95,9 +100,7 @@ final class Things {
         root.addChild(e)
         return (mesh, e)
     }
-    private func writeCloth(_ mesh: LowLevelMesh, _ entity: Entity, _ cloth: Loose.Cloth, near: V3) {
-        entity.isEnabled = simd_length(cloth.middle - near) < 40
-        guard entity.isEnabled else { return }
+    private func writeCloth(_ mesh: LowLevelMesh, _ cloth: Loose.Cloth) {
         let n = cloth.across + 1, tint = V3(sqrt(cloth.colour.x), sqrt(cloth.colour.y), sqrt(cloth.colour.z))
         mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
             let to = to.bindMemory(to: ClothPoint.self)

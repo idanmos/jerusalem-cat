@@ -79,6 +79,10 @@ struct Look: Equatable {
         return day + (V3(0.72, 0.84, 1) - day) * darkness
     }
 
+    /// Which picture of the sky's light belongs to now (Sky.light(for:)): a new one each half an hour by day,
+    /// each quarter through twilight, when it changes quickly, and one for the whole night.
+    var skyStep: Int { daylight == 0 ? -2 : daylight < 1 ? Int(hour * 4) : 100 + Int(hour * 2) }
+
     // A white surface that faces a light of 2145.7 lux comes out as white on the screen
     var lux: Float {
         let strength = night ? 0.075 : live ? sunStrength * (1 - darkness) + 0.075 * darkness : 1

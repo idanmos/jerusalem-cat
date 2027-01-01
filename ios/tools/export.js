@@ -150,7 +150,7 @@ async function gather({cx, cz, joined, path, bounds}) {
   // A grove is trees by the hundred, and most of them are never close to the cat: the whole tree near the way,
   // a lighter copy further off, and the least of it at the edge. In Mount Scopus and the zoo the trees were
   // more than half of what the place weighed open (132 and 127 MB); this is what brings them down.
-  const copies = new Map(), copyOf = (g, parts) => { const k = parts + ':' + g.uuid; return copies.get(k) || copies.set(k, lighter(g, parts)).get(k); };
+  const copies = new Map(), copyOf = (g, parts) => { if (!g.index) return g; const k = parts + ':' + g.uuid; return copies.get(k) || copies.set(k, lighter(g, parts)).get(k); };
   for (const o of S.groves) o.at.forEach((e, i) => {
     const d = off(e[12], e[14], e[13]);
     if (d > (o.colors ? WOODS - 30 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : WOODS)) return;

@@ -89,35 +89,38 @@ final class World {
     private func startClock() {
         clock?.cancel()
         clock = Task { [weak self] in
-            var last = Date(), ticks = 0
+            var last = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled else { return }
                 let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
                 guard !clockHeld, heldHour == nil else { continue }
                 hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24)
-                ticks += 1
-                // The sun and its shadows move every tick, so they never step. The materials, which every model
-                // holds a copy of, are told twice a second: the lamps fade over a minute, and nobody sees that step.
-                applyLight(full: ticks % 5 == 0)
+                applyLight(full: false)
             }
         }
     }
 
     func apply(_ look: Look) { base = look; applyLight(full: true) }
 
+    /// The sun and the sky move with every tick, so they never step. The other materials, which every one of
+    /// some hundreds of models holds a copy of, are told only when the eye could see the difference.
+    private var told: (numbers: SIMD4<Float>, bearing: Float)?
     private func applyLight(full: Bool) {
-        let look = self.look, course = site != .roaming, colour = look.lightColour
+        let look = self.look, colour = look.lightColour, numbers = look.forShaders
         sun.look(at: .zero, from: look.toLight, relativeTo: nil)
         sun.components.set(DirectionalLightComponent(color: .init(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1), intensity: look.lux))
-        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
-        guard full else { return }
+        if var m = materials["sky"] as? CustomMaterial { m.custom.value = numbers; materials["sky"] = m }
+        sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
+        if !full, let told, abs(told.bearing - look.sunBearing) < 1.5,
+           abs(told.numbers.x - numbers.x) < 0.012, abs(told.numbers.y - numbers.y) < 0.012, abs(told.numbers.z - numbers.z) < 0.012 { return }
+        told = (numbers, look.sunBearing)
+        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: site == .roaming ? 24 : 46, depthBias: 1))
         // People, animals and glows carry a pose or a colour of their own in the same four numbers, not the hour.
         let own: Set<String> = ["person", "gazelle", "beast", "glow"]
         for (name, material) in materials where !own.contains(name) {
-            if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m }
+            if var m = material as? CustomMaterial { m.custom.value = numbers; materials[name] = m }
         }
-        sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
         for m in models where !own.contains(m.material) { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
 
