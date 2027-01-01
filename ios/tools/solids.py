@@ -142,10 +142,13 @@ def cut(p, q):                                    # what two convex outlines sha
 def inside(p, q):                                 # points in a polygon of any form
     a, b = p, np.roll(p, 1, 0); x, z = q[:, :1], q[:, 1:]
     return (((a[:, 1] > z) != (b[:, 1] > z)) & (x < (b[:, 0] - a[:, 0]) * (z - a[:, 1]) / np.where(b[:, 1] == a[:, 1], 1e-9, b[:, 1] - a[:, 1]) + a[:, 0])).sum(1) % 2 == 1
-def stand(x, z, y):                               # the ground or the roof under a point
+balconies = []                                    # the floors that hang on a house: outline, height
+def stand(x, z, y):                               # the ground, the roof or the balcony under a point
     at, best = np.array([[x, z]]), float(ground(np.array([x]), np.array([z]))[0])
     for h in houses:
         if best < h['top'] < y + .3 and (np.abs(h['p'] - at).max(1) < 40).any() and inside(h['p'], at)[0]: best = h['top']
+    for p, top in balconies:
+        if best < top < y + .03 and beyond(at, p)[0] < .1: best = top
     return best
 def wall(at, y):                                  # the nearest house wall that goes on above y: house, side, the point on it, the way out, how far outside it
     best = None
@@ -278,7 +281,12 @@ for h in houses:                                  # a crate of oranges, a plante
     if p is None: continue
     q = p.mean(0) + (p[:, None] - p.mean(0)).repeat(8, 1).reshape(-1, 2) * np.tile(np.linspace(.1, .9, 8), len(p))[:, None]; y = surface(q, np.full(len(q), h['top'])); y = y[np.abs(y - h['top']) < .1]
     if len(y) > len(q) / 2: y = float(np.median(y)); blocks.append([p, y, np.zeros(2), y - float(ground(*p.mean(0))), p.min(0), p.max(0), 1])
-for name, t, n in pieces():
+made = list(pieces())
+for _, t, _ in made:
+    top = t[:, :, 1].max(); p = outline(t[(t[:, :, 1] > top - .01).all(1)].reshape(-1, 3)[:, [0, 2]])
+    if p is None or narrow(p) < .6 or area(p) < 1 or t[:, :, 1].min() < stand(*p.mean(0), t[:, :, 1].min()) + 1.8: continue
+    if any(h['full'] > top + 1 and (rim(h['p'], p) < .15).any() for h in houses): balconies.append((p, float(top)))
+for name, t, n in made:
     q = t.reshape(-1, 3); lo, hi = q.min(0), q.max(0); wide = hi - lo; at = (lo + hi)[[0, 2]] / 2; whole = outline(q[:, [0, 2]])
     if wide.max() < .1 or np.sort(wide)[1] < .025 or whole is None or narrow(whole) < .028: continue   # a leaf, a wire
     if name == 'plain' and narrow(whole) < .08 and wide[1] > .3 and area(whole) > .01 and lo[1] > stand(*at, lo[1]) + .3 and len(t) < 20: continue   # washing: it gives way
@@ -288,7 +296,7 @@ for name, t, n in pieces():
     w = wall(at, hi[1])
     if w and w[4] < 0 and lo[1] > houses[w[0]]['top'] - .3: w = None                # on the roof, beside its low wall
     base = stand(*(w[2] + w[3] * .5 if w else at), lo[1])                          # what one jumps from
-    if lo[1] > base + 3.2 or hi[1] < base + .03 or name == 'bark' and lo[1] > base + 1.2: continue
+    if hi[1] < base + .03 or lo[1] > base + (1.2 if name == 'bark' else 3.2) and (name == 'bark' or narrow(whole) < .2 or w and w[4] < 0): continue   # high up only what is as wide as a cat: an air conditioner, a balcony, an awning. Not the windows there
     if name == 'bark': k = t[:, :, 1].min(1) < base + 1.2; t, n = t[k], n[k]; q = t.reshape(-1, 3)   # the trunk; the crown is out of the way
     c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); size = np.linalg.norm(c, axis=1) / 2; ok = size > 1e-8; t, n, c, size = t[ok], n[ok], c[ok], size[ok]
     up = c / (2 * size[:, None]); up[(up * n).sum(1) < 0] *= -1                    # the side that is drawn
@@ -318,7 +326,7 @@ for name, t, n in pieces():
         jamb = q[np.abs((q[:, [0, 2]] - w[2]) @ side - u0) < .03][:, 1].max()
         if deep > .03 and jamb > y + .4: niches.append([w[0], y, jamb] + [k for r, z in ((u0, 0), (u0, -deep), (u1, -deep), (u1, 0)) for k in w[2] + side * r + w[3] * z]); sides_.append(w[1])
     blocks += [[p, y, slope, thick_, p.min(0), p.max(0), on] for p, y, slope, thick_, on in solid]
-print(f'{len(blocks)} bodies and tops drawn, {len(niches)} windows and doors with a recess')
+print(f'{len(blocks)} bodies and tops drawn, {len(niches)} windows and doors with a recess, {len(balconies)} balconies')
 
 # a handle, a grill, a clamp on something bigger adds nothing
 rest = []
