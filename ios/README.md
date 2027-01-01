@@ -109,6 +109,7 @@ $P ios/Data/Courses lesson <recordings>     # the introduction, over whole runs
 $P ios/Data/Nahlaot.json lean                # tilt steering while the phone is turned
 $P ios/Data/Nahlaot.json 60 1                # free roaming: a random player, 60 seconds
 $P ios/Data/Nahlaot.json roofs               # climbing every wall. Also: paws, life 60, shot, jump, meet
+$P ios/Data/Nahlaot.json balconies           # under, onto, along and off every floor that hangs on a house. AT=x,z prints the jump over its rail
 sh ios/tools/linux/preview.sh /tmp/pv 1      # builds the previewer for course 1 (or city, or nothing for the free roaming)
 PLACE=1 /tmp/pv/preview /tmp/pv/data /tmp/pv/raw /tmp/view/run0.pose out.ppm 500 1080 4 66   # draws a pose: width, height, rays, field of view
 node ios/tools/record.js                     # new recordings, after sim.js, pilot.js or trains.js changed on main
@@ -136,6 +137,7 @@ python3 ios/tools/loose.py                                          # what rolls
 python3 ios/tools/mend.py ios/Data                                  # repairs of roaming.mesh, --check only looks. The order on that mesh: mend, cut, then what is added
 python3 ios/tools/cut.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # takes out two old models of the web game
 python3 ios/tools/dress.py <in.mesh> ios/Data <out.mesh>               # shutters, bars, pipes, cables, letter boxes, signs and numbers on the walls. --signs draws Places/roaming.jpg
+                                                                      # the balconies are the rows of PLACES in balconies.py, which dress.py and green.py read (shapes.py: boxes, pipes). Nothing is written if one is in the way
 python3 ios/tools/park.py ios/Data                                  # Sharizli Park
 python3 ios/tools/court.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # garden walls, gates, the tree in its ring. --check only looks
 python3 ios/tools/cars.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json    # parked cars, scooters, a bicycle. --check only looks
@@ -144,6 +146,7 @@ python3 ios/tools/roofs.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   
 python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
+python3 ios/tools/finishes.py                                       # what every house is made of: stone of four kinds, plaster or cement, one number in its walls. After steps.py, before lamps.py. --check only looks
 python3 ios/tools/cells.py ios/Data/Places/roaming.mesh                 # the very last: cuts the street into pieces that the eye can leave out. With 0 it joins them again: do that before any tool above runs on a finished street
 python3 ios/tools/lamps.py                                          # hangs the street lamps (Places/lamps.mesh) and works out what every lamp lights after dark (ground_lamps.png). After any change of the street. --check only looks
 python3 ios/tools/mast.py                                           # the head and the mast of the Clal Center (Places/mast.mesh). --check only looks

@@ -100,6 +100,11 @@ struct Driver {
     let hz: Float, held: Float
     init(_ cat: Walker, hz: Float = 60, held: Float = 0.15) { self.cat = cat; self.hz = hz; self.held = held }
     var at: V2 { [cat.position.x, cat.position.z] }
+    /// How deep a nose is inside something. Over what is no higher than a stair the head is carried: as it is drawn it is 22 to 29 cm up at a walk.
+    static func nose(_ cat: Walker) -> Float {
+        let p = cat.position + V3(-sin(cat.yaw), 0, -cos(cat.yaw)) * 0.29
+        return cat.place.blocked(p + [0, Walker.step + 0.01, 0]) ? cat.place.depth(p + [0, 0.16, 0]) : 0
+    }
 
     mutating func step(_ way: V2, press: Bool = false) {
         let was = cat.position, before = cat.speed, yaw = cat.yaw, hopping = cat.mounting
@@ -112,14 +117,14 @@ struct Driver {
         if hopping || cat.mounting { return }
         let aside = flat - max(cat.speed, before) / hz, up = d.y - max(cat.velocity.y, 0) / hz
         for (how, much, most) in [("aside", aside, Float(0.08)), ("up", up, 0.12), ("round", abs(turn(from: yaw, to: cat.yaw)), 0.3)] where much > most * 60 / hz { snaps += 1; if much / most > worst.share { worst = ("\(how) \(much) at \(cat.position)", much / most) } }
-        if cat.state == .ground { let deep = cat.place.depth(cat.position + V3(-sin(cat.yaw) * 0.29, 0.16, -cos(cat.yaw) * 0.29)); if deep > nose.deep { nose = (deep, cat.position) } }
+        if cat.state == .ground { let deep = Driver.nose(cat); if deep > nose.deep { nose = (deep, cat.position) } }
     }
     /// Walks towards a place, and jumps when it is stopped or close and has to go higher, or whenever it is stopped.
     mutating func go(_ goal: V2, over top: Float?, thumb: Float = 1, for long: Float, until there: (Walker) -> Bool) -> Bool {
         var t: Float = 0
         while t < long {
             if there(cat) { return true }
-            let d = goal - at, l = simd_length(d), press = cat.state == .ground && wait <= 0 && (top.map { $0 - cat.position.y > 0.14 && (still > 0.1 || l < 0.6) } ?? (still > 0.25))
+            let d = goal - at, l = simd_length(d), press = cat.state == .ground && wait <= 0 && (still > (top == nil ? 0.25 : 0.6) || top.map { $0 - cat.position.y > 0.14 && (still > 0.1 || l < 0.6) } ?? false)
             if press { wait = 0.6 }
             step(d / max(l, 0.01) * thumb, press: press); t += 1 / hz
         }
@@ -168,7 +173,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
                     let c = Walker(place: place, on: [q.x, s.height(edge) - 0.6, q.y], yaw: atan2(out.x, out.y)); var p = c.position
                     place.push(&p, radius: Walker.radius, step: Walker.step)
                     let goal = edge * 0.7 + s.middle * 0.3, top = under(goal)?.height(goal) ?? s.height(goal)
-                    guard simd_length(p - c.position) < 0.02, place.lid(q, over: p.y) > p.y + 0.3, place.carries(q, at: p.y), top - p.y > 0.03 else { continue }
+                    guard simd_length(p - c.position) < 0.02, place.lid(q, over: p.y) > p.y + 0.3, place.carries(q, at: p.y), top - p.y > 0.03, Driver.nose(c) < 0.02 else { continue }
                     low = min(low, top - p.y); if top - p.y < Walker.leap { starts.append((out, c, goal, top)) }; break
                 }
             }

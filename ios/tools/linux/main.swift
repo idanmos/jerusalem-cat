@@ -447,7 +447,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 // scenarios in files of their own beside this one
-let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera, "guide": guide, "models": models, "layout": layout, "home": home, "courts": courts, "cars": cars, "feel": feel]
+let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera, "guide": guide, "models": models, "layout": layout, "home": home, "courts": courts, "cars": cars, "feel": feel, "balconies": balconies]
 if CommandLine.arguments.count > 2, let scenario = scenarios[CommandLine.arguments[2]] {
     let passed = try scenario(place, CommandLine.arguments[1])
     print(passed ? "PASS" : "FAIL", CommandLine.arguments[2]); exit(passed ? 0 : 1)
@@ -946,28 +946,36 @@ if CommandLine.arguments[2] == "street" {
     }
     print(k, "pictures"); exit(0)
 }
-// walks up to the middle of every wall in reach, climbs it and looks where the cat ends: is every roof one that can be reached?
+// walks up to every wall in reach, every half metre, and climbs it: does every climb lead to the roof, and is the cat inside of anything on its way? It cannot prove that a sill is where it is drawn
 if CommandLine.arguments[2] == "roofs" {
     struct Map: Decodable { let houses: [Place.House] }
     let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-    var up = 0, high = 0, lost = [String](), reached = Set<Int>(), tried = Set<Int>(), long: Float = 0
+    var up = 0, high = 0, beneath = 0, lost = [String](), reached = Set<Int>(), tried = Set<Int>(), long: Float = 0, deep: (much: Float, at: V3) = (0, .zero)
     for (i, h) in map.houses.enumerated() { for k in h.p.indices {
-        let a = h.p[k], b = h.p[(k + 1) % h.p.count], m = (a + b) / 2, l = simd_length(b - a)
-        guard l > 1.5, simd_length(m) < Place.reach - 2 else { continue }
-        var n = V2(b.y - a.y, a.x - b.x) / l; if Place.inside(h.p, m + n * 0.05) { n = -n }
-        let at = m + n * 0.7
-        guard !place.solid([at.x, place.ground(at) + 0.3, at.y]) else { continue }
-        var cat = Walker(place: place, at: at, yaw: 0), t: Float = 0, climbed = false
-        if h.full - cat.position.y > Walker.tallest { high += 1; continue }
-        guard h.full - cat.position.y > 1.4 else { continue }
-        tried.insert(i)
-        while t < 9 { cat.move(1 / 60, wish: -n, press: cat.wall != nil && cat.state == .ground && !climbed, held: true); t += 1 / 60; if cat.state == .climb { climbed = true }; if climbed, cat.state == .ground { break } }
-        long = max(long, t)
-        if climbed, cat.position.y > h.top - 0.4 { up += 1; reached.insert(i) } else { lost.append("house \(i) wall \(k) \(at) top \(h.top) rim \(h.rim) ended \(cat.position) \(cat.state)") }
+        let a = h.p[k], b = h.p[(k + 1) % h.p.count], l = simd_length(b - a)
+        guard l > 1.5 else { continue }
+        var n = V2(b.y - a.y, a.x - b.x) / l; if Place.inside(h.p, (a + b) / 2 + n * 0.05) { n = -n }
+        for along in stride(from: Float(0.5), to: l - 0.4, by: 0.5) {
+            let m = a + (b - a) * along / l, at = m + n * 0.7
+            guard simd_length(m) < Place.reach - 2, place.open(at, wide: 0.15) else { continue }
+            var cat = Walker(place: place, at: at, yaw: 0), t: Float = 0, climbed = false
+            if h.full - cat.position.y > Walker.tallest { high += 1; continue }
+            guard h.full - cat.position.y > 1.4 else { continue }
+            tried.insert(i)
+            while t < 9 {
+                cat.move(1 / 60, wish: -n, press: cat.wall != nil && cat.state == .ground && !climbed, held: true); t += 1 / 60
+                if cat.state == .climb { climbed = true; for up in [Float(0.1), 0.3, 0.5, 0.7] { let much = place.depth(cat.position + [0, up, 0]); if much > deep.much { deep = (much, cat.position) } } }
+                if climbed, cat.state == .ground { break }
+            }
+            let under = V2(cat.position.x, cat.position.z); if !climbed, !place.clear([under.x, place.ground(under), under.y], n, radius: Walker.radius, tall: 0.8, to: h.full - 0.4) { beneath += 1; continue } // a balcony: nobody climbs through it
+            long = max(long, t)
+            if climbed, cat.position.y > h.top - 0.4 { up += 1; reached.insert(i) } else { lost.append("house \(i) wall \(k) \(at) top \(h.top) rim \(h.rim) ended \(cat.position) \(cat.state)") }
+        }
     } }
-    print("walls climbed to the roof \(up), not \(lost.count), too high \(high) | houses reached \(reached.count) of \(tried.count) | longest \(long) s")
+    let passed = lost.isEmpty && up > 0 && deep.much < 0.05
+    print("climbs to the roof \(up), not \(lost.count), too high \(high), beneath a balcony \(beneath) | houses reached \(reached.count) of \(tried.count) | longest \(long) s | at most \(deep.much) m inside something, at \(deep.at)", passed ? "PASS" : "FAIL")
     lost.prefix(12).forEach { print($0) }
-    exit(0)
+    exit(passed ? 0 : 1)
 }
 /// What preview.cpp draws: the camera, cats (0 is the hero, 1 to 4 the other coats), and what lives in the place.
 func scene(_ eye: V3, _ look: V3, _ cats: [(coat: Int, pose: CatPose)], _ life: Life? = nil) -> String {

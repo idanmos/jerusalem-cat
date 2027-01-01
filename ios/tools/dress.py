@@ -10,6 +10,8 @@ two metres except the sills, which were there and carry a cat. PLAIN=1 changes n
 import json, math, os, struct, sys, zlib
 import numpy as np
 from scipy.spatial import cKDTree
+import balconies
+from shapes import box, fan, flat, inset, quads, rim, tube
 
 REACH, IN, BACK, PROUD, LIMIT = 47, .24, .05, .05, 120000     # how far the cat may go; how deep an opening is, and how far in its leaves shut, so that the sill still has room for a cat; how far things may stand out where it walks; new triangles
 POINT = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('t', 'i1', 4), ('b', 'i1', 4), ('uv', '<f4', 2), ('c', 'u1', 4), ('e', '<f4', 2)])   # as bake.cpp writes it
@@ -158,25 +160,6 @@ class Wall:
             w.old[kind] = tuple(q[~m] for q in w.old[kind])
     def put(w, kind, T, tint, N=None, scale=.5, shift=(0, 0), dim=1., uv=None, glow=0.):   # triangles in (u, y, d)
         T = np.asarray(T, float); w.out.append((kind, T, N, np.broadcast_to(np.asarray(tint, float), (len(T), 3)), scale, shift, np.broadcast_to(np.asarray(dim, float), len(T)), uv, glow))
-
-# ---- shapes, as triangles in (u, y, d) that look out of the wall
-def quads(*q): return np.array(q, float).reshape(-1, 4, 3)[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3, 3)
-def fan(p): return np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)], float)
-def flat(p, d): return fan([(u, y, d) for u, y in p])
-def rim(p, d0, q, d1, skip=()): m = len(p); return quads(*[((*p[i], d0), (*p[(i + 1) % m], d0), (*q[(i + 1) % m], d1), (*q[i], d1)) for i in range(m) if i not in skip])
-def inset(p, e):                                  # an outline, its corners drawn in by e
-    p = np.asarray(p, float); a, b = p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p; a, b = a / np.hypot(*a.T)[:, None], b / np.hypot(*b.T)[:, None]
-    n = np.stack([-a[:, 1] - b[:, 1], a[:, 0] + b[:, 0]], 1); return p + n * (e / (1 + (a * b).sum(1)))[:, None]
-def box(u0, u1, y0, y1, d0, d1, faces='flrtb'):
-    a = {'f': ((u0, y0, d1), (u1, y0, d1), (u1, y1, d1), (u0, y1, d1)), 'l': ((u0, y0, d0), (u0, y0, d1), (u0, y1, d1), (u0, y1, d0)), 'r': ((u1, y0, d1), (u1, y0, d0), (u1, y1, d0), (u1, y1, d1)),
-         't': ((u0, y1, d1), (u1, y1, d1), (u1, y1, d0), (u0, y1, d0)), 'b': ((u0, y0, d0), (u1, y0, d0), (u1, y0, d1), (u0, y0, d1))}
-    return quads(*[a[f] for f in faces])
-def tube(path, r, facets=4, wrap=(-.6, math.pi + .6)):   # the side of a pipe or a cable that one sees, from below (0) over the front to the top (pi), and its round normals
-    unit = lambda v: v / np.linalg.norm(v, axis=1)[:, None]; p = np.asarray(path, float); way = unit(np.diff(p, axis=0)); t = unit(np.concatenate([way[:1], way[:-1] + way[1:], way[-1:]]))
-    side = unit(np.cross(t, [0, 0, 1.])); face = np.cross(side, t); a = np.linspace(*wrap, facets + 1); side *= 1 / np.maximum((t * np.concatenate([way, way[-1:]])).sum(1), .6)[:, None]   # as wide at a bend as before it
-    n = np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * face[:, None]; q = p[:, None] + n * r
-    pick = [((j, i + 1), (j, i), (j + 1, i), (j + 1, i + 1)) for j in range(len(p) - 1) for i in range(facets)]; pick = [(c[a], c[b], c[d]) for c in pick for a, b, d in ((0, 1, 2), (0, 2, 3))]
-    return np.array([[q[s] for s in c] for c in pick]), np.array([[n[s] for s in c] for c in pick])
 
 # ---- doors and windows: the faces that lead from the frame into the wall, joined where they share an end
 class Opening: pass
@@ -535,6 +518,7 @@ for o in found:
     name, f = old[kind][2][i]; c = (mesh[name][0]['c'][mesh[name][1][f, 0], :3] / 255.) ** 2; o.pale = c if near.any() else np.minimum(1, c * 1.06 + .03)
     if o.door: w.take(['plaster'], o.l - .16, o.r + .16, o.b - .01, o.t + .16, -IN - .005, .031)
     else: w.take(['plaster', 'wood', 'glass', 'metal', 'plain'], o.l - .205, o.r + .205, o.b - .095, o.t + .16, -.26, .115)
+balconies.plan(walls, dice)
 CLEAR = [(place_, along, y) for place_, along, y in [((-5, -10), .3, (.7, 1.7)), ((-4.7, -11.4), .3, (1.7, 2.6))]]   # the jug and the lamp on their arms (Loose.roamingDressing)
 CLIMB = ((8.1, 6), (7.45, -4.4))                                                                                # the steps to the roof (CourtyardLedges)
 for w in walls:
@@ -556,19 +540,21 @@ for w in walls:                                   # tall narrow windows, in pair
     if w.holy: w.frames += [(o.l - .33, o.r + .33, o.b - .1, o.t + .3) for o in w.open]; continue
     todo = [o for o in w.open if not o.door]; done = [o for o in w.open if o.door]
     for o in todo:
-        o.tone = .94 + .12 * dice((*w.at(o.mid, 0), o.b), 1)(); column = dice((*w.at(o.mid, 0), 0), 2); two = column() < .55; made = None
+        mine = balconies.over(w, o)
+        if mine and mine.closed: o.done = True; continue                            # a closed porch hides it
+        sole = mine.y + .05 if mine else o.b; o.tone = .94 + .12 * dice((*w.at(o.mid, 0), o.b), 1)(); column = dice((*w.at(o.mid, 0), 0), 2); two = column() < .55; made = None
         others = [(p.l - .33, p.r + .33, p.b - .1, p.t + .3) for p in todo if p is not o and not hasattr(p, 'done')]
         if not (w.climb and w.climb[0] - .4 < o.mid < w.climb[1] + .4) and not os.environ.get('NOCUT'):
-            for pair, more in ((True, .36), (True, .16), (False, .42), (False, .28), (False, .14)):
+            for pair, more in ((True, .36), (True, .16), (False, .42), (False, .28), (False, .14)) + ((False, 0),) * bool(mine):
                 if pair and not two: continue
                 half = .395 + .03 * column(); t = o.b + max(o.t - o.b, 1.34) + more; mids = (o.mid - half - .12, o.mid + half + .12) if pair else (o.mid,); u0, u1 = mids[0] - half - .33, mids[-1] + half + .33
-                if u0 < .12 or u1 > w.len - .12 or not clear(w, u0, u1, o.b + .2, t + .25) or any(a < u1 and b > u0 and c < t + .3 and d > o.b - .1 for a, b, c, d in others): continue
+                if u0 < .12 or u1 > w.len - .12 or not clear(w, u0, u1, sole + .2, t + .25) or any(a < u1 and b > u0 and c < t + .3 and d > sole - .1 for a, b, c, d in others): continue
                 new_ = []
-                for m in mids: p = Opening(); p.__dict__.update(o.__dict__); p.l, p.r, p.t, p.arched, p.rise = m - half, m + half, t, arch, rise; p.shape(); new_.append(p)
+                for m in mids: p = Opening(); p.__dict__.update(o.__dict__); p.l, p.r, p.b, p.t, p.arched, p.rise = m - half, m + half, sole, t, arch, rise; p.shape(); new_.append(p)
                 if carve(w, o, [p.line for p in new_]): made = new_; break
         o.done = True; made = made or [o]
-        for i, p in enumerate(made): p.jamb = {-1: True if i == 0 else None, 1: True if i == len(made) - 1 else .24}; p.from_, p.to = -9 if i == 0 else o.mid + .004, 99 if i == len(made) - 1 else o.mid - .004; p.sill = (made[0].l - .2, made[-1].r + .2) if i == 0 else None; p.pair = len(made) > 1; done.append(p)
-        w.frames.append((made[0].l - .33, made[-1].r + .33, o.b - .1, made[0].t + .27))
+        for i, p in enumerate(made): p.jamb = {-1: True if i == 0 else None, 1: True if i == len(made) - 1 else .24}; p.from_, p.to = -9 if i == 0 else o.mid + .004, 99 if i == len(made) - 1 else o.mid - .004; p.sill = (made[0].l - .2, made[-1].r + .2) if i == 0 and p.b == o.b else None; p.out = mine; p.pair = len(made) > 1; done.append(p)
+        w.frames.append((made[0].l - .33, made[-1].r + .33, sole - .1, made[0].t + .27))
     w.open = done
 for w in walls:
     if w.holy: continue
@@ -585,17 +571,18 @@ for w in walls:
                 if o.arched: w.put('plain', flat(inset(o.line[2:], .006), -.024), c * .95)
             else: panelled(o, r)
             lantern(o); continue
-        paint = irons[1] if r() < .2 else irons[0]; how = r(); o.turn = {1: 0, -1: 0}; o.state = 'shut' if how < .45 else 'open' if how < .88 else 'bare'; o.barred = o.low or r() < .3
+        paint = irons[1] if r() < .2 else irons[0]; how = r(); o.turn = {1: 0, -1: 0}; o.state = 'shut' if how < .45 else 'open' if how < .88 else 'bare'; o.barred = o.low or r() < .3 and not o.out
         if o.state == 'open':
-            for s in (1, -1): o.turn[s] = 180 if o.low else (180, 172, 120, 95, 60, 25)[int(r() * 6)]
+            for s in (1, -1): o.turn[s] = 180 if o.low or o.out else (180, 172, 120, 95, 60, 25)[int(r() * 6)]
             if r() < .35: o.turn[1 if r() < .5 else -1] = 0
             for s in (1, -1):                     # on the pier between two there is no room for a leaf, and by the ground none may stand out
                 u0, u1 = (o.l - o.half - .02, o.l - .02) if s > 0 else (o.r + .02, o.r + o.half + .02)
                 if w.climb and w.climb[0] - .9 < o.mid < w.climb[1] + .9 and o.turn[s]: o.turn[s] = 180   # flat on the wall by the way up
-                if o.jamb[-s] is not True: o.turn[s] = 0 if o.low else min(o.turn[s], 95)
-                elif u0 < .05 or u1 > w.len - .05 or not np.all([(w.busy[:, 0] > u1) | (w.busy[:, 1] < u0) | (w.busy[:, 2] > o.spring) | (w.busy[:, 3] < o.b + .2)]): o.turn[s] = 0
+                if o.jamb[-s] is not True: o.turn[s] = 0 if o.low or o.out else min(o.turn[s], 95)
+                elif u0 < .05 or u1 > w.len - .05 or o.out and (u0 < o.out.u0 + .05 or u1 > o.out.u1 - .05) or not np.all([(w.busy[:, 0] > u1) | (w.busy[:, 1] < u0) | (w.busy[:, 2] > o.spring) | (w.busy[:, 3] < o.b + .2)]): o.turn[s] = 0
             if not max(o.turn.values()): o.state = 'shut'
         o.paint = paint = np.asarray(paint) * o.tone; frame(o, r); window(o, r, paint, wooden)
+    for b in w.over: b.look(b); w.frames.append(b.hold)
 
 # ---- the numbers of the houses (OpenStreetMap, addr:housenumber, in the metres of the game) and the signs of the streets
 RABBI_ARYE = [(50.1, 9.5, 1), (45.5, 10, 3), (41.7, 10.4, 5), (37.6, 10.8, 9), (33.4, 11.3, 11), (29.3, 11.7, 13), (25.7, 12.1, 15), (21.9, 12.5, 17), (18.4, 12.8, 19), (14.8, 13.2, 21), (5.2, 15.1, 23), (-7, 16.2, 25), (-18.9, 17.3, 27), (-38, 22.3, 29), (15.9, 5.5, 4)]
@@ -716,9 +703,9 @@ for w in walls:                                   # lines over the lane to the h
     for v in walls:
         if v is w or v.n @ w.n > -.8 or not seen(v): continue
         d = ((v.a - x) @ v.n) / (w.n @ v.n); q = x + w.n * d; t = (q - v.a) @ v.t
-        if 2 < d < 11 and .4 < t < v.len - .4 and (best is None or d < best[0]): best = (d, v)
+        if 2 < d < 11 and .4 < t < v.len - .4 and (best is None or d < best[0]): best = (d, v, t)
     mid = x + w.n * (best[0] / 2 if best else 0)
-    if not best or (3 < mid[0] < 10 and -6.5 < mid[1] < 8) or not bare(w, u, y - .1, y + .1) or y > min(w.top, best[1].top) - .2: continue
+    if not best or (3 < mid[0] < 10 and -6.5 < mid[1] < 8) or not bare(w, u, y - .1, y + .1) or y > min(w.top, best[1].top) - .2 or balconies.near(w, u, y) or balconies.near(best[1], best[2], y): continue
     for k in range(1 + int(r() * 3)): across(w, (u + .05 * k, y + .04 * k, .01), (u + .5 * (r() - .5), y + .5 * (r() - .5), best[0] - .01), .12 + .25 * r(), .008)
     note('lines over the lane', w, u, y)
 print('on the walls', {k: len(v) for k, v in made.items()}, len(lit), 'lanterns')
@@ -733,7 +720,7 @@ for name in sorted(set(new) | {k for k in mesh if gone[k].any()}):
     mesh[name] = [p, f]
 mesh = {k: mesh[k] for k in sorted(mesh)}
 # ---- what must hold, or nothing is written
-faults = []
+faults = balconies.faults(walls, CLIMB, OPENING)
 for w in walls:
     if w.holy and {kind for kind, *_ in w.out} - {'sign', 'metal'}: faults.append(f'more than a sign on the place of worship, house {w.house}')
     for kind, T, *_ in w.out:

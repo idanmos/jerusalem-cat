@@ -15,7 +15,9 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     let things = blocks.isEmpty ? map.solids : blocks.map(round).filter { $0[4] > 0.25 && $0[3] < 1 }
     let living = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     Watch.drawn = Insides(URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Places/roaming.mesh"))
-    place.ledges = CourtyardLedges(); Watch.houses = map.houses; Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
+    place.ledges = CourtyardLedges(); Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
+    // a crate is a small house to the rules, but it is drawn as a thing and opens up
+    Watch.houses = map.houses.filter { h in h.p.contains { simd_length($0 - h.p[0]) > 1 } || Watch.drawn?.opens([h.centre.x, h.top - 0.06, h.centre.y]) != .thing }
     var walks: [Watch] = []
     var seed: UInt64 = 7
     func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
@@ -34,7 +36,7 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
             eye.update(dt, cat); watch.see(eye, cat, dt); t += dt
         }
     }
-    let heart: Float = 40, seeds = ProcessInfo.processInfo.environment["SEEDS"].flatMap(Int.init) ?? 1 // SEEDS=8: eleven hours of play by lot, ten minutes of work
+    let heart: Float = 40, seeds = ProcessInfo.processInfo.environment["SEEDS"].flatMap(Int.init) ?? 1 // SEEDS=8: six hours of play by lot, five minutes of work
     func often<T>(_ starts: [T]) -> [T] { Array(repeating: starts, count: seeds).flatMap { $0 } }
     func corners(_ off: Float) -> [[V2]] {
         map.houses.flatMap { h in h.p.indices.compactMap { i -> [V2]? in
@@ -203,6 +205,8 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     must(Watch.drawn.map { $0.within([-6.67, 0.83, 6.21]) && !$0.within([-6.3, 0.83, 6.21]) } ?? false, "it is known when the eye is inside the cabinet by the start")
     must(all.swallowed < all.pictures / 10000, "nor inside what is only drawn: a cabinet or flowers on a wall")
     must(all.near > (wide ? 0.3 : 0.45) && all.close < all.seconds * 0.01, "it hardly ever comes nearer than 0.9 m, and never nearer than 0.45 m")
+    must(all.behind < 6, "nor is it ever left 6 m behind on the map")
+    must(all.most < 9, "nor 9 m in all when the cat falls from a high house: what is further off does not open up, World.letOpen")
     must(all.quick < 10 && all.thrown < all.pictures / 4000, "it glides in: 999 pictures of 1000 under 10 m/s, and it is only faster when a falling cat jumps up again")
     must(all.jolt < 10, "its pace changes gently")
     must(Float(all.cuts) <= all.seconds / 2500, "it finds back to the cat by itself, and seldom has to stand behind it anew")
@@ -273,7 +277,7 @@ struct Watch {
     var away: Float = 0, sweep: [Float] = []       // from the cat; and in any direction beside it
     var jolts: [Float] = []                        // how much that changes from one picture to the next
     var swings: [Float] = []                       // how fast it turns, degrees a second
-    var near: Float = 99, close: Float = 0         // nearest to the cat; seconds nearer than 0.9 m
+    var near: Float = 99, close: Float = 0, most: Float = 0, behind: Float = 0 // nearest to the cat; seconds nearer than 0.9 m; furthest from it, and that on the map
     var hidden: Float = 0, longest: Float = 0, now: Float = 0 // seconds in which most of the cat is behind something
     var out: Float = 0, inside = 0, under = 0, swallowed = 0 // seconds with a part of the cat outside the picture; pictures from inside something, from under the floor, from inside what is only drawn
     var before: Float = 0, stood: Float = 0, since: Float = 0 // seconds with somebody solid between, the longest, and now
@@ -294,7 +298,7 @@ struct Watch {
 
     mutating func see(_ eye: FollowCamera, _ cat: Walker, _ dt: Float, _ life: Life? = nil, finger: Bool = false) {
         let place = cat.place, e = eye.position, middle = cat.position + [0, 0.22, 0], rel = e - cat.position, far = simd_length(e - middle), gaze = atan2(e.x - eye.target.x, e.z - eye.target.z)
-        pictures += 1; seconds += dt; near = min(near, far); if far < 0.9 { close += dt }
+        pictures += 1; seconds += dt; near = min(near, far); most = max(most, far); behind = max(behind, simd_length(V2(e.x - cat.position.x, e.z - cat.position.z))); if far < 0.9 { close += dt }
         let here = String(format: "%@ cat %.1f %.1f %.1f yaw %.2f %@ far %.2f eye %.2f %.2f %.2f", name, cat.position.x, cat.position.y, cat.position.z, cat.yaw, "\(cat.state)", far, e.x, e.y, e.z)
         if let was = last, simd_length(rel - was.rel) > 40 * dt { cuts += 1; hides.append((97, "CUT " + here)); last = nil }
         if let last {
@@ -339,7 +343,7 @@ struct Watch {
         return smooth(near * 0.583, near, l) * max(max(smooth(far - 0.15, far + 0.05, l), smooth(low * 0.7, low, -beside.y)), smooth(wide, wide * 2, simd_length(beside))) < 0.5
     }
     mutating func add(_ o: Watch) {
-        name = "everything"; pictures += o.pictures; seconds += o.seconds; speeds += o.speeds; away = max(away, o.away); sweep += o.sweep; jolts += o.jolts; swings += o.swings; near = min(near, o.near); close += o.close
+        name = "everything"; pictures += o.pictures; seconds += o.seconds; speeds += o.speeds; away = max(away, o.away); sweep += o.sweep; jolts += o.jolts; swings += o.swings; near = min(near, o.near); close += o.close; most = max(most, o.most); behind = max(behind, o.behind)
         hidden += o.hidden; longest = max(longest, o.longest); out += o.out; inside += o.inside; under += o.under; swallowed += o.swallowed; cuts += o.cuts; before += o.before; stood = max(stood, o.stood); spent += o.spent; worst += o.worst; hides += o.hides
     }
     private func top(_ v: [Float], _ part: Double = 0.999) -> Float { v.isEmpty ? 0 : v.sorted()[min(v.count - 1, Int(Double(v.count) * part))] }
@@ -348,8 +352,8 @@ struct Watch {
     var thrown: Int { speeds.count { $0 > 12 } }
     func say() {
         func share(_ s: Float) -> Float { s / max(seconds, 1e-3) * 100 }
-        print(name.padding(toLength: 22, withPad: " ", startingAt: 0), String(format: "%5.0f s | closer: %6.1f m/s at most, 1 in 1000 %5.1f, throws %4d | away %4.1f | beside it 1 in 1000 %5.1f | jolt 1 in 1000 %5.1f most %6.1f | turns %4.0f | nearest %.2f m, under 0.9 m %4.1f %% | hidden %5.2f %%, longest %.2f s | out %4.2f %% | inside %d under %d swallowed %d cuts %d | someone between %.2f %%, longest %.2f s | %.0f us",
-            seconds, speeds.max() ?? 0, quick, thrown, away, top(sweep), jolt, jolts.max() ?? 0, top(swings), near, share(close), share(hidden), longest, share(out), inside, under, swallowed, cuts, share(before), stood, spent / Double(max(pictures, 1)) * 1e6))
+        print(name.padding(toLength: 22, withPad: " ", startingAt: 0), String(format: "%5.0f s | closer: %6.1f m/s at most, 1 in 1000 %5.1f, throws %4d | away %4.1f | beside it 1 in 1000 %5.1f | jolt 1 in 1000 %5.1f most %6.1f | turns %4.0f | nearest %.2f m, furthest %.1f (%.1f on the map), under 0.9 m %4.1f %% | hidden %5.2f %%, longest %.2f s | out %4.2f %% | inside %d under %d swallowed %d cuts %d | someone between %.2f %%, longest %.2f s | %.0f us",
+            seconds, speeds.max() ?? 0, quick, thrown, away, top(sweep), jolt, jolts.max() ?? 0, top(swings), near, most, behind, share(close), share(hidden), longest, share(out), inside, under, swallowed, cuts, share(before), stood, spent / Double(max(pictures, 1)) * 1e6))
         if name == "everything" || ProcessInfo.processInfo.environment["TELL"] != nil {
             for w in worst.sorted(by: { $0.0 > $1.0 }).prefix(12) { print(String(format: "   %.1f m/s ", w.0) + w.1) }
             for h in hides.sorted(by: { $0.0 > $1.0 }).prefix(ProcessInfo.processInfo.environment["TELL"].flatMap(Int.init) ?? 12) { print("   " + h.1) }

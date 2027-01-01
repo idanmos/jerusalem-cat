@@ -35,6 +35,8 @@ final class Place {
         }
         func height(_ q: V2) -> Float { top + simd_dot(tilt, q - middle) }
         func near(_ q: V2, _ r: Float) -> Bool { q.x > low.x - r && q.x < high.x + r && q.y > low.y - r && q.y < high.y + r }
+        /// Whether a point is over it. What carries nobody reaches 2 cm farther: a cat does not fall through the slit between two pots.
+        func under(_ q: V2) -> Bool { near(q, 0.02) && (Place.inside(p, q) || !carries && Place.nearest(p, q).distance < 0.02) }
         /// The outline of what of it stands between two heights: all, or the part of a slope.
         func part(over y: Float, under head: Float) -> [V2] {
             if tilt == .zero { return top > y && top - thick < head ? p : [] }
@@ -330,13 +332,13 @@ final class Place {
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
         for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[3] > 0.12 /* a post at the edge ends there, it carries nobody */, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
-        for i in bodies(p) where blocks[i].near(p, 0) && !(eye && blocks[i].sheer) { let top = blocks[i].height(p); if top > best, top <= y, Place.inside(blocks[i].p, p) { best = top } }
+        for i in bodies(p) where !(eye && blocks[i].sheer) { let top = blocks[i].height(p); if top > best, top <= y, blocks[i].under(p) { best = top } }
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }
     /// The block whose top is under a point, at that height.
     private func block(_ p: V2, at y: Float) -> Block? {
-        bodies(p).lazy.map { self.blocks[$0] }.filter { $0.near(p, 0) && abs($0.height(p) - y) < 0.03 && Place.inside($0.p, p) }.max { $0.height(p) < $1.height(p) }
+        bodies(p).lazy.map { self.blocks[$0] }.filter { abs($0.height(p) - y) < 0.03 && $0.under(p) }.max { $0.height(p) < $1.height(p) }
     }
     /// How steep it is there, up to the east and up to the south. Only of what is drawn as a block.
     func tilt(_ p: V2, at y: Float) -> V2 { block(p, at: y)?.tilt ?? .zero }
@@ -502,13 +504,37 @@ final class Place {
         }
         return hit
     }
+    /// The house that a thing in the way stands before.
+    func wall(behind p: V3, _ n: V2) -> Wall? {
+        let q = V2(p.x, p.z), all = around(q).filter { houses[$0].full > p.y + 1 }.map { (top: houses[$0].full, at: Place.nearest(houses[$0].p, q)) }
+        guard let near = all.min(by: { $0.at.distance < $1.at.distance }), near.at.distance < 0.8, near.at.distance > 0.01 else { return nil }
+        let out = (q - near.at.point) / near.at.distance
+        return simd_dot(out, n) > 0.5 ? Wall(normal: out, top: near.top) : nil
+    }
     /// How far a climber has to come out of its wall, or may go back in, for what sticks out between its paws and just over its head.
+    /// It comes out no faster than it goes up: round an air conditioner it begins earlier than round a sill.
     func berth(_ p: V3, _ n: V2, radius: Float, tall: Float) -> Float? {
         if blocks.isEmpty { return nil }
         let q = V2(p.x, p.z), wall = around(q).filter { houses[$0].full > p.y }.map { Place.nearest(houses[$0].p, q).distance }.min() ?? radius
-        let out = bodies(q).map { blocks[$0] }.filter { $0.thick > 0 && $0.near(q, 1) && $0.top > p.y + 0.02 && $0.top - $0.thick < p.y + tall }
-        let from = min(0, radius - wall)
-        return stride(from: from, through: from + 0.8, by: 0.02).first { far in !out.contains { Place.inside($0.p, q + n * far) || Place.nearest($0.p, q + n * far).distance < radius - 0.02 } } ?? 0
+        let back = min(0, radius - wall), ways = stride(from: Float(0), through: 0.8, by: 0.02)
+        func meets(_ b: Block, _ far: Float) -> Bool { Place.inside(b.p, q + n * far) || Place.nearest(b.p, q + n * far).distance < radius - 0.02 }
+        let out = bodies(q).map { blocks[$0] }.filter { b in
+            let over = b.top - b.thick - p.y - tall
+            return b.thick > 0 && b.near(q, 1) && b.top > p.y + 0.02 && (over < 0 || over < 0.8 && over < ways.first { !meets(b, $0) } ?? 0.8)
+        }
+        func free(_ far: Float) -> Bool { !out.contains { meets($0, far) } }
+        if !free(0) { return ways.first(where: free) ?? 0 }
+        return stride(from: -0.02, through: back, by: -0.02).first { !free($0) }.map { $0 + 0.02 } ?? back // to the wall, but not through what stands before it
+    }
+    /// Whether a climber comes out from under all that hangs over it on this wall, as far out as `berth` takes it: from under a sill or an awning, not from under a balcony.
+    func clear(_ p: V3, _ n: V2, radius: Float, tall: Float, to top: Float) -> Bool {
+        let q = V2(p.x, p.z), over = bodies(q).map { blocks[$0] }.filter { $0.thick > 0 && $0.near(q, 1) && $0.top - $0.thick > p.y + Place.tall && $0.top - $0.thick < top }
+        if over.isEmpty { return true }
+        let from = min(0, radius - (around(q).filter { houses[$0].full > p.y }.map { Place.nearest(houses[$0].p, q).distance }.min() ?? radius))
+        return stride(from: p.y, to: top, by: 0.2).allSatisfy { y in
+            let out = over.filter { $0.top > y + 0.02 && $0.top - $0.thick < y + tall }
+            return stride(from: from, through: from + 0.8, by: 0.02).contains { far in !out.contains { Place.inside($0.p, q + n * far) || Place.nearest($0.p, q + n * far).distance < radius - 0.02 } }
+        }
     }
 
     private func roof(_ h: House, _ p: V2) -> Float {

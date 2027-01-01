@@ -28,9 +28,10 @@ final class World {
     private var materials: [String: any Material] = [:]
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
-    private var models: [(entity: Entity, material: String, middle: V3, far: Bool)] = [] // far: a chunk baked far from the way, culled by distance in look(from:)
-    private var lanes: (still: Entity, models: [(entity: Entity, material: String, middle: V3, far: Bool)])? // put aside while one looks at the map
-    private var culledAt = V3(repeating: 1e6)
+    private typealias Model = (entity: Entity, material: String, middle: V3, half: V3, far: Bool) // half: of a piece that lies still, nothing for what moves. far: a chunk baked far from the way, culled by distance in look(from:)
+    private var models: [Model] = []
+    private var lanes: (still: Entity, models: [Model])? // put aside while one looks at the map
+    private var culledAt = V3(repeating: 1e6), openedAt = V3(repeating: 1e6)
     // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the morning so that the first visit has daylight, and kept while
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
     // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
@@ -63,7 +64,7 @@ final class World {
     func open(_ site: Site, _ look: Look, progress: (Double) -> Void) async throws {
         clock?.cancel(); clock = nil
         clockHeld = false
-        culledAt = V3(repeating: 1e6)
+        culledAt = V3(repeating: 1e6); openedAt = culledAt
         root.removeChild(still)
         lanes = nil
         if site == .city, self.site == .roaming { lanes = (still, models) }
@@ -91,7 +92,7 @@ final class World {
     /// Back from the map: the lanes still stand, and only their pictures and their light are put on again.
     func back(_ look: Look) async {
         guard let lanes else { return }
-        self.lanes = nil; culledAt = V3(repeating: 1e6)
+        self.lanes = nil; culledAt = V3(repeating: 1e6); openedAt = culledAt
         root.removeChild(still)
         (still, models) = lanes; site = .roaming
         root.addChild(still)
@@ -154,7 +155,7 @@ final class World {
     func birds() throws -> (dove: Shapes, pigeons: Shapes) { if let flock { return flock }; let made = (dove: try Shapes(self, file: "Places/birds", "things"), pigeons: try Shapes(self, file: "Places/pigeons", "things")); flock = made; return made }
 
     /// Lets something that moves share the light settings.
-    func watch(_ entity: Entity, material: String) { models.append((entity, material, .zero, false)) }
+    func watch(_ entity: Entity, material: String) { models.append((entity, material, .zero, .zero, false)) }
 
     /// The sky is around the eye, wherever in the city it is. Far leaf, bark and grass
     /// chunks (Mount Scopus and the zoo are mostly trees) sleep beyond 220 m with
@@ -162,12 +163,26 @@ final class World {
     /// everything else always draw. Re-checked only after the eye moves 10 m.
     func look(from eye: V3) {
         sky.position = eye
-        guard site != .city, simd_length(eye - culledAt) > 10 else { return }
+        guard site != .city else { return }
+        if simd_length(eye - openedAt) > 1 { openedAt = eye; letOpen(near: eye) }
+        guard simd_length(eye - culledAt) > 10 else { return }
         culledAt = eye
-        for m in models where m.far && ["leaf", "bark", "grass"].contains(m.material) {
+        for m in models where m.far && ["leaf", "bark", "bark.whole", "grass"].contains(m.material) {
             let away = simd_length(V2(m.middle.x - eye.x, m.middle.z - eye.z))
             if m.entity.isEnabled, away > 240 { m.entity.isEnabled = false }
             else if !m.entity.isEnabled, away < 200 { m.entity.isEnabled = true }
+        }
+    }
+
+    /// Behind what may open up before the cat the chip works out every dot as well. The eye is never 9 m from the cat (scenario camera), so what is further
+    /// from it wears the twin of its material that cannot open. The nearest of a kind always may, so that its program is made with all the others.
+    private func letOpen(near eye: V3) {
+        for (kind, pieces) in Dictionary(grouping: models.indices.filter { models[$0].half != .zero }, by: { String(models[$0].entity.name.prefix { $0 != "." }) }) where materials[kind + ".whole"] != nil {
+            let far = pieces.map { simd_length(simd_max(simd_abs(eye - models[$0].middle) - models[$0].half, .zero)) }, reach = max(9, far.min()!)
+            for (i, far) in zip(pieces, far) {
+                let now = far <= reach ? kind : kind + ".whole"
+                if now != models[i].material { models[i].material = now; models[i].entity.components[ModelComponent.self]?.materials = [material(now)] }
+            }
         }
     }
 
@@ -209,23 +224,23 @@ final class World {
     private func makeMaterials(_ look: Look) async {
         struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", shade = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
-            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
-            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
+            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", roughness: "walls", metallic: "walls_n", emissive: "plaster", shade: "plaster_n", custom: "clouds")),
+            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", roughness: "walls", metallic: "walls_n", emissive: "plaster", shade: "plaster_n", custom: "clouds")),
             ("ashlar", "wallSurface", Pictures(base: "ashlar", normal: "block_n", custom: "clouds")),
             ("roof", "roofSurface", Pictures(base: "roof", normal: "roof_n", custom: "clouds")),
             ("plaster", "roofSurface", Pictures(base: "plaster", normal: "plaster_n", custom: "clouds")),
             ("tiles", "tileSurface", Pictures(base: "rtile", normal: "rtile_n", custom: "clouds")),
             ("wood", "woodSurface", Pictures(base: "wood", normal: "wood_n")),
-            ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")),
-            ("prop", "propSurface", Pictures(base: "props")),
+            ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")), ("bark.whole", "barkWhole", Pictures(base: "dirt", normal: "dirt_n")),
+            ("prop", "propSurface", Pictures(base: "props")), ("prop.whole", "propWhole", Pictures(base: "props")),
             ("leaf", "leafSurface", Pictures(base: "leaves")),
             ("feather", "featherSurface", Pictures(base: "feathers")),
             ("ground", "groundSurface", Pictures(base: "dirt", normal: "pave_n", roughness: "ground_light", metallic: "pave", emissive: "asph", shade: "clouds")),
             ("hill", "hillSurface", Pictures(custom: "clouds")),
-            ("plain", "plainSurface", Pictures()),
-            ("metal", "metalSurface", Pictures()),
+            ("plain", "plainSurface", Pictures()), ("plain.whole", "plainWhole", Pictures()),
+            ("metal", "metalSurface", Pictures()), ("metal.whole", "metalWhole", Pictures()),
             ("glass", "glassSurface", Pictures()),
-            ("plume", "plumageSurface", Pictures()),
+            ("plume", "plumageSurface", Pictures()), ("plume.whole", "plumageWhole", Pictures()),
             ("water", "waterSurface", Pictures(custom: "clouds")),
             ("grass", "grassSurface", Pictures()),
             ("fur", "furSurface", Pictures()),
@@ -294,7 +309,7 @@ final class World {
         entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
         entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && !["ground", "grass", "water"].contains(piece.material)))
         still.addChild(entity)
-        models.append((entity, piece.material, (piece.low + piece.high) / 2, !piece.close))
+        models.append((entity, piece.material, (piece.low + piece.high) / 2, (piece.high - piece.low) / 2, !piece.close))
     }
 
     private func addSky() {

@@ -151,7 +151,7 @@ constant float4 COURSES[5] = {            // in the picture: where a course begi
     float4(0.0117, 0.1504, 0.8516, 1.02), float4(0.1621, 0.1553, 0.7676, 1.14), float4(0.3174, 0.1523, 0.9189, 1.24),
     float4(0.4697, 0.1572, 0.3506, 0.86), float4(0.8574, 0.1543, 0.8975, 0.95)};
 struct Laid { float2 at, dx, dy; float turn, tone; };
-static Laid laid(float2 uv, float house) { // uv as the model has it: 3 m a picture, and 1 at the foot of the house
+static Laid laid(float2 uv, float2 dx, float2 dy, float house) { // uv as the model has it: 3 m a picture, and 1 at the foot of the house
     float high = (1.0 - uv.y) * 3.0, y = high / COURSE + 0.02 * sin(high * 7.3 + house), row = floor(y);
     float x = uv.x * 3.0 / RUN + chance(float2(row * 1.7 + 0.3, house + 3.1)), run = floor(x);
     float any = chance(float2(run * 1.3 + 0.7, row * 0.77 + house));
@@ -161,8 +161,58 @@ static Laid laid(float2 uv, float house) { // uv as the model has it: 3 m a pict
     l.tone = k.w * (0.94 + 0.12 * fract(any * 91.0));
     l.at = float2(k.z + (x - run) * l.turn, k.x + (1.0 - y + row) * k.y);
     float2 size = float2(3.0 / RUN * l.turn, 3.0 / COURSE * k.y);
-    l.dx = dfdx(uv) * size; l.dy = dfdy(uv) * size; // how fine the picture is along the wall. The jump from stone to stone would blur every joint
+    l.dx = dx * size; l.dy = dy * size; // how fine the picture is along the wall. The jump from stone to stone would blur every joint
     return l;
+}
+
+// What a house is made of. Before, every one of them wore the rock-faced stone; on photographs of the real lanes a quarter of the walls do. tools/finishes.py has
+// the count, the sources and the choice. It writes one number into uv1.y of all walls of a house: the look of its lower part, 16 times the look above that,
+// and 256 times the height where the two meet, in steps of 5 cm.
+constant float4 STONES[4] = { // looks 1 to 4, dressed, worn, in wide mortar, rubble. In walls.jpg: where their rows begin, how high one is, how many; and how high in metres
+    float4(1504.0, 136.0, 4.0, 0.27), float4(960.0, 136.0, 4.0, 0.27), float4(0.0, 160.0, 4.0, 0.32), float4(320.0, 160.0, 4.0, 0.32)};
+constant float3 PAINTS[6] = { // looks 5 to 10: bare cement, and plaster in cream, ochre, white, terracotta and brown
+    float3(0.45, 0.41, 0.36), float3(0.71, 0.59, 0.44), float3(0.58, 0.42, 0.21), float3(0.70, 0.64, 0.56), float3(0.50, 0.23, 0.13), float3(0.44, 0.33, 0.22)};
+struct Made { float3 color, bump; float tone, grain; }; // tone: of this stone alone. grain: how much of rock there is close to the eye
+static Made madeOf(realitykit::surface_parameters p, float2 uv, float look, float house, float bump) {
+    float2 dx = dfdx(uv), dy = dfdy(uv), m = float2(uv.x, 1.0 - uv.y) * 3.0; // metres along the wall, and over its foot
+    Made s;
+    s.grain = 1.0;
+    if (look < 0.5) {
+        Laid l = laid(uv, dx, dy, house);
+        s.tone = l.tone;
+        s.color = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
+        s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), bump) * float3(l.turn, 1.0, 1.0);
+    } else if (look < 4.5) { // as laid, but every row of walls.jpg begins and ends at an upright joint, and some are turned upside down too: four rows look like sixteen
+        float4 k = STONES[int(look) - 1];
+        float crooked = k.w > 0.3 ? 0.05 : 0.02, y = m.y / k.w + crooked * (sin(m.x * 1.9 + house) + 0.5 * sin(m.x * 4.7 + m.y)) + 0.02 * sin(m.y * 7.3 + house), row = floor(y);
+        float x = m.x / RUN + chance(float2(row * 1.7 + 0.3, house + 3.1)), run = floor(x), any = chance(float2(run * 1.3 + 0.7, row * 0.77 + house));
+        float2 turn = float2(fract(any * 37.0) < 0.5 ? 1.0 : -1.0, fract(any * 53.0) < 0.5 ? 1.0 : -1.0), f = (float2(x - run, y - row) - 0.5) * turn + 0.5;
+        float2 at = float2(f.x, (k.x + (floor(any * k.z * 0.999) + 1.0 - f.y) * k.y) / 2048.0), size = float2(3.0 / RUN, 3.0 / k.w * k.y / 2048.0) * turn;
+        s.tone = 0.94 + 0.12 * fract(any * 91.0);
+        s.color = float3(p.textures().roughness().sample(tiled, at, gradient2d(dx * size, dy * size)).rgb) * s.tone;
+        s.bump = bumpFrom(float3(p.textures().metallic().sample(tiled, at, gradient2d(dx * size, dy * size)).rgb), bump) * float3(turn, 1.0);
+        s.grain = 0.6;
+        if (look > 1.5 && fract(house * 0.29) < 0.4) { // cement over a place that was mended: it fills the hollows, and the faces of some stones still look out
+            float2 cloud = float2(p.textures().custom().sample(soft, (m * float2(0.7, 1.0) + house * float2(3.7, 9.1)) / 64.0, gradient2d(dx * 0.04, dy * 0.04)).rg);
+            float mended = smoothstep(0.0, 0.03, cloud.g - 0.52 - 0.28 * s.color.r);
+            s.color = mix(s.color, PAINTS[0] * (0.8 + 0.35 * cloud.r), mended);
+            s.bump = mix(s.bump, float3(0.0, 0.0, 1.0), 0.8 * mended);
+        }
+    } else { // plaster, laid by hand. On one house in three it has come off, mostly at the foot, and the grey coat under it shows
+        bool cement = look < 5.5;
+        float2 cloud = float2(p.textures().custom().sample(soft, (m * 1.1 + house * float2(7.3, 3.1)) / 64.0, gradient2d(dx * 0.05, dy * 0.05)).rg);
+        float2 at = uv * (cement ? 4.1 : 1.5) + (cement ? cloud * 0.5 : float2(0.0)); // cement is thrown on with a brush. The cloud bends the picture, or its repeat would show
+        float fine = cement ? 4.1 : 1.5;
+        float3 n = float3(p.textures().ambient_occlusion().sample(tiled, at, gradient2d(dx * fine, dy * fine)).rgb);
+        float off = cloud.g + 0.5 * (n.x - 0.5) - 0.60 - 0.34 * fract(house * 0.61) - 0.13 * smoothstep(0.1, 1.5, m.y), bare = smoothstep(0.0, 0.01, off);
+        float3 paint = PAINTS[int(look) - 5] * (0.92 + 0.16 * fract(house * 0.37)) * (0.93 + 0.14 * cloud.r);
+        paint *= float3(p.textures().emissive_color().sample(tiled, uv * 1.5, gradient2d(dx * 1.5, dy * 1.5)).rgb) / float3(0.754, 0.642, 0.500);
+        s.color = mix(paint, float3(0.36, 0.31, 0.25) * (0.8 + 0.4 * cloud.r), bare * (cement ? 0.4 : 1.0)) * (1.0 - 0.35 * fall(0.0, 0.012, abs(off)));
+        s.bump = bumpFrom(n, bump * (cement ? 5.0 : mix(1.6, 3.5, bare)));
+        s.tone = 1.0;
+        s.grain = 0.0; // the picture seen close is of stone, and has joints
+    }
+    return s;
 }
 
 // ---- stone: walls, roofs, tiles. The picture is seen again, much smaller, close to the eye: a cat looks at it from a hand away
@@ -170,14 +220,29 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float2 uv = p.geometry().uv0();
     float3 at = p.geometry().world_position();
     float near = (1.0 - smoothstep(1.5, 9.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz))) * fine;
-    float3 c, n;
+    float3 c, n, t = tint(p);
     bool own = upright > 0.0 && p.geometry().uv1().y < 0.0; // a stone cut by itself (tools/steps.py) brings its own place in the picture
     bool laidOut = upright > 0.0 && !own && placeOf(p.uniforms().custom_parameter()) < 1.0;
     if (laidOut) {
-        Laid l = laid(uv, dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)));
-        c = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
-        c *= mix(float3(0.72, 0.67, 0.60), float3(1.0), smoothstep(-0.1, 0.5, (1.0 - uv.y) * 3.0 + (l.tone - 1.0) * 1.2)); // damp and mud at the foot, stone by stone
-        n = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), bump) * float3(l.turn, 1.0, 1.0);
+        float house = dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)), made = floor(p.geometry().uv1().y + 0.5), high = (1.0 - uv.y) * 3.0;
+        float over = high - floor(made / 256.0) * 0.05 - 0.02 * sin(uv.x * 11.0 + house), below = fmod(made, 16.0), above = fmod(floor(made / 16.0), 16.0), look = over > 0.0 ? above : below;
+        if (high < -4.0 && look > 5.5) look = 5.0; // the low band that stands out at the foot of a plastered house is of cement
+        Made s = madeOf(p, uv, look, house, bump);
+        c = s.color;
+        n = s.bump;
+        c *= mix(float3(0.72, 0.67, 0.60), float3(1.0), smoothstep(-0.1, 0.5, high + (s.tone - 1.0) * 1.2)); // damp and mud at the foot, stone by stone
+        near *= s.grain;
+        t.g = min(t.g, t.r * 0.88); // on every photograph the stone here has clearly more red than green, and some houses were olive
+        if (look > 4.5) t = float3(1.0);
+        if (made > 255.5 && abs(over) < 0.2) { // where a floor was added
+            if (above > 4.5) c *= 1.0 - 0.4 * step(over, 0.0) * smoothstep(-0.03, 0.0, over); // the plaster is thicker than the wall below it
+            else { // a course of smooth stones runs along, a hand high, and throws a shadow
+                float stone = smoothstep(0.0, 0.01, over) * fall(0.14, 0.15, over), joint = fall(0.004, 0.010, abs(fract(uv.x * 3.0 / 0.84 + house) - 0.5) * 0.84);
+                c = mix(c * (1.0 - 0.45 * step(over, 0.0) * smoothstep(-0.05, 0.0, over)), float3(0.72, 0.65, 0.56) * (1.0 - 0.4 * joint), stone);
+                n = mix(n, float3(0.0, 0.25 * smoothstep(0.10, 0.14, over), 1.0), stone);
+                if (stone > 0.5) t = tint(p);
+            }
+        }
     } else {
         c = float3(p.textures().base_color().sample(tiled, uv).rgb);
         n = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), bump);
@@ -189,8 +254,6 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         c *= mix(1.0, 0.45 + dot(d, float3(0.36)), near * 0.6);
         n += float3((float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0) * sign(side), 0.0) * near * 0.45;
     }
-    float3 t = tint(p);
-    if (laidOut) t.g = min(t.g, t.r * 0.88); // on every photograph the stone here has clearly more red than green, and some houses were olive
     Skin s = lit(p, weather(p, c * t, at, upright));
     s.bump = n;
     return s;
@@ -288,6 +351,8 @@ static Pane painted(realitykit::surface_parameters p, float2 f, float2 w, float 
 [[visible]] void facadeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0(), size = p.geometry().uv1();
     float3 at = p.geometry().world_position();
+    float look = floor(size.y / 256.0); // what the house is made of, as on the walls near by: tools/finishes.py
+    size.y -= look * 256.0;
     float tower = step(17.0, size.y); // the high ones are of our time: smooth stone in small courses, not blocks cut by hand
     float seed = p.geometry().color().a * 160.0;
     bool roaming = placeOf(p.uniforms().custom_parameter()) < 1.0;
@@ -303,9 +368,10 @@ static Pane painted(realitykit::surface_parameters p, float2 f, float2 w, float 
     float3 stone, paint = tint(p);
     float sky = 0.82;
     if (roaming && tower < 1.0) {
-        Laid l = laid(uv, floor(p.geometry().color().a * 255.0 + 0.5));
-        stone = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
-        s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), 0.9) * float3(l.turn, 1.0, 1.0);
+        Made one = madeOf(p, uv, look, floor(p.geometry().color().a * 255.0 + 0.5), 0.9);
+        stone = one.color;
+        s.bump = one.bump;
+        if (look > 4.5) paint = float3(1.0);
     } else {
         stone = float3(p.textures().base_color().sample(tiled, uv * (1.0 + 2.0 * tower)).rgb);
         s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.9 * (1.0 - tower));
@@ -322,7 +388,15 @@ static Pane painted(realitykit::surface_parameters p, float2 f, float2 w, float 
         f.y -= 0.08;
         float d = max(abs(f.x) - w.x, abs(f.y) - w.y), far = length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz);
         float soft = max(far * 0.0016, 0.01), open = smoothstep(soft, -soft, d) * has, frame = smoothstep(soft, -soft, d - 0.15) * has * (1.0 - open);
-        c = mix(c, c * 1.18 + 0.02, frame * 0.7);
+        if (roaming && tower < 1.0) { // stones round it, long and short in turn, a wedge over it and a sill that throws a shadow: as on the houses near by
+            float2 a = abs(f) - w;
+            float turn = step(0.5, fract(f.y / 0.56)), high = f.y - w.y, low = -w.y - f.y, rim = has * (1.0 - open);
+            float side = smoothstep(soft, -soft, max(a.x - 0.14 - 0.10 * turn, a.y)), top = smoothstep(soft, -soft, max(a.x - 0.14 - 0.35 * high, max(-high, high - 0.26))), sill = smoothstep(soft, -soft, max(a.x - 0.20, max(-low, low - 0.10)));
+            float gap = high > 0.0 ? abs(fract((f.x / (1.0 + 1.2 * high)) / 0.21) - 0.5) * 0.21 : abs(fract(f.y / 0.28) - 0.5) * 0.28, joint = fall(0.004, 0.004 + soft, gap) * 0.012 / (0.008 + soft);
+            c *= 1.0 - 0.45 * has * smoothstep(soft, -soft, max(a.x - 0.20, max(0.10 - low, low - 0.22)));
+            c = mix(c, float3(0.68, 0.60, 0.50) * (1.0 - 0.5 * joint * (1.0 - sill)) * (0.95 + 0.1 * turn), rim * max(max(side, top), sill));
+            s.bump = mix(s.bump, float3(0, 0, 1), 0.7 * rim * max(max(side, top), sill));
+        } else c = mix(c, c * 1.18 + 0.02, frame * 0.7);
         if (roaming && tower < 1.0) {
             if (open > 0.0) {
                 Pane one = painted(p, f, w, id.y, float4(r1, r2, r3, fract(seed * 0.618)), max(far * 0.0006, 0.002), far, c);
@@ -537,13 +611,17 @@ static bool opens(realitykit::surface_parameters p, float wide, float near, floa
     return grain(p) >= stays;
 }
 static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24, 0.5, 0.0, 0.46); } // a pot, a post, a pipe; what the cat stands on stays
-[[visible]] void plainSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment();
+// What may open hides nothing from the chip. So each comes twice, and what is too far from the eye to open wears the one that cannot (World.letOpen)
+#define OPENS(thing, test) \
+    [[visible]] void thing##Surface(realitykit::surface_parameters p) { if (test) discard_fragment(); thing##Dots(p); } \
+    [[visible]] void thing##Whole(realitykit::surface_parameters p) { thing##Dots(p); }
+static void plainDots(realitykit::surface_parameters p) {
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
     float shine = p.geometry().uv1().y;
     s.glow = s.color * lamps(p) * (shine > 1.5 ? float3(9.0, 8.6, 7.8) : shine * float3(5.0, 3.6, 2.2)); // a lamp, lit as the sun sets; 2 is a white one
     finish(p, s);
 }
+OPENS(plain, thingOpens(p))
 // What something polished mirrors in a lane: the sky over the roofs, house beside house, and the road. The light that RealityKit brings back knows the sky alone,
 // the same on every side, and in that a parked car looks like clay.
 static float3 laneAround(float3 r, float3 at, float day) {
@@ -554,8 +632,7 @@ static float3 laneAround(float3 r, float3 at, float day) {
     return mix(DUSK + seen * 0.015, seen, day);
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
-[[visible]] void plumageSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment(); // a parked car
+static void plumageDots(realitykit::surface_parameters p) {
     float2 q = p.geometry().uv0(), how = p.geometry().uv1();
     float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
     float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
@@ -573,7 +650,9 @@ static float3 laneAround(float3 r, float3 at, float day) {
     }
     finish(p, s);
 }
-[[visible]] void metalSurface(realitykit::surface_parameters p) { if (thingOpens(p)) discard_fragment(); Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+OPENS(plumage, thingOpens(p)) // also a parked car
+static void metalDots(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+OPENS(metal, thingOpens(p))
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
     float3 lamp = float3(1.0, 0.60, 0.27) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
@@ -617,21 +696,21 @@ static float3 laneAround(float3 r, float3 at, float day) {
     float gust = 0.5 + 0.5 * sin(t * 0.5 - at.x * 0.09 + at.z * 0.05), a = t * 2.1 - at.x * 0.6 + at.z * 0.35; // gusts cross the meadow
     p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
 }
-[[visible]] void propSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment();
+static void propDots(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
     s.smooth = true;
     finish(p, s);
 }
-[[visible]] void barkSurface(realitykit::surface_parameters p) {
-    if (opens(p, 0.35, 1.2, 1.4, 100.0)) discard_fragment();
+OPENS(prop, thingOpens(p))
+static void barkDots(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
     finish(p, s);
 }
+OPENS(bark, opens(p, 0.35, 1.2, 1.4, 100.0))
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0().yx;
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);

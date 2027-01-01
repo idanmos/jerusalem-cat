@@ -21,6 +21,7 @@ struct FollowCamera {
     private var distance: Float, closing: Float = 0, turning: Float = 0 // how far behind the cat, and how fast that and the direction change
     private var side: Float = 0        // where it turns out of a tight place; kept until there is room again
     private var trail: [V3] = [], after = -1, pace: Float = 0 // the way the cat went, and where on it and how fast the eye follows round a corner
+    private var past: Float = 1        // on which side it goes round a post
     private var lag: Float = 0         // how much higher than it wants a roof still holds the eye
     private var above: Float = 1       // how much air there is over the cat
     private var over: Float = 0        // how much higher it stands to see over something low
@@ -140,15 +141,22 @@ struct FollowCamera {
             if after < 0 { after = trail.indices.last { passes(was, trail[$0]) } ?? trail.count - 1; pace = min(pace, cat.speed + 4) }
             while after < trail.count - 1, simd_length(trail[after] - was) < 0.3 || passes(was, trail[after + 1]) { after += 1 }
             pace = min(simd_length(cat.velocity) + 4, 9, pace + 60 * dt)
-            if passes(was, trail[after]), simd_length(V2(was.x - p.x, was.z - p.z)) < wide + 2.5 {
-                let way = trail[after] - was
+            // straight there, or round a post on the way
+            let there = trail[after], aside = V3(was.z - there.z, 0, there.x - was.x) * (0.45 / max(0.1, simd_length(there - was)))
+            let round = passes(was, there) ? 0 : [past, -past].first { passes(was, was + aside * $0) && passes(was + aside * $0, there) }
+            let gone = simd_length(V2(was.x - p.x, was.z - p.z)) > wide + 2.5
+            if let round, !gone {
+                if round != 0 { past = round; pace = min(pace, 4) }
+                let way = round == 0 ? there - was : aside * round
                 q = was + way * min(1, pace * dt / max(simd_length(way), 0.01))
                 q.y = clamp(q.y, was.y + (min(0, cat.velocity.y) - 1.5) * dt, was.y + (max(0, cat.velocity.y) + 1.5) * dt) // the way is for the ground, the height takes its time
-            } else { q = was + [0, 4 * dt, 0]; shut = shut || was.y > cat.position.y + 3.5 } // it cannot follow there: up, until it sees over
+            } else { q = was + [0, 4 * dt, 0]; shut = shut || gone || was.y > cat.position.y + 3.5 } // it cannot follow there: up, until it sees over
         } else { after = -1; pace = simd_length(q - was) / max(dt, 0.001) }
         lost = shut ? lost + dt : 0
         if !fresh { q.y = clamp(q.y, was.y - 8 * dt, was.y + 8 * dt) } // softly down after a long fall
         if !fresh, place.solid(q), !blocked(q) { q.y = max(q.y, was.y + 4 * dt) } // over a roof it rises above its low wall
+        // a cat that jumps up at it does not reach it
+        if !onSteps { q.y = max(q.y, cat.position.y + 0.22 + sqrt(max(0, 0.45 - simd_length_squared(V2(q.x - cat.position.x, q.z - cat.position.z))))) }
         // what it meets from beneath or from above, an awning or the roof of a car, stops it there; only from the side does a thing push it off
         if !fresh {
             let lid = ([[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]] as [V2]).map { place.lid([q.x + $0.x, q.z + $0.y], over: was.y + Place.tall - 0.08, eye: true) }.min()!
