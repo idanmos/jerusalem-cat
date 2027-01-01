@@ -62,6 +62,8 @@ struct Kitten {
     var leads: Bool { switch way { case .own, .leap: true; default: false } } // on his way, for the kitten behind it
     private var way = Way.own, going = false, look = 0, seek = 0, next = 0, missed = -1, held: Float = 0, lost: Float = 0, dares = false // `dares`: a deeper leap, as there is no other way
     private var time = 0.0, off = V3.zero, was = V3.zero, drop: Drop?, aim: Aim?, mark: Paths.Point?, round = false
+    /// Last failed destination retried from a fresh search after traffic or a blocked ledge.
+    private var retriedGoal: V3?
     private var paths = Paths(), ends: (goal: V3, feet: [(foot: V2, up: V2?)], down: Bool)?, apart: V3?   // while it works out a way, and where he stood when none led to him over this roof
     private var folk: [V3] = []                      // people and street cats, whom it makes way for
     private var clock: Float = .random(in: 0...3)
@@ -109,6 +111,7 @@ struct Kitten {
             if walker.floor([walker.position.x, walker.position.z], below: before.position.y + 0.1) < before.position.y - 0.1 { walker = before }
         }
         let far = simd_length(hero.position - walker.position)
+        if let goal = retriedGoal, far < 1 || simd_length(hero.position - goal) > 6 { retriedGoal = nil }
         if far > 3.5, clock > 4 { clock = .random(in: 0...1.5); calls = true; pose.meow() } // wait for me
         if walker.gliding { pose.update(dt, Body(place: walker.place, position: walker.position, velocity: walker.velocity, yaw: walker.yaw, state: .air)); return }
         pose.update(dt, walker, act: .init(glad: true), gaze: moving ? nil : hero.position + [0, 0.25, 0])
@@ -218,9 +221,18 @@ struct Kitten {
         }
         if lost > 1 { (way, lost, held, missed) = (.streets, 0, 0, at) }
     }
-    /// The last resort, and never before his eyes.
+    /// Rebuild the route once per destination before resorting to hidden recovery.
     private mutating func fetch(_ trail: Trail, _ hero: Walker) {
-        guard lost > 8 || paths.shut.count > 4, let i = trail.hidden(from: hero) else { return }
+        guard lost > 8 || paths.shut.count > 4 else { return }
+        if retriedGoal == nil {
+            retriedGoal = hero.position
+            (aim, mark, ends, apart) = (nil, nil, nil, nil)
+            (held, lost, way) = (0, 0, .streets)
+            paths.reopen()
+            return
+        }
+        guard let i = trail.hidden(from: hero) else { return }
+        retriedGoal = nil
         walker = Walker(place: walker.place, on: trail[i].cat.position, yaw: trail[i].cat.yaw)
         (way, at, lost, held) = (.own, i, 0, 0); paths.reopen(); fetched += 1
     }
@@ -232,7 +244,9 @@ struct Kitten {
     }
 
     /// It stands and looks at the hero, and takes a quiet step aside when somebody comes, if there is floor for it.
+    /// Avoid a new drop while resting without rewinding a fall already in progress.
     private mutating func rest(_ dt: Float, _ cats: [V3], _ hero: Walker) {
+        walker.releaseUnsupportedGround()
         var aside = V2.zero
         let y = walker.position.y, here = V2(walker.position.x, walker.position.z), lead = V3(hero.velocity.x, 0, hero.velocity.z) * 0.2, all = cats + folk
         func room(_ p: V2) -> Bool { // not into the next one
@@ -250,7 +264,8 @@ struct Kitten {
         let before = walker
         walker.move(dt, wish: aside, press: false, held: false)
         if walker.mounting { walker = before; walker.move(dt, wish: .zero, press: false, held: false) } // aside, never up
-        if walker.floor([walker.position.x, walker.position.z], below: y + 0.1) < y - 1.3 { walker = before; walker.halt() } // nor off a roof by its own swing
+        if before.state == .ground, before.floor(here, below: y + 0.1) >= y - 0.14,
+           walker.floor([walker.position.x, walker.position.z], below: y + 0.1) < y - 1.3 { walker = before; walker.halt() } // nor off a roof by its own swing
         if aside == .zero, walker.speed < 0.2 { face(hero, dt) }
     }
 

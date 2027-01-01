@@ -7,6 +7,14 @@ import simd
 func kitten(_ place: Place, _ file: String) throws -> Bool {
     let data = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     place.ledges = CourtyardLedges()
+    // A resting follower was suspended above the cabinet corner on a newcomer trip.
+    let corner = V3(-5.4221435, 2.1967988, -31.572441)
+    var follower = Walker(place: place, on: [corner.x, 1.57, corner.z], yaw: 0)
+    follower.shift(by: corner - follower.position)
+    follower.releaseUnsupportedGround()
+    guard follower.state == .air else { print("FAIL unsupported follower"); return false }
+    for _ in 0..<40 { follower.move(0.05, wish: .zero, press: false, held: false) }
+    guard follower.state == .ground, follower.position.y < corner.y - 0.14 else { print("FAIL follower descent", follower.position); return false }
     let ways = Ways(place)
     if let how = ProcessInfo.processInfo.environment["MINUTES"] { // MINUTES=plain or pointed: the table of a first visit
         return try Trip.table({ try Life(data, place: place) }, ways, players: 24, minutes: 10, pointed: how == "pointed")

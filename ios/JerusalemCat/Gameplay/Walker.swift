@@ -381,6 +381,15 @@ struct Walker: Mover {
         return ends.count == 2 ? (ends[0] + ends[1]) / 2 : nil
     }
 
+    /// Resume falling when a follower has lost both central and straddled support.
+    mutating func releaseUnsupportedGround() {
+        guard state == .ground, !perched, !mounting,
+              floor([position.x, position.z], below: position.y + 0.1) < position.y - 0.14,
+              astride == nil else { return }
+        state = .air
+        velocity.y = min(0, velocity.y)
+    }
+
     /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
     private func landing(_ way: V2, deliberate: Bool, standing: Bool, player: Bool) -> Place.Landing? {
         if player, let landing = place.ledges?.landing(from: position, aim: way, press: deliberate,
