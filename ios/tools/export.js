@@ -334,10 +334,8 @@ async function gather({cx, cz, path, bounds, market}) {
   };
   // ---- the market. A street wall in it is a row of shops, three metres each: a roller shutter in its box, a board over it, an awning, and before it
   // boards of fruit and vegetables with the full crates under them, which is what a cat sees. No names and no paintings: those belong to people.
-  const upper = (g) => { // a fruit, smooth, without its lowest part, which lies in the heap
-    const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position, p = []; for (let i = 0; i < P.count; i += 3) if (P.getY(i) + P.getY(i + 1) + P.getY(i + 2) > -1.2) for (let k = 0; k < 3; k++) p.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k));
-    const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(p, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(p, 3)); return o; };
-  const ball = upper(new T.IcosahedronGeometry(1, 0)), round_ = upper(new T.SphereGeometry(1, 7, 4));
+  const fruit = (g) => { g = g.index ? g.toNonIndexed() : g; g.setAttribute('normal', g.attributes.position.clone()); return g; }; // smooth, and whole: a cat looks at it from below
+  const ball = fruit(new T.IcosahedronGeometry(1, 0)), round_ = fruit(new T.SphereGeometry(1, 7, 4));
   const GOODS = [[.86, .30, .03, .042], [.80, .55, .03, .038], [.62, .04, .03, .040], [.20, .36, .06, .034], [.10, .02, .07, .055], [.60, .09, .03, .036], [.34, .44, .12, .062], [.46, .34, .18, .040], [.72, .62, .40, .036]]; // oranges, lemons, tomatoes, cucumbers, aubergines, apples, cabbages, potatoes, onions
   const SPICE = [[.45, .05, .02], [.70, .38, .03], [.30, .14, .04], [.24, .26, .06], [.66, .48, .16]], CLOTHS = [[.50, .07, .05], [.05, .24, .12], [.06, .13, .33], [.60, .55, .44], [.42, .38, .32]], ROLLS = [[.30, .33, .34], [.13, .24, .30], [.24, .12, .08], [.12, .22, .16], [.42, .40, .36]];
   const CRATES = [[.03, .03, .035], [.04, .16, .08], [.05, .10, .26], [.34, .05, .04], [.44, .30, .16]];

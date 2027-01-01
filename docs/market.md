@@ -29,18 +29,33 @@ Not known: how the paving really looks (size and colour of the stones, drains). 
 
 Measured with `tools/pieces.py` on the exported place, in squares of 32 m. Nahlaot alone, as it is in the app, draws 405,000 triangles close by.
 
-@@TABLE@@
+| Around the cat, at the heaviest point of the streets | Triangles | Open in memory | Meshes |
+|---|---|---|---|
+| everything, the whole place | 2,870,000 | 196 MB (60 MB packed) | |
+| everything within 110 m | 2,095,000 | 138 MB | 791 |
+| everything within 60 m | 1,591,000 | 98 MB | 340 |
+| small things within 32 m, the rest within 110 m | 1,357,000 | 85 MB | 465 |
+| small things within 24 m, the rest within 80 m | 1,212,000 | 75 MB | 307 |
+| **small things within 16 m, the rest within 60 m** | **790,000** | **48 MB** | **220** |
+
+The goods are what weighs: 956,000 of the triangles are fruit, crates and boxes. They are sorted here by material, so some walls of plain colour count as small.
 
 **The plan** *(suggested)*:
 
 1. Cut in `bake.cpp`: for a joined place the key of a mesh takes its square of 32 m and one of two layers, `big` (walls, ground, roofs, trees) or `small` (goods, crates, shelves, leaves of pots). The exporter says which by the function that made it, not by the material.
-2. One packed file for each square and layer in `Data/Places/roaming/`, and a list with its box. Packed they are 0.1 to 2 MB, read and unpacked off the main thread.
-3. `World` keeps `big` within 110 m and `small` within 24 m of the cat, and lets go 15 m further out, so that nothing flickers at a border. Beyond that the town stands as the painted houses it already has.
+2. One packed file for each square and layer in `Data/Places/roaming/`, and a list with its box. Packed they are at most about 3 MB, read and unpacked off the main thread.
+3. `World` keeps `big` within 60 m and `small` within 16 m of the cat, and lets go 15 m further out, so that nothing flickers at a border. Beyond that the town stands as the painted houses it already has.
 4. One new mesh in a picture, never more: the main thread's part is `LowLevelMesh` and an entity. At a run of 6 m/s a square comes every 5 seconds, with about 15 meshes: there is time.
 5. `Place` (heights, houses, solids, lamps) stays whole in memory: it is 1 to 2 MB.
 6. At the start only what stands around the cat is waited for, so that opening is not slower than Nahlaot today.
 
 *Done when* `seam` walks from Nahlaot to the market with the pieces on, no picture waits more than 4 ms for a piece, and the phone holds 60 at the heaviest corner. **First** the frame rate and memory of Nahlaot alone on Idan's phone: all limits above are guesses until then.
+
+## Checked
+
+- `seam` (`tools/linux/main.swift`): the cat walks from the middle of Nahlaot over Agrippas, along Etz Hayim, through Almond Lane and up Mahane Yehuda Street, 18 of 18 points in 79 seconds, never in a wall. The old way of the exporter went through a house; it follows the streets now.
+- Nahlaot alone (`ALONE=1`) and course 2 come out of the exporter byte for byte as before, and the light of Nahlaot too. `solids.py` gives the same file for Nahlaot, in 4 seconds and not 14; the whole place takes about two minutes, where it did not finish before.
+- Seen only in the Linux previewer, at a cat's height, by day and at 20:30. Not in Xcode, not on a phone.
 
 ## Missing, in order
 
@@ -50,4 +65,5 @@ Measured with `tools/pieces.py` on the exported place, in squares of 32 m. Nahla
 4. [ ] Trades besides fruit and spice: fish on ice, bread, cheese, nuts, clothes.
 5. [ ] The hours: shutters that go up at eight and down at seven, Friday at three, the bugle, tables of the bars in the evening. Shutter and goods have to be things of their own for it.
 6. [ ] Sellers and buyers, on the lanes of `streets`.
-7. [ ] Full light: the pictures were made with `QUICK=1` (24 rays instead of 128).
+7. [ ] Nearer to life: fruit has corners close up, the insides of the shops are bare boxes and too dark by day, and here and there a thin pale triangle hangs at an awning's arm.
+8. [ ] Full light: the pictures were made with `QUICK=1` (24 rays instead of 128).

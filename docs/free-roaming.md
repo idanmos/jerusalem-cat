@@ -95,6 +95,8 @@ Real corners of Nahlaot that only somebody who wanders finds. Each gets a pictur
 
 ## The Mahane Yehuda market
 
+*Begun on `claude/market` (Jan 1): what stands, what was measured and the plan for loading it in pieces are in [market.md](market.md).*
+
 *After Nahlaot.* It lies between Agrippas Street in the south and Jaffa Street in the north. **Mahane Yehuda Street** is open to the sky, **Etz Hayim Street** runs beside it under a see-through roof, and lanes named after fruit join the two: Apple, Peach, Plum, Almond, Strawberry (HaTut), and Banai, once called Pear. There are also Walnut Street and the Iraqi Market of the 1930s, about 60 shops. Tuesday and Thursday are crowded, and Friday is short and full ([Tiuli](https://www.tiuli.com/tracks/96/%D7%A9%D7%95%D7%A7-%D7%9E%D7%97%D7%A0%D7%94-%D7%99%D7%94%D7%95%D7%93%D7%94-%D7%91%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D)).
 
 1. [ ] **Agrippas Street** and the way over it from Nahlaot, with cars that stop for the cat.
