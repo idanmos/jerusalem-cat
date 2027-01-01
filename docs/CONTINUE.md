@@ -8,6 +8,8 @@ Codex, January 2. Simulator build passed. Captured a controlled baseline with CA
 
 Codex, January 2. Player input now requires jump for assisted mounts. Autonomous paths retain their own assistance. Simulator build and courtyard test passed at 20, 30, 60, 90 and 120 Hz including held approach, planter clearance and ascent and descent. Next check movable props and cape fit on a device.
 
+Codex, January 2. Simulator build and native courtyard test passed with a blocked pot at the nose. Fallen and broken objects remain exempt. Next compare the cape and fur. Physical contact needs field testing.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

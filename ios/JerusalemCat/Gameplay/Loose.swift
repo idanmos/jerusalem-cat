@@ -73,6 +73,21 @@ struct Loose {
             for i in nearCloths { flutter(i, bodies) }
         }
     }
+    /// Correct residual overlap after a movable prop has had a chance to slide or tip.
+    /// - Parameter hero: Grounded player. Leave landings, broken pottery and fallen objects alone.
+    func separatePlayer(_ hero: inout Walker) {
+        guard hero.state == .ground, !hero.mounting else { return }
+        let feet = hero.position
+        var blocking: [(V3, Float)] = []
+        for item in things where !item.kind.fixed && !item.broken && !item.fallen {
+            let delta = item.at - feet
+            guard abs(delta.x) < 0.65, abs(delta.z) < 0.65,
+                  delta.y < 0.28, delta.y + (item.supportHeight ?? item.kind.height) > 0.04 else { continue }
+            blocking.append((item.at, item.reach))
+        }
+        if !blocking.isEmpty { hero.keepOut(of: blocking) }
+    }
+
     /// The wind of the place, in metres a second: a slow breath with gusts, the same for everything loose.
     var wind: V3 {
         let gust = 0.55 + 0.45 * sin(time * 0.37) * sin(time * 0.11 + 1.7)

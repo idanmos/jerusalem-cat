@@ -462,6 +462,12 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
         let dt = 1 / Float(hz)
         var cat = Walker(place: place, at: V2(street.x,street.z), yaw: 0)
         // Hold towards the wall, then press once per landing. A held button is not a fresh press.
+        // A blocked, upright pot should clear the nose even after a forward step.
+        var nearPot = Walker(place: place, at: [5.5, 6.8], yaw: 0)
+        let pot = nearPot.position + V3(0, 0, -0.39)
+        let props = Loose([], things: [.init(.pot, pot)])
+        props.separatePlayer(&nearPot)
+        precondition(nearPot.position.z - pot.z > 0.44)
         var approach = cat
         let inward = -CourtyardLedges.out
         let initialHeight = cat.position.y
