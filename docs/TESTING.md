@@ -1,0 +1,41 @@
+# Native verification
+
+From the repository root with full Xcode and the Metal toolchain active. The Jan 2 host used macOS 27.0.1 on Apple Silicon, Xcode 27.3, Swift 6.4.4 and SDK 27.3. There is one JerusalemCat scheme, no Swift package dependency and no XCTest or UI test target. The app uses Swift 6. The independent simulation scripts still request Swift 5 compatibility where specified.
+
+```sh
+xcodebuild -list -project ios/JerusalemCat.xcodeproj
+python3 ios/tools/audit.py
+python3 ios/tools/check-fixtures.py
+python3 ios/tools/native-regressions.py --swift
+sh ios/tools/verify-native.sh
+for destination in 'generic/platform=iOS Simulator' 'generic/platform=iOS' 'generic/platform=tvOS' 'platform=macOS,arch=arm64'; do
+    xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -configuration Debug -destination "$destination" CODE_SIGNING_ALLOWED=NO build || exit 1
+done
+xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+To replay a single scenario with the portable SIMD shim on the Mac, use a new work directory. See [app guide](../ios/README.md) for generator prerequisites and recording tools.
+
+```sh
+work=$(mktemp -d)
+sh ios/tools/linux/run.sh "$work"
+"$work/play" ios/Data/Nahlaot.json bench "$work"
+"$work/play" ios/Data/Nahlaot.json kitten "$work"
+"$work/play" ios/Data/Nahlaot.json camera "$work"
+```
+
+## Visual smoke
+
+Open ios/JerusalemCat.xcodeproj in Xcode, use JerusalemCat on an iPhone simulator. Remove launch overrides for ordinary play. Simulator-only CATSCREEN values include paused, map, races, race, album, settings, playing and home. NOHUD=1 hides exploration controls. For automated loading use CATSCREEN=tourRaces with an isolated simulator save. Expect twelve Race loaded messages with zero issues, then Race tour returned to Nahlaot. This checks the stage and album, not the final scores or every touch. Check English and Hebrew, both orientations, compact and large screens, island and home bar. Verify the top counter does not touch Pause including a bonus crown.
+
+## Device matrix
+
+Only install when authorized. The owner launches the game. Never uninstall over a live save. Keep team overrides, identifiers and logs private. Test on the primary iPhone 18 Pro Max and a smaller supported iPhone before a release. Repeat on iPad, keyboard, controller and TV remote before claiming those targets.
+
+1. Upgrade an old save and compare the album. Wait 30 seconds with hands off. Walk without touching the camera, orbit manually, toggle auto turn and vibration separately, restart, disable both during a purr and pause. Check normal translation and necessary collision correction separately from drift.
+2. Approach chairs, crates and a tank from 16 headings and several distances. Stand, walk, run, free-jump, hold two seconds, release before and after contact, reverse and jump away. Look at four paws, muzzle, tail and the ground shadow. Repeat on a wall-backed bench, curb, tree fork, narrow rail, parapet, overlapping tiles and low ceiling. Move, tip and remove support in flight. Record false acceptance, refusal, time to control, drift, invalid numbers and trapping. Repeat falls, successive jumps and recovery.
+3. Climb and descend an entire courtyard both ways, including the cabinet corner near (-5.42, -31.57), at night and by day. Check kitten separation, contact, visible rescue and the next session. Check a narrow alley and the well for hiding, sudden zoom or cuts. Inspect the cape while standing, turning, falling, gliding and sitting.
+4. Switch tabs repeatedly. Enter and finish a race, restart it, then return to exploration. Compare records and discoveries on relaunch. Verify sound interruption, mute, background, tilt, one hand, left hand, VoiceOver, Reduce Motion and larger type.
+5. Run a ten-minute Release route from a cold start. Repeat three times at fixed brightness and similar thermal state. Capture median, p95 and p99 frame time, frames over 16.7 and 33.3 ms, load time and peak/residual memory after ten map switches. Use Instruments Time Profiler, Allocations/Leaks, Metal System Trace and Energy Log. Compare GPU time, draw calls, entities, material count, texture residency, shadow and fur cost, CPU waits, battery and thermal changes. Retrieve pace using ios/tools/pace.sh with private device and bundle arguments. Hold 120 Hz work until sustained 60 is demonstrated.
+
+The tests span 20/30/60/90/120 Hz and irregular timing in selected scenarios. The complete object by input by rate matrix remains open. Never infer phone FPS from simulation throughput. Existing random occupants can change a run. Preserve failing coordinates and repeat before attributing a change.
