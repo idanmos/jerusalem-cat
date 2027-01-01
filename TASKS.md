@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** nobody. Claude stopped on Jan 1 at 04:00 with everything pushed. Next: Idan builds in Xcode and plays. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** Codex, 2027-01-01 22:22 UTC. Recover the native branch, reconcile Nahlaot and verify traversal in an isolated checkout.
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
