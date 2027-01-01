@@ -526,6 +526,16 @@ final class Place {
         if !free(0) { return ways.first(where: free) ?? 0 }
         return stride(from: -0.02, through: back, by: -0.02).first { !free($0) }.map { $0 + 0.02 } ?? back // to the wall, but not through what stands before it
     }
+    /// Whether a climber comes out from under all that hangs over it on this wall, as far out as `berth` takes it: from under a sill or an awning, not from under a balcony.
+    func clear(_ p: V3, _ n: V2, radius: Float, tall: Float, to top: Float) -> Bool {
+        let q = V2(p.x, p.z), over = bodies(q).map { blocks[$0] }.filter { $0.thick > 0 && $0.near(q, 1) && $0.top - $0.thick > p.y + Place.tall && $0.top - $0.thick < top }
+        if over.isEmpty { return true }
+        let from = min(0, radius - (around(q).filter { houses[$0].full > p.y }.map { Place.nearest(houses[$0].p, q).distance }.min() ?? radius))
+        return stride(from: p.y, to: top, by: 0.2).allSatisfy { y in
+            let out = over.filter { $0.top > y + 0.02 && $0.top - $0.thick < y + tall }
+            return stride(from: from, through: from + 0.8, by: 0.02).contains { far in !out.contains { Place.inside($0.p, q + n * far) || Place.nearest($0.p, q + n * far).distance < radius - 0.02 } }
+        }
+    }
 
     private func roof(_ h: House, _ p: V2) -> Float {
         for t in h.tris {
