@@ -356,7 +356,7 @@ extension Loose {
                 if abs(t.turning) < 0.25 { t.turning = 0 }
             }
             if t.angle > 1.35 { t.fallen = true; t.spilt = t.kind.material == .clay || t.kind == .bucket; t.angle = 1.35; t.turning = -t.turning * t.kind.bounce; knocks.append(Knock(material: t.kind.material, at: t.at, speed: abs(t.turning) + 1, broke: false)) }
-        } else if t.angle < 1.35 {
+        } else if t.angle < 1.35 || t.turning < 0 {
             t.turning += g * h * 2; t.angle = min(1.35, t.angle + t.turning * h)
             if t.angle >= 1.35 { t.turning = 0 }                  // it lies
         }

@@ -42,6 +42,7 @@ final class Place {
     }
     private var seats: [Seat] = []
     private var seatSamples = Set<Int>()
+    private var sills: [Seat] = [], sillNet: [SIMD2<Int32>: [Int]] = [:]   // tops against a house wall, and the way along it
     var ledges: CourtyardLedges?
     struct Landing {
         let goal: V3, facing: V2
@@ -90,6 +91,13 @@ final class Place {
             let offset = clamp((touchdown == nil ? t : 0) * along - simd_dot(delta, axis), -0.40, 0.40)
             let facing = abs(along) < 0.001 && offset > 0 ? -axis : axis
             consider(seat.center + axis * offset, top: seat.top, axis: facing, width: 0.34)
+        }
+        // a sill, or a low wall along a house: too narrow to face the house, so the cat stands along it
+        for i in sillNet[key(here)] ?? [] {
+            let sill = sills[i], rise = sill.top - start.y
+            if let level = touchdown { guard abs(sill.top - level) < 0.01 else { continue } }
+            else if rise <= 0.14 || rise > (deliberate ? 1.36 : 0.5) { continue }
+            consider(sill.center, top: sill.top, axis: sill.axis, width: 0.24)
         }
         for prop in props {
             guard let height = prop.supportHeight else { continue }
@@ -182,7 +190,22 @@ final class Place {
             let r = s[3] + 1.2, a = key([s[0] - r, s[2] - r]), b = key([s[0] + r, s[2] + r])
             for x in a.x...b.x { for z in a.y...b.y { thingNet[[x, z], default: []].append(i) } }
         }
+        for s in solids where s.count > 4 && s[3] == 0.16 {
+            let at = V2(s[0], s[2]), top = s[1] + s[4]
+            var wall: (out: V2, far: Float)?
+            for i in around(at) where houses[i].full > top + 0.3 {
+                let (near, far) = Place.nearest(houses[i].p, at), within = Place.inside(houses[i].p, at), signed = within ? -far : far
+                guard signed < wall?.far ?? 0.34, far > 1e-4 else { continue }
+                wall = ((within ? near - at : at - near) / far, signed)
+            }
+            guard let wall, wall.far > -0.06 else { continue }
+            let r: Float = 1.2, center = at + wall.out * max(0, Place.along - wall.far)   // as far from the wall as its side needs
+            let a = key(center - r), b = key(center + r)
+            for x in a.x...b.x { for z in a.y...b.y { sillNet[[x, z], default: []].append(sills.count) } }
+            sills.append(Seat(center: center, axis: V2(-wall.out.y, wall.out.x), top: top))
+        }
     }
+    private static let along: Float = Walker.radius + 0.005
     private func things(_ p: V2) -> [Int] { thingNet[key(p)] ?? [] }
     /// The tree whose trunk is within `reach` of a point, if one is.
     func tree(near p: V2, reach: Float) -> Tree? { trees.first { simd_length($0.at - p) < $0.trunk + reach } }

@@ -65,6 +65,7 @@ struct Walker: Mover {
     private var mountInput: V2?
     private var holdingSeat = false
     private var landingBrake: Float = 0
+    private var balked: Float = 0          // a hop broke off: it thinks a moment before it tries again by itself
     var mounting: Bool { activeHop != nil }
     private var tree: Place.Tree?          // the tree it climbs, or sits in
     private var descending = false         // down a trunk backwards, as cats do
@@ -165,7 +166,8 @@ struct Walker: Mover {
                 landingBrake = max(0, landingBrake - dt)
             }
         }
-        if state == .ground, tree == nil, amount > 0.12 || asked > 0, crouch == nil, landingBrake == 0,
+        balked = max(0, balked - dt)
+        if state == .ground, tree == nil, amount > 0.12 && balked == 0 || asked > 0, crouch == nil, landingBrake == 0,
            let target = landing(aim, deliberate: asked > 0, standing: amount <= 0.12, player: playerStick != nil) {
             let rise = target.goal.y - position.y
             approach = aim
@@ -305,7 +307,7 @@ struct Walker: Mover {
             guard abs(floor(p + side, below: ceiling) - top) < 0.06,
                   abs(floor(p - side, below: ceiling) - top) < 0.06 else { continue }
             let nose = p + way * 0.30
-            guard !place.blocked([nose.x, top + 0.2, nose.y]),
+            guard fits(p, top, way), !place.blocked([nose.x, top + 0.2, nose.y]),
                   !place.blocked([p.x, top + 0.12, p.y]) else { continue }
             let goal = V3(p.x, top, p.y)
             let deeper = p + inset
@@ -323,6 +325,14 @@ struct Walker: Mover {
                place.supportsPaws(at: p, top: top, facing: way) { return Place.Landing(goal: goal, facing: way, compact: false) }
         }
         return nil
+    }
+
+    /// Is there room up there for the middle and the hind legs? Without it a hop towards a low wall
+    /// that stands close to a house broke off half way, and began again, as long as the stick was held.
+    private func fits(_ p: V2, _ top: Float, _ way: V2) -> Bool {
+        var middle = V3(p.x, top, p.y)
+        place.push(&middle, radius: Walker.radius, step: Walker.step)
+        return simd_length(V2(middle.x, middle.z) - p) < 0.02
     }
 
     /// Rise before advancing the chest. Recheck the support in case it moved.
@@ -352,7 +362,7 @@ struct Walker: Mover {
         let finalYaw = h.initialYaw + h.yawChange
         let unstable = h.compact && !place.supportsPaws(at: goal, top: h.goal.y, facing: V2(-sin(finalYaw), -cos(finalYaw)))
         if unstable || abs(support - h.goal.y) > 0.05 || simd_length(V2(next.x - p.x, next.z - p.z)) > 0.02 {
-            activeHop = nil; mountInput = nil; velocity = .zero
+            activeHop = nil; mountInput = nil; velocity = .zero; balked = 0.6
             return
         }
         velocity = (next - position) / max(dt, 0.0001)

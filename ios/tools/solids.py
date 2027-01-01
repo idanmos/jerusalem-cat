@@ -20,6 +20,9 @@ mesh_mode = sys.argv[1] == '--mesh'
 raw, out = sys.argv[2:4] if mesh_mode else sys.argv[1:3]
 file = out + '/Nahlaot.json'
 place = json.load(open(file))
+# run again, it begins from what the exporter and the first cut gave: the heights and the tops below are found anew
+def top_of(s): return len(s) > 4 and (s[3] == .16 or s[3] == .2 and s[4] == .42)
+place['solids'] = [s if top_of(s) else s[:4] for s in place['solids']]
 g = place['ground']
 H = np.array(g['h']).reshape(g.get('m', g['n']), g['n'])   # a rectangle when the place is two places joined
 STEP = g.get('step', 1)
@@ -207,5 +210,39 @@ for p in all_patches:
         gy = float(ground(*at)); hh = p['y'] - gy
         if .12 < hh < 1.4: discs.append([round(float(at[0]), 3), round(gy, 3), round(float(at[1]), 3), .16, round(float(hh), 3)])
 place['solids'] += discs
+
+# ---- a thing is as high as it is drawn, no more: the leg of a bench is no post of a man's height beside the seat
+near = {}
+for i, s in enumerate(place['solids']):
+    if len(s) == 4: near.setdefault((int(s[0] // 1), int(s[2] // 1)), []).append(i)
+tall = {}
+for name, p, _ in drawn:
+    if name in SOFT: continue
+    lowest = p[:, :, 1].min(1) - ground(p[:, :, 0].mean(1), p[:, :, 2].mean(1))
+    p = p[(lowest < 1.3) & in_place(p[:, 0, 0], p[:, 0, 2])]
+    if not len(p): continue
+    a, b, cc = p[:, 0], p[:, 1], p[:, 2]
+    size = np.linalg.norm(np.cross(b - a, cc - a), axis=1) / 2
+    tri = np.repeat(p, np.clip((size / .0015).astype(int), 3, 900), axis=0)
+    u, v = np.sqrt(rng.random(len(tri)))[:, None], rng.random(len(tri))[:, None]
+    q = np.concatenate([tri[:, 0] * (1 - u) + tri[:, 1] * (u * (1 - v)) + tri[:, 2] * (u * v), p.reshape(-1, 3)])
+    key = np.floor(q[:, [0, 2]]).astype(int)
+    order = np.lexsort((key[:, 1], key[:, 0])); q, key = q[order], key[order]
+    edge = np.flatnonzero(np.any(np.diff(key, axis=0) != 0, axis=1)) + 1
+    boxes = {tuple(key[i]): (i, j) for i, j in zip(np.r_[0, edge], np.r_[edge, len(key)])}
+    for (kx, kz), those in near.items():
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                if (kx + dx, kz + dz) not in boxes: continue
+                i, j = boxes[kx + dx, kz + dz]; w = q[i:j]
+                for k in those:
+                    s = place['solids'][k]
+                    hit = w[np.hypot(w[:, 0] - s[0], w[:, 2] - s[2]) < s[3] + .03, 1] - s[1]
+                    hit = hit[hit < 1.6]
+                    if len(hit): tall[k] = max(tall.get(k, 0), float(hit.max()))
+low = 0
+for k, s in enumerate(place['solids']):
+    if k in tall and tall[k] < 1.2: place['solids'][k] = s[:4] + [round(max(tall[k], .1), 3)]; low += 1
+print(f'{low} things are lower than a cat can jump, and may be stepped on')
 print(f'{len(discs)} standable discs, {len(trees)} trees that carry, {len(place["solids"])} solids in all')
 json.dump(place, open(file, 'w'), separators=(',', ':'))
