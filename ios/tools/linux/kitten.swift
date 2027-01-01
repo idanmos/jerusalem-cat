@@ -191,7 +191,9 @@ struct Trip {
                 var near = c.position
                 if went.y < 0, flat < 0.001, c.place.push(&near, radius: 0.2, step: 0) == nil { fault("clings to nothing") }
             } else if c.state == .ground {
-                airs[i] = c.position.y - c.place.walkingFloor(p, below: c.position.y + 0.1) > 0.15 ? airs[i] + dt : 0 // up to 14 cm any cat steps down gently
+                func holds(_ q: V2) -> Bool { c.position.y - c.place.walkingFloor(q, below: c.position.y + 0.1) < 0.15 } // up to 14 cm any cat steps down gently
+                let way = V2(-sin(c.yaw), -cos(c.yaw)), across = [way, -way].allSatisfy { end in [Float(0.12), 0.2].contains { holds(p + end * $0) } } // over a gap or the corner of a low wall it stands on its front and its hind paws
+                airs[i] = holds(p) || across ? 0 : airs[i] + dt
                 if airs[i] > 0.11 { fault("walks on air") } // a moment over the edge before it falls is every cat's
                 sinks[i] = c.place.walkingFloor(p, below: c.position.y + 0.3) - c.position.y > 0.06 ? sinks[i] + dt : 0
                 if sinks[i] > 0.11 { fault("sunk") } // a stair takes a moment, paw after paw

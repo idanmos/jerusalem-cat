@@ -60,7 +60,7 @@ struct Kitten {
     private(set) var fetched = 0                     // how often it had to be set down behind the hero. For the tests: never
     private(set) var at = 0                          // the step of the hero that it goes to
     var leads: Bool { switch way { case .own, .leap: true; default: false } } // on his way, for the kitten behind it
-    private var way = Way.own, going = false, look = 0, seek = 0, next = 0, missed = -1, held: Float = 0, lost: Float = 0
+    private var way = Way.own, going = false, look = 0, seek = 0, next = 0, missed = -1, held: Float = 0, lost: Float = 0, dares = false // `dares`: a deeper leap, as there is no other way
     private var time = 0.0, off = V3.zero, was = V3.zero, drop: Drop?, aim: Aim?, mark: Paths.Point?, round = false
     private var paths = Paths(), ends: (goal: V3, feet: [(foot: V2, up: V2?)], down: Bool)?, apart: V3?   // while it works out a way, and where he stood when none led to him over this roof
     private var folk: [V3] = []                      // people and street cats, whom it makes way for
@@ -270,14 +270,13 @@ struct Kitten {
                 off += V3(way.x, 0, way.y) * dt * 3
             }
         }
+        if simd_length(off) > 0.02 { // beside his way there may be a wall or a pot: back toward it
+            off *= [Float(1), 0.7, 0.4].first { let at = p + off * $0; var free = at; walker.place.push(&free, radius: 0.1, step: 0.1, cat: true); return simd_length(free - at) < 0.002 } ?? 0
+        }
         let went = V2(p.x + off.x - walker.position.x, p.z + off.z - walker.position.z), jerk = simd_length(went) - 7 * dt
         if jerk > 0 { let back = went / simd_length(went) * jerk; off -= V3(back.x, 0, back.y) } // where a wall let go of him all at once it stays gentle
         walker = there ? b.cat : a.cat
         walker.shift(by: p - walker.position + off)
-        if simd_length(off) > 0.02 { // beside his way there may be a wall
-            var free = walker.position; walker.place.push(&free, radius: 0.1, step: 0.1, cat: true)
-            let out = V3(free.x - walker.position.x, 0, free.z - walker.position.z); off += out; walker.shift(by: out)
-        }
         guard at == end, there else { return }
         way = .own
         var next = walker; next.move(dt, wish: .zero, press: false, held: false)
@@ -385,7 +384,10 @@ struct Kitten {
                     }
                 }
             }
-            p += V3(sin(yaw), 0, cos(yaw)) * 0.2 * smooth(0.6, 0, p.y - d.floor) // the last bit it lets go of the wall
+            if p.y < d.floor + 0.6 { // the last bit it lets go of the wall, and steps out between the pots before it
+                let back = V3(sin(yaw), 0, cos(yaw)), far = [Float(0.2), 0.35, 0.5].first { walker.place.open([p.x + back.x * $0, p.z + back.z * $0], wide: 0.2) } ?? 0.2
+                p += back * far * smooth(0.6, 0, p.y - d.floor)
+            }
             if p.y < d.floor + 0.02 { walker = Walker(place: walker.place, on: [p.x, d.floor, p.z], yaw: yaw); drop = nil; onAgain(); return nil }
         }
         stand(p, yaw); clings = true
@@ -413,7 +415,10 @@ struct Kitten {
             walker.move(dt, wish: wish, press: near && simd_length(wish) > 0.25 && holds(wish), held: false); return // in the air its claws take hold of that wall when it touches it
         }
         if let a = aim, a.up != nil, walker.position.y > a.goal.y - 0.7 { (aim, apart, held) = (nil, nil, 0) } // it is up, on another roof than before
-        if aim?.around == true, aim!.way.count > 1, simd_length(aim!.way[0].at - here) < (aim!.way[0].over ? 0.3 : aim!.way[1].over ? 0.15 : 0.45) { aim!.way.removeFirst(); (mark, lost) = (aim!.way[0], 0) }
+        func straight(_ q: V2) -> Bool { paths.roof != nil ? walker.walks(to: [q.x, walker.position.y, q.y]) : place.passes(here, q) }
+        if aim?.around == true, aim!.way.count > 1, case let (on, l) = (aim!.way[1], simd_length(aim!.way[0].at - here)), l < (aim!.way[0].over ? 0.3 : 0.15) || l < 0.45 && !aim!.way[0].over && !on.over && straight(on.at) { // not while the leaf of a gate is between
+            aim!.way.removeFirst(); (mark, lost) = (on, 0)
+        }
         held -= dt
         if held <= 0 { // three looks a second
             held = 0.33
@@ -421,7 +426,9 @@ struct Kitten {
             if let i = (Array(stride(from: trail.last, through: max(at, trail.last - 900), by: -6)) + [at]).first(where: { $0 != missed && trail[$0].cat.state == .ground && walker.walks(to: trail[$0].cat.position, hop: 0.45, far: 12) }) {
                 (way, at, aim, ends, apart, held, lost) = (.own, i, nil, nil, nil, 0, 0); paths.reopen(); return
             }
-            let stand = trail[trail.stand(until: trail.last)].cat.position, level = roof(under: walker.position).y, high = level > place.ground(here) + 1.5 && !leapsDown(lost > 3 ? 3.2 : Trail.deep)
+            let stand = trail[trail.stand(until: trail.last)].cat.position, level = roof(under: walker.position).y
+            dares = level > place.ground(here) + 1.5 && (dares || lost > 3)
+            let high = level > place.ground(here) + 1.5 && !leapsDown(dares ? 3.2 : Trail.deep)
             let over = high && apart.map { simd_length($0 - stand) > 1.5 } ?? true, with = over && abs(roof(under: stand).y - level) < 0.5 // he is on this roof too
             let climb = over && !with ? trail.climb(from: level, after: at) : nil, goal = climb?.top ?? stand // or he went up from it
             let walls = high && over && !with && climb == nil ? place.walls(round: roof(under: stand), turned: turned, by: { simd_length($0 - here) }).filter { abs($0.foot.y - level) < 0.4 } : [] // or his house stands beside it
@@ -435,7 +442,7 @@ struct Kitten {
                 paths.begin(at: here, to: ends!.feet.map(\.foot), near: [goal.x, goal.z], roof: high ? level : nil, place)
             }
             if var a = aim, a.around { // as far along the way as it goes straight on
-                if !a.way[0].over, let on = a.way.indices.prefix(12).prefix(while: { !a.way[$0].over }).last(where: { high ? walker.walks(to: [a.way[$0].at.x, walker.position.y, a.way[$0].at.y]) : place.open(from: here, to: a.way[$0].at, wide: 0.13) }) { a.way.removeFirst(on) }
+                if !a.way[0].over, let on = a.way.indices.prefix(12).prefix(while: { !a.way[$0].over }).last(where: { straight(a.way[$0].at) }) { a.way.removeFirst(on) }
                 (aim, mark) = (a, a.way[0])
             }
         }
@@ -594,6 +601,11 @@ private struct Paths {
 }
 
 private extension Place {
+    /// A straight way for a small cat: not through the leaf of a gate either, which is thinner than a step.
+    func passes(_ a: V2, _ b: V2) -> Bool {
+        let n = max(1, Int((simd_length(b - a) / 0.2).rounded(.up)))
+        return (1...n).allSatisfy { open(a + (b - a) * (Float($0) / Float(n)), wide: 0.13) }
+    }
     /// The walls of a roof that are free from top to bottom: where a cat stands below them, the best first.
     func walls(round roof: V3, turned: Float, by cost: (V2) -> Float) -> [(foot: V3, wall: Wall)] {
         let round = [.zero] + (0..<8).map { V3(sin(Float($0) * .pi / 4), 0, cos(Float($0) * .pi / 4)) * 0.6 } // from its rim too, and below tiles the walls end at the eaves
