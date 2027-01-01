@@ -11,6 +11,7 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
     if let how = ProcessInfo.processInfo.environment["MINUTES"] { // MINUTES=plain or pointed: the table of a first visit
         return try Trip.table({ try Life(data, place: place) }, ways, players: 24, minutes: 10, pointed: how == "pointed")
     }
+    if let many = ProcessInfo.processInfo.environment["SPOTS"].flatMap(Int.init) { return stranded(try Life(data, place: place), place, many) } // SPOTS=300: a wide search over the roofs
     var faults: [String: Int] = [:], runs = 0, homes = 0, times: [Float] = [], waits: [Float] = []
     let seeds = ProcessInfo.processInfo.environment["SEEDS"].flatMap(Int.init) ?? 1 // SEEDS=20: a wide search
     for hz in [20, 30, 60, 120] { for pace in [Float(0.45), 0.75, 1] { for down in Trip.Down.allCases { for seed in 0..<seeds {
@@ -56,12 +57,43 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
         if !trip.faults.isEmpty { print("  newcomer \(seed * 24 + i): \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
     } }
     print("\(4 * seeds) newcomers for ten minutes each")
+    let down = stranded(try Life(data, place: place), place, 200)
     print("\(brought) of \(brings) times one of the other two came home with him alone")
     print("\(whole) of \(wholes) whole visits found all and brought all three home, \(long.min() ?? 0) to \(long.max() ?? 0) s")
     waits.sort()
     print("\(homes) of \(runs) trips came home, \(times.min() ?? 0) to \(times.max() ?? 0) s | the cat waited for the kitten \(waits[waits.count / 2]) s in the middle, \(waits.last!) at most | faults \(faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     let laid = trail(try Life(data, place: place), place, ways), corners = try corners({ try Life(data, place: place) }, place)
-    return homes == runs && brought == brings && whole == wholes && faults.isEmpty && laid && corners
+    return homes == runs && brought == brings && whole == wholes && faults.isEmpty && laid && corners && down
+}
+
+/// A kitten set down alone on a roof, a rim, a tank, a garden wall or a flower box finds its own way to him, in the street and on two other roofs.
+/// The spots are drawn by dice over the whole place. It cannot say how that looks, nor that a real kitten would go that way.
+private func stranded(_ life: Life, _ place: Place, _ many: Int) -> Bool {
+    var dice: UInt64 = 77, came = 0, longest: Float = 0, lost = [String]()
+    func roll() -> Float { dice = dice &* 6364136223846793005 &+ 1442695040888963407; return Float((dice >> 33) & 0xffffff) / Float(0xffffff) }
+    let stands = [life.start, life.golden.at - [0, 0.1, 0], life.kittens[0].walker.position]
+    // where kittens once stood for ever: the rim of a roof below another roof, and the flower box of a window
+    var spots: [(V3, V3)] = [([-16.27, 8.38, -1.06], stands[1]), ([-16.27, 8.38, -1.06], stands[0]), ([-25.35, 1.59, -9.12], stands[1]), ([-25.35, 1.59, -9.12], stands[0])]
+    while spots.count < many {
+        let p = V2(roll() * 84 - 42, roll() * 84 - 42), y = place.walkingFloor(p, below: 14)
+        if place.edge(p).room > 12, y > place.ground(p) + 1, place.carries(p, at: y), place.room([p.x, y, p.y]) { spots.append(([p.x, y, p.y], stands[spots.count % 3])) }
+    }
+    for (spot, stand) in spots {
+        let dt: Float = 1 / 30
+        var hero = Walker(place: place, on: stand, yaw: 0), trail = Trail(), kitten = Kitten(place: place, at: spot), t: Float = 0, high = spot.y, fell: Float = 0
+        trail.add(dt, hero); kitten.join(trail)
+        func here() -> Bool { kitten.walker.state == .ground && !kitten.clings && simd_length(kitten.walker.position - hero.position) < 3.2 }
+        while t < 100, !here() {
+            hero.move(dt, wish: .zero, press: false, held: false); trail.add(dt, hero)
+            kitten.follow(dt, trail, hero: hero, cats: [hero.position], bodies: [], until: trail.last); t += dt
+            let y = kitten.walker.position.y
+            if kitten.clings || kitten.walker.state == .climb { high = y } else if kitten.walker.state == .ground { fell = max(fell, high - y); high = y } else { high = max(high, y) }
+        }
+        if here(), fell < 2.6 { came += 1; longest = max(longest, t) } else { lost.append("  from \(spot) to \(stand): \(here() ? "fell \(fell) m" : "still at \(kitten.walker.position)")") }
+    }
+    lost.forEach { print($0) }
+    print("\(came) of \(spots.count) kittens set down alone on roofs, rims, tanks and garden walls came to him, after \(longest) s at most")
+    return lost.isEmpty
 }
 
 /// Every pomegranate lies level on something that is really there, clear of everything else, and is reached on foot. On the ground each one comes into
