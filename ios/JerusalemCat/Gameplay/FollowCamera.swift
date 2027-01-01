@@ -177,6 +177,16 @@ struct FollowCamera {
         if let wall = place.push(eye: &clear, radius: 0.3) { q += V3(wall.normal.x, 0, wall.normal.y) * max(0, simd_dot(V2(clear.x - q.x, clear.z - q.z), wall.normal)) * (fresh ? 1 : ease(25, dt)) }
         place.push(eye: &q, radius: 0.12)
         q.y = max(q.y, place.floor([q.x, q.z], below: (fresh ? q.y : max(was.y, q.y)) + 0.1, eye: true) + 0.12)
+        // Vertical clearance can put the lens inside a second obstacle. Keep the
+        // last clear point along the actual frame displacement in that case.
+        if !fresh && blocked(q) && !blocked(was) {
+            var safe = was, obstacle = q
+            for _ in 0..<7 {
+                let middle = (safe + obstacle) * 0.5
+                if blocked(middle) { obstacle = middle } else { safe = middle }
+            }
+            q = safe
+        }
         // where a wall has put it, there it is: nothing pulls it back
         let off = V2(q.x - p.x, q.z - p.z)
         if simd_length(off) > 0.15 { yaw += turn(from: yaw, to: atan2(off.x, off.y)) }

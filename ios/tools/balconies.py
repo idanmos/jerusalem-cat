@@ -10,6 +10,7 @@ From photographs of these lanes, only looked at (commons.wikimedia.org), named b
 balconies with iron rails, 10 closed porches, 14 awnings, 8 outside stairs, washing in 7.
 """
 import math
+import os
 import numpy as np
 from shapes import box, flat, inset, quads, rim, tube
 
@@ -80,15 +81,22 @@ def corbelled(b):                                 # 130679 jerusalem-nahlaot, on
 def rusty(b):                                     # PikiWiki Israel 13160, the second one: rust all over, one box of flowers, gas
     b.slab(.09, CONCRETE); b.edge(.10, RUST); b.struts(3, RUST, .45, .045); b.rail(RUST); b.boxes(1, CLAY, u0=b.u0 + .2, u1=b.u0 + 1.15); b.bottle(b.u1 - .26, .24)
 def plain(b):                                     # 130675 jerusalem-nahlaot, its upper floor
-    b.slab(.14, CONCRETE); b.corbels(3, CONCRETE, .16, .22, .62); b.rail((.06, .09, .12)); b.chair(b.u0 + .42, .42, .5, (.30, .05, .04)); b.boxes(1, CLAY, u0=b.u1 - 1.1, u1=b.u1 - .15)
+    b.slab(.14, CONCRETE); b.corbels(3, CONCRETE, .16, .22, .62); b.rail((.06, .09, .12)); b.chair(b.u0 + .30, .26, 0, (.30, .05, .04)); b.boxes(1, CLAY, u0=b.u1 - 1.1, u1=b.u1 - .15)
 
 
-PLACES = [                                        # a point on the wall below its middle (x, z), how wide, how high its floor (y of the game), how far out, its look, and the pots on it: (to the right of the middle, out of the wall, what)
+PROTOTYPES = [                                        # a point on the wall below its middle (x, z), how wide, how high its floor (y of the game), how far out, its look, and the pots on it: (to the right of the middle, out of the wall, what)
     (-6.43, 1.68, 2.40, 2.72, .95, corbelled, ()),   # the first that one sees
     (-23.42, -25.6, 1.90, 3.35, .95, plain, ()),
+]
+
+# This facade needs a route around the rail from the lower cabinet before shipping.
+PENDING = [
     (24.70, -26.95, 1.85, 2.62, .95, rusty, ()),
 ]
 
+
+# The prototype is opt-in until stranded kittens can descend all railings.
+PLACES = PROTOTYPES if os.environ.get("CAT_BALCONIES") == "1" else []
 
 def plan(walls, dice):
     """Each of them on its wall, before the windows are cut: w.over. What was drawn in its place goes."""
