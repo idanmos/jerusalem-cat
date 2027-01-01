@@ -16,7 +16,7 @@ final class CatFur {
             return stride(from: 0, to: indices.count, by: 3).filter { !(bare(indices[$0]) && bare(indices[$0 + 1]) && bare(indices[$0 + 2])) }.flatMap { indices[$0..<$0 + 3] }
         }
     }
-    fileprivate struct Setup { var points, first, layers, copies: UInt32; var time, lid: Float; var body: float4x4 } // as FurSetup in Fur.metal
+    fileprivate struct Setup { var points, first, layers, copies: UInt32; var time, lid: Float; var hero: UInt32; var body: float4x4 } // as FurSetup in Fur.metal
     let parts: [Part]
     private let queue: MTLCommandQueue
     private let grow: MTLComputePipelineState
@@ -63,7 +63,7 @@ final class CatFur {
             }
             encoder.setBytes(pose.skin, length: pose.skin.count * MemoryLayout<float4x4>.stride, index: 1)
             for coat in body.coats {
-                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.grown), copies: UInt32(coat.copies), time: time, lid: pose.lid, body: pose.body)
+                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.grown), copies: UInt32(coat.copies), time: time, lid: pose.lid, hero: body.wearsCape ? 1 : 0, body: pose.body)
                 encoder.setBuffer(coat.part.source, offset: 0, index: 0)
                 encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
                 encoder.setBuffer(coat.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
@@ -87,6 +87,8 @@ final class CatBody {
     fileprivate struct Coat { let entity: Entity, mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
     fileprivate private(set) var coats: [Coat] = []
     private let shade = Entity()
+    /// Only the playable cat uses the ginger tabby shader pattern.
+    fileprivate var wearsCape: Bool { cape != nil }
     private var cape: (mesh: LowLevelMesh, entity: Entity)?
 
     /// `far`: on a course the cat is a tenth of the screen, and half of the layers look the same

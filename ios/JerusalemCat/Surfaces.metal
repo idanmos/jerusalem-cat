@@ -1184,7 +1184,7 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
     c = mix(c, float3(0.78, 0.62, 0.2), (1.0 - smoothstep(0.28, 0.5, r)) * 0.55) * mix(0.75, 1.15, (1.0 - smoothstep(-0.5, 0.5, q.y)));
     // The pupil broadens at dusk while its rim stays crisp in close shots.
-    float2 pupil = mix(float2(0.57, 0.63), float2(0.15, 0.5), smoothstep(0.04, 0.94, daylight));
+    float2 pupil = mix(float2(0.57, 0.63), float2(0.21, 0.56), smoothstep(0.04, 0.94, daylight));
     c *= smoothstep(0.94, 1.06, length(q / pupil)) * 0.985 + 0.015;
     c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
     if (o.z > -0.05) c = float3(0.08, 0.045, 0.03);
@@ -1192,8 +1192,29 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     s.color = c;
     s.rough = 0.08;
     s.smooth = true;
-    s.glow = c * 0.22 + (1.0 - smoothstep(0.11, 0.17, length(q - float2(0.2, 0.27)))) * 0.8;
+    // A cool skylight and a smaller warm reflection beneath it on the cornea.
+    float sky = fall(0.65, 1.0, length((q - float2(-0.17, 0.26)) / float2(0.125, 0.082)));
+    float glint = fall(0.025, 0.056, length(q - float2(0.19, -0.16)));
+    s.glow = c * 0.19 + (sky * float3(1.15, 1.23, 1.32) + glint * float3(0.53, 0.38, 0.2)) * mix(0.16, 1.0, daylight);
     return s;
+}
+
+// Tabby markings live in decimetres on the unposed skin. The same pigment follows every shell.
+static float3 tabby(float3 c, float3 at, float fiber, float fur) {
+    float x = abs(at.x), y = at.y, z = at.z;
+    float ginger = smoothstep(0.07, 0.25, c.r - c.g) * smoothstep(0.03, 0.15, fur);
+    float ripple = (fiber - 0.5) * 0.09;
+    float flank = z + 0.22 * sin(3.2 * y + z * 1.4) + ripple;
+    float band = smoothstep(0.38, 0.95, cos(14.0 * flank)) * smoothstep(-1.52, -1.1, z);
+    float rings = smoothstep(-0.20, 0.62, cos(13.6 * (z + ripple + 0.16 * at.x)));
+    band = mix(band, rings, smoothstep(1.46, 1.85, z));
+    float mask = smoothstep(2.93, 3.15, y) * fall(3.28, 3.43, y) * fall(-1.94, -1.72, z);
+    float brow = x + 0.075 * sin(12.0 * (y - 3.0)) + ripple * 0.34;
+    band = max(band, mask * smoothstep(0.0, 0.88, cos(41.0 * brow)));
+    float cheek = fall(-2.0, -1.76, z) * smoothstep(0.29, 0.39, x) * smoothstep(2.63, 2.84, y) * fall(2.92, 3.08, y);
+    band = max(band, cheek * smoothstep(0.0, 0.82, cos(49.0 * (y - z * 0.32 + ripple * 0.45))));
+    float3 gold = c * float3(1.13, 1.32, 1.38) + float3(0.035, 0.015, 0.005);
+    return mix(c, gold * mix(float3(1), float3(0.38, 0.30, 0.27), band * (0.67 + 0.33 * max(mask, smoothstep(1.55, 1.88, z)))), ginger);
 }
 
 // ---- the cat. The points come from Fur.metal: uv0 and uv1.x are the place on the resting body, uv1.y the height in the fur
@@ -1204,7 +1225,9 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     float3 c = coat.rgb;
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
     if (h < -0.5) { finish(p, eye(rest, c, day(p))); return; }
-    const float FINE = 46.0; // hairs in a decimetre
+    bool hero = h >= 2.0;
+    if (hero) h -= 2.0;
+    float FINE = hero ? 100.0 : 46.0; // finer hair clumps on the player only
     float3 q = rest * FINE, cell = floor(q);
     if (h > 0.0) { // most dots of a layer are the air between hairs, so the cheapest question comes first
         if (fur < 0.06) { discard_fragment(); return; }
@@ -1213,9 +1236,11 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
         float3 jitter = float3(chance(cell + 7.1), chance(cell + 3.7), chance(cell + 11.3)) - 0.5;
         if (length(fract(q) - 0.5 - jitter * 0.45) > mix(0.68, 0.2, along)) { discard_fragment(); return; }
     }
-    float deep = mix(1.0, mix(0.42, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
+    float fiber = chance(cell);
+    if (hero && fur > 0.02) c = tabby(c, rest, fiber, fur);
+    float deep = mix(1.0, mix(0.52, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
-    s.color = c * (0.8 + 0.4 * chance(cell)) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
+    s.color = c * (0.77 + 0.46 * fiber) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
     s.back = mix(0.16, 0.05, lamps(p)); // at night the lamps of the lanes fall on the cat; the uniform wash steps back

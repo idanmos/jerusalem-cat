@@ -16,6 +16,8 @@ Codex, January 2. Simulator build and native courtyard test passed with a blocke
 
 Codex, January 2. Debug build passed. Compared folded cloth from the side and rear against the measured cat.body profile. Flight keeps its original full extension. Next inspect contact and fur, including device motion.
 
+Codex, January 2. Simulator portrait reviewed and rebuilt with softer flank stripes. Hero markings follow the mesh, layer count unchanged. Next verify paw contacts and inspect device frame cost.
+
 ## Next
 
 1. Owner and QA. Validate preview 19 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
