@@ -30,7 +30,7 @@ final class Device {
     /// The left stick, or a thumb on the remote, right and down. Where only steps count, it is four keys.
     func lean(_ raw: V2, _ from: From = .controller) {
         let steps = strokes || !playing()
-        stick = Stick.shaped(raw)
+        stick = Stick.shaped(raw, dead: Stick.worn)
         if stick != .zero { use(from) }
         for (code, key, far) in [(-1, Key.left, -raw.x), (-2, .right, raw.x), (-3, .up, -raw.y), (-4, .down, raw.y)] {
             press(code, key, from, steps && far > (held[code] == nil ? 0.6 : 0.35))

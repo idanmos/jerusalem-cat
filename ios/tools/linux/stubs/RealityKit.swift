@@ -52,3 +52,9 @@ extension NSData { public enum CompressionAlgorithm { case lzfse, lz4, lzma, zli
 public struct Transform { public var matrix = matrix_identity_float4x4; public init() {} }
 
 public final class Scene { public let id: UInt64 = 0 }
+
+public struct MeshBuffer<T> { public init(_ a: [T]) {} }
+public enum MeshBuffers { public typealias Positions = MeshBuffer<SIMD3<Float>>; public typealias Normals = MeshBuffer<SIMD3<Float>>; public typealias TextureCoordinates = MeshBuffer<SIMD2<Float>> }
+public struct MeshDescriptor { public enum Primitives { case triangles([UInt32]) }; public init(name: String = "") {}
+  public var positions = MeshBuffers.Positions([]); public var normals: MeshBuffers.Normals? = nil; public var textureCoordinates: MeshBuffers.TextureCoordinates? = nil; public var primitives: Primitives? = nil }
+extension MeshResource { @MainActor public static func generate(from: [MeshDescriptor]) throws -> MeshResource { fatalError() } }

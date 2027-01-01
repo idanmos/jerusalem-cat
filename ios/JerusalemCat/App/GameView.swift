@@ -128,7 +128,7 @@ struct PlayView: View {
             if let run = game.hud.run {
                 HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.cobalt.opacity(0.28)) } }
                     .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
-                    .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue("\(run.hearts)")
+                    .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue(Text(verbatim: "\(run.hearts)"))
                 count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
             }
             if game.hud.poms > 0 || game.hud.run != nil { count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates") }
@@ -163,7 +163,7 @@ struct PlayView: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.35), in: .capsule).allowsHitTesting(false)
-        .accessibilityElement(children: .ignore).accessibilityLabel("The way home").accessibilityValue("\(run.way)%")
+        .accessibilityElement(children: .ignore).accessibilityLabel("The way home").accessibilityValue(Text(verbatim: "\(run.way)%"))
     }
 
     /// Pictures a second, small in the corner: a touch copies them, a long one opens the strength of the light

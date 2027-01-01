@@ -14,7 +14,7 @@ public final class NSEvent {
   public var type = EventType.keyDown, modifierFlags = ModifierFlags(), keyCode: UInt16 = 0, scrollingDeltaY: CGFloat = 0, hasPreciseScrollingDeltas = false
   public class func addLocalMonitorForEvents(matching: EventTypeMask, handler: @escaping (NSEvent) -> NSEvent?) -> Any? { nil }
 }
-extension String { public struct LocalizationValue: ExpressibleByStringInterpolation { public init(stringLiteral: String) {} }; public init(localized: LocalizationValue) { self = "" } }
+extension String { public struct LocalizationValue: ExpressibleByStringInterpolation { public init(stringLiteral: String) {}; public init(_ value: String) {} }; public init(localized: LocalizationValue) { self = "" } }
 extension ProcessInfo { public struct ActivityOptions: OptionSet, Sendable { public let rawValue: UInt64; public init(rawValue: UInt64) { self.rawValue = rawValue }; public static let userInitiated = ActivityOptions(rawValue: 1), idleDisplaySleepDisabled = ActivityOptions(rawValue: 2) }; public func beginActivity(options: ActivityOptions, reason: String) -> any NSObjectProtocol { NSObject() }; public func endActivity(_ a: any NSObjectProtocol) {} }
 extension ProcessInfo { public enum ThermalState: Int { case nominal, fair, serious, critical }; public var thermalState: ThermalState { .nominal } }
 public final class NSApplication { public static let didResignActiveNotification = Notification.Name("r") }

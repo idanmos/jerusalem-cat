@@ -314,7 +314,7 @@ extension Loose {
         if t.hot > 0 { t.hot -= h }
         if t.asleep { return }
         let floor = place.floor([t.at.x, t.at.z], below: t.at.y + 0.05)
-        if t.at.y > floor + 0.02 {   // in the air: off a roof, off a stand
+        if t.at.y > floor + 0.02 || t.velocity.y != 0 {   // in the air until it has landed: off a roof, off a stand
             if t.velocity.y == 0 { t.fellFrom = t.at.y }
             t.velocity.y -= g * h; t.at += t.velocity * h; t.angle = min(t.angle + t.turning * h, 1.5)
             if t.at.y <= floor {
@@ -358,6 +358,7 @@ extension Loose {
             if t.angle > 1.35 { t.fallen = true; t.spilt = t.kind.material == .clay || t.kind == .bucket; t.angle = 1.35; t.turning = -t.turning * t.kind.bounce; knocks.append(Knock(material: t.kind.material, at: t.at, speed: abs(t.turning) + 1, broke: false)) }
         } else if t.angle < 1.35 {
             t.turning += g * h * 2; t.angle = min(1.35, t.angle + t.turning * h)
+            if t.angle >= 1.35 { t.turning = 0 }                  // it lies
         }
         let quiet = simd_length(V2(t.velocity.x, t.velocity.z)) < 0.03 && abs(t.turning) < 0.05
         t.still = quiet ? t.still + h : 0

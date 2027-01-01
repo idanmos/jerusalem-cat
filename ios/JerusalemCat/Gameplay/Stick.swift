@@ -6,6 +6,7 @@ import Foundation
 /// never a snap. Times are to 90% of the asked speed: 1 - exp(-rate * t).
 enum Stick {
     static let dead: Float = 0.08        // of the radius: below this, still
+    static let worn: Float = 0.12        // the same for a controller: a used stick never quite returns to its middle
     static let curve: Float = 1.35       // push^curve: half push is 0.35 of full
     static let reach: Float = 72         // points of thumb travel, full deflection
     static let accel: Float = 7.5        // ground, asking: 90% in 0.31 s
@@ -17,7 +18,7 @@ enum Stick {
     static let coyote: Float = 0.12      // and is still good this long after an edge
 
     /// A raw stick, up to 1 long, shaped: dead zone taken out and the rest curved.
-    static func shaped(_ raw: V2) -> V2 {
+    static func shaped(_ raw: V2, dead: Float = Stick.dead) -> V2 {
         let l = hypot(raw.x, raw.y)
         guard l > dead else { return .zero }
         let k = pow(min(1, (l - dead) / (1 - dead)), curve) / l

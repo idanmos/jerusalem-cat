@@ -20,7 +20,7 @@ public enum ScenePhase { case active, inactive, background }; public enum Layout
 extension UIViewRepresentable { public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct UIViewRepresentableContext {}
 public enum HorizontalAlignment { case leading, center, trailing }; public enum VerticalAlignment { case center, top, bottom }
-public struct Alignment { public static let bottomTrailing = Alignment(), leading = Alignment(), trailing = Alignment(), center = Alignment(), top = Alignment() }
+public struct Alignment { public static let bottom = Alignment(), bottomLeading = Alignment(), topLeading = Alignment(), topTrailing = Alignment(), bottomTrailing = Alignment(), leading = Alignment(), trailing = Alignment(), center = Alignment(), top = Alignment() }
 public struct ZStack: View { public init<V: View>(@ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct HStack: View { public init<V: View>(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
 public struct VStack: View { public init<V: View>(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ c: () -> V) {}; public typealias Body = Never; public var body: Never { return fatalError() } }
@@ -46,7 +46,7 @@ public enum CGLineCap { case butt, round, square }; public enum CGLineJoin { cas
 public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, dash: [CGFloat] = []) {} }
 public struct Path: Shape { public init(_ make: (inout Path) -> Void) {}; public mutating func addLines(_ p: [CGPoint]) {}; public mutating func move(to: CGPoint) {}; public mutating func addCurve(to: CGPoint, control1: CGPoint, control2: CGPoint) {}; public mutating func closeSubpath() {} }
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat) -> RoundedRectangle { RoundedRectangle() } }
-public struct Edge { public struct Set { public static let leading = Set(), trailing = Set(), horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }
+public struct Edge { public static let top = Edge(), bottom = Edge(); public struct Set { public static let leading = Set(), trailing = Set(), horizontal = Set(), vertical = Set(), all = Set(), top = Set(), bottom = Set() } }
 public enum Visibility { case hidden, visible }
 public struct BorderedButtonStyle {}
 public struct EdgeInsets { public var top: CGFloat = 0, leading: CGFloat = 0, bottom: CGFloat = 0, trailing: CGFloat = 0 }
@@ -152,4 +152,8 @@ public struct Canvas: View {
 extension Path { public init(_ rect: CGRect) {} }
 public struct AccessibilityChildBehavior { public static let ignore = AccessibilityChildBehavior(), contain = AccessibilityChildBehavior(), combine = AccessibilityChildBehavior() }
 extension View { public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { self } }
-extension View { public func accessibilityValue(_ t: Text) -> some View { self } }
+extension View { public func accessibilityValue(_ t: Text) -> Any_ { Any_() }; @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ t: S) -> Any_ { Any_() } }
+extension View { public func accessibilityLabel(_ t: Text) -> Any_ { Any_() }; @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ t: S) -> Any_ { Any_() } }
+extension AnyTransition { public static func move(edge: Edge) -> AnyTransition { AnyTransition() } }
+extension Text { public func fontWeight(_ w: Font.Weight?) -> Text { self } }
+extension View { public func frame(maxWidth: CGFloat?, minHeight: CGFloat? = nil) -> Any_ { Any_() } }
