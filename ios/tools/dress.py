@@ -282,11 +282,14 @@ def frame(o, r):
             stone(o, c, r, o.deep + (.010 if k == 2 else 0), () if o.fine else (0, 1, 2, 3))
         w.put('plaster', flat([(o.l, o.t), (o.r, o.t), (o.r + .1, o.t + .2), (o.l - .1, o.t + .2)], .006), bed)
     shut = not o.door and o.state == 'shut'; w.put('plaster', rim(o.line, .002, o.line, -IN), np.asarray(o.pale) * .93)   # the thickness of the wall; it touches no stone, so every window of a pair has a recess of its own for solids.py
-    if shut: w.put('plain', flat(inset(o.line, -.16), -.008 - BACK), np.asarray(o.paint) * .42, dim=.6)         # and one dark sheet for both shut leaves, wide enough for a look along the wall
+    if shut: w.put('plain', flat(inset(o.line, -.16), -.008 - BACK), np.asarray(o.paint) * .42, dim=.6); step(o, .002 - BACK, o.l, o.r)   # and one dark sheet for both shut leaves, wide enough for a look along the wall
     if o.sill: w.put('plaster', box(*o.sill, o.b - .09, o.b, -.02, .11), np.asarray(o.pale) * .97, shift=(r(), r()))
 
 # ---- iron: shutters with two leaves, and bars
 IRON = [(.022, .15, .19), (.022, .15, .19), (.035, .115, .080), (.10, .21, .155), (.19, .23, .25), (.29, .29, .27), (.09, .16, .25), (.50, .48, .42)]   # old paint: turquoise, green, grey, blue, cream
+FOOT = .053                                       # so high over its sill a shut leaf ends: in the last 5 cm the sun's shadow map draws teeth, for there the sill is nearer to the sun
+def step(o, d, l, r):                             # the low step of stone in the shade of the leaves: it looks down, so the sun never lights it and no teeth show on it
+    T = flat([(l, o.b), (r, o.b), (r, o.b + FOOT - .008), (l, o.b + FOOT - .008)], d); o.w.put('plaster', T, np.asarray(o.pale) * .9, N=np.full(T.shape, (0., -1, 0)))
 def leaf(wide, high, fine):                       # hinge at x = 0, its face to +z; what shows between two slats is the dark behind them
     m, rail, step = .045, high * .42, .068 if fine else .13; y = m + .012; slats = []
     bars_ = [(0, m, 0, high), (wide - m, wide, 0, high), (m, wide - m, 0, m), (m, wide - m, high - m, high)] + ([(m, wide - m, rail, rail + m)] if fine else [])
@@ -296,12 +299,12 @@ def leaf(wide, high, fine):                       # hinge at x = 0, its face to 
     T = [quads(((0, 0, .005), (wide, 0, .005), (wide, high, .005), (0, high, .005))), quads(*[((a, c, .006), (b, c, .006), (b, d, .006), (a, d, .006)) for a, b, c, d in bars_]), quads(*slats)]
     return np.concatenate(T), np.concatenate([np.full(len(t), c) for t, c in zip(T, (.42, 1., 1.05))])
 def hang(o, s, turn, d, color):                   # one leaf at the left (1) or the right (-1) side, turned so far out
-    wide, high = o.half - .012, o.spring - o.b - .02; T, c = leaf(wide, high, o.fine)
+    foot = .01 if turn else FOOT; wide, high = o.half - .012, o.spring - o.b - .01 - foot; T, c = leaf(wide, high, o.fine)
     if not o.door and o.state == 'shut': T, c = T[2:], c[2:]
     if turn: q = [(0, 0), (wide, 0), (wide, high), (0, high)]; T, c = np.concatenate([T, rim(q, 0, q, .006)]), np.append(c, np.full(8, .8))
     if turn: T, c = np.concatenate([T, quads(((wide, 0, 0), (0, 0, 0), (0, high, 0), (wide, high, 0)))]), np.append(c, [.85, .85])
     a = math.radians(turn); face = 1 if turn <= 90 else -1; x, y, z = T[..., 0], T[..., 1], T[..., 2] * face
-    q = np.stack([(o.l + .008 if s > 0 else o.r - .008) + s * (x * math.cos(a) - z * math.sin(a)), o.b + .01 + y, d + x * math.sin(a) + z * math.cos(a)], 2)
+    q = np.stack([(o.l + .008 if s > 0 else o.r - .008) + s * (x * math.cos(a) - z * math.sin(a)), o.b + foot + y, d + x * math.sin(a) + z * math.cos(a)], 2)
     o.w.put('plain', q if s * face > 0 else q[:, ::-1], np.asarray(color) * c[:, None])
 def iron(o, r, color):                            # bars, behind a shut leaf
     high = lambda u: o.spring + o.bow * math.sqrt(max(0, 1 - ((u - o.mid) / o.half) ** 2)) if o.arched else o.t; n = round((o.r - o.l) / .115)
@@ -318,7 +321,8 @@ def window(o, r, paint, frame_):                  # panes in a frame, behind bar
         if o.barred: iron(o, r, o.iron)
     if o.state == 'bare': return
     if o.arched: p = inset(np.concatenate([o.line[2:], ]), .006); w.put('plain', flat(p, -.004 - BACK * (o.state == 'shut')), np.asarray(paint) * .95)   # the round part stays shut
-    for s in (1, -1): hang(o, s, o.turn[s], -.012 - BACK if not o.turn[s] else -.012 if o.turn[s] < 90 else .036, np.asarray(paint) * (.94 + .12 * r()))
+    for s in (1, -1): hang(o, s, o.turn[s], -.012 - BACK if not o.turn[s] else -.012 if o.turn[s] < 90 else .036, paint)
+    if o.state == 'open' and not min(o.turn.values()): step(o, .002 - BACK, *((o.l, o.mid) if not o.turn[1] else (o.mid, o.r)))   # one leaf shut beside an open one
 
 # ---- what hangs on a wall
 BLACK, GREY, WHITE = (.02, .02, .02), (.36, .37, .36), (.62, .61, .56)
@@ -434,6 +438,54 @@ def gate(o, r, paint):
         w.put('glass', flat(np.concatenate([o.line[2:]]), d), (.02, .025, .03)); w.put('plain', np.concatenate([box(o.l, o.r, top - .02, top + .03, d - .01, d + .03, 'ftb'), rim(o.line[2:], d + .012, inset(o.line[2:], .04), d + .012, (10,))]), c)
         for k in (1, 2, 3, 4): e = math.pi * k / 5; p = np.array([math.cos(e) * o.half, math.sin(e) * o.bow]); n = np.array([-p[1], p[0]]) / np.hypot(*p) * .007; q0, q1 = np.array([o.mid, top + .02]) + p * .12, np.array([o.mid, top + .02]) + p * .97; w.put('metal', quads(*[tuple((*v, d + .010) for v in (q0 - n, q0 + n, q1 + n, q1 - n)[::-1])]), c * .9)
 
+# ---- an old door of wood, as some are left in these lanes: two leaves of frame and panels, their iron, a slot for letters, and a pane with rays in the arch
+OPENING = (-5.55, -36.2)                          # the door that the game opens on (OpeningShot.swift) is drawn with more care than the others
+BOARDS = [(70, 700, 84, 125), (170, 795, 133, 182), (335, 790, 190, 240), (130, 755, 364, 404), (5, 490, 468, 511), (505, 1018, 468, 510), (110, 720, 626, 672), (495, 1018, 682, 724), (160, 788, 733, 775), (520, 1018, 785, 828), (132, 756, 892, 935), (460, 1018, 945, 987)]   # single boards of wood.jpg, in its dots: along the grain, across it
+GLUED = [(170, 700, 84, 182), (112, 485, 626, 724), (165, 485, 682, 775), (495, 785, 682, 775), (520, 785, 733, 828), (460, 755, 892, 987)]   # and two that lie side by side
+BRASS, DARK = (.40, .28, .11), (.026, .026, .028)
+def grain(T, tall, r, two):                       # every piece is cut from a board of its own, the grain along it
+    p = T[..., [1, 0]] if tall else T[..., :2]; p = p - p.min((0, 1)); long, wide = p.max((0, 1)); pick = GLUED if two else BOARDS; x0, x1, y0, y1 = pick[int(r() * len(pick))]
+    s = (y1 - y0) * (.8 if two else 1) / wide; k = min(s, (x1 - x0) / long); return np.stack([y0 + (y1 - y0 - s * wide) * r() + p[..., 1] * s, 1024 - x0 - (x1 - x0 - k * long) * r() - p[..., 0] * k], -1) / 1024
+def at_opening(o): return math.dist(o.w.at(o.mid, 0), OPENING) < 1
+def panelled(o, r):
+    w, b, F, near = o.w, o.b, -.17, at_opening(o); hole = (o.l - .01, o.r + .01, b - .02, o.t + .01, -.245, -.165); P, _, k = w.old['wood']; m = ((P > hole[::2]) & (P < hole[1::2])).all((1, 2))
+    paint = np.mean([(mesh[name][0]['c'][mesh[name][1][f, 0], :3] / 255.) ** 2 for name, f in (old['wood'][2][i] for i in k[m])], 0); w.take(['wood'], *hole); w.take(['metal'], o.mid, o.r, b + .8, b + 1.3, -.245, -.08)   # the paint stays
+    def wood(T, c, tall=True, two=False): w.put('wood', T, paint * np.reshape(c, (-1, 1)), uv=grain(T, tall, r, two))
+    l, e, top, side = o.l + .045, o.r - .045, (o.spring if o.arched else o.t) - .05, lambda a, c, y0, y1, d=F: flat([(a, y0), (c, y0), (c, y1), (a, y1)], d)
+    w.put('plain', side(l, e, b, top, F - .035), (.012, .012, .012), dim=.3); wood(box(o.l, l, b, top, F - .03, F + .022, 'fr'), .9); wood(box(e, o.r, b, top, F - .03, F + .022, 'fl'), .9); wood(box(o.l, o.r, top, top + .062 if o.arched else o.t, F - .03, F + .03, 'ftb' if o.arched else 'fb'), .92, False)
+    for s in (-1, 1):
+        a, c = (l, o.mid - .003) if s < 0 else (o.mid + .003, e); i, j, f = a + (.085 if s < 0 else .078), c - (.078 if s < 0 else .085), b + .02
+        for q in ((a, i), (j, c)): wood(side(*q, f, top), .94 + .1 * r())
+        for y0, y1, t in ((f, f + .15, .86), (b + .91, b + 1.09, .97), (top - .09, top, 1)): wood(side(i, j, y0, y1), t, False)
+        wood(box(a, c, f, f + .05, F, F + .012, 'ft'), .66, False)                        # the board at the foot takes the rain
+        for y0, y1 in ((f + .15, b + .91), (b + 1.09, top - .09)):                        # a panel: a groove, a slope, and its field
+            p = [(i, y0), (j, y0), (j, y1), (i, y1)]; q, g = inset(p, .012), inset(p, .05); wood(np.concatenate([rim(p, F, q, F - .015), rim(q, F - .015, g, F), flat(g, F)]), np.repeat([.55, .97, 1.05], [8, 8, 2]), True, True)
+        u = l if s < 0 else e
+        for y in (b + .24, b + .95, top - .30) if near else (b + .24, top - .30): w.put('metal', box(u - .008, u + .008, y, y + .09, F, F + .032, 'flrtb' if near else 'f'), DARK)   # of a hinge one sees the barrel
+    wood(box(o.mid + .003, o.mid + .031, b + .02, top, F, F + .011, 'flr'), .92)          # the strip that closes the line between the leaves
+    u, v = o.mid + .057, (l + o.mid + .004) / 2; w.put('metal', np.concatenate([box(u - .021, u + .021, b + .912, b + 1.088, F, F + .006, 'flrtb' if near else 'f'), box(u - .012, u + .108, b + 1.03, b + 1.047, F + .034, F + .048), box(u - .008, u + .008, b + 1.03, b + 1.047, F + .006, F + .034, 'lrtb'), box(v - .125, v + .125, b + .968, b + 1.032, F, F + .006, 'flrtb' if near else 'f')]), BRASS)
+    w.put('plain', np.concatenate([side(u - .004, u + .004, b + .942, b + .97, F + .0068), side(v - .105, v + .105, b + .984, b + .994, F + .0068)]), (.012, .012, .012), dim=.4)
+    if not o.arched: return
+    a = np.linspace(0, math.pi, 11); arc = lambda m, d, c=a: [(o.mid + o.half * m * math.cos(x), o.spring + .012 * (m < .9) + o.bow * m * math.sin(x), d) for x in c]; hoop = lambda m, m_, d, d_: quads(*[(p, q, q_, p_) for p, q, q_, p_ in zip(arc(m, d), arc(m, d)[1:], arc(m_, d_)[1:], arc(m_, d_))])
+    T = hoop(1, .9, F + .022, F + .022); wood(np.concatenate([T, hoop(.9, .9, F + .022, F - .02)]) if near else T, [.9] * 20 + [.6] * 20 if near else .9, False, True); w.put('glass', flat(o.line[2:], F - .02), (.02, .025, .03)); bars = []
+    for x in math.pi * np.arange(1, 7) / 7 if near else math.pi * np.arange(1, 5) / 5:    # rays of iron before the pane
+        n = np.array([-math.sin(x) * o.bow, math.cos(x) * o.half, 0]); n *= .007 / np.hypot(*n[:2]); p, q = (np.array(arc(m, F + .004, [x])[0]) for m in (.2 if near else .05, .92)); bars.append((p + n, p - n, q - n, q + n))
+    w.put('plain', np.concatenate([quads(*bars)] + ([hoop(.62, .56, F + .006, F + .006), fan(arc(.24, F + .008)[::2])] if near else [])), paint * .95)
+
+def lantern(o):                                   # the light over a door. Its glass stays untouched, for tools/lamps.py finds it and lights the night from it: it gets an iron frame, a cap and an arm from the wall
+    w, near = o.w, at_opening(o); P, _, k = w.old['plain']; m = ((P > [o.mid - .2, o.t + .05, .02]) & (P < [o.mid + .2, o.t + .35, .3])).all((1, 2))
+    if m.sum() != 10 or w.climb and w.climb[0] - .5 < o.mid < w.climb[1] + .5: return                            # by the way up to the roof nothing changes
+    (u0, y0, d0), (u1, y1, d1) = P[m].min((0, 1)), P[m].max((0, 1)); u, d, a = (u0 + u1) / 2, (d0 + d1) / 2, (u1 - u0) / 2; w.take(['metal'], u - .1, u + .1, y1 - .005, y1 + .08, -.01, .3)
+    ring = lambda h, y: [(u - h, y, d + h), (u + h, y, d + h), (u + h, y, d - h), (u - h, y, d - h)]
+    def skirt(h, y, g, z): p, q = ring(h, y), ring(g, z); return quads(*[(p[i], p[(i + 1) % 4], q[(i + 1) % 4], q[i]) for i in range(4)])
+    def bar(ya, da, yb, db, h=.007): return quads(((u - h, yb + h, db), (u + h, yb + h, db), (u + h, ya + h, da), (u - h, ya + h, da)), ((u - h, ya - h, da), (u + h, ya - h, da), (u + h, yb - h, db), (u - h, yb - h, db)), ((u - h, ya - h, da), (u - h, yb - h, db), (u - h, yb + h, db), (u - h, ya + h, da)), ((u + h, yb - h, db), (u + h, ya - h, da), (u + h, ya + h, da), (u + h, yb + h, db)), ((u - h, yb - h, db), (u + h, yb - h, db), (u + h, yb + h, db), (u - h, yb + h, db)))
+    T = [skirt(a + .034, y1 - .004, .016, y1 + .036), quads(ring(a + .034, y1 - .004)[::-1]), skirt(.6 * a, y0 - .024, a + .014, y0 + .004), quads(ring(.6 * a, y0 - .024)[::-1], ring(a + .014, y0 + .004))]; p, q = np.array(ring(a + .002, y0 - .008)), np.array(ring(a + .002, y1 + .006))
+    for i in range(4) if near else (0, 1, 3): j = (i + 1) % 4; f = (p[j] - p[i]) * .012 / (2 * a); T.append(quads((p[i], p[i] + f, q[i] + f, q[i]), (p[j] - f, p[j], q[j], q[j] - f)))   # an iron at each corner of the glass
+    if near: T += [box(u - .022, u + .022, y1 + .004, y1 + .074, 0, .009), bar(y1 + .03, .005, y1 + .06, .045), bar(y1 + .06, .045, y1 + .066, .11), bar(y1 + .066, .11, y1 + .05, d + .007), skirt(.007, y1 + .036, .007, y1 + .05), skirt(.001, y0 - .05, .011, y0 - .024)]
+    else: T += [box(u - .02, u + .02, y1 + .012, y1 + .074, 0, .008, 'flr'), bar(y1 + .043, .004, y1 + .043, d + .007)]
+    T = np.concatenate(T); w.put('metal', T, DARK); lit.append((o, cKDTree(P[m].reshape(-1, 3)).query(T.reshape(-1, 3))[0].min()))
+lit = []
+
 # ---- the light and the way of a face, as bake.cpp stores them
 new = {}
 def light(w, P, N):
@@ -504,7 +556,7 @@ for w in walls:                                   # tall narrow windows, in pair
     if w.holy: w.frames += [(o.l - .33, o.r + .33, o.b - .1, o.t + .3) for o in w.open]; continue
     todo = [o for o in w.open if not o.door]; done = [o for o in w.open if o.door]
     for o in todo:
-        r = dice((*w.at(o.mid, 0), o.b), 1); column = dice((*w.at(o.mid, 0), 0), 2); two = column() < .55; made = None
+        o.tone = .94 + .12 * dice((*w.at(o.mid, 0), o.b), 1)(); column = dice((*w.at(o.mid, 0), 0), 2); two = column() < .55; made = None
         others = [(p.l - .33, p.r + .33, p.b - .1, p.t + .3) for p in todo if p is not o and not hasattr(p, 'done')]
         if not (w.climb and w.climb[0] - .4 < o.mid < w.climb[1] + .4) and not os.environ.get('NOCUT'):
             for pair, more in ((True, .36), (True, .16), (False, .42), (False, .28), (False, .14)):
@@ -528,9 +580,11 @@ for w in walls:
             how, c = r(), IRON[int(r() * len(IRON))] if r() < .5 else irons[0]
             if how < .45: gate(o, r, c)
             elif how < .68:                       # louvred leaves down to the ground
-                for s in (1, -1): hang(o, s, 0, -.03, np.asarray(c) * (.94 + .12 * r()))
-                if o.arched: w.put('plain', flat(inset(o.line[2:], .006), -.024), np.asarray(c) * .95)
-            continue
+                c = np.asarray(c) * (.94 + .12 * r()); w.take(['wood', 'metal'], o.l - .01, o.r + .01, o.b - .02, o.t + .01, -.245, -.1); w.put('plain', flat(o.line, -.032), c * .42, dim=.6); step(o, -.016, o.l, o.r)
+                for s in (1, -1): hang(o, s, 0, -.03, c)
+                if o.arched: w.put('plain', flat(inset(o.line[2:], .006), -.024), c * .95)
+            else: panelled(o, r)
+            lantern(o); continue
         paint = irons[1] if r() < .2 else irons[0]; how = r(); o.turn = {1: 0, -1: 0}; o.state = 'shut' if how < .45 else 'open' if how < .88 else 'bare'; o.barred = o.low or r() < .3
         if o.state == 'open':
             for s in (1, -1): o.turn[s] = 180 if o.low else (180, 172, 120, 95, 60, 25)[int(r() * 6)]
@@ -541,7 +595,7 @@ for w in walls:
                 if o.jamb[-s] is not True: o.turn[s] = 0 if o.low else min(o.turn[s], 95)
                 elif u0 < .05 or u1 > w.len - .05 or not np.all([(w.busy[:, 0] > u1) | (w.busy[:, 1] < u0) | (w.busy[:, 2] > o.spring) | (w.busy[:, 3] < o.b + .2)]): o.turn[s] = 0
             if not max(o.turn.values()): o.state = 'shut'
-        o.paint = paint; frame(o, r); window(o, r, paint, wooden)
+        o.paint = paint = np.asarray(paint) * o.tone; frame(o, r); window(o, r, paint, wooden)
 
 # ---- the numbers of the houses (OpenStreetMap, addr:housenumber, in the metres of the game) and the signs of the streets
 RABBI_ARYE = [(50.1, 9.5, 1), (45.5, 10, 3), (41.7, 10.4, 5), (37.6, 10.8, 9), (33.4, 11.3, 11), (29.3, 11.7, 13), (25.7, 12.1, 15), (21.9, 12.5, 17), (18.4, 12.8, 19), (14.8, 13.2, 21), (5.2, 15.1, 23), (-7, 16.2, 25), (-18.9, 17.3, 27), (-38, 22.3, 29), (15.9, 5.5, 4)]
@@ -560,6 +614,7 @@ for w in walls:
         wide = o.half + .02; w.frames.append((o.l - (wide if o.turn[1] > 90 else 0) - .02, o.r + (wide if o.turn[-1] > 90 else 0) + .02, o.b, o.spring)) if not o.door and not w.holy else None
     w.doors = sorted((o for o in w.open if o.door), key=lambda o: o.mid)
     for o in w.doors: w.take(['plain'], o.r + .235, o.r + .425, o.b + 1.545, o.b + 1.675, -.001, .016)          # the plates without a number
+    w.free = [(o.mid + a, o.mid + b, o.b - .8, o.b + 2.3) for o in w.doors if at_opening(o) for a, b in ((-2.6, -1.1), (.55, 2.95))]; w.frames += w.free   # here the signs of the opening hang, upright and wide, and nothing shows behind them
 def room(w, u, y, wide, high, soft=True): return wide + .05 < u < w.len - wide - .05 and clear(w, u - wide, u + wide, y - high, y + high, soft) and not any(w.covered(u + s, y) for s in (-wide, wide)) and not (w.climb and w.climb[0] - .3 < u + wide and u - wide < w.climb[1] + .3)
 def hold(w, u, y, wide, high): w.frames.append((u - wide, u + wide, y - high, y + high))
 hung = []
@@ -666,7 +721,7 @@ for w in walls:                                   # lines over the lane to the h
     if not best or (3 < mid[0] < 10 and -6.5 < mid[1] < 8) or not bare(w, u, y - .1, y + .1) or y > min(w.top, best[1].top) - .2: continue
     for k in range(1 + int(r() * 3)): across(w, (u + .05 * k, y + .04 * k, .01), (u + .5 * (r() - .5), y + .5 * (r() - .5), best[0] - .01), .12 + .25 * r(), .008)
     note('lines over the lane', w, u, y)
-print('on the walls', {k: len(v) for k, v in made.items()})
+print('on the walls', {k: len(v) for k, v in made.items()}, len(lit), 'lanterns')
 
 for w in walls:
     relight(w)
@@ -688,7 +743,13 @@ for w in walls:
             if not any(o.sill and o.sill[0] - .01 < u < o.sill[1] + .01 and o.b - .1 < y < o.b + .01 for o in w.open if not o.door): faults.append(f'{kind} stands out {t[:, 2].max():.3f} m at house {w.house} edge {w.edge}, u {u:.2f}, y {y:.2f}')
         for u0, u1, y0, y1 in w.keep:             # the arms of the jug and the lamp
             if ((T[:, :, 0].min(1) < u1) & (T[:, :, 0].max(1) > u0) & (T[:, :, 1].min(1) < y1) & (T[:, :, 1].max(1) > y0) & (far > (PROUD if kind == 'plaster' else .012))).any(): faults.append(f'{kind} at the jug or the lamp, house {w.house}')
+        for u0, u1, y0, y1 in w.free:             # its stones and the wall itself may be there
+            if kind not in ('plaster', 'wall') and ((T[:, :, 0].min(1) < u1) & (T[:, :, 0].max(1) > u0) & (T[:, :, 1].min(1) < y1) & (T[:, :, 1].max(1) > y0)).any(): faults.append(f'{kind} behind the plates of the opening, house {w.house}')
         if w.climb and kind != 'plaster' and ((T[:, :, 0].min(1) < w.climb[1]) & (T[:, :, 0].max(1) > w.climb[0]) & (far > PROUD)).any(): faults.append(f'{kind} on the climb, house {w.house}')   # plaster: the sills that were there
+for o in found:                                   # no old door shows behind a new one
+    if o.door and not o.w.holy and ((np.abs(o.w.old['wood'][0][:, :, 0] - o.mid) < o.half).all(1) & (np.abs(o.w.old['wood'][0][:, :, 1] - (o.b + o.t) / 2) < (o.t - o.b) / 2 + .01).all(1)).any(): faults.append(f'an old door behind the new one, house {o.w.house} edge {o.w.edge}')
+for o, far in lit:                                # tools/lamps.py takes points within 5 mm for one body
+    if far < .005: faults.append(f'iron touches the glass of a lantern, house {o.w.house} edge {o.w.edge}')
 was, now = sum(before.values()), sum(len(f) for _, f in mesh.values())
 if now - was > LIMIT: faults.append(f'{now - was} new triangles')
 if faults: sys.exit('\n'.join(sorted(set(faults))[:20]) + f'\n{len(faults)} faults, nothing written')
