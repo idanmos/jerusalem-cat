@@ -147,3 +147,7 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 What the session of 31 December and 1 January did, in short: [summary](SUMMARY-2027-01-01.md). Its running log, line by line, and older stopping points: [history](HISTORY.md).
 
 Codex built a signed Release with the red shoulder cape. The former mesh disappeared whenever glide fell below 4%. The short cut stays above the spine without applying airborne collision queries to every grounded vertex. Simulator review confirmed a gold-edged red back in roaming. Race kerchief unchanged.
+
+## January 2, Codex preview 17
+
+Signed Release 7dad2d1 was installed wirelessly and its presence verified. It was not launched on the phone. All 19 simulation scenarios passed. The next change adds the map tabs, still launching into Nahlaot. Race entry requires a deliberate choice and releases the cached street. Returning from a race starts a fresh visit with saved discoveries, not the exact previous position. Simulator Debug rendered both tabs, the Jaffa Street race and the home screen with a staged kitten. Debug simulator bundle grew from 108 to 416 MiB. The race counters need narrow-screen review.

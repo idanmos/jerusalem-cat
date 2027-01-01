@@ -107,7 +107,7 @@ final class Roaming: Stage {
         lightLamp()
         tell()
         if shot == .home, scene == nil, walker.state == .ground, walker.speed < 0.3 {
-            scene = HomeScene(walker, life, from: eye.position, light: tools.world.roamingLook.toLight, staged: Machine.asked("CATKITTENS").flatMap(Int.init) ?? 0)
+            scene = HomeScene(walker, life, from: eye.position, light: tools.world.roamingLook.toLight, staged: Machine.asked("CATKITTENS").flatMap(Int.init) ?? (Machine.asked("CATSCREEN") == "home" ? 1 : 0))
             tools.feel.hear(.kitten(scene?.guests.first?.cat.head ?? walker.position))
         }
         scene?.update(dt, &walker, life.kittens)

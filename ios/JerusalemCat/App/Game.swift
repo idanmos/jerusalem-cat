@@ -100,7 +100,7 @@ final class Game {
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             sharedProblems = dark + feel.problems + world.takeProblems()
             pace.mark("shared", since: from)
-            choose(next)
+            chosen = .roaming
             try await open(.roaming, waiting: Machine.asked("CATPOS") == nil)
             // The camera component is installed by look(). The listener is bound only after it.
             if let stage { look(through: stage) }
@@ -128,6 +128,11 @@ final class Game {
         case "paused": Task { try? await Task.sleep(for: .seconds(2)); pause() }
         case "home": Task { try? await Task.sleep(for: .seconds(2)); welcome(Machine.asked("CATKITTENS").flatMap(Int.init) ?? 1, tile: save.has(Courtyard.secret) ? nil : Courtyard.secret) }
         case "map": toMap()
+        #if targetEnvironment(simulator)
+        case "races", "race":
+            chosen = .course(save.next)
+            toMap()
+        #endif
         case "album": sheet = .album
         case "settings": sheet = .settings
         default: break
@@ -193,8 +198,19 @@ final class Game {
 
     // MARK: what the buttons do
 
+    /// Opens an explicit choice or restarts the current race. Never launch a race at startup.
     func play(_ site: World.Site) {
-        guard site == .roaming, screen != .loading, site.ready else { return }
+        guard screen != .loading, !veiled, site != .city, site.ready else { return }
+        if case .course(let number) = site {
+            guard Save.order.contains(number), self.site == site || (screen == .map && chosen == site) else { return }
+            // Pausing already persisted discoveries. Release the cached street before loading a course.
+            lanes = nil
+        } else {
+            chosen = .roaming
+        }
+        rest()
+        tilt.stop()
+        world?.holdClock(false)
         hands.letGo(); word = nil; result = nil
         progress = 0; screen = .loading
         Task { do { try await open(site); await settle(); begin() } catch { screen = .failed("\(error)") } }
@@ -237,7 +253,11 @@ final class Game {
         rest(); sheet = nil; world?.holdClock(false); tilt.stop(); word = nil; progress = 0; screen = .loading
         Task {
             try? await Task.sleep(for: .seconds(0.1)) // the shutter is down before the lanes go
-            do { try await open(.city); await settle(); screen = .map } catch { screen = .failed("\(error)") }
+            do { try await open(.city); await settle(); screen = .map
+                #if targetEnvironment(simulator)
+                if Machine.asked("CATSCREEN") == "race", case .course = chosen, lanes != nil { take(.enter) }
+                #endif
+            } catch { screen = .failed("\(error)") }
         }
     }
     var goesOn: Bool { lanes?.screen == .paused }
@@ -333,7 +353,7 @@ final class Game {
     // MARK: without touch
 
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
-    enum Choice: Hashable { case resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
+    enum Choice: Hashable { case explore, races, previousRace, nextRace, resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
     /// The settings for a hand that cannot point: a step goes to the next row, a choice turns it to its next value.
     enum Row: CaseIterable { case way, size, view, left, quiet, marks, vibration, autoTurn, numbers }
     private(set) var picked = 0
@@ -344,7 +364,7 @@ final class Game {
         if sheet != nil { return [] }
         return switch screen {
         case .opening: [.enter, .map, .album, .settings]
-        case .map: [.enter]
+        case .map: chosen == .roaming ? [.enter, .races] : [.enter, .previousRace, .nextRace, .explore]
         case .home: homecoming?.tile == nil ? [.resume] : [.resume, .album]
         case .paused where site == .roaming: [.resume, .album, .map, .settings, .again, .hour]
         case .paused: [.resume, .again] + ways + [.map]
@@ -358,7 +378,14 @@ final class Game {
     func take(_ c: Choice) {
         switch c {
         case .resume: screen == .home ? goOn() : resume()
-        case .enter: screen == .map ? leaveMap(on: true) : enter()
+        case .enter:
+            if screen != .map { enter() }
+            else if chosen == .roaming { leaveMap(on: true) }
+            else { play(chosen) }
+        case .explore: choose(.roaming)
+        case .races: choose(.course(save.next))
+        case .previousRace: choose(adjacentRace(-1))
+        case .nextRace: choose(adjacentRace(1))
         case .album:
             if screen == .home, let new = AlbumView.wall.firstIndex(where: { $0.id == homecoming?.tile }) { lifted = new }
             sheet = .album
@@ -406,7 +433,7 @@ final class Game {
         }
         switch (screen, way) {
         case (.home, _) where Date().timeIntervalSince(cameHome) < 1.5: break // a jump that was still held
-        case (.map, .leave): leaveMap(on: false)
+        case (.map, .leave): chosen == .roaming ? leaveMap(on: false) : choose(.roaming)
         case (.paused, .leave): resume()
         case (.home, .leave): goOn()
         case (.out, .leave), (.result, .leave): toMap()
@@ -419,14 +446,29 @@ final class Game {
     // MARK: the map
 
     var city: CityMap? { stage as? CityMap }
-    var next: World.Site { .roaming }
+    /// A map selection is a preview until the primary action is pressed.
+    var race: City.Pin? {
+        guard case .course(let number) = chosen else { return nil }
+        return city?.city.courses.first { $0.number == number }
+    }
+
+    /// Steps through the authored order without changing any saved progress.
+    private func adjacentRace(_ step: Int) -> World.Site {
+        guard case .course(let number) = chosen, let index = Save.order.firstIndex(of: number) else { return .roaming }
+        return .course(Save.order[(index + step + Save.order.count) % Save.order.count])
+    }
+
+    /// Center the city on the selected place, leaving the cached roaming scene intact.
     func choose(_ site: World.Site) {
-        guard site == .roaming else { return }
+        guard screen == .map, !veiled, site != .city else { return }
+        if case .course(let number) = site, !Save.order.contains(number) { return }
+        if site == .roaming || chosen == .roaming { picked = 0 }
+        wake()
         chosen = site
         city?.go(to: site)
     }
     /// from the result straight to the map, with the next place picked
-    func onward() { chosen = next; toMap() }
+    func onward() { chosen = adjacentRace(1); toMap() }
 
     // MARK: a picture
 

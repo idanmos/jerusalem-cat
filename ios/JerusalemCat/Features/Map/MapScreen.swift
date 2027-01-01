@@ -13,15 +13,73 @@ struct MapScreen: View {
                 Dusk()
                 pins(space.full).environment(\.layoutDirection, .leftToRight) // these are places on the screen, not words
                 VStack(alignment: room.wide ? .leading : .center, spacing: room.low ? 8 : 12) {
-                    if !Machine.isTV { back.frame(maxWidth: .infinity, alignment: .leading).besideWindowButtons() }
+                    HStack(spacing: 12) {
+                        if !Machine.isTV { back }
+                        tabs
+                    }
+                    .frame(maxWidth: .infinity, alignment: room.wide ? .leading : .center)
+                    .besideWindowButtons()
                     Spacer()
-                    words.frame(maxWidth: room.wide ? min(space.size.width * 0.44, room.line) : .infinity, alignment: .leading)
+                    Group {
+                        if let pin = game.race { raceCard(pin) } else { words }
+                    }
+                    .frame(maxWidth: room.wide ? min(space.size.width * 0.50, room.line) : .infinity, alignment: .leading)
                     if room.wide, !room.low { Spacer() }
                     MapCredit(links: true)
                 }
                 .padding(.horizontal, room.big ? 56 : 28).padding(.vertical, room.big ? 32 : 8)
             }
         }
+    }
+
+    /// Two destinations on the same city map. Selecting a tab never starts a run.
+    private var tabs: some View {
+        HStack(spacing: 6) {
+            tab("Explore", .explore, selected: game.chosen == .roaming)
+            tab("Races", .races, selected: game.chosen != .roaming)
+        }
+        .frame(maxWidth: 290 * Machine.scale)
+    }
+
+    /// An enamel tab with explicit selection for VoiceOver and controller focus.
+    private func tab(_ title: LocalizedStringKey, _ choice: Game.Choice, selected: Bool) -> some View {
+        Button { if !selected { game.take(choice) } } label: {
+            Text(title).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(Plain(picked: game.isPicked(choice), height: 46, colour: selected ? .turquoise : .grey))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Browse a single race without covering the whole map with pins.
+    private func raceCard(_ pin: City.Pin) -> some View {
+        VStack(spacing: room.low ? 6 : 14) {
+            HStack(spacing: 12) {
+                arrow(.previousRace, "chevron.backward", "Previous race")
+                VStack(spacing: 4) {
+                    Text(verbatim: "\((Save.order.firstIndex(of: pin.number) ?? 0) + 1) / \(Save.order.count)").kicker()
+                    Text(LocalizedStringKey(pin.name)).font(.street(room.low ? 22 : 27)).lineLimit(2).minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                }
+                .frame(maxWidth: .infinity)
+                arrow(.nextRace, "chevron.forward", "Next race")
+            }
+            if !room.low {
+                Text(LocalizedStringKey(pin.hint)).font(.of(.body)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if let best = game.save.places[pin.number]?.time {
+                    Label { Text("Personal best") + Text(verbatim: String(format: "  %d:%05.2f", Int(best) / 60, best.truncatingRemainder(dividingBy: 60))) } icon: { Image(systemName: "stopwatch") }
+                }
+            }
+            Button { game.take(.enter) } label: { Label("Start race", systemImage: "flag.checkered") }
+                .buttonStyle(Big(picked: game.isPicked(.enter)))
+                .disabled(!game.chosen.ready)
+        }
+        .foregroundStyle(Dusk.ink)
+    }
+
+    /// A directional action that follows the interface language.
+    private func arrow(_ choice: Game.Choice, _ symbol: String, _ title: LocalizedStringKey) -> some View {
+        Button { game.take(choice) } label: { Image(systemName: symbol) }
+            .buttonStyle(Round(size: 44)).ring(game.isPicked(choice), 8).accessibilityLabel(title)
     }
 
     private var back: some View {
@@ -44,7 +102,11 @@ struct MapScreen: View {
     private func pins(_ size: CGSize) -> some View {
         ZStack {
             Color.clear.contentShape(.rect)
-            if let at = game.pins[-1] {
+            if let pin = game.race, let at = game.pins[pin.number] {
+                Image(systemName: "flag.checkered").font(.title.bold()).foregroundStyle(.white)
+                    .padding(12).background(Color.night, in: Circle()).accessibilityHidden(true)
+                    .position(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height)
+            } else if game.race == nil, let at = game.pins[-1] {
                 Button { game.choose(.roaming) } label: { Image(systemName: "pawprint.fill") }
                     .buttonStyle(Round(on: true)).disabled(Machine.isTV)
                     .accessibilityLabel("Nahlaot")

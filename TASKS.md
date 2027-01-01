@@ -2,7 +2,7 @@
 
 > **Start with [CONTINUE](docs/CONTINUE.md)**: what the game is now, how to build, look and test, what fails, and where unfinished work is kept. [AGENTS](AGENTS.md) has the rules. This file is the only task list.
 
-> Free exploration of Nahlaot is the only thing a player does ([why](docs/ROAMING.md)). The numbered courses are retired: keep their data, recordings, save keys and tests, and never bring back a course menu. Proposals need the owner's yes ([research and 60 checks](docs/GAME_DIRECTION.md)).
+> Free exploration of Nahlaot is the default. On January 2 the owner approved a separate, optional Races tab on the city map. Keep race records separate from discovery and never require a race. Proposals need the owner's yes ([research and 60 checks](docs/GAME_DIRECTION.md)).
 
 **Working now:** Codex, 2027-01-01 22:22 UTC. Recover the native branch, reconcile Nahlaot and verify traversal in an isolated checkout.
 

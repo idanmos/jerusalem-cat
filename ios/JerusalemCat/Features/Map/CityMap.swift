@@ -37,7 +37,8 @@ final class CityMap: Stage {
     /// Where the pins are on the screen. The free roaming is -1
     var pins: [Int: V2] {
         var all: [Int: V2] = [:]
-        all[-1] = camera.seen(city.roaming)
+        if case .course(let number) = place { all[number] = camera.seen(city.at(place)) }
+        else { all[-1] = camera.seen(city.roaming) }
         return all
     }
 }

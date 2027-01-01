@@ -26,8 +26,17 @@ def f32(value):
 class Contracts(unittest.TestCase):
     def test_roaming_entry(self):
         game = source("App/Game.swift")
-        self.assertIn("guard site == .roaming, screen != .loading", game)
-        self.assertNotIn("Save.order", game)
+        self.assertIn("try await open(.roaming, waiting:", game)
+        self.assertIn("screen == .map && chosen == site", game)
+        self.assertIn('tab("Races", .races', source("Features/Map/MapScreen.swift"))
+        self.assertIn("guard Save.order.contains(number)", game)
+        self.assertNotIn("Start race", source("Features/Opening/OpeningView.swift"))
+        data = APP.parent / "Data"
+        numbers = {pin["number"] for pin in json.loads((data / "City.json").read_text())["courses"]}
+        self.assertEqual(numbers, set(range(12)))
+        for number in numbers:
+            for path in [f"Courses/{number}.json", f"Places/{number}.mesh", f"Places/{number}.things"]:
+                self.assertGreater((data / path).stat().st_size, 0, path)
         self.assertNotIn(".course(", source("Features/Map/MapScreen.swift"))
         self.assertNotIn("Album.pages(", source("Features/Album/AlbumView.swift"))
         self.assertIn("MapCredit(links: true)", source("Features/Map/MapScreen.swift"))

@@ -746,6 +746,17 @@
         }
       }
     },
+    "Explore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיטוט"
+          }
+        }
+      }
+    },
     "Explore the courtyards and rooftops at your own pace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1307,6 +1318,17 @@
         }
       }
     },
+    "Next race" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המרוץ הבא"
+          }
+        }
+      }
+    },
     "Noah’s Ark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1461,6 +1483,17 @@
         }
       }
     },
+    "Personal best" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיא אישי"
+          }
+        }
+      }
+    },
     "Pictures a second, in the corner" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1505,6 +1538,17 @@
         }
       }
     },
+    "Previous race" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המרוץ הקודם"
+          }
+        }
+      }
+    },
     "Push" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1545,6 +1589,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מסך שקט"
+          }
+        }
+      }
+    },
+    "Races" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מרוצים"
           }
         }
       }
@@ -1732,6 +1787,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "סודות קטנים"
+          }
+        }
+      }
+    },
+    "Start race" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התחלת מרוץ"
           }
         }
       }
