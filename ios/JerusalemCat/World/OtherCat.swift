@@ -256,7 +256,10 @@ struct Kitten {
         let goal = trail[end].cat.position + off
         for (i, cat) in cats.enumerated() where simd_length(cat + (i == 0 ? lead : .zero) - goal) < 0.45 {
             let d = V2(goal.x - cat.x, goal.z - cat.z), l = simd_length(d), to = l > 0.02 ? d / l : V2(cos(walker.yaw), -sin(walker.yaw))
-            if abs(walker.floor(V2(goal.x, goal.z) + to * 0.16, below: goal.y + 0.1) - goal.y) < 0.06 { off += V3(to.x, 0, to.y) * dt * 3 }
+            func free(_ p: V3, _ way: V2) -> Bool { walker.clear([p.x + way.x * 0.3, p.y + 0.14, p.z + way.y * 0.3]) }
+            if let way = [to, V2(-to.y, to.x), V2(to.y, -to.x)].first(where: { abs(walker.floor(V2(goal.x, goal.z) + $0 * 0.16, below: goal.y + 0.1) - goal.y) < 0.06 && free(goal, $0) && free(walker.position, $0) }) {
+                off += V3(way.x, 0, way.y) * dt * 3
+            }
         }
         let went = V2(p.x + off.x - walker.position.x, p.z + off.z - walker.position.z), jerk = simd_length(went) - 7 * dt
         if jerk > 0 { let back = went / simd_length(went) * jerk; off -= V3(back.x, 0, back.y) } // where a wall let go of him all at once it stays gentle
@@ -394,7 +397,7 @@ struct Kitten {
         guard let aim, let mark else { lost += dt; fetch(trail, hero); rest(dt, cats, hero); return }
         let foot = simd_length(aim.foot - here), there = aim.way.count < 2 && (foot < 0.25 || lost > 0.3 && foot < 0.7), d = mark.at - here, l = simd_length(d) // a low wall before it: it jumps from there
         lost = there && aim.up == nil ? 0 : mark.over ? lost + dt : stuck(lost, dt) // below the bench he stands on it is where it wants to be
-        if l < 1, cats.contains(where: { simd_length(V2($0.x, $0.z) - mark.at) < 0.45 && abs($0.y - walker.position.y) < 0.6 }) { rest(dt, cats, hero); return } // he stands there himself
+        if l < 1, cats.contains(where: { simd_length(V2($0.x, $0.z) - mark.at) < 0.45 && abs($0.y - walker.position.y) < 0.6 }) { lost = 0; rest(dt, cats, hero); return } // he stands there himself
         let leaps = there ? aim.up != nil && (walker.wall != nil || lost > 0.5 || place.tree(near: here, reach: 0.4) != nil) : mark.over && walker.wall != nil
         if !step(dt, there ? aim.up ?? .zero : d / max(l, 0.01) * clamp(l, 0.3, 0.85), press: leaps, cats) { rest(dt, cats, hero) }
         fetch(trail, hero)
