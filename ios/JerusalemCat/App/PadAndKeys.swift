@@ -88,17 +88,19 @@ final class PadAndKeys {
 
     #if os(macOS)
     /// On a Mac the keys come with the events of the window. Those of the game go no further, or the Mac would beep at each of them.
+    /// Keep the AppKit event in its monitor and return only the consumption decision from the main actor.
     private func listen() {
         _ = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .scrollWheel]) { [weak self] event in
-            MainActor.assumeIsolated {
-                if event.type == .scrollWheel { self?.wheel(Float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06)); return event }
+            let consumed = MainActor.assumeIsolated {
+                if event.type == .scrollWheel { self?.wheel(Float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 0.004 : 0.06)); return false }
                 let command = !event.modifierFlags.isDisjoint(with: [.command, .control])
-                if event.type == .flagsChanged { if command { self?.letGo() }; return event } // while Command is down no key is heard to come up
-                guard let self, let key = PadAndKeys.keys[event.keyCode], !command else { return event }
+                if event.type == .flagsChanged { if command { self?.letGo() }; return false } // while Command is down no key is heard to come up
+                guard let self, let key = PadAndKeys.keys[event.keyCode], !command else { return false }
                 self.device.press(Int(event.keyCode), key, .keyboard, event.type == .keyDown)
                 NSCursor.setHiddenUntilMouseMoves(true)
-                return nil
+                return true
             }
+            return consumed ? nil : event
         }
     }
     /// by their place on the keyboard, so that they are the same in Hebrew
