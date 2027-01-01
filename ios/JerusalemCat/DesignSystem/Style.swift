@@ -16,9 +16,9 @@ extension Color {
 
 extension View {
     /// Titles only: Frank Ruhl Libre at its heaviest, Hebrew and Latin drawn as one. The design around it is cleared, or it would be swapped for the system's round letters.
-    func titled(_ size: CGFloat) -> some View { font(.title(size * Machine.scale)).fontDesign(nil) }
+    @MainActor func titled(_ size: CGFloat) -> some View { font(.title(size * Machine.scale)).fontDesign(nil) }
 }
-private extension Font {
+@MainActor private extension Font {
     static func title(_ size: CGFloat) -> Font { heavy.map { Font(CTFontCreateWithFontDescriptor($0, size, nil)) } ?? .system(size: size, weight: .black, design: .serif) } // Data/Fonts, SIL Open Font License
     private static let heavy: CTFontDescriptor? = {
         guard let file = try? Files.url("Fonts/FrankRuhlLibre", "ttf"), let font = (CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor])?.first else { return nil }

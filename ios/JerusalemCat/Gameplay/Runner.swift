@@ -19,7 +19,8 @@ final class Runner {
 
     static let hang = 2.35                        // the basket hangs this far below the rope
     private let run = 8.5, leap = 7.6, rise = 13.0, cut = 18.0, drop = 17.0, body = 0.34, early = 0.25
-    private static let earth = Plat(.real, x: 0, y: 0, z: 0, halfX: 1e6, halfZ: 1e6)
+    /// Ground contact belongs to one runner because platforms carry mutable state.
+    private let earth = Plat(.real, x: 0, y: 0, z: 0, halfX: 1e6, halfZ: 1e6)
 
     let course: Course
     private(set) var p = D3.zero, v = D3.zero, face = 0.0, state = State.air
@@ -239,7 +240,7 @@ final class Runner {
             }
         }
         // in the open country so does the ground itself
-        if best == nil, v.y <= 0, course.open || course.street, course.water(p.x, p.z) == nil { let y = course.height(p.x, p.z); if p.y <= y + (was == .ground ? 0.35 : 0.02) { by = y; best = Self.earth } }
+        if best == nil, v.y <= 0, course.open || course.street, course.water(p.x, p.z) == nil { let y = course.height(p.x, p.z); if p.y <= y + (was == .ground ? 0.35 : 0.02) { by = y; best = earth } }
         // an awning just missed still catches the cat, and then holds it just as far out
         if best == nil, was == .air ? v.y < -1 : on?.kind == .tramp && v.y <= 0 {
             for q in course.plats where q.kind == .tramp && p.y < q.y + 0.02 && p.y > q.y - 0.6 { let l = q.local(p.x, p.z); if abs(l.x) < q.halfX + 0.6, abs(l.z) < q.halfZ + 0.6 { best = q; by = q.y } }

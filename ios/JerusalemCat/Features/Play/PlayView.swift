@@ -194,10 +194,11 @@ private struct Way: View {
 /// The arrow to what comes next. It goes from the middle of the picture as far towards its target as nothing is in the way, and hangs over a target that is in the picture.
 struct MarkView: View, Animatable {
     let game: Game, thumbs: Thumbs
-    var top: CGFloat                               // under the island, the paw, or the words while they show
+    nonisolated var top: CGFloat                               // under the island, the paw, or the words while they show
     let taken: [CGRect]
     @Environment(\.accessibilityReduceMotion) private var calm
-    var animatableData: CGFloat { get { top } set { top = newValue } }
+    /// Interpolation reads and writes only the scalar on this view value.
+    nonisolated var animatableData: CGFloat { get { top } set { top = newValue } }
 
     var body: some View {
         ZStack {

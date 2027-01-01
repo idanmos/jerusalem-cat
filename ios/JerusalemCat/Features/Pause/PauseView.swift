@@ -135,7 +135,7 @@ private struct DayArc: View {
         let hour = game.hour, look = game.light(at: hour)
         TimelineView(.animation(paused: aim == nil)) { now in
             ZStack {
-                Band(way: way, k: k, light: game.light(at:)).equatable()
+                Band(way: way, k: k, season: game.light(at: 0)).equatable()
                 marks(hour)
                 Image(decorative: "CatSpray").resizable().scaledToFit().frame(height: way.high * 0.72).position(x: way.middle, y: way.foot + 7 * k - way.high * 0.36)
                 Text(verbatim: hour.clock).font(.street(46 * k / Machine.scale)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Color.glazed)
@@ -238,14 +238,18 @@ private struct Coat: View {
 
 /// The stroke along the way of the sun, in the colours its light has here in this season. It is drawn once.
 private struct Band: View, Equatable {
-    let way: Way, k: CGFloat, light: (Float) -> Look
-    nonisolated static func == (a: Band, b: Band) -> Bool { a.way == b.way && a.k == b.k }
+    let way: Way, k: CGFloat
+    /// Snapshot the season before drawing so Canvas never calls back into Game.
+    let season: Look
+    nonisolated static func == (a: Band, b: Band) -> Bool { a.way == b.way && a.k == b.k && a.season == b.season }
     var body: some View {
         Canvas { space, _ in
             func stroke(_ c: GraphicsContext, _ width: CGFloat, _ fade: Double) {
                 for i in 0..<96 {
                     let h = Float(i) / 4
-                    c.stroke(Path { $0.move(to: way.place(h)); $0.addLine(to: way.place(h + 0.27)) }, with: .color(Paint.day(light(h + 0.125).sunHeight).opacity(fade)), style: StrokeStyle(lineWidth: width * k, lineCap: i == 0 || i == 95 ? .round : .butt))
+                    var light = season
+                    light.hour = h + 0.125
+                    c.stroke(Path { $0.move(to: way.place(h)); $0.addLine(to: way.place(h + 0.27)) }, with: .color(Paint.day(light.sunHeight).opacity(fade)), style: StrokeStyle(lineWidth: width * k, lineCap: i == 0 || i == 95 ? .round : .butt))
                 }
             }
             space.drawLayer { $0.addFilter(.blur(radius: 7 * k)); stroke($0, 24, 0.5) }

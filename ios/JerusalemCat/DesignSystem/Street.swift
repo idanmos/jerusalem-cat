@@ -169,9 +169,10 @@ private struct Patch: Shape {
 /// Painted iron that hangs from the top and fills the screen, safe areas too. `foot`: how far down it reaches, 0 to 1 of the height; its slats run with it. Below 0 its box leaves the screen as well.
 /// The painting is laid out over the whole screen, stays where it is and is cut by the lower edge. With `rest` it goes up and down with the iron, as real paint does, from the place where it is right.
 struct Shutter<Paint: View>: View, Animatable {
-    private var foot: CGFloat
+    nonisolated private var foot: CGFloat
     private let rest: CGFloat?, paint: Paint
-    var animatableData: CGFloat { get { foot } set { foot = newValue } }
+    /// Interpolation reads and writes only the scalar on this view value.
+    nonisolated var animatableData: CGFloat { get { foot } set { foot = newValue } }
     @Environment(\.room) private var room
     @Environment(\.accessibilityReduceMotion) private var calm
 
