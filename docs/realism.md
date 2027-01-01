@@ -89,5 +89,7 @@ To look for: names of streets and their tiles, wear and stains where rain runs d
 | Ivy | green, on a wall in the shade | File:Ohel_Moshe_P2080034.JPG; en.wikipedia Hedera helix |
 | Prickly pear, pots of washed pebbles, a lime green bucket with strap leaves | as in the photographs | File:Ohel_Moshe_P2080030.JPG, _P2080034.JPG |
 | Banana plant, geranium in a tub, weeds at the foot of a wall | as in the photograph | File:Jerusalem_Nahlaot_pergola_P1060264.JPG and the one beside it (summer) |
+
 Sizes of the vessels: 18 litre tin 23.8 x 23.8 x 34.9 cm (ja.wikipedia 一斗缶, the Israeli one is not known); round tin and pail of 18 litres (pachmas.com/info/products/tin_plate/18.htm and 18plastic.htm); foam boxes 60 x 40 x 25 cm (tingstad.com); clay pots from 11 x 10 to 32 x 28 cm (rhsplants.co.uk). Chosen by us and not from a source: clay pots up to 39 cm wide, pots on doorsteps 1.32 to 1.36 times as high as wide, large basins 26 to 30 cm high, and the half blocks of 19 cm under small pots, all so that each is high enough to be a body. Not known: saucers, and which house grows what: that was chosen by dice.
+
 Young date palm of the park: that one stands there is from Panoramax a89f9746; its size, its 36 leaves and its trunk are as palms are, not measured.

@@ -603,17 +603,6 @@
         }
       }
     },
-    "Change the view" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "החלפת מבט"
-          }
-        }
-      }
-    },
     "City map" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -698,17 +687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עין כרם"
-          }
-        }
-      }
-    },
-    "Enter the courtyard" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כניסה לחצר"
           }
         }
       }
@@ -896,28 +874,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מחזיקים כדי ללכת, נוגעים כדי לקפוץ"
-          }
-        }
-      }
-    },
-    "Home together! %@ s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "חזרתם יחד תוך %@ שניות"
-          }
-        }
-      }
-    },
-    "Home together! New best: %@ s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "חזרתם יחד! שיא אישי של %@ שניות"
           }
         }
       }
@@ -2018,17 +1974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הטיה"
-          }
-        }
-      }
-    },
-    "Tilt is on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הטיה פועלת"
           }
         }
       }
