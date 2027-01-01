@@ -1,90 +1,89 @@
-import ImageIO
 import SwiftUI
 
-/// What is seen while a place opens: the cat flies over the roofs of the Old City. The pictures are drawn by the game itself (tools/linux/preview.cpp).
+/// What is seen while a place opens: the closed shutter of a shop, and painted on it our cat before the sun. The sun is filled in as the loading goes on.
+/// Nothing waits for it: when all is there the game goes on at once, and the iron is pulled up from before it. It stays in its place and is empty then,
+/// because a view that has left can no longer be pulled up.
 struct LoadingScreen: View {
-    let progress: Double
-    @State private var seen = false
-    @Environment(\.layoutDirection) private var words
-    @Environment(\.room) private var room
+    let progress: Double, closed: Bool
+    @State private var down = true
+    @State private var there = true
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        ZStack {
-            LoadingScreen.dawn
-            Layers { FlyingCat() }.opacity(seen ? 1 : 0)
-            LinearGradient(colors: [.clear, Color.night.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-            VStack(spacing: 12) {
-                Text("Jerusalem Cat").font(.system(size: (room.low ? 32 : 38) * Machine.scale, weight: .heavy)).ceramicCard(side: 14)
-                    .frame(maxWidth: .infinity, alignment: !room.wide ? .center : words == .rightToLeft ? .leading : .trailing).padding(.top, room.low ? 18 : 64).padding(.horizontal, room.wide ? 80 : 0) // beside the tower
-                Spacer()
-                Text("Jerusalem is waking up").font(.of(.headline)).plate()
-                HStack(spacing: 11) { // a cat walks by: one print after the other is lit, left, right, left
-                    ForEach(0..<9) { i in
-                        let on = progress * 9 > Double(i) + 0.3
-                        Image(systemName: "pawprint.fill").font(.system(size: 17 * Machine.scale)).rotationEffect(.degrees(words == .rightToLeft ? -90 : 90)).offset(y: i % 2 == 0 ? -5 : 5)
-                            .foregroundStyle(on ? Color.lamp : Color.glazed.opacity(0.35)).scaleEffect(on ? 1 : 0.8)
-                    }
-                }
-                .padding(.vertical, 6).animation(.spring(duration: 0.35, bounce: 0.5), value: progress)
-                MapCredit().padding(.top, 8)
+        GeometryReader { space in
+            if there {
+                let box = max(space.safeAreaInsets.top, 26 * Machine.scale)
+                Shutter(foot: down || calm ? 1 : -0.1, rest: 1) { Painting(sheet: Sheet(space.full, box: box), progress: progress) }.opacity(down || !calm ? 1 : 0)
             }
-            .padding(.bottom, room.low ? 32 : 64)
         }
-        .ignoresSafeArea()
-        .onAppear { withAnimation(.easeOut(duration: 0.35)) { seen = true } }
-        .accessibilityLabel("Jerusalem is waking up")
+        .allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel("Jerusalem is waking up").accessibilityHidden(!closed)
+        .onChange(of: closed) { _, closed in
+            if closed { there = true }
+            withAnimation(closed ? nil : .easeInOut(duration: calm ? 0.3 : 0.65).delay(0.35)) { down = closed } completion: { if !down { there = false } } // what is behind it is drawn first, or the shutter would jump
+        }
     }
 
     /// the colour of the launch screen (LaunchColor in the assets), so that nothing flashes
-    static let dawn = Color(red: 0.66, green: 0.77, blue: 0.84)
+    static let dawn = Color(red: 0.38, green: 0.37, blue: 0.46)
 }
 
-/// Three pictures, one behind the other, that move by themselves: Core Animation goes on also while the game is busy opening a place.
-private final class FlyingCat: LayerView {
-    private struct Part { let name, kind: String, x, y, width: CGFloat } // `y` of the city is counted from below
-    private let stage = CALayer()
-    private var lying: Bool?
+/// Where things are on the iron: measured on a phone 390 wide, upright and on its side, and grown with the screen
+private struct Sheet {
+    let size: CGSize, wide: Bool, k: CGFloat, top: CGFloat
+    @MainActor init(_ size: CGSize, box: CGFloat) {
+        let free = CGSize(width: size.width - 30 * Machine.scale, height: size.height - box - 18 * Machine.scale)
+        (self.size, wide) = (size, size.width > size.height)
+        let sheet = wide ? CGSize(width: 760, height: 320) : CGSize(width: 360, height: 660)
+        k = min(free.width / sheet.width, free.height / sheet.height); top = box + (free.height - sheet.height * k) / 2
+    }
+    func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: size.width / 2 + x * k, y: top + y * k) }
+    var sun: CGPoint { wide ? at(0, 150) : at(0, 292) }
+}
 
-    override init() { super.init(); ground.addSublayer(stage) }
-    required init?(coder: NSCoder) { fatalError() }
+private struct Painting: View {
+    let sheet: Sheet, progress: Double
+    @Environment(\.layoutDirection) private var words
+    private static let yellow = Color(red: 1, green: 0.80, blue: 0.32)
+    private static let sky = [Color(red: 0.05, green: 0.17, blue: 0.46), Color(red: 0.07, green: 0.36, blue: 0.62), Color(red: 0.55, green: 0.40, blue: 0.66), Color(red: 0.93, green: 0.45, blue: 0.45), Color(red: 0.42, green: 0.22, blue: 0.44), Color(red: 0.13, green: 0.11, blue: 0.31)]
 
-    /// A phone on its side has a picture of its own. Both fill the screen.
-    override func arrange() {
-        let wide = bounds.width > bounds.height, canvas = wide ? CGSize(width: 2167, height: 1000) : CGSize(width: 1000, height: 2167)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        if wide != lying { lying = wide; compose(wide, canvas) }
-        let k = max(bounds.width / canvas.width, bounds.height / canvas.height)
-        stage.setAffineTransform(CGAffineTransform(translationX: bounds.midX - canvas.width / 2 * k, y: bounds.maxY - canvas.height * k).scaledBy(x: k, y: k))
-        CATransaction.commit()
+    var body: some View {
+        let k = sheet.k, wide = sheet.wide, he = words == .rightToLeft, side: CGFloat = he ? 1 : -1
+        ZStack {
+            coat
+            sun.frame(width: 236 * k, height: 236 * k).position(sheet.sun)
+            Image(decorative: "CatSpray").resizable().scaledToFit().frame(width: 325 * k * (wide ? 1.04 : 0.92)).position(wide ? sheet.at(0, 178) : sheet.at(0, 300))
+            Image(decorative: he ? "NameOneHe" : "NameOneEn").resizable().scaledToFit().frame(width: (wide ? 232 : he ? 288 : 340) * k).position(wide ? sheet.at(side * 252, 112) : sheet.at(0, he ? 92 : 104))
+            Image(decorative: he ? "NameTwoHe" : "NameTwoEn").resizable().scaledToFit().frame(width: (wide ? 236 : he ? 336 : 236) * k).position(wide ? sheet.at(side * -252, 112) : sheet.at(0, 446))
+            Bilingual("Jerusalem is waking up", size: 21 * k).foregroundStyle(Color.stone).calm().position(wide ? sheet.at(side * 252, 250) : sheet.at(0, 566))
+            MapCredit().foregroundStyle(Color.stone).calm().frame(maxWidth: 240 * k).position(wide ? sheet.at(side * -252, 250) : sheet.at(0, 634))
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func compose(_ wide: Bool, _ canvas: CGSize) {
-        stage.sublayers = nil
-        let parts = wide
-            ? [Part(name: "sky_wide", kind: "jpg", x: -116, y: -160, width: 2400), Part(name: "city_wide", kind: "png", x: -46, y: 22, width: 2260), Part(name: "cat", kind: "png", x: 1010, y: 440, width: 560)]
-            : [Part(name: "sky", kind: "jpg", x: -170, y: 0, width: 1340), Part(name: "city", kind: "png", x: -40, y: 30, width: 1080), Part(name: "cat", kind: "png", x: 150, y: 1110, width: 640)]
-        for (i, p) in parts.enumerated() {
-            guard let url = try? Files.url("Loading/" + p.name, p.kind), let file = CGImageSourceCreateWithURL(url as CFURL, nil), let picture = CGImageSourceCreateImageAtIndex(file, 0, nil) else { continue }
-            let part = CALayer(), high = p.width * CGFloat(picture.height) / CGFloat(picture.width)
-            part.contents = picture
-            part.frame = CGRect(x: p.x, y: i == 1 ? canvas.height + p.y - high : p.y, width: p.width, height: high)
-            stage.addSublayer(part)
-            switch i {
-            case 0: sway(part, "transform.translation.x", -90, 90, 26)
-            case 1: sway(part, "transform.scale", 1, 1.04, 11)
-            default:
-                sway(part, "transform.translation.y", -24, 20, 1.9)
-                sway(part, "transform.translation.x", -26, 30, 3.7)
-                sway(part, "transform.rotation.z", -0.025, 0.03, 2.6)
+    /// The base coat from night to morning, and rays blown on with a wide can
+    private var coat: some View {
+        Canvas { space, size in
+            space.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(stops: zip(Self.sky, [0, 0.22, 0.44, 0.62, 0.78, 1]).map { Gradient.Stop(color: $0, location: $1) }), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            let eye = sheet.sun, far = size.width + size.height
+            let light = GraphicsContext.Shading.radialGradient(Gradient(colors: [Color(red: 1, green: 0.86, blue: 0.50).opacity(0.42), Color(red: 1, green: 0.86, blue: 0.50).opacity(0)]), center: eye, startRadius: 90 * sheet.k, endRadius: 460 * sheet.k)
+            for i in 0..<15 {
+                let a = (Double(i) + 0.25) / 15 * 2 * .pi
+                space.fill(Path { p in p.move(to: eye); for b in [a - 0.105, a + 0.105] { p.addLine(to: CGPoint(x: eye.x + far * cos(b), y: eye.y + far * sin(b))) }; p.closeSubpath() }, with: light)
             }
         }
     }
-    private func sway(_ part: CALayer, _ what: String, _ from: Double, _ to: Double, _ seconds: Double) {
-        let a = CABasicAnimation(keyPath: what)
-        a.fromValue = from; a.toValue = to; a.duration = seconds
-        a.autoreverses = true; a.repeatCount = .infinity
-        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        a.isRemovedOnCompletion = false
-        part.add(a, forKey: what)
+    /// A ring, filled from below as far as the loading is
+    private var sun: some View {
+        ZStack {
+            Circle().fill(Self.yellow.opacity(0.24)); Circle().strokeBorder(Self.yellow, lineWidth: 4 * sheet.k)
+            GeometryReader { space in
+                Circle().fill(Self.yellow).background { Circle().fill(RadialGradient(colors: [Self.yellow.opacity(0.6), Self.yellow.opacity(0)], center: .center, startRadius: space.size.height / 2, endRadius: space.size.height / 2 + 20 * sheet.k)).padding(-20 * sheet.k) }
+                    .mask { // the edge of the paint is soft, as from a can
+                        VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14 * sheet.k); Color.black }
+                            .padding(-20 * sheet.k).offset(y: space.size.height * (1 - progress) + (progress < 1 ? 20 : 0) * sheet.k)
+                    }
+            }
+        }
+        .animation(.easeOut(duration: 0.5), value: progress)
     }
 }

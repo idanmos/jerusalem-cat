@@ -68,7 +68,7 @@ int main(int argc, char **av) {
     } else { // name, place, turn, tip, size; a person also has the four numbers of the pose
       string name; vec3 at; float yaw, tip, size; vec4 pose(0); scene >> name >> at.x >> at.y >> at.z >> yaw >> tip >> size; if (word == "person") scene >> pose.x >> pose.y >> pose.z >> pose.w;
       mat4 m = glm::translate(mat4(1), at) * glm::rotate(mat4(1), yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), tip, vec3(1, 0, 0)) * glm::scale(mat4(1), vec3(size));
-      load(word == "person" ? "@people.things" : place ? "/" + string(place) + ".things" : "/Things.mesh", [&](string n) { return n == name; }, [&](Vertex &v) { if (word == "person") { realitykit::Values q; q.model = v.p; q.normal = v.n; q.uv0 = v.uv0; q.uv1 = v.uv1; q.custom = pose; q.time = 1.3; personLimbs({&q}); v.p += q.offset; v.n = q.normal; } v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = vec3(1, 0, 0); v.b = vec3(0, 1, 0); });
+      load(word == "person" ? "@people.things" : place ? "/" + string(place) + ".things" : "/Things.mesh", [&](string n) { return n == name || (word == "person" && name.compare(0, 4, "body") == 0 && n == "summer" + name.substr(4)); }, [&](Vertex &v) { if (word == "person") { realitykit::Values q; q.model = v.p; q.normal = v.n; q.uv0 = v.uv0; q.uv1 = v.uv1; q.custom = pose; q.time = 1.3; personLimbs({&q}); v.p += q.offset; v.n = q.normal; } v.p = vec3(m * vec4(v.p, 1)); v.n = normalize(mat3(m) * v.n); v.t = vec3(1, 0, 0); v.b = vec3(0, 1, 0); });
     }
   }
   Tracer T; T.closest = 2e-6f; auto v3 = [](vec3 v) { return V3{v.x, v.y, v.z}; }; for (size_t i = 0; i < tris.size(); i++) T.add(v3(V[tris[i].a].p), v3(V[tris[i].b].p), v3(V[tris[i].c].p), i); T.build();

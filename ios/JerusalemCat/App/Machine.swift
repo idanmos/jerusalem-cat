@@ -16,6 +16,7 @@ enum Machine {
     static let isPad = false
     static var pictures: Int { NSScreen.main?.maximumFramesPerSecond ?? 60 }     // a second, at the most
     static func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
+    static var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } // Reduce Motion, for what is not a view
     private static var awake: (any NSObjectProtocol)?
     static func stayAwake(_ on: Bool) {
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
@@ -36,12 +37,26 @@ enum Machine {
     #endif
 
     #if os(tvOS)
-    static let isTV = true
+    nonisolated static let isTV = true
     #else
-    static let isTV = false
+    nonisolated static let isTV = false
     #endif
     /// a television is seen from the sofa: what is drawn by hand grows as much as the words do
     static let scale: CGFloat = isTV ? 1.6 : 1
+    #if !os(macOS)
+    static var calm: Bool { UIAccessibility.isReduceMotionEnabled }
+    #endif
+    /// The dots that are drawn of those the screen has, along one side: 1080p also on a 4K television, and a little under the finest screens,
+    /// whose dots are smaller than an eye can tell. What is left over goes into an even pace.
+    static let sharp: CGFloat = {
+        #if os(macOS)
+        1
+        #elseif os(tvOS)
+        1 / max(1, UIScreen.main.scale)
+        #else
+        asked("CATSHARP").flatMap { Double($0) }.map { CGFloat($0) } ?? (UIScreen.main.scale > 2 ? 0.85 : 1)
+        #endif
+    }()
     /// The Siri Remote plays best where the cat runs by itself: a thumb strokes and presses.
     static let steering: Save.Steering = isTV ? .swipe : .stick
     /// posted when something else comes before the game
@@ -52,6 +67,15 @@ enum Machine {
     #endif
 
     static var sign: String { isPad ? "ipad" : "iphone.gen3" }
+
+    /// A wish for pictures in the simulator: CATPOS (x,y,z,yaw;... or x,y,z,yaw,pitch,field for a camera alone), CATHOUR, NOHUD. Always nil on a device.
+    static func asked(_ name: String) -> String? {
+        #if targetEnvironment(simulator)
+        ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
 
     /// Such as iPhone17,3 or Mac16,1, and its system
     static var name: String {
@@ -66,6 +90,8 @@ enum Machine {
         sysctlbyname(key, &text, &size, nil, 0)
         return String(cString: text) + ", " + ProcessInfo.processInfo.operatingSystemVersionString
     }
+    /// It changes with every new build and with every new system.
+    static var build: String { "\(name), \((try? Bundle.main.executableURL?.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)" }
 }
 
 extension Font {
@@ -104,15 +130,15 @@ extension View {
 }
 
 extension View {
-    /// The game is drawn in 1080p also on a 4K television, and enlarged: four times fewer points. RealityView has no such setting of its own.
+    /// The game is drawn with fewer dots than the screen has, and enlarged: `Machine.sharp`. RealityView has no such setting of its own.
     @ViewBuilder func lighter() -> some View {
-        #if os(tvOS)
-        let k = 1 / max(1, UIScreen.main.scale)
+        #if os(macOS)
+        self
+        #else
+        let k = Machine.sharp
         GeometryReader { space in
             frame(width: space.size.width * k, height: space.size.height * k).scaleEffect(1 / k).frame(width: space.size.width, height: space.size.height)
         }
-        #else
-        self
         #endif
     }
 }

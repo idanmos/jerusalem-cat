@@ -26,6 +26,39 @@ What the eye meets first is on top. Each line is taken off when it is mended, wi
 | 1, 5, 7 | some laundry runs from blue to red across one cloth | a fault of merging points of different colours, `bake.cpp` |
 | All places | signs and names of streets were never checked against the real ones | the first step of the round below |
 
+## Nahlaot against the real one
+
+What is still unlike the real neighborhood, most seen first. By eye, from 25 pictures by day and 4 at night of the game on 1 January 2027, beside photographs on Wikimedia Commons. Photographs are only looked at.
+
+| | What | Real | Source |
+|---|---|---|---|
+| 1 | Every house wears the same rock-faced stone. **Made, not joined yet:** [stone](lanes/stone.md) | rubble with wide mortar, smooth stone, plaster, cement patches, side by side | [1](https://commons.wikimedia.org/wiki/File:123396_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [2](https://commons.wikimedia.org/wiki/File:123409_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 2 | Too little stands along the walls: a pot or two at some doors. **Begun:** [green](lanes/green.md) | pots, oil tins, tubs, cupboards and shelves of plants almost without a gap, so that of 5.4 m about 3.5 look free | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13160_Mazkeret_Moshe_Jerusalem.jpg), [2](https://commons.wikimedia.org/wiki/File:123397_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 3 | No balcony on iron struts, no closed porch of wood and glass, no outside stair, no awning. **Begun:** [street](lanes/street.md) | on many houses | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_29902_Cities_in_Israel.JPG) |
+| 4 | Nothing is written on the walls but street names and numbers | notices, charity boxes, blue boards of the city, paint. *The wording needs the owner's yes* | [1](https://commons.wikimedia.org/wiki/File:123386_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [2](https://commons.wikimedia.org/wiki/File:123393_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [3](https://commons.wikimedia.org/wiki/File:123404_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [4](https://commons.wikimedia.org/wiki/File:123406_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 5 | Crowns of trees are dark flat patches with hard edges. **Begun:** [green](lanes/green.md) | light comes through | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13159_Mazkeret_Moshe_Jerusalem.jpg) |
+| 6 | Cars from two metres: wheels with corners, flat lamps, few models, no seats. Spot 56.2,-0.45,7.3,-2.116 | | |
+| 7 | Doors and shutters are mostly one turquoise and one green | also white, grey, brown, bare iron | [1](https://commons.wikimedia.org/wiki/File:123400_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+
+Mended since that list was made: washing is clothes and no striped towels, the sky at night glows over a lit town, and most roofs have heaters (`tools/roofs.py`: white sheets of bitumen, pipes, vents, aerials, by [a roof in the middle of Jerusalem, 5 November 2016](https://commons.wikimedia.org/wiki/File:איטום_הגג.jpg), [the roofs of Nahlaot, 5 April 2012](https://commons.wikimedia.org/wiki/File:Jerusalem_Red_Roofs_of_Nahlaot.jpg) and [2008](https://commons.wikimedia.org/wiki/File:Klal22.jpg)).
+
+*Not known:* on which houses the real lamps hang (ours are a guess, one about every 18 m), which lanes are paved and which are asphalt, the real width of the lanes (3.4 m is an estimate), the real colors of single houses, and what stands on which roof.
+
+### The real streets in the game's metres
+
+From OpenStreetMap, as (x, z). 707 of 708 points of the real roads fall on the painted roads of our own map. Map data: OpenStreetMap contributors.
+
+| Street | Course | Ground |
+|---|---|---|
+| Einayim LaMishpat, where the cat starts | (-1.6,-89.6) (-2.3,-71.7) (-3.8,14.7) | |
+| Rabbi Aryeh | (56.9,7.9) (22.7,11.5) (12.7,12.5) (-3.8,14.7) (-29.3,19) (-52.3,20.9) | |
+| Shirizli | (22.7,11.5) to (19.4,-87.4) | asphalt |
+| A path without a name | (12.7,12.5) to (13.9,38.1) | asphalt |
+| Tavor, one way | (59.1,32.5) (26.2,36.9) (2.4,39.7) (-28.8,41.1) (-51.8,43.3) | asphalt, cars |
+| Mazkeret Moshe | (-28.8,41.1) (-29.3,19) (-26.9,-15.5) (-25.2,-28.1) and on north | asphalt, cars |
+| Shomron | (59.1,32.5) (56.9,7.9) and on north | asphalt, cars |
+| Sharizli Park | corners (0.1,-25.7) (17.9,-25.2) (16.9,-63.7) (-0.9,-63.7), playground at (4,-35), ball pitch at the north end | |
+
 ## Things with weight
 
 **The rule:** what the cat touches behaves as the real thing would, by weight, friction and bounce of its material. On a course things **answer the cat and never block it**, so the rules and the 36 recordings stay exactly as they are. In the free roaming they may also block, and be climbed.
@@ -67,10 +100,29 @@ To look for: names of streets and their tiles, wear and stains where rain runs d
 
 | | |
 |---|---|
-| Today | 177 MB: 173 of data, 3.5 of sound *(measured)* |
+| Today | the installed app is about 85 MB, with Nahlaot alone *(measured, 1 January 2027)*. It was 177 MB and more with the retired courses |
 | A place | 14 to 26 MB packed *(measured)* |
 | At the end | an estimate of 500 to 700 MB with all places and the market *(told to Idan, not measured)*. The earlier aim of 300 MB is given up |
 
 - Pack the free roaming as the courses are: 35 MB become about 15 *(judgment)*.
 - Points close by need 44 bytes, far ones could do with 24. To try before the fifth place more.
 - *Suggested:* the app comes with Nahlaot, the free roaming and the map; every other place is downloaded when its pin is first touched, by Apple's own means for that. *Not known:* which of them fits iOS 18, macOS 15 and tvOS 26 alike. Read Apple's documentation first.
+
+## What grows in January
+
+| What | How it is drawn | Source |
+|---|---|---|
+| Geranium (Pelargonium) | green, leggy, a flower head here and there; leaves 5 to 8 cm | File:Ohel_Moshe_P2080033.JPG (8 February 2008), en.wikipedia Pelargonium |
+| Bougainvillea | in flower, thinner than in summer, some canes bare | File:Jerusalem_-_Fleurs_%26_barbel%C3%A9s_-_Flowers_and_barbed_wire_-_Photo_image_picture_(12858900065).jpg (Jerusalem, 24 February 2014, full); File:Flowers_-_Israel_(9).jpg and _(10).jpg (25 February 2016, nearly bare); File:Boungainvillea_bush_in_Israel.jpg (14 December 2020). None is dated January |
+| A climber over a gate of a court | iron frame, two feet on the wall and two in the yard; how the frame is built is a guess | File:Ohel_Moshe_P2080034.JPG (8 February 2008): a green climber on a pergola over a gate |
+| Vine | bare canes, a few dry leaves | months of the community garden, Ministry of Agriculture: in January "רוב העצים הנשירים מסיימים החודש את נשירתם" https://www.gov.il/BlobFolder/reports/recommendationstakingcarecommunitygarden_monthsoftheyear/he/recommendationstakingcarecommunitygarden_monthsoftheyear.pdf ; File:PikiWiki_Israel_17078_Cities_in_Israel.jpg (2 December 2011) a dry climber over a gate |
+| Lemon | green, with fruit | the same guide, January: "זוהי שעתם היפה של ההדרים" |
+| Fig | bare | the same guide: fig, vine and pomegranate are pruned from December to February |
+| Loquat | green, its last flowers | he.wikipedia, שסק: flowers from autumn on, for 80 to 100 days |
+| Ivy | green, on a wall in the shade | File:Ohel_Moshe_P2080034.JPG; en.wikipedia Hedera helix |
+| Prickly pear, pots of washed pebbles, a lime green bucket with strap leaves | as in the photographs | File:Ohel_Moshe_P2080030.JPG, _P2080034.JPG |
+| Banana plant, geranium in a tub, weeds at the foot of a wall | as in the photograph | File:Jerusalem_Nahlaot_pergola_P1060264.JPG and the one beside it (summer) |
+
+Sizes of the vessels: 18 litre tin 23.8 x 23.8 x 34.9 cm (ja.wikipedia 一斗缶, the Israeli one is not known); round tin and pail of 18 litres (pachmas.com/info/products/tin_plate/18.htm and 18plastic.htm); foam boxes 60 x 40 x 25 cm (tingstad.com); clay pots from 11 x 10 to 32 x 28 cm (rhsplants.co.uk). Chosen by us and not from a source: clay pots up to 39 cm wide, pots on doorsteps 1.32 to 1.36 times as high as wide, large basins 26 to 30 cm high, and the half blocks of 19 cm under small pots, all so that each is high enough to be a body. Not known: saucers, and which house grows what: that was chosen by dice.
+
+Young date palm of the park: that one stands there is from Panoramax a89f9746; its size, its 36 leaves and its trunk are as palms are, not measured.

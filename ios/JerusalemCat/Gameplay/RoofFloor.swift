@@ -109,25 +109,38 @@ extension RoofFloor {
 
 extension Loose {
     /// The same, first in the free roaming, round the court where the football and the oranges lie:
-    /// a pot and a crate by the wall, a bucket, a jug hanging by the court, washing across the alley.
+    /// a pot and a crate by the wall, a bucket, a jug and a lamp on iron arms, washing on two lines by the walls and under three windows.
     /// Life adds these to the balls it already makes; Things draws them from the same shapes file.
-    static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], cloths: [Cloth]) {
+    static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], lines: [Line]) {
         func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
-        var things: [Thing] = [], hanging: [Hanging] = [], cloths: [Cloth] = []
-        if let p = ground([-4.1, 6.6]) { things.append(.init(.pot, p, yaw: 0.7)) }
-        if let p = ground([-6.6, 8.9]) { things.append(.init(.crate, p, yaw: 0.3)) }
+        var things: [Thing] = [], hanging: [Hanging] = [], lines: [Line] = []
+        if let p = ground([-6.15, 2.2]) { things.append(.init(.pot, p, yaw: 0.7)) }
+        if let p = ground([-6.6, 7.7]) { things.append(.init(.crate, p, yaw: 0.3)) }
         if let p = ground([-3.4, -8.1]) { things.append(.init(.bucket, p)) }
         if let p = ground([-0.4, -10.2]) { things.append(.init(.jug, p, yaw: 2.1)) }
         if let p = ground([-5.6, 7.4]) { things.append(.init(.chair, p, yaw: -0.6)) }
+        if let p = ground([-4.74, -14.32]) { things.append(.init(.chair, p, yaw: 1.57)) }
         if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
-        if let p = ground([-2.6, -7.6], 1.35) { hanging.append(.init(.jug, anchor: p, length: 0.55)) }
-        if let p = ground([0.6, -11.4], 1.5) { hanging.append(.init(.lamp, anchor: p, length: 0.45)) }
-        if let a = ground([-6.3, 9.6], 1.25), let b = ground([-4.5, 9.9], 1.25) {
-            cloths.append(.init(.laundry, from: a, to: b, drop: 0.75, colour: [0.85, 0.83, 0.78]))
+        // on the flat roofs: two chairs at the table of tools/roofs.py, and what was left up there
+        for (kind, p, yaw) in [(Thing.Kind.chair, V3(16.0, 7.8, 3.3), Float(-1.1)), (.chair, V3(17.5, 7.8, 4.5), 2.6), (.bucket, V3(-25.9, 10.8, 10.2), 0), (.crate, V3(-20.1, 6, -33.6), 0.4)] {
+            let y = place.floor([p.x, p.z], below: p.y + 0.3)
+            if abs(y - p.y) < 0.1 { things.append(.init(kind, [p.x, y, p.z], yaw: yaw)) }
         }
-        if let a = ground([-3.2, -6.4], 1.3), let b = ground([-1.4, -6.1], 1.3) {
-            cloths.append(.init(.laundry, from: a, to: b, drop: 0.7, colour: [0.55, 0.65, 0.8]))
+        for (kind, by, up, length) in [(Hanging.Kind.jug, V2(-5, -10), Float(1.35), Float(0.55)), (.lamp, V2(-4.7, -11.4), 2.3, 0.45)] {
+            guard let wall = place.wall(near: by), let p = ground(wall + simd_normalize(by - wall) * 0.42, up) else { continue }
+            var hung = Hanging(kind, anchor: p, length: length)
+            hung.wall = [wall.x, p.y, wall.y]
+            hanging.append(hung)
         }
-        return (things, hanging, cloths)
+        for (a, b) in [(V2(-5.55, -5.3), V2(-4.2, -3.4)), (V2(-6.3, 9.9), V2(-3.9, 10.2))] {
+            if let a = ground(a, Line.high), let b = ground(b, Line.high) { lines.append(.init(from: a, to: b, home: lines.count)) }
+        }
+        // under three upper windows: where the window is, the way out of its wall, and how high its sill
+        for (window, out, sill) in [(V2(-6.09, -5.07), V2(1, 0.08), Float(5.01)), (V2(15.45, 17.27), V2(-0.99, 0.11), 4.75), (V2(-24.95, -8.78), V2(-0.99, -0.11), 5.47)] {
+            guard let wall = place.wall(near: window + out) else { continue }
+            let at = wall + out * Line.off, side = V2(out.y, -out.x) * 0.82
+            lines.append(.init(from: [at.x - side.x, sill - 0.2, at.y - side.y], to: [at.x + side.x, sill - 0.2, at.y + side.y], home: lines.count, out: [out.x, 0, out.y]))
+        }
+        return (things, hanging, lines)
     }
 }

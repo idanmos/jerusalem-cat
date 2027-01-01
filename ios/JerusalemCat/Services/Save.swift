@@ -18,6 +18,26 @@ struct Save: Codable, Equatable {
         }
     }
     enum Steering: String, Codable { case stick, swipe, tilt }
+    /// How the free roaming is held, and what is drawn over it.
+    struct Controls: Codable, Equatable {
+        enum Way: String, Codable, CaseIterable { case one, two, tilt }
+        var way = Way.two
+        var size = 1                             // of the buttons: small, medium, large
+        var left = false                         // the stick under the right thumb
+        var quiet = false                        // the buttons fade until a touch
+        var marks = true                         // paws on the steps, and the arrow to what comes next
+        var numbers = false                      // pictures a second, for tests
+        init() {}
+        init(from decoder: Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            way = (try? box.decode(Way.self, forKey: .way)) ?? .two
+            size = min(2, max(0, try box.decodeIfPresent(Int.self, forKey: .size) ?? 1))
+            left = try box.decodeIfPresent(Bool.self, forKey: .left) ?? false
+            quiet = try box.decodeIfPresent(Bool.self, forKey: .quiet) ?? false
+            marks = try box.decodeIfPresent(Bool.self, forKey: .marks) ?? true
+            numbers = try box.decodeIfPresent(Bool.self, forKey: .numbers) ?? false
+        }
+    }
 
     var places: [Int: Place] = [:]
     var steering = Steering.stick
@@ -26,6 +46,7 @@ struct Save: Codable, Equatable {
 
     var known: [Int]?                            // how often each of the neighbours in the free roaming has met the cat; nil in older files
     var album: Album.Roaming?                    // what the free roaming found, and its small secrets; nil in older files
+    var controls: Controls?                      // nil in older files, and until something is changed
 
     init() {}
     /// Every field read if present, else its default: a file from an older build, or one
@@ -39,6 +60,7 @@ struct Save: Codable, Equatable {
         view = try box.decodeIfPresent(FollowCamera.View.self, forKey: .view)
         known = try box.decodeIfPresent([Int].self, forKey: .known)
         album = try box.decodeIfPresent(Album.Roaming.self, forKey: .album)
+        controls = try? box.decodeIfPresent(Controls.self, forKey: .controls)
     }
 
     /// The order of a visit to the city. A place keeps its number for good, and only this order changes.

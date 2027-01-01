@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import QuartzCore
 import RealityKit
 
 /// Moves the skin and the fur of all the cats on the GPU, straight into their meshes. Fur.metal does the work.
@@ -19,11 +20,14 @@ final class CatFur {
     let parts: [Part]
     private let queue: MTLCommandQueue
     private let grow: MTLComputePipelineState
+    let took: Double                                     // to make that program, in seconds
 
     init(device: MTLDevice, library: MTLLibrary) throws {
         guard let queue = device.makeCommandQueue(), let function = library.makeFunction(name: "growFur") else { throw Files.Missing.file("growFur") }
         self.queue = queue
+        let began = CACurrentMediaTime()
         grow = try device.makeComputePipelineState(function: function)
+        took = CACurrentMediaTime() - began
         parts = try Files.data("cat", "body").withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
             guard raw.count >= 8, raw.prefix(4).elementsEqual("BODY".utf8) else { throw Files.Missing.file("cat.body header") }
@@ -45,14 +49,21 @@ final class CatFur {
         }
     }
 
-    func draw(_ cats: [(body: CatBody, pose: CatPose)], time: Float) {
+    /// `eye`: from where they are seen, and which way it looks. The fur is as thick as can be told apart from there, and who is behind it rests
+    func draw(_ cats: [(body: CatBody, pose: CatPose)], time: Float, eye: (at: V3, ahead: V3)? = nil) {
         guard !cats.isEmpty, let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return }
         encoder.setComputePipelineState(grow)
         let group = grow.threadExecutionWidth // whole groups only, growFur skips what is over: not every simulator can do uneven ones
         for (body, pose) in cats {
+            if let eye {
+                let way = V3(pose.body.columns.3.x, pose.body.columns.3.y, pose.body.columns.3.z) - eye.at
+                body.seen = simd_dot(way, eye.ahead) > -3
+                guard body.seen else { continue }
+                body.fit(away: simd_length(way))
+            }
             encoder.setBytes(pose.skin, length: pose.skin.count * MemoryLayout<float4x4>.stride, index: 1)
             for coat in body.coats {
-                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.layers), copies: UInt32(coat.copies), time: time, lid: pose.lid, body: pose.body)
+                var set = Setup(points: UInt32(coat.part.points), first: UInt32(coat.first), layers: UInt32(body.grown), copies: UInt32(coat.copies), time: time, lid: pose.lid, body: pose.body)
                 encoder.setBuffer(coat.part.source, offset: 0, index: 0)
                 encoder.setBytes(&set, length: MemoryLayout<Setup>.stride, index: 2)
                 encoder.setBuffer(coat.mesh.replace(bufferIndex: 0, using: commands), offset: 0, index: 3)
@@ -71,7 +82,9 @@ final class CatBody {
 
     let root = Entity()
     let layers: Int
-    fileprivate struct Coat { let mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
+    fileprivate private(set) var grown: Int // the layers that are there now
+    fileprivate var seen = true { didSet { if seen != oldValue { for coat in coats { coat.entity.isEnabled = seen } } } }
+    fileprivate struct Coat { let entity: Entity, mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
     fileprivate private(set) var coats: [Coat] = []
     private let shade = Entity()
     private var cape: (mesh: LowLevelMesh, entity: Entity)?
@@ -80,13 +93,13 @@ final class CatBody {
     init(_ look: Look, fur: CatFur, world: World, far: Bool = false) throws {
         switch look {
         case .hero:
-            layers = far ? 15 : 28
+            layers = far ? 15 : 28; grown = layers
             try add(fur.parts[0], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[1], first: 1, copies: layers, shadow: false, world)
             try addCape(world)
         case .other(let coat):
             guard coat >= 0, coat < fur.parts.count / 2 else { throw Files.Missing.file("cat.body coat") }
-            layers = far ? 7 : 12
+            layers = far ? 7 : 12; grown = layers
             try add(fur.parts[2 * coat], first: 0, copies: 1, shadow: true, world)
             try add(fur.parts[2 * coat], first: 1, copies: layers, shadow: false, world)
             try add(fur.parts[2 * coat + 1], first: 0, copies: 1, shadow: false, world)
@@ -94,6 +107,12 @@ final class CatBody {
         shade.components.set(ModelComponent(mesh: .generatePlane(width: 0.6, depth: 0.6), materials: [world.material("shade")]))
         shade.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(shade)
+    }
+
+    /// Fewer layers of fur from further off, a few at a time. Fur.metal folds up the rest: the parts of a mesh must not change while RealityKit draws it, that brings the app down
+    fileprivate func fit(away: Float) {
+        let full = Float(layers), want = Int(clamp(full * (layers > 20 ? 1.9 : 3) / away, full * (layers > 20 ? 0.45 : 0.25), full).rounded(.up))
+        if abs(want - grown) >= (layers > 20 ? 3 : 2) || want == layers { grown = want }
     }
 
     /// Puts the shade where the cat is. The body itself is moved by CatFur.draw
@@ -152,7 +171,7 @@ final class CatBody {
         let mesh = try LowLevelMesh(descriptor: d)
         mesh.withUnsafeMutableIndices { to in
             let to = to.bindMemory(to: UInt32.self), n = indices.count
-            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32(c * part.points) + indices[k] } }
+            for c in 0..<copies { for k in 0..<n { to[c * n + k] = UInt32((copies - 1 - c) * part.points) + indices[k] } } // the outermost first: what lies under it need not be lit
         }
         let piece = LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: CatBody.everywhere)
         mesh.parts.replaceAll([piece])
@@ -161,6 +180,6 @@ final class CatBody {
         e.components.set(DynamicLightShadowComponent(castsShadow: shadow))
         world.watch(e, material: "fur")
         root.addChild(e)
-        coats.append(Coat(mesh: mesh, part: part, first: first, copies: copies))
+        coats.append(Coat(entity: e, mesh: mesh, part: part, first: first, copies: copies))
     }
 }

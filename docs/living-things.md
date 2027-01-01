@@ -4,6 +4,8 @@
 
 How to read these plans: **decided** is Idan's word, *suggested* is ours and may change, *(measured)* was measured here, *not known* must be found out before it is built. A link is a source. The list of tasks is only in [TASKS.md](../TASKS.md).
 
+> **State on 1 January 2027.** `Play/` is now `Core/`, `Gameplay/` and `World/`, and `Scene/` is `Rendering/`. New since this page: a lost kitten finds its own way after the cat, round closed courts, over roofs and down from any of them (`World/OtherCat.swift`, held by the scenario `kitten`), and people wear coats and scarves from 15 November to 15 March (`tools/people.py`). Cats come down backwards because their claws face the wrong way head first: [Cats Protection](https://www.cats.org.uk/cats-blog/why-do-cats-get-stuck-up-trees), [Cats.com](https://cats.com/can-cats-climb-down-trees).
+
 ## The shared base
 
 `ios/JerusalemCat/Play/Npc.swift`. Plain Swift, so that it is tested on Linux and can be written again in Kotlin.

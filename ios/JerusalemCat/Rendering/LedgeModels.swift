@@ -2,20 +2,24 @@ import Foundation
 import RealityKit
 import simd
 
-/// Static facade, batched by finish. No per-frame mesh rebuilding.
+/// What the cat climbs by, and the iron and rope that hold what hangs. Static, batched by finish. No per-frame mesh rebuilding.
 @MainActor
 enum LedgeModels {
+    /// The steps up the wall and their paw tiles. tools/steps.py draws them from the numbers in CourtyardLedges: run it again when one changes.
+    static func make(_ world: World) throws -> Entity { try Shapes(world, file: "Places/steps", "things").make("steps") }
+
+    /// The light round the tile of the next step.
+    static func glow() -> Entity {
+        ModelEntity(mesh: .generatePlane(width: 0.23, height: 0.23, cornerRadius: 0.03), materials: [UnlitMaterial(color: .init(red: 1, green: 0.76, blue: 0.36, alpha: 1))])
+    }
+
     private enum Finish: CaseIterable {
-        case limestone, sand, oak, iron, enamel, teal, canvas
+        case iron, rope, oak
         var rgb: V3 {
             switch self {
-            case .limestone: [0.86, 0.77, 0.60]
-            case .sand: [0.66, 0.54, 0.41]
+            case .iron: [0.22, 0.23, 0.22]
+            case .rope: [0.78, 0.74, 0.64]
             case .oak: [0.46, 0.26, 0.13]
-            case .iron: [0.14, 0.18, 0.19]
-            case .enamel: [0.77, 0.76, 0.68]
-            case .teal: [0.12, 0.40, 0.40]
-            case .canvas: [0.95, 0.85, 0.66]
             }
         }
     }
@@ -33,71 +37,67 @@ enum LedgeModels {
             quad(p+y,z,x); quad(p-y,x,z)
             quad(p+z,x,y); quad(p-z,y,x)
         }
-    }
-
-    static func make(_ facade: CourtyardLedges) throws -> Entity {
-        var batches = [Finish: Batch]()
-        let a = CourtyardLedges.along, o = CourtyardLedges.out
-        let along = V3(a.x,0,a.y), inward = V3(-o.x,0,-o.y), up = V3(0,1,0)
-        for top in facade.tops where top.kind != .roof {
-            let w = top.width, d = top.depth, h = top.thickness
-            // Local height zero is always the collision plane. Depth starts at the wall.
-            func part(_ finish: Finish, _ u: Float, _ y: Float, _ depth: Float,
-                      _ width: Float, _ height: Float, _ length: Float, roll: Float = 0) {
-                let p = CourtyardLedges.point(top.along + u, depth, top.height + y)
-                let x = (along * cos(roll) + up * sin(roll)) * (width / 2)
-                let vertical = (up * cos(roll) - along * sin(roll)) * (height / 2)
-                batches[finish, default: Batch()].box(p,x,vertical,inward * (length / 2))
+        /// A round bar along a line, its two ends closed.
+        mutating func bar(_ line: [V3], _ r: Float, round: UInt32 = 10) {
+            let first = simd_normalize(line[1] - line[0]), side = simd_normalize(simd_cross(first, abs(first.y) < 0.9 ? [0, 1, 0] : [1, 0, 0]))
+            for (k, p) in line.enumerated() {
+                let way = simd_normalize(line[min(k + 1, line.count - 1)] - line[max(k - 1, 0)]), a = simd_normalize(side - way * simd_dot(side, way)), b = simd_cross(way, a), i = UInt32(vertices.count)
+                for s in 0..<round { let t = Float(s) / Float(round) * 2 * .pi, n = a * cos(t) + b * sin(t); vertices.append(p + n * r); normals.append(n) }
+                guard k > 0 else { continue }
+                for s in 0..<round { let q = (s + 1) % round; indices += [i - round + s, i - round + q, i + q, i - round + s, i + q, i + s] }
             }
-            switch top.kind {
-            case .bench:
-                let baseHeight = h - 0.10
-                for i in 0..<4 {
-                    part(i == 1 ? .limestone : .sand, (Float(i)-1.5)*w/4, -0.10-baseHeight/2, d/2, w/4-0.008, baseHeight, d-0.09)
-                }
-                part(.limestone,0,-0.055,d/2,w,0.11,d)
-                part(.sand,0,-0.10,d-0.008,w-0.025,0.015,0.016)
-            case .sill:
-                part(.limestone,0,-0.05,d/2,w,0.10,d)
-                part(.sand,0,-0.13,d/2,w-0.08,0.06,d-0.04)
-                for sign: Float in [-1,1] {
-                    let u = sign*w*0.31
-                    part(.sand,u,-0.24,0.22,0.13,0.16,0.44)
-                    part(.limestone,u,-0.37,0.11,0.11,0.10,0.22)
-                }
-            case .canopy:
-                // A flat timber shade with a striped cloth cover and a short valance.
-                for i in 0..<9 {
-                    let u = (Float(i)-4)*w/9
-                    let dye: Finish = i.isMultiple(of: 2) ? .teal : .canvas
-                    part(dye,u,-0.012,d/2,w/9,0.024,d)
-                    part(dye,u,-0.082,d-0.012,w/9-0.002,0.12,0.024)
-                }
-                part(.oak,0,-0.062,d/2,w-0.04,h-0.024,d-0.04)
-                for sign: Float in [-1,1] {
-                    part(.iron,sign*w*0.36,-0.122,d/2,0.045,0.045,d)
-                    part(.iron,sign*w*0.36,-0.23,0.034,0.045,0.34,0.068)
-                }
-            case .condenser:
-                part(.enamel,0,-h/2,d/2,w,h,d)
-                part(.iron,-0.15,-0.29,d+0.008,0.49,0.49,0.016)
-                for i in 0..<16 {
-                    let angle = Float(i) * .pi / 8
-                    part(.enamel,-0.15+0.21*cos(angle),-0.29+0.21*sin(angle),d+0.023,
-                         0.017,0.086,0.016,roll: angle)
-                }
-                for i in -4...4 {
-                    part(.sand,-0.15,-0.29+Float(i)*0.045,d+0.034,0.46,0.01,0.01)
-                    part(.iron,0.30,-0.32+Float(i)*0.033,d+0.004,0.22,0.012,0.008)
-                }
-                part(.teal,0.30,-0.095,d+0.006,0.22,0.05,0.012)
-                for sign: Float in [-1,1] { part(.iron,sign*0.33,-h-0.025,d/2,0.05,0.05,d) }
-            case .roof: break
+            for (p, way) in [(line[0], -first), (line[line.count - 1], simd_normalize(line[line.count - 1] - line[line.count - 2]))] {
+                let a = simd_normalize(simd_cross(way, abs(way.y) < 0.9 ? [0, 1, 0] : [1, 0, 0])), b = simd_cross(way, a), i = UInt32(vertices.count)
+                for s in 0..<round { let t = Float(s) / Float(round) * 2 * .pi; vertices.append(p + (a * cos(t) + b * sin(t)) * r); normals.append(way) }
+                for s in 1..<round - 1 { indices += [i, i + s, i + s + 1] }
             }
         }
+    }
+
+    /// Iron posts, two ropes and a wooden peg wherever a piece of washing is held, and the arm of whatever hangs by a wall.
+    static func washing(_ loose: Loose) throws -> Entity {
+        var iron = Batch(), rope = Batch(), oak = Batch()
+        let up = V3(0, 1, 0)
+        for hung in loose.hanging {
+            guard let wall = hung.wall else { continue }
+            let long = simd_length(hung.anchor - wall), out = (hung.anchor - wall) / long, side = simd_cross(up, out)
+            // one round bar with its end turned up, a brace under it, and a plate held to the stone by four bolts
+            iron.bar([wall - out * 0.08, hung.anchor + out * 0.015, hung.anchor + out * 0.034 + up * 0.007, hung.anchor + out * 0.042 + up * 0.026], 0.011)
+            iron.bar([wall - up * 0.3 - out * 0.03, wall - up * 0.3 + out * 0.018, wall - up * 0.27 + out * 0.045, wall - up * 0.006 + out * long * 0.72], 0.008)
+            iron.box(wall - up * 0.15 + out * 0.004, out * 0.004, up * 0.2, side * 0.024)
+            for v: Float in [0.03, -0.09, -0.21, -0.335] { iron.bar([wall + up * v, wall + up * v + out * 0.014], 0.007, round: 6) }
+        }
+        for line in loose.lines {
+            let along = simd_normalize(line.to - line.from), side = line.side, arm = Loose.Line.apart + 0.05
+            for top in [line.from, line.to] {
+                if let out = line.out { // an arm from the wall with a brace under it
+                    let wall = top - out * Loose.Line.off
+                    iron.bar([wall - out * 0.06, top + out * arm], 0.011)
+                    iron.bar([wall - up * 0.27 - out * 0.02, wall - up * 0.24 + out * 0.04, top - up * 0.004 + out * 0.05], 0.008, round: 8)
+                    iron.box(wall - up * 0.13 + out * 0.004, out * 0.004, up * 0.17, along * 0.022)
+                    continue
+                }
+                iron.bar([top - up * (Loose.Line.high + 0.1), top + up * 0.012], 0.021, round: 14)
+                iron.bar([top - side * arm, top + side * arm], 0.013)
+                for sign: Float in [-1, 1] { iron.bar([top - up * 0.16, top + side * sign * arm * 0.62], 0.007, round: 8) }
+                iron.bar([top - up * (Loose.Line.high + 0.02), top - up * (Loose.Line.high - 0.006)], 0.055, round: 16)
+            }
+            for sign: Float in [-1, 1] {
+                let a = line.from + side * sign * Loose.Line.apart, b = line.to + side * sign * Loose.Line.apart
+                rope.bar([a - along * 0.03, b + along * 0.03], 0.0035, round: 6)
+                for (p, way) in [(a, -along), (b, along)] { rope.bar([p + way * 0.012, p + way * 0.034], 0.008, round: 8) }   // the knots
+            }
+            for cloth in loose.cloths where cloth.kind == .laundry {
+                for k in cloth.cut.pegs { oak.box(cloth.home[k], along * 0.006, up * 0.032, side * 0.012) }
+            }
+        }
+        return try entity([.iron: iron, .rope: rope, .oak: oak])
+    }
+
+    private static func entity(_ batches: [Finish: Batch]) throws -> Entity {
         let root = Entity()
         for finish in Finish.allCases {
-            guard let batch = batches[finish] else { continue }
+            guard let batch = batches[finish], !batch.indices.isEmpty else { continue }
             var descriptor = MeshDescriptor()
             descriptor.positions = MeshBuffers.Positions(batch.vertices)
             descriptor.normals = MeshBuffers.Normals(batch.normals)
@@ -105,7 +105,7 @@ enum LedgeModels {
             let mesh = try MeshResource.generate(from: [descriptor])
             let c = finish.rgb
             let material = SimpleMaterial(color: .init(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1),
-                                          roughness: 0.85, isMetallic: finish == .iron)
+                                          roughness: finish == .iron ? 0.6 : 0.85, isMetallic: false)
             let e = Entity()
             e.components.set(ModelComponent(mesh: mesh, materials: [material]))
             e.components.set(DynamicLightShadowComponent(castsShadow: true))

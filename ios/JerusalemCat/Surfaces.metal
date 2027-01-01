@@ -9,7 +9,7 @@ constexpr sampler soft(address::repeat, filter::linear, mip_filter::linear);    
 constexpr sampler framed(address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 constant float3 SUN = float3(-0.573, 0.454, 0.683);       // towards the sun on the baked afternoon: a winter afternoon. The same in Look.swift and tools/export.js. In the roaming the sun moves; see sunDirOf below
-constant float3 WARM = float3(1.75, 1.36, 0.95);          // the colour of light that comes back from stone
+constant float3 WARM = float3(1.48, 1.41, 1.26);          // the colour of light that comes back from stone
 constant float3 HAZE = float3(0.63, 0.60, 0.56);
 constant float CUT = 0.42;                                // what is less solid than this is not there. Only discard_fragment cuts a hole: set_opacity does nothing on an opaque material
 constant float3 GLOW = float3(0.80, 0.40, 0.18);
@@ -21,6 +21,7 @@ static float noise(float2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(chance(i), chance(i + float2(1, 0)), f.x), mix(chance(i + float2(0, 1)), chance(i + float2(1, 1)), f.x), f.y);
 }
+static float fall(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); } // 1 below a, 0 above b. A smoothstep with its edges the other way round is not defined
 static float cube(float x) { return x * x * x; }
 static float fifth(float x) { float q = x * x; return q * q * x; }
 static float layers(float2 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.7) * 0.15; }
@@ -35,6 +36,8 @@ struct Skin {
     float back = 0;     // light from the walls around
     float3 glow = float3(0);
     bool smooth = false; // no picture of bumps
+    bool floor = false;  // the ground of the roaming: its light from the lamps is in a picture
+    float low = 0.25;    // how much of that light comes back from the ground to what stands on it
 };
 
 // custom_parameter: x light from the walls, y sky, z haze, each already scaled by the hour, and w the place
@@ -43,27 +46,58 @@ struct Skin {
 // the hour follows from the sun's height, with the same edges as in Look.swift, so nothing jumps at sunset.
 constant float3 DUSK = float3(0.020, 0.027, 0.050);        // the far end of an evening
 constant float3 LAMPWARM = float3(1.90, 1.15, 0.55);       // the colour of a lamp's light on stone
-constant float3 NIGHTFILL = float3(1.15, 1.02, 0.92);      // the rest of a town at night: windows, sky and far lamps together
+constant float DAY_LOOK = 1.611307;                        // the baked afternoon, for surfaces whose custom_parameter is a pose (people, animals)
 static float placeOf(float4 look) { return floor(look.w); } // only the integer stores the mode
 static float sunHeightOf(float4 look) { float code = fract(look.w) * 3600000.0; return clamp((code - floor(code / 1000.0) * 1000.0 - 50.0) / 450.0 - 1.0, -1.0, 1.0); }
 static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 / 1000.0) / 10.0; } // degrees from north
 static float3 sunDirOf(float4 look) { float b = sunBearingOf(look) * 0.0174533, s = sunHeightOf(look), c = sqrt(max(0.0, 1.0 - s * s)); return float3(c * sin(b), s, -c * cos(b)); }
 static float daylightOf(float4 look) { return smoothstep(-0.10, 0.08, sunHeightOf(look)); }
 static float lampsOf(float4 look) { return 1.0 - smoothstep(-0.07, 0.05, sunHeightOf(look)); }
+static float lanesLit(float4 look) { return placeOf(look) < 1.0 ? lampsOf(look) : 0.0; } // the lamps of the roaming
 static float darknessOf(float4 look) { return 1.0 - smoothstep(-0.28, 0.01, sunHeightOf(look)); }
-// People and animals keep a pose in custom_parameter, so the hour reaches them by two numbers they have no other use for
-// (World.poseLight): the walls' light as the roughness scale, and the sun's height, from 0 to 1, as the metallic scale.
-static float4 hourOf(realitykit::surface_parameters p) { return float4(p.material_constants().roughness_scale(), 1.0, 1.0, 1.0 + (2200000.0 + floor(p.material_constants().metallic_scale() * 900.0) + 50.0) / 3600000.0); }
 static float day(realitykit::surface_parameters p) { return daylightOf(p.uniforms().custom_parameter()); }
 static float lamps(realitykit::surface_parameters p) { return lampsOf(p.uniforms().custom_parameter()); }
-static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
+// After dark the lanes of the roaming are lit by their own lamps. tools/lamps.py worked it out ahead in Data/ground_lamps.png, with the shadows: the light on the
+// ground in red for the warm lanterns and in green for the white street lamps, and in blue the two lamps that a place sees; its last rows say where those hang.
+// What stands on the ground is lit from there, dot by dot, so that stone shows its face to its lamp. No light of RealityKit's own is spent on it.
+constant float3 LANTERN = float3(1.0, 0.74, 0.46), STREET = float3(1.0, 0.94, 0.84);
+constant float4 LAMPS[5] = {float4(0.0), float4(LANTERN * 4.2, 13.0), float4(STREET * 11.0, 25.0), float4(LANTERN * 2.6, 10.0), float4(STREET * 8.0, 20.0)}; // how strong, and how far it reaches: KINDS in lamps.py
+static float3 oneLamp(metal::texture2d<half> map, uint2 place, float3 at, float3 n) {
+    float3 a = round(float3(map.read(place).rgb) * 255.0), b = round(float3(map.read(place + uint2(1, 0)).rgb) * 255.0);
+    float4 lamp = LAMPS[min(uint(b.z), 4u)];
+    float3 to = float3((a.x * 256.0 + a.y) / 65535.0 * 124.0 - 62.0, a.z * 0.05 - 4.0, (b.x * 256.0 + b.y) / 65535.0 * 124.0 - 62.0) - at;
+    float q = dot(to, to);
+    if (b.z < 0.5 || q > lamp.w * lamp.w) return float3(0.0);
+    to /= sqrt(q);
+    float gives = b.z == 2.0 ? smoothstep(0.06, 0.45, to.y) * (1.0 - 0.4 * smoothstep(0.5, 1.0, to.y)) : fall(0.45, 0.85, -to.y), k = q / (lamp.w * lamp.w), ends = max(1.0 - k * k, 0.0);
+    float faces = dot(n, to);
+    if (q < 0.026 && faces < 0.0 && b.z < 2.0) return lamp.rgb * gives * 1.3; // the glass of the lantern itself
+    float3 light = lamp.rgb * gives * ends * ends * max(faces, 0.0) / max(q, 0.12);
+    return light / sqrt(1.0 + light.r * light.r / 9.0); // never over 3, or the stone and the door beside a lantern burn out to white
+}
+static float3 byLamps(realitykit::surface_parameters p, Skin s, float3 at) {
+    float3 flat = p.geometry().normal(), n = s.smooth ? flat : normalize(p.geometry().tangent() * s.bump.x + p.geometry().bitangent() * s.bump.y + flat * s.bump.z);
+    float2 there = (at.xz + flat.xz * 0.3) / 124.0 + 0.5; // a wall asks a little before itself
+    if (any(abs(there - 0.5) > 0.49)) return float3(0.0);
+    auto map = p.textures().specular();
+    float2 ground = float2(map.sample(framed, there, level(0.0)).rg);
+    float3 light = (LANTERN * ground.r * ground.r + STREET * ground.g * ground.g) * 1.5;
+    uint pair = uint(round(float(map.read(uint2(there * 512.0)).b) * 255.0));
+    if (pair == 0) return light * (s.floor ? 1.0 : s.low);
+    uint2 place = uint2(pair % 128 * 4, 511 - pair / 128);
+    float3 one = oneLamp(map, place, at, n) + oneLamp(map, place + uint2(2, 0), at, n);
+    if (!s.floor) return one + light * s.low;
+    float3 even = oneLamp(map, place, at, flat) + oneLamp(map, place + uint2(2, 0), at, flat);
+    return light * clamp((one.g + 0.01) / (even.g + 0.01), 0.45, 1.8); // the picture knows the shadows, this every stone
+}
+static void finish(realitykit::surface_parameters p, Skin s, float4 look, float on) { // on: how much the lamps of the roaming burn
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
     float haze = (1.0 - exp(-pow(max(far - 12.0, 0.0) / 2600.0, 1.15))) * look.z;
     float toSun = fifth(max(dot(-p.geometry().view_direction(), sunDirOf(look)), 0.0)) * daylightOf(look);
-    float3 dark = placeOf(look) < 1.0 ? NIGHTFILL : LAMPWARM; // where the lanterns are baked, what is left of the night is cooler than they are
-    float3 light = s.color * mix(dark, WARM, daylightOf(look)) * s.back * look.x + s.glow;
+    float3 light = s.color * mix(LAMPWARM, WARM, daylightOf(look)) * s.back * look.x + s.glow;
+    if (on > 0.0) light += s.color * byLamps(p, s, at) * on;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
     out.set_emissive_color(half3(light * (1.0 - haze) + mix(DUSK, HAZE + GLOW * toSun * 0.16, daylightOf(look)) * haze));
@@ -73,7 +107,7 @@ static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     out.set_ambient_occlusion(half(saturate(s.sky * look.y)));
     out.set_specular(half(0.5));
 }
-static void finish(realitykit::surface_parameters p, Skin s) { finish(p, s, p.uniforms().custom_parameter()); }
+static void finish(realitykit::surface_parameters p, Skin s) { float4 look = p.uniforms().custom_parameter(); finish(p, s, look, lanesLit(look)); }
 
 static float3 bumpFrom(float3 c, float strength) { float3 n = c * 2.0 - 1.0; return float3(n.xy * strength, max(n.z, 0.2)); }
 static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().color().rgb; return c * c; } // stored as a square root
@@ -91,86 +125,349 @@ static float3 weather(realitykit::surface_parameters p, float3 c, float3 at, flo
     return mix(c, c * float3(1.05, 0.97, 0.86), smoothstep(0.35, 0.75, many(q * 0.31 + 20.0)));
 }
 
+// The roaming, whose sun moves. An upright wall sees half of the sky at most, and the sky's light on it counts only that half already: it was taken
+// twice, so every wall was half as light as it should be. From wall to wall the light goes on down a lane, and the eye opens up for the shade.
+// What comes back was worked out for one afternoon: a wall that looks away from the sun looks at one that stands in it.
+static void inShade(realitykit::surface_parameters p, thread Skin &s) {
+    float4 look = p.uniforms().custom_parameter();
+    if (placeOf(look) >= 1.0) return;
+    float3 n = p.geometry().normal();
+    s.sky = pow(saturate(s.sky / (0.5 + 0.5 * max(n.y, 0.0))), 0.55);
+    s.back *= 1.0 + 3.0 * daylightOf(look) * max(-dot(n.xz, sunDirOf(look).xz), 0.0);
+}
 static Skin lit(realitykit::surface_parameters p, float3 color) {
     Skin s;
     s.color = color;
     s.sky = p.geometry().color().a;
     s.back = p.geometry().uv1().x;
+    inShade(p, s);
     return s;
 }
 
-// The light of the lanterns on a wall, worked out ahead like that of the day (bake.cpp): nothing until dusk, and nothing in a place that has none.
-static Skin lanternLit(realitykit::surface_parameters p, Skin s) { s.glow += s.color * LAMPWARM * (p.geometry().uv1().y * 0.30 * lamps(p)); return s; }
+// The walls of the roaming. Every run of a course, from one upright joint to another, takes one of the five high courses of the picture,
+// by chance and sometimes turned round, so the courses are 27 to 29 cm high, as on the houses here, and no wall repeats itself.
+constant float COURSE = 0.28, RUN = 1.82; // metres
+constant float4 COURSES[5] = {            // in the picture: where a course begins, how high it is, where an upright joint stands in it, and what makes it as pale as the others
+    float4(0.0117, 0.1504, 0.8516, 1.02), float4(0.1621, 0.1553, 0.7676, 1.14), float4(0.3174, 0.1523, 0.9189, 1.24),
+    float4(0.4697, 0.1572, 0.3506, 0.86), float4(0.8574, 0.1543, 0.8975, 0.95)};
+struct Laid { float2 at, dx, dy; float turn, tone; };
+static Laid laid(float2 uv, float house) { // uv as the model has it: 3 m a picture, and 1 at the foot of the house
+    float high = (1.0 - uv.y) * 3.0, y = high / COURSE + 0.02 * sin(high * 7.3 + house), row = floor(y);
+    float x = uv.x * 3.0 / RUN + chance(float2(row * 1.7 + 0.3, house + 3.1)), run = floor(x);
+    float any = chance(float2(run * 1.3 + 0.7, row * 0.77 + house));
+    float4 k = COURSES[int(any * 4.999)];
+    Laid l;
+    l.turn = fract(any * 37.0) < 0.5 ? 1.0 : -1.0;
+    l.tone = k.w * (0.94 + 0.12 * fract(any * 91.0));
+    l.at = float2(k.z + (x - run) * l.turn, k.x + (1.0 - y + row) * k.y);
+    float2 size = float2(3.0 / RUN * l.turn, 3.0 / COURSE * k.y);
+    l.dx = dfdx(uv) * size; l.dy = dfdy(uv) * size; // how fine the picture is along the wall. The jump from stone to stone would blur every joint
+    return l;
+}
 
 // ---- stone: walls, roofs, tiles. The picture is seen again, much smaller, close to the eye: a cat looks at it from a hand away
 static Skin stone(realitykit::surface_parameters p, float bump, float upright, float fine) {
     float2 uv = p.geometry().uv0();
     float3 at = p.geometry().world_position();
     float near = (1.0 - smoothstep(1.5, 9.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz))) * fine;
-    float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
-    float3 n = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), bump);
+    float3 c, n;
+    bool own = upright > 0.0 && p.geometry().uv1().y < 0.0; // a stone cut by itself (tools/steps.py) brings its own place in the picture
+    bool laidOut = upright > 0.0 && !own && placeOf(p.uniforms().custom_parameter()) < 1.0;
+    if (laidOut) {
+        Laid l = laid(uv, dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)));
+        c = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
+        c *= mix(float3(0.72, 0.67, 0.60), float3(1.0), smoothstep(-0.1, 0.5, (1.0 - uv.y) * 3.0 + (l.tone - 1.0) * 1.2)); // damp and mud at the foot, stone by stone
+        n = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), bump) * float3(l.turn, 1.0, 1.0);
+    } else {
+        c = float3(p.textures().base_color().sample(tiled, uv).rgb);
+        n = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), bump);
+    }
     if (near > 0.0) {
-        float2 w = uv * 5.3 + 0.37;
+        float2 w = uv * 5.3 + 0.37, side = float2(1.0);
+        if (laidOut || own) { side = fract(w / float2(0.84, 0.22)) * 2.0 - 1.0; w = float2(0.31, 0.185) + abs(side) * float2(0.42, 0.11); } // the longest stone of the picture, to and fro: a small wall inside every stone was seen
         float3 d = float3(p.textures().base_color().sample(tiled, w).rgb);
         c *= mix(1.0, 0.45 + dot(d, float3(0.36)), near * 0.6);
-        n += float3(float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0, 0.0) * near * 0.45;
+        n += float3((float3(p.textures().normal().sample(tiled, w).rgb).xy * 2.0 - 1.0) * sign(side), 0.0) * near * 0.45;
     }
-    Skin s = lit(p, weather(p, c * tint(p), at, upright));
+    float3 t = tint(p);
+    if (laidOut) t.g = min(t.g, t.r * 0.88); // on every photograph the stone here has clearly more red than green, and some houses were olive
+    Skin s = lit(p, weather(p, c * t, at, upright));
     s.bump = n;
-    return lanternLit(p, s);
+    return s;
 }
 [[visible]] void wallSurface(realitykit::surface_parameters p) { finish(p, stone(p, 1.0, 1.0, 1.0)); }
-[[visible]] void roofSurface(realitykit::surface_parameters p) { finish(p, stone(p, 0.8, 0.0, 1.0)); }
+// A flat roof here is sealed with sheets of bitumen a metre wide, each lapped over the one before, and painted white against the sun. The paint goes where feet
+// and brooms go and where water stood. https://commons.wikimedia.org/wiki/File:איטום_הגג.jpg. uv0 runs along and across the sheets, `roof` is its own number: tools/roofs.py
+static Skin sealed(realitykit::surface_parameters p, float roof) {
+    Skin s = stone(p, 0.35, 0.0, 1.0);
+    auto cloud = [&](float2 q) { return float2(p.textures().custom().sample(soft, q / 64.0).rg); };
+    float2 m = p.geometry().uv0() * 3.4, own = float2(chance(float2(roof, 1.7)), chance(float2(roof, 5.1))) * 40.0;
+    float fine = max(length((p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz) * 0.0007, 0.002);
+    float row = floor(m.y), across = m.y - row, end = m.x + chance(float2(row, roof)) * 10.0, roll = floor(end / 10.0);
+    float tone = chance(float2(row + 0.5, roll * 3.1 + roof)), lap = min(across, end - roll * 10.0);   // from the edge of the sheet above; a roll is ten metres long
+    float2 large = cloud(m * 0.35 + own), middle = cloud(m * 1.7 + own), small = cloud(m * 7.0);
+    float worn = smoothstep(0.50, 0.66, large.y * 0.55 + middle.y * 0.30 + small.y * 0.15 + (tone - 0.5) * 0.10 + (chance(float2(roof, 9.3)) - 0.5) * 0.16 + 0.10 * fall(0.0, 0.16, across));
+    float water = large.x + (middle.y - 0.5) * 0.16 + (small.y - 0.5) * 0.05, pool = smoothstep(0.62, 0.635, water), rim = pool * fall(0.635, 0.665, water); // rain stood here, and left its dust along the edge
+    float3 paint = float3(0.60, 0.595, 0.57) * (0.93 + 0.10 * tone), sheet = float3(0.265, 0.262, 0.255) * (0.85 + 0.3 * small.x);
+    float3 c = mix(paint, sheet, worn * 0.8);
+    c *= mix(1.0, 0.91, pool) * mix(float3(1.0), float3(0.78, 0.73, 0.66), rim * (0.3 + 0.7 * small.x));
+    c *= 0.90 + 0.20 * middle.x;
+    c *= 1.0 - 0.72 * fall(0.0, 0.010 + fine, lap) * min(1.0, 0.010 / fine);                            // bitumen that came out of the seam
+    s.color = mix(c, c * s.color / 0.5, 0.35);
+    s.bump.y += 0.35 * fall(0.0, 0.05, lap) * fall(0.01, 0.03, fine);
+    s.rough = 0.82;
+    return s;
+}
+[[visible]] void roofSurface(realitykit::surface_parameters p) { float roof = p.geometry().uv1().y; finish(p, roof > 1.5 ? sealed(p, roof) : stone(p, 0.8, 0.0, 1.0)); }
 [[visible]] void tileSurface(realitykit::surface_parameters p) { Skin s = stone(p, 1.3, 0.0, 0.5); s.rough = 0.78; finish(p, s); }
+
+// The tower over the roofs in the north is the Clal Center of 1972: pale concrete, one dark band of windows on every floor, blank posts at
+// the corners, and a cooler here and there. https://commons.wikimedia.org/wiki/File:Mercaz_Clal_exterior2.jpg
+static Skin office(realitykit::surface_parameters p, float2 m, float2 size, float seed) {
+    float3 at = p.geometry().world_position();
+    float soft = max(length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz) * 0.0006, 0.01);
+    float2 one = float2(1.3, 3.8), id = floor(m / one), f = m - (id + float2(0.5, 0.0)) * one; // a pane, and a floor: 57 m and 15 floors
+    float a = chance(id + seed), b = chance(id * 1.7 + seed + 3.0);
+    float band = smoothstep(-soft, soft, min(min(f.y - 1.7, 3.2 - f.y), min(m.x, size.x - m.x) - 0.9)) * step(6.0, size.x) * step(1.0, id.y) * step(m.y, size.y - 2.4);
+    float cooler = smoothstep(-soft, soft, min(0.42 - abs(f.x), min(f.y - 1.7, 2.4 - f.y))) * step(0.88, b);
+    float3 pane = mix(float3(0.09), a < 0.3 ? float3(0.20, 0.19, 0.17) : float3(0.035, 0.040, 0.046), smoothstep(-soft, soft, 0.58 - abs(f.x)));
+    pane *= mix(0.45, 1.0, smoothstep(0.0, 0.6, 3.2 - f.y)); // the floor above throws its shade
+    Skin s;
+    s.color = weather(p, mix(float3(0.66, 0.63, 0.58), mix(pane, float3(0.55, 0.55, 0.53), cooler), band), at, 1.0);
+    s.rough = mix(0.9, 0.25, band * (1.0 - cooler));
+    s.glow = float3(1.0, 0.76, 0.48) * band * (1.0 - cooler) * lamps(p) * step(0.90, a) * 0.35;
+    return s;
+}
+
+// The two towers of 29 floors beside the market, Etz Chaim: glass balconies at the corners, and stone with small windows between them.
+// https://ashtrom.co.il/en/projects/tree-of-life
+static Skin flats(realitykit::surface_parameters p, float2 m, float2 size, float seed) {
+    float3 at = p.geometry().world_position();
+    float soft = max(length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz) * 0.0006, 0.01);
+    float2 one = float2(size.x * 0.44 / 3.0, 3.25), id = floor(float2(m.x - size.x * 0.28, m.y) / one), f = float2(m.x - size.x * 0.28, m.y) - (id + float2(0.5, 0.0)) * one;
+    float a = chance(id + seed), core = min(m.x, size.x - m.x) - size.x * 0.28;
+    float corner = fall(-soft, soft, core) * smoothstep(-soft, soft, min(f.y - 0.45, 3.2 - f.y));             // the pale edge of every floor stays
+    float hole = smoothstep(-soft, soft, min(core, min(0.42 - abs(f.x), min(f.y - 1.1, 2.4 - f.y))));
+    float dark = max(corner, hole) * step(m.y, size.y - 4.0);
+    Skin s;
+    s.color = weather(p, mix(float3(0.64, 0.57, 0.46), mix(float3(0.030, 0.035, 0.040), float3(0.050, 0.075, 0.065), corner), dark), at, 0.4);
+    s.rough = mix(0.9, 0.2, dark);
+    s.glow = float3(1.0, 0.68, 0.36) * dark * lamps(p) * step(0.76, mix(a, chance(floor(m / float2(1.7, 3.25)) + seed), step(core, 0.0))) * 0.35; // behind a balcony one room is lit, not all of the floor
+    return s;
+}
+
+// what a pane mirrors: the sky above the roofs across the street, or else the wall there
+static float mirrored(realitykit::surface_parameters p) { return mix(0.25, 1.0, smoothstep(0.05, 0.40, reflect(-p.geometry().view_direction(), p.geometry().normal()).y)); }
+// A painted window that seems to stand a hand deep in the wall: a wooden frame, a curtain or closed shutters, and iron bars on the lowest floor.
+// https://commons.wikimedia.org/wiki/File:Windows_in_Nachlaot.JPG. f: from its middle, w: half its size, r: four chances of its own, fine: a dot of the screen
+struct Pane { float3 color, glow; float rough, sky; };
+static Pane painted(realitykit::surface_parameters p, float2 f, float2 w, float floor, float4 r, float fine, float far, float3 stone) {
+    float3 v = p.geometry().view_direction();
+    float deep = 0.18 * (1.0 - smoothstep(25.0, 60.0, far));
+    float2 g = f - float2(dot(v, p.geometry().tangent()), dot(v, p.geometry().bitangent())) / max(dot(v, p.geometry().normal()), 0.12) * deep, in = w - abs(g);
+    float pane = smoothstep(-fine, fine, min(in.x, in.y)), shut = step(r.z, 0.35), cloth = step(r.y, 0.55) * (1.0 - shut);
+    float3 paint = r.w < 0.35 ? float3(0.55, 0.53, 0.48) : r.w < 0.6 ? float3(0.09, 0.17, 0.13) : r.w < 0.8 ? float3(0.12, 0.22, 0.28) : float3(0.17, 0.10, 0.06);
+    float wood = fall(-fine, fine, min(min(in.x, in.y) - 0.055, min(abs(g.x) - 0.03, abs(g.y - 0.35 * w.y) - 0.022)));
+    float slat = mix(0.72, 0.45 + 0.55 * smoothstep(0.0, 0.6, fract(g.y / 0.045)), 1.0 - smoothstep(0.004, 0.015, fine));
+    float3 behind = mix(float3(0.020, 0.024, 0.028), float3(0.21, 0.195, 0.165) * (0.8 + 0.2 * sin(g.x * 75.0 + 9.0 * r.x)), cloth);
+    float solid = max(wood, shut);
+    Pane s;
+    s.color = mix(behind, paint * mix(1.0, slat, shut * (1.0 - wood)), solid) * mix(0.45, 1.0, smoothstep(0.0, 0.35, in.y + 2.0 * max(-g.y, 0.0)));
+    s.color = mix(stone * (g.y < -w.y ? 0.95 : g.y > w.y ? 0.40 : 0.65), s.color, pane);
+    float home = pane * (1.0 - solid) * step(0.52, r.x * 0.5 + r.y * 0.5) * lamps(p); // someone is home
+    s.glow = mix(float3(1.0, 0.62, 0.28), float3(1.0, 0.72, 0.42), cloth) * home * (0.45 + 0.35 * smoothstep(-w.y, w.y, g.y));
+    float iron = (floor < 0.5 ? 1.0 : 0.0) * max(fall(0.008 - 0.5 * fine, 0.008 + 0.5 * fine, abs(fract(f.x / 0.13) - 0.5) * 0.13), fall(0.012 - 0.5 * fine, 0.012 + 0.5 * fine, abs(abs(f.y) - 0.42))) * min(1.0, 0.016 / fine);
+    s.color = mix(s.color, float3(0.045, 0.045, 0.043), iron);
+    s.glow *= 1.0 - iron;
+    s.rough = mix(0.08, 0.75, max(max(solid, iron), 1.0 - pane));
+    s.sky = mix(mirrored(p), 0.6, max(max(solid, iron), 1.0 - pane));
+    return s;
+}
 
 // ---- houses further off: their windows are painted. uv1 is the length and height of the wall, alpha its number
 [[visible]] void facadeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0(), size = p.geometry().uv1();
     float3 at = p.geometry().world_position();
     float tower = step(17.0, size.y); // the high ones are of our time: smooth stone in small courses, not blocks cut by hand
-    float3 stone = float3(p.textures().base_color().sample(tiled, uv * (1.0 + 2.0 * tower)).rgb);
-    float3 c = mix(stone, float3(0.67, 0.60, 0.52), 0.7 * tower) * tint(p);
     float seed = p.geometry().color().a * 160.0;
+    bool roaming = placeOf(p.uniforms().custom_parameter()) < 1.0;
     Skin s;
-    s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.9 * (1.0 - tower));
+    bool clal = at.x > 40.0 && at.x < 135.0 && at.z > -205.0 && at.z < -150.0, market = at.x > -80.0 && at.x < -5.0 && at.z > -290.0 && at.z < -215.0;
+    if (roaming && size.y > 50.0 && (clal || market)) {
+        s = clal ? office(p, float2(uv.x, 1.0 - uv.y) * 3.0, size, seed) : flats(p, float2(uv.x, 1.0 - uv.y) * 3.0, size, seed);
+        s.sky = 0.82;
+        s.back = 0.10;
+        finish(p, s);
+        return;
+    }
+    float3 stone, paint = tint(p);
+    float sky = 0.82;
+    if (roaming && tower < 1.0) {
+        Laid l = laid(uv, floor(p.geometry().color().a * 255.0 + 0.5));
+        stone = float3(p.textures().base_color().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb) * l.tone;
+        s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, l.at, gradient2d(l.dx, l.dy)).rgb), 0.9) * float3(l.turn, 1.0, 1.0);
+    } else {
+        stone = float3(p.textures().base_color().sample(tiled, uv * (1.0 + 2.0 * tower)).rgb);
+        s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.9 * (1.0 - tower));
+        if (roaming) paint = mix(paint, float3(dot(paint, float3(0.333))), 0.7); // sawn stone is paler than the old: https://commons.wikimedia.org/wiki/File:Klal22.jpg
+    }
+    float3 c = mix(stone, float3(0.67, 0.60, 0.52), 0.7 * tower) * paint;
     float2 m = float2(uv.x, 1.0 - uv.y) * 3.0;
     if (size.x > 2.2 && size.y > 2.4) {
         float n = max(1.0, floor(size.x / (2.7 + fract(seed * 0.37) * 0.9) + 0.3)), floors = max(1.0, floor(size.y / 3.15 + 0.25));
         float2 cell = float2(size.x / n, size.y / floors), id = floor(m / cell), f = (fract(m / cell) - 0.5) * cell;
         float r1 = chance(id + seed * 1.7), r2 = chance(id * 1.3 + seed + 5.0), r3 = chance(id * 2.1 + seed * 0.7 + 9.0);
-        float has = step(mix(0.16, 0.03, tower), r1) * step(0.0, id.y) * step(id.y + 0.5, floors);
+        float has = step(0.16, r1) * step(0.0, id.y) * step(id.y + 0.5, floors);
         float2 w = float2(min(0.44 + 0.14 * chance(float2(seed, 3.0)), cell.x * 0.36), 0.66);
-        // a high house of our time has whole columns of balconies: a deep dark opening over a wall of stone
-        float balcony = tower * step(chance(float2(id.x * 3.1 + seed, 7.0)), 0.42) * step(0.5, id.y);
-        w = mix(mix(w, float2(min(0.72, cell.x * 0.3), 0.72), tower), float2(cell.x * 0.44, 1.12), balcony);
-        float edge = min(fract(m.y / cell.y), 1.0 - fract(m.y / cell.y)) * cell.y; // the line of each floor
-        c *= 1.0 - tower * (0.16 * (1.0 - smoothstep(0.05, 0.16, edge)) + 0.10 * chance(float2(id.x * 1.7 + seed, 2.0)));
         f.y -= 0.08;
         float d = max(abs(f.x) - w.x, abs(f.y) - w.y), far = length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz);
         float soft = max(far * 0.0016, 0.01), open = smoothstep(soft, -soft, d) * has, frame = smoothstep(soft, -soft, d - 0.15) * has * (1.0 - open);
         c = mix(c, c * 1.18 + 0.02, frame * 0.7);
+        if (roaming && tower < 1.0) {
+            if (open > 0.0) {
+                Pane one = painted(p, f, w, id.y, float4(r1, r2, r3, fract(seed * 0.618)), max(far * 0.0006, 0.002), far, c);
+                c = mix(c, one.color, open);
+                s.rough = mix(0.92, one.rough, open);
+                s.bump = mix(s.bump, float3(0, 0, 1), open);
+                s.glow = one.glow * open;
+                sky = mix(sky, one.sky, open);
+            }
+        } else {
         float shut = step(r3, 0.42);
         float3 inside = mix(float3(0.02, 0.026, 0.032), r2 < 0.5 ? float3(0.30, 0.28, 0.23) : float3(0.10, 0.16, 0.17), shut);
         inside *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.45, w.y - f.y)); // the thickness of the wall throws its shade
-        float rail = balcony * step(f.y + w.y, 0.92); // its wall, lit, with a shadow under the floor above it
-        inside = mix(mix(inside, float3(0.10, 0.085, 0.07), balcony * 0.7), c * 1.06, rail);
         c = mix(c, inside, open);
-        s.rough = mix(0.92, mix(mix(0.12, 0.8, shut), 0.9, balcony), open);
+        s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
-        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * (1.0 - rail) * step(mix(0.88, 0.52, lamps(p)), r2) * 0.7; // someone is home
+        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.88, 0.52, lamps(p)), r2) * (roaming ? 0.7 * lamps(p) : 0.7); // someone is home
+        }
     }
     s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
-    s.sky = 0.82;
+    s.sky = sky;
     s.back = 0.10;
     finish(p, s);
 }
 
+// ---- the street of the roaming. In the map red is asphalt, blue a lane paved with slabs, green soil, green with blue the paving of the park, and what is left are the courts
+struct Floor { float3 color; float2 lean = float2(0); float rough = 0.9; }; // lean: where it faces besides up, east and south
+// Between two joints that nobody measured: which stone, and how far it is to the joint before and after it. They stand one apart, give or take a fifth
+static float3 between(float x, float row) {
+    float i = floor(x + 0.5), j = i + 0.4 * chance(float2(i * 0.17, row)) - 0.2, side = x < j ? -1.0 : 1.0, o = i + side + 0.4 * chance(float2((i + side) * 0.17, row)) - 0.2;
+    return side > 0.0 ? float3(i, x - j, o - x) : float3(i - 1.0, x - o, j - x);
+}
+// stones laid by hand in rows, none quite straight and some of them broken: 27 by 21 cm in the courts, larger ones in the lane of Rabbi Aryeh.
+// https://commons.wikimedia.org/wiki/File:130675_jerusalem-nahlaot_PikiWiki_Israel.jpg and https://commons.wikimedia.org/wiki/File:130677_jerusalem-nahlaot_PikiWiki_Israel.jpg
+static Floor laidByHand(float2 q, float2 fine, float2 cloud, float crumb, float2 size, float3 stone) {
+    float2 a = q + 0.03 * sin(q.yx * float2(1.9, 1.3)) + 0.07 * (cloud - 0.5);
+    float3 row = between(a.y / size.y, 0.5), one = between(a.x / size.x + chance(float2(row.x * 0.061, 0.9)), row.x * 0.061);
+    float2 d = float2(min(one.y, one.z) * size.x, min(row.y, row.z) * size.y), worn = max(1.0 - d / 0.03, 0.0);
+    float x = chance(float2(one.x * 0.13, row.x * 0.061 + 3.0)), y = fract(x * 57.0), z = fract(x * 311.0);
+    float f = d.x < d.y ? fine.x : fine.y, seen = 1.0 - smoothstep(0.3, 1.0, f / size.y); // smaller than a dot of the screen, only the middle colour is left
+    float joint = smoothstep(-0.5 * f - 0.004, 0.5 * f + 0.004, 0.03 * length(worn) - 0.026 + 0.008 * y + 0.05 * crumb) * min(1.0, 0.015 / f);
+    float split = abs((one.y - one.z) * size.x + (y - 0.5) * 3.0 * (row.y - row.z) * size.y + 0.20 * (cloud.x - cloud.y)); // where a broken one has its crack
+    joint = max(joint, step(0.8, z) * fall(0.0, 0.004 + 0.5 * f, split + 0.03 * crumb) * min(1.0, 0.005 / f));
+    Floor s;
+    s.color = stone * mix(float3(1.0), x < 0.35 ? float3(0.98, 0.84, 0.76) : float3(0.88, 0.94, 1.04), seen * z * 0.8) * (1.0 + seen * 0.36 * (y - 0.5)) * (0.74 + 0.48 * cloud.y);
+    s.color = mix(s.color, mix(float3(0.20, 0.155, 0.105), float3(0.12, 0.13, 0.06), smoothstep(0.62, 0.85, cloud.x)), joint); // soil between them, and here and there a weed
+    s.lean = worn * float2(one.y < one.z ? -0.6 : 0.6, row.y < row.z ? -0.6 : 0.6) * min(1.0, 0.03 / f) + (float2(y, z) - 0.5) * 0.2 * seen + (cloud - 0.5) * 0.25 * seen;
+    s.rough = 0.86;
+    return s;
+}
+// slabs of 24 by 48 cm, every row half a slab on from the last, and no two alike. https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_P1060230.JPG
+static Floor slabs(realitykit::surface_parameters p, float2 q, float2 gx, float2 gy, float2 cloud) {
+    float2 w = q * float2(4.2, 2.1);
+    w.y += 0.5 * fmod(abs(floor(w.x)), 2.0);
+    float2 id = floor(w), from = floor(float2(chance(id * 0.31), chance(id * 0.17 + 5.0)) * float2(10.0, 5.0)); // the picture holds ten by five of them
+    w = (from + w - id) * float2(0.1, 0.2);
+    gradient2d much = gradient2d(gx * 0.42, gy * 0.42);
+    Floor s;
+    s.color = float3(p.textures().metallic().sample(tiled, w, much).rgb) * float3(1.08, 1.04, 0.97) * (0.62 + 0.36 * cloud.y);
+    s.lean = float2(1.3, -1.3) * (float3(p.textures().normal().sample(tiled, w, much).rgb).xy * 2.0 - 1.0);
+    s.rough = 0.70;
+    return s;
+}
+// the floor of Sharizli Park: small red pavers and pale bands. https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060264.JPG
+static Floor pavers(float2 q, float2 fine, float2 cloud) {
+    float2 size = float2(0.10, 0.20), w = q / size;
+    float pale = smoothstep(-0.5 * fine.x, 0.5 * fine.x, 0.4 - fract(q.x / 3.0) * 3.0);
+    w.y += 0.5 * fmod(abs(floor(w.x)), 2.0);
+    float2 id = floor(w), d = (0.5 - abs(w - id - 0.5)) * size;
+    float f = d.x < d.y ? fine.x : fine.y;
+    Floor s;
+    s.color = mix(float3(0.36, 0.26, 0.21), float3(0.46, 0.42, 0.37), pale) * (1.0 + 0.3 * (chance(id * 0.13) - 0.5) * (1.0 - smoothstep(0.05, 0.15, f))) * (0.80 + 0.36 * cloud.y);
+    s.color *= 1.0 - 0.5 * fall(-0.5 * f, 0.5 * f + 0.002, min(d.x, d.y) - 0.002) * min(1.0, 0.005 / f);
+    s.rough = 0.85;
+    return s;
+}
+// asphalt: grey and dusty, cracked, with patches where somebody dug, and now and then an iron cover. https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13159_Mazkeret_Moshe_Jerusalem.jpg
+static float2 onMap(float2 q) { return (q + float2(240.0, 308.0)) / 561.0; }
+static Floor asphalt(realitykit::surface_parameters p, float2 q, float2 gx, float2 gy, float f, float2 cloud, float2 small, float strip) { // strip: how far in from the seam of a long patch, painted in the map
+    Floor s;
+    s.color = float3(p.textures().emissive_color().sample(tiled, q * 0.31, gradient2d(gx * 0.31, gy * 0.31)).rgb) * float3(2.78, 2.50, 2.20) * (0.78 + 0.44 * cloud.y); // old, and pale with dust
+    float2 cell = float2(3.1, 5.3), id = floor(q / cell);
+    float a = chance(id * 0.37 + 0.5), b = fract(a * 57.0), c = fract(a * 311.0), e = fract(a * 1713.0);
+    float2 size = float2(mix(0.25, 1.1, b * b), mix(0.4, 2.2, c)), past = abs(q - (id + 0.5) * cell - (float2(e, b) - 0.5) * (cell - 2.0 * size)) - size;
+    float d = max(past.x, past.y) + 0.06 * (small.y - 0.5), has = step(a, 0.6) * (1.0 - smoothstep(0.03, 0.12, f)); // from afar a wide road would look spotted
+    strip += 0.03 * (small.y - 0.5);
+    s.color *= (1.0 + has * fall(-f, f, d) * (e < 0.35 ? -0.40 : e < 0.65 ? -0.18 : 0.14)) * (1.0 - 0.20 * smoothstep(-f, f, strip));
+    float tar = fall(0.008 - 0.5 * f, 0.008 + 0.5 * f, has > 0.0 ? min(abs(d), d < 0.0 ? 1.0 : abs(strip)) : abs(strip)) * min(1.0, 0.018 / f) * 0.8; // the newer patch covers the older seam
+    float crack = fall(0.0, 0.008 + 0.2 * f, abs(cloud.x + 0.10 * small.y - 0.55)) * smoothstep(0.42, 0.60, small.x) * min(1.0, 0.012 / f);
+    s.color *= 1.0 - 0.55 * max(tar, crack);
+    s.rough = 0.92;
+    float2 far = float2(2.6, 8.0), no = floor(q / far), middle = (no + 0.3 + 0.4 * float2(chance(no * 0.31 + 2.0), chance(no * 0.17 + 9.0))) * far;
+    float r = length(q - middle);
+    if (r < 0.36 && chance(no * 0.23 + 4.0) < 0.22 && float(p.textures().custom().sample(framed, onMap(middle), level(0.0)).r) > 0.97) { // a cover, only where all of it lies on asphalt
+        float lid = fall(0.29 - 0.5 * f, 0.29 + 0.5 * f, r), rim = fall(0.35 - 0.5 * f, 0.35 + 0.5 * f, r);
+        float3 iron = float3(0.115, 0.105, 0.095) * (1.0 + 0.5 * smoothstep(0.15, 0.25, abs(fract(r / 0.045) - 0.5)) * fall(0.01, 0.04, f));
+        s.color = mix(s.color, mix(float3(0.17, 0.16, 0.145), iron, lid) * (1.0 - 0.6 * fall(0.0, 0.008 + f, abs(r - 0.29))), rim);
+        s.rough = mix(s.rough, 0.55, lid);
+    }
+    return s;
+}
+static Skin street(realitykit::surface_parameters p, float3 at) {
+    float2 q = at.xz, gx = dfdx(q), gy = dfdy(q), fine = abs(gx) + abs(gy) + 0.0005; // fine: how much ground one dot of the screen covers
+    float f = max(fine.x, fine.y), near = 1.0 - smoothstep(1.0, 7.0, length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz));
+    auto clouds = [&](float2 q) { return float2(p.textures().ambient_occlusion().sample(soft, q / 64.0).rg); }; // as in weather: one layer, and three
+    float2 cloud = clouds(q * 0.3), small = clouds(q * 1.7 + 5.0);
+    float3 grain = float3(p.textures().base_color().sample(tiled, q * 1.9).rgb), map = float3(p.textures().custom().sample(framed, onMap(q), bias(-1.5)).rgb);
+    float crumb = grain.g - 0.467; // so much more or less than its middle
+    float3 k = map + (small.y - 0.5) * float3(0.40, 0.30, 0.12) + crumb * 0.35; // no edge is a ruler's
+    float wide = 0.03 + 0.6 * f;
+    float road = smoothstep(0.5 - wide, 0.5 + wide, k.r), blue = smoothstep(0.72 - wide, 0.72 + wide, k.b) * (1.0 - road), green = smoothstep(0.6 - wide, 0.6 + wide, k.g) * (1.0 - road);
+    float park = min(blue, green), soil = green - park, paved = blue - park, rest = 1.0 - road - soil - paved - park;
+    float2 there = q / 124.0 + 0.5;
+    float4 light = float4(p.textures().roughness().sample(framed, there));
+    float here = step(max(abs(q.x), abs(q.y)), 61.5), around = float(p.textures().roughness().sample(framed, there, level(2.6)).r); // the same light a metre wide: it falls beside a wall
+    Floor s;
+    s.color = float3(0.0); s.rough = 0.0;
+    auto add = [&](Floor one, float share, bool turned = false) { s.color += one.color * share; s.lean += (turned ? one.lean.yx : one.lean) * share; s.rough += one.rough * share; };
+    if (road > 0.0) add(asphalt(p, q, gx, gy, f, cloud, small, (map.g - 0.118) * 2.0), road);
+    if (paved > 0.0) { if (map.g > 0.25) add(laidByHand(q.yx, fine.yx, small, crumb, float2(0.46, 0.34), float3(0.40, 0.345, 0.285)), paved, true); else add(slabs(p, q, gx, gy, cloud), paved); }
+    if (park > 0.0) add(pavers(q, fine, cloud), park);
+    if (rest > 0.0) add(laidByHand(q, fine, small, crumb, float2(0.27, 0.21), float3(0.49, 0.42, 0.315)), rest);
+    s.color += mix(grain * float3(0.34, 0.39, 0.52), float3(0.11, 0.15, 0.05), 0.7 * smoothstep(0.48, 0.66, cloud.y)) * soil; // red earth, green after the first rain
+    s.rough += 0.95 * soil;
+    float shade = light.r / max(around, 0.05), foot = here * max(smoothstep(1.2, 1.6, shade + small.y - 0.5), fall(0.7, 0.95, shade)), edge = road * fall(0.60, 0.98, k.r);
+    s.color = mix(s.color, float3(0.21, 0.16, 0.11) * (0.5 + small.y), max(0.8 * foot, 0.6 * edge * smoothstep(0.42, 0.60, small.y))); // earth gathers at the foot of a wall, and along the asphalt
+    s.color *= mix(1.0, 0.55 + dot(grain, float3(0.30)), 0.35 + 0.45 * near); // each is worn in its own way
+    s.lean += (grain.rg - grain.gb - float2(0.284, 0.205)) * 0.5 * near;
+    Skin skin;
+    skin.color = s.color;
+    skin.bump = float3(dot(s.lean, p.geometry().tangent().xz), dot(s.lean, p.geometry().bitangent().xz), 1.0); // the ground was laid in many pieces, each with axes of its own
+    skin.rough = s.rough;
+    skin.sky = mix(0.85, light.r * light.r, here);
+    skin.back = mix(0.08, light.g * light.g, here);
+    skin.floor = true;
+    inShade(p, skin);
+    return skin;
+}
 // ---- the street: soil, asphalt and paving from the painted map (custom), light from its own picture (roughness)
 [[visible]] void groundSurface(realitykit::surface_parameters p) {
     float3 at = p.geometry().world_position();
     float2 q = at.xz;
     auto clouds = [&](float2 q) { return float2(p.textures().ambient_occlusion().sample(soft, q / 64.0).rg); }; // as in weather: one layer, and three
     bool course = placeOf(p.uniforms().custom_parameter()) >= 1.0; // there the map's place and the light come with the points
+    if (!course) { finish(p, street(p, at)); return; }
     float3 k = float3(p.textures().custom().sample(framed, course ? p.geometry().uv0() : (q + float2(240.0, 308.0)) / 561.0).rgb);
     k = k * k * (k * 0.305306 + 0.682171) + k * 0.012523; // the map is a picture, its weights are straight
     float green = course ? p.geometry().uv1().y : 0.0;     // of the whole place, or, below zero, only where the map is all garden
@@ -202,7 +499,6 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.rough = mix(0.93, 0.78, k.b);
     s.sky = mix(0.85, light.r * light.r, here);
     s.back = mix(0.08, light.g * light.g, here);
-    if (!course) s.glow = s.color * LAMPWARM * (light.b * light.b * 0.9 * lamps(p) * here);
     if (course) { s.sky = p.geometry().color().a; s.back = p.geometry().uv1().x; }
     finish(p, s);
 }
@@ -221,13 +517,45 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 }
 
 // ---- small things
+// How far away the cat is. The roaming writes it into the last digits of the near plane, the one number of the eye that every surface is told; a course and the sun's shadows have none
+static float catAway(realitykit::surface_parameters p) {
+    float4x4 lens = p.uniforms().view_to_projection();
+    float away = (lens[3][2] - 0.05) * 100000.0;
+    return lens[2][3] < -0.5 && away > 0.1 && away < 20.0 ? away : 0.0;
+}
+// Dots that lie evenly, for what fades: neighbours differ as much as they can
+static float grain(realitykit::surface_parameters p) { return fract(52.9829189 * fract(dot(floor(p.geometry().screen_position().xy), float2(0.06711056, 0.00583715)))); }
+// What stands between the eye and the cat opens up softly, so that nothing ever hides it. `wide`: how far around the cat, in metres. `near`: what is closer to the eye than this opens too. `reach`: how far it opens where no cat is told. `low`: how far below the middle of the picture it still does
+static bool opens(realitykit::surface_parameters p, float wide, float near, float reach, float low) {
+    float cat = catAway(p);
+    if (cat > 0.0) reach = cat;
+    if (reach == 0.0) return false;
+    float3 seen = (p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz;
+    float2 beside = seen.xy / max(-seen.z, 0.01) * reach;
+    float far = length(seen), before = max((cat > 0.0 ? smoothstep(cat - 0.15, cat + 0.05, far) : smoothstep(reach - 0.5, reach, far)), smoothstep(low * 0.7, low, -beside.y));
+    float stays = smoothstep(near * 0.5833333, near, far) * max(before, smoothstep(wide, wide * 2.0, length(beside)));
+    return grain(p) >= stays;
+}
+static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24, 0.5, 0.0, 0.46); } // a pot, a post, a pipe; what the cat stands on stays
 [[visible]] void plainSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment();
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
-    s.glow = s.color * p.geometry().uv1().y * lamps(p) * float3(5.0, 3.6, 2.2); // a lamp, lit as the sun sets
+    float shine = p.geometry().uv1().y;
+    s.glow = s.color * lamps(p) * (shine > 1.5 ? float3(9.0, 8.6, 7.8) : shine * float3(5.0, 3.6, 2.2)); // a lamp, lit as the sun sets; 2 is a white one
     finish(p, s);
+}
+// What something polished mirrors in a lane: the sky over the roofs, house beside house, and the road. The light that RealityKit brings back knows the sky alone,
+// the same on every side, and in that a parked car looks like clay.
+static float3 laneAround(float3 r, float3 at, float day) {
+    float round = atan2(r.x, r.z) * 2.6 + dot(at.xz, float2(0.06, 0.05)), house = floor(round), roof = 0.32 + 0.22 * chance(float2(house, 3.0));
+    float3 sky = mix(float3(0.62, 0.74, 0.88), float3(0.18, 0.32, 0.62), smoothstep(0.3, 1.0, r.y));
+    float3 wall = float3(0.40, 0.33, 0.24) * (0.55 + 0.6 * chance(float2(house, 7.0))), road = float3(0.17, 0.16, 0.15);
+    float3 seen = mix(road, mix(wall, sky, smoothstep(roof - 0.02, roof + 0.02, r.y)), smoothstep(-0.06, 0.02, r.y));
+    return mix(DUSK + seen * 0.015, seen, day);
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
 [[visible]] void plumageSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment(); // a parked car
     float2 q = p.geometry().uv0(), how = p.geometry().uv1();
     float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
     float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
@@ -238,12 +566,29 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     s.color = mix(s.color, float3(0.22, 0.26, 0.31), smoothstep(0.75, 1.0, how.y) * smoothstep(0.25, 0.95, p.geometry().normal().y) * 0.7); // the sky in an eye
     s.rough = mix(0.58, 0.14, saturate(how.y));
     s.smooth = true;
+    float polish = smoothstep(0.45, 0.75, how.y);
+    if (polish > 0.0) {
+        float3 v = p.geometry().view_direction(), n = normalize(p.geometry().normal());
+        s.glow = laneAround(reflect(-v, n), p.geometry().world_position(), day(p)) * (0.16 + 0.84 * fifth(1.0 - saturate(dot(n, v)))) * polish * mix(0.4, 1.0, s.sky); // more than lacquer gives back by the book: a lane is brighter than our numbers for it
+    }
     finish(p, s);
 }
-[[visible]] void metalSurface(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, lanternLit(p, s)); }
+[[visible]] void metalSurface(realitykit::surface_parameters p) { if (thingOpens(p)) discard_fragment(); Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
-    s.glow = float3(1.0, 0.60, 0.27) * lamps(p) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
+    float3 lamp = float3(1.0, 0.60, 0.27) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
+    if (placeOf(p.uniforms().custom_parameter()) < 1.0) {
+        s.sky = mirrored(p); // the light worked out ahead finds no sky deep in a window, and without a sky nothing comes back from the pane: a black hole
+        float2 at = p.geometry().uv0();
+        float number = floor(at.x), x = at.x - number;
+        if (number > 0.5) { // from tools/panes.py: which window, how far across it and how far up. All of it is lit, or none, and half of them have a curtain
+            float who = chance(float2(number * 0.137, 0.71)), apart = fract(who * 311.0) * 0.45 - 0.12, side = 0.5 - abs(x - 0.5);
+            float cloth = step(0.5, fract(who * 57.0)) * fall(0.49, 0.51, side + apart), fold = 0.82 + 0.18 * sin(x * 55.0 + who * 40.0);
+            s.color = mix(s.color, float3(0.21, 0.195, 0.165) * fold, cloth);
+            lamp = step(0.45, who) * mix(float3(1.0, 0.60, 0.27) * 0.55 * smoothstep(-0.6, 0.8, at.y), float3(1.0, 0.72, 0.42) * 0.5 * fold, cloth);
+        }
+    }
+    s.glow = lamp * lamps(p);
     finish(p, s);
 }
 // the lakes and the brooks of a park: still, dark green water that mirrors the sky, and more of it the further one looks
@@ -273,17 +618,19 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
 }
 [[visible]] void propSurface(realitykit::surface_parameters p) {
+    if (thingOpens(p)) discard_fragment();
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
     s.smooth = true;
-    finish(p, lanternLit(p, s));
+    finish(p, s);
 }
 [[visible]] void barkSurface(realitykit::surface_parameters p) {
+    if (opens(p, 0.35, 1.2, 1.4, 100.0)) discard_fragment();
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
-    finish(p, lanternLit(p, s));
+    finish(p, s);
 }
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0().yx;
@@ -291,13 +638,13 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     Skin s = lit(p, tint(p) * (0.45 + dot(c, float3(0.42)))); // old paint over wood
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.8);
     s.rough = 0.72;
-    finish(p, lanternLit(p, s));
+    finish(p, s);
 }
 
 // ---- leaves: they let the low sun through, and the wind moves them
 [[visible]] void leafSurface(realitykit::surface_parameters p) {
     half4 c = p.textures().base_color().sample(tiled, p.geometry().uv0());
-    if (c.a < CUT) discard_fragment();
+    if (c.a < CUT || opens(p, 0.6, 1.2, 2.4, 100.0)) discard_fragment();
     Skin s = lit(p, float3(c.rgb) * tint(p));
     float through = cube(max(dot(-p.geometry().view_direction(), sunDirOf(p.uniforms().custom_parameter())), 0.0));
     s.glow = s.color * float3(1.7, 1.15, 0.6) * (0.08 + through * 0.45) * s.sky * day(p);
@@ -310,7 +657,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float3 at = p.geometry().world_position();
     float a = t * 1.35 + at.x * 0.22 + at.z * 0.27, gust = 0.55 + 0.45 * sin(t * 0.37 + at.x * 0.03), flutter = sin(t * 7.0 + dot(at, float3(5.0, 3.0, 4.0)));
     float3 sway = float3(sin(a) + 0.4 * sin(a * 2.7 + at.y * 2.0), 0.25 * sin(a * 1.9 + at.x), cos(a * 0.9) + 0.4 * sin(a * 3.1 + at.x * 2.0));
-    p.geometry().set_world_position_offset(sway * 0.05 * gust + float3(flutter, flutter * 0.6, -flutter) * 0.012 * gust);
+    float held = 1.0 - p.geometry().uv1().y; // a plant in a pot and ivy on a wall hardly move, a tree does (tools/green.py)
+    p.geometry().set_world_position_offset((sway * 0.05 + float3(flutter, flutter * 0.6, -flutter) * 0.012) * gust * held);
 }
 
 // ---- feathers: white on their sheet, coloured by the points. The low sun shines through the wings
@@ -330,7 +678,8 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     float2 uv = p.geometry().uv0();
     float3 c = float3(p.textures().base_color().sample(framed, uv).rgb);
     float2 w = uv * float2(4.0, 8.0) * 120.0;
-    Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
+    float threads = 0.06 * (1.0 - smoothstep(0.15, 0.4, max(fwidth(w.x), fwidth(w.y)))); // seen from a hand away only, further off they would draw rings
+    Skin s = lit(p, c * tint(p) * (0.94 + threads * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
     float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0); // the sun shines through it
     s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky * day(p);
     s.smooth = true;
@@ -383,7 +732,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
 }
 
 // ---- people. The limbs move here; the first texture number says which one a point belongs to: 0 trunk, 1 head, 2/3 left arm, 4/5 right arm, 6/7 left leg, 8/9 right leg.
-// custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand, w turn of the head. As LIMBS in people.js
+// custom_parameter: x where in the step the legs are, y how far they step, z a wave of the hand and twice how far of 31 the whole person has faded, w turn of the head. As LIMBS in people.js
 static float3 spinX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
 static float3 spinY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 static float3 spinZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
@@ -416,6 +765,7 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
 }
 [[visible]] void personLimbs(realitykit::geometry_parameters p) {
     float4 pose = p.uniforms().custom_parameter();
+    pose.z = fmod(pose.z, 2.0);
     float t = p.uniforms().time(), tag = p.geometry().uv1().y + 0.5, size = tag > 65536.0 ? 0.72 : 1.0; // a child is marked by one more bit
     tag = fmod(tag, 65536.0);
     float k = floor(tag / 1024.0) / 63.0, second = floor(fmod(tag, 1024.0) / 32.0), first = floor(fmod(tag, 32.0));
@@ -425,7 +775,10 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     p.geometry().set_normal(normalize(up));
 }
 // skin, cloth, hair, shoes, eyes and knitting (tools/people.py). uv0: side and height on the resting body
+// Decode light packed by PeopleBodies alongside the animation pose.
+static float4 hourOf(realitykit::surface_parameters p) { return float4(p.material_constants().roughness_scale(), 1.0, 1.0, 1.0 + (2200000.0 + floor(p.material_constants().metallic_scale() * 900.0) + 50.0) / 3600000.0); }
 [[visible]] void personSurface(realitykit::surface_parameters p) {
+    if (grain(p) < floor(p.uniforms().custom_parameter().z / 2.0) / 31.0) discard_fragment(); // stands between the eye and the cat
     float2 q = p.geometry().uv0();
     float kind = p.geometry().uv1().x + 0.5;
     float3 n = p.geometry().normal(), c = tint(p);
@@ -451,8 +804,10 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     }
     else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
     s.color = c;
-    s.back = mix(0.13, 0.42, lampsOf(hourOf(p))) * (1.0 - 0.5 * s.sky); // at night the lamps of the street stand for more of it
-    finish(p, s, hourOf(p));
+    s.back = 0.13 * (1.0 - 0.5 * s.sky);
+    float on = p.material_constants().specular_scale();
+    s.back *= 1.0 - 0.85 * on;
+    finish(p, s, hourOf(p), on);
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
 // custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
@@ -556,7 +911,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, hourOf(p));
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK), 0.0); // a pose, not the hour: the baked afternoon
 }
 
 // ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
@@ -665,12 +1020,31 @@ static float patches(float2 p) {
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, hourOf(p));
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK), 0.0); // a pose, not the hour: the baked afternoon
 }
 // ---- the sky: a photograph, brighter than the screen where the sun is. On a course it is the baked afternoon
 // as it always was; in the roaming the same clouds dim and cool through twilight, the last light stands where the
 // sun set (or the first where it rises), stars come out between the clouds, and the sun and a thin moon are drawn
 // where they really are. The photograph's own sun is held down in the roaming, so there are never two.
+// The roaming's sky. The photograph gives its clouds alone: its broad brightness, which is a sun of its own, is divided out, and the sun of the hour lights them. The fourth number is how much cloud there is
+static float4 liveSky(realitykit::surface_parameters p, float3 v, float3 sun, float2 uv, float up) {
+    const float3 seen = float3(0.2126, 0.7152, 0.0722);
+    float3 c = pow(float3(p.textures().emissive_color().sample(framed, uv, level(0.0)).rgb), float3(2.2));
+    float broad = 0.0; // four looks at a small copy between its dots, or its squares would be seen
+    for (int i = 0; i < 4; i++) {
+        float2 q = float2(uv.x + (float(i & 1) - 0.5) / 64.0, clamp(uv.y + (float(i >> 1) - 0.5) / 16.6, 0.03, 0.97));
+        broad += dot(pow(float3(p.textures().emissive_color().sample(soft, q, level(6.0)).rgb), float3(2.2)), seen) * 0.25;
+    }
+    float3 tone = pow(float3(p.textures().emissive_color().sample(soft, uv, level(4.0)).rgb), float3(2.2)); // its colour is too coarse to be read dot by dot
+    float smoothed = dot(pow(float3(p.textures().emissive_color().sample(soft, uv, level(3.0)).rgb), float3(2.2)), seen), grain = (dot(c, seen) - smoothed) / max(broad, 0.001);
+    float shape = smoothed / max(broad, 0.001) + grain * smoothstep(0.015, 0.05, abs(grain)); // less than that is only the squares a jpeg is made of
+    float cloud = smoothstep(0.42, 1.0, tone.r / max(tone.b, 0.001)) * smoothstep(0.90, 1.27, shape) * 0.9;
+    float near = max(dot(v, sun), 0.0), low = 1.0 - smoothstep(0.02, 0.42, sun.y);
+    float3 white = mix(float3(1.0, 0.97, 0.92), float3(1.0, 0.55, 0.30), low); // the sun on a cloud, gold when it is low
+    float3 blue = mix(float3(0.085, 0.21, 0.56), float3(0.42, 0.62, 0.86), exp(-max(up, 0.0) / 14.0)) * (1.0 + 0.8 * pow(near, 4.0));
+    float3 lit = mix(float3(0.50, 0.56, 0.66), white * 1.15, smoothstep(0.94, 1.38, shape)) * (1.0 + pow(near, 10.0));
+    return float4(mix(blue, lit, cloud) + white * (0.22 * pow(near, 10.0) + 0.8 * pow(near, 90.0)), cloud);
+}
 [[visible]] void skySurface(realitykit::surface_parameters p) {
     float3 v = normalize(p.geometry().model_position());
     float4 look = p.uniforms().custom_parameter();
@@ -690,7 +1064,7 @@ static float patches(float2 p) {
     float daylight = daylightOf(look), darkness = darknessOf(look), height = sunHeightOf(look);
     float3 sun = sunDirOf(look);
     float cloud = saturate(dot(c, float3(0.2)) * 0.8);
-    if (placeOf(look) == 0.0) c = min(c, float3(1.3)); // the roaming: the photograph's sun gives way to the real one below
+    if (placeOf(look) == 0.0) { float4 live = liveSky(p, v, sun, uv, up); c = live.rgb; cloud = live.a; }
     c *= mix(float3(0.012, 0.018, 0.040), float3(1.0), daylight);
     // the last light where the sun stands at the horizon, east at dawn and west at dusk, gone by full day and night
     float horizon = exp(-pow(height / 0.09, 2.0));
@@ -709,8 +1083,10 @@ static float patches(float2 p) {
         c += float3(0.75, 0.82, 0.95) * crescent * darkness * 1.2 * (1.0 - cloud * 0.7);
     }
     float2 q = float2(turn * 57.3, up) * 1.7;
-    float star = smoothstep(0.985, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+    bool town = placeOf(look) == 0.0; // its lights leave about two hundred stars of a whole sky, and shine on the haze and on the clouds from below
+    float few = town ? 0.9965 : 0.985, star = smoothstep(few, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
     c += star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55 * darkness;
+    if (town) c += (float3(0.046, 0.034, 0.025) * exp(-max(up, 0.0) / 14.0) + float3(0.007, 0.006, 0.006) + float3(0.026, 0.021, 0.017) * cloud) * darkness;
     p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), (1.0 - smoothstep(0.4, 5.0, up)) * 0.75)));
 }
 
@@ -757,7 +1133,9 @@ static Skin eye(float3 rest, float3 iris) {
     s.color = c * (0.8 + 0.4 * chance(cell)) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
-    s.back = mix(0.16, 0.05, lamps(p)); // at night a real lamp light falls on the cat; the uniform wash steps back
+    s.back = mix(0.16, 0.05, lamps(p)); // at night the lamps of the lanes fall on the cat; the uniform wash steps back
+    s.color = mix(s.color, dot(s.color, float3(0.3, 0.6, 0.1)) * float3(1.3, 0.95, 0.7), 0.35 * lanesLit(p.uniforms().custom_parameter())); // in little light an eye sees less colour: ginger, not red
+    s.low = 0.6;
     s.smooth = true;
     float edge = cube(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())));
     s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips

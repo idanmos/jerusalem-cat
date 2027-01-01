@@ -4,6 +4,8 @@ Written Dec 29, 2026, rewritten in English Dec 30, when iPad, Mac, Apple TV, key
 
 How to read it: a link is a source. *(judgment)* is ours, not a checked fact. *(measured)* was measured here.
 
+> **State on 1 January 2027.** The decision below stands. Android and the store wait for the owner, and only Nahlaot is played. The Mac of the owner builds everything now, so the part "When the Mac is there" is done but for looking at the Mac and Apple TV versions. `Play/` and `Scene/` are now `Core/`, `Gameplay/`, `World/` and `Rendering/`. Speed on the owner's phone: [TASKS](../TASKS.md), item 2.
+
 ## The decision
 
 **One game for Apple's devices, in one project:** iPhone, iPad, Mac, Apple TV. Swift, SwiftUI and RealityKit, with Metal of our own only where it is needed. Idan chose this over wrapping the browser game in an app (Dec 29). Android comes later and only on Idan's word: a second app in Kotlin with Filament, reading the same data and passing the same recordings.

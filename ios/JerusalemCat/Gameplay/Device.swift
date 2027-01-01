@@ -4,7 +4,7 @@ import Foundation
 /// The keys are those of the browser game. PadAndKeys brings the presses; nothing here is Apple's. First written by Gemini.
 @MainActor
 final class Device {
-    enum Key { case left, right, up, down, jump, second, act, pause, view } // second: jumps in the game, leaves a menu
+    enum Key: String { case left, right, up, down, jump, second, act, pause, view } // second: jumps in the game, leaves a menu
     enum Go { case back, on, choose, leave }
     enum From { case keyboard, controller, remote } // the remote of a television
 
@@ -12,6 +12,7 @@ final class Device {
     var strokes = false                          // the cat runs by itself, and keys are strokes
     var mirrored = false                         // Hebrew: what comes next is on the left
     var onGo: (Go) -> Void = { _ in }, onAct: () -> Void = {}, onPause: () -> Void = {}, onView: () -> Void = {}, onUse: (From) -> Void = { _ in }
+    var onSide: (Float) -> Bool = { _ in false } // left or right in a menu: true if what is picked took it for itself
     var now: From?                               // the last one that was touched, until a finger is
     private let hands: Hands
     private var held: [Int: (key: Key, from: From)] = [:] // by the number of the button, so that A and the left arrow can be held together
@@ -63,8 +64,8 @@ final class Device {
     }
     private func inMenu(_ key: Key) {
         switch key {
-        case .left: onGo(mirrored ? .on : .back)
-        case .right: onGo(mirrored ? .back : .on)
+        case .left: if !onSide(-1) { onGo(mirrored ? .on : .back) }
+        case .right: if !onSide(1) { onGo(mirrored ? .back : .on) }
         case .up: onGo(.back)
         case .down: onGo(.on)
         case .jump: onGo(.choose)

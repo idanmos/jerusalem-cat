@@ -1,98 +1,111 @@
 import SwiftUI
 
-/// Discoveries made while roaming. Historical course records stay in Save.
+/// The album is a wall of painted tiles, one for each small secret of the lanes, and a flower that completes it. What is not found yet is bare clay.
+/// A touch, an arrow or a controller lifts a tile, and its words are read below; on a wide screen, beside it.
 struct AlbumView: View {
-    let save: Save
-    var close: () -> Void
-    @State private var page = 0            // a page of secrets
-    @Environment(\.room) private var room
+    /// Each has its own place for good. The first way home paints the upper row.
+    static let wall: [Album.Secret] = {
+        let first = ["courtyard", Courtyard.secret, "roof"]
+        return first.compactMap { id in Album.secrets.first { $0.id == id } } + Album.secrets.filter { !first.contains($0.id) }
+    }()
 
-    private var perPage: Int { room.low ? 4 : 5 }
+    let game: Game
+    @FocusState private var focus: Int?
+    @Environment(\.room) private var room
+    @Environment(\.accessibilityReduceMotion) private var calm
+    private var lifted: Album.Secret { Self.wall[min(game.lifted, Self.wall.count - 1)] }
 
     var body: some View {
-        VStack(spacing: room.low ? 8 : 12) {
-            head
-            secretList
+        Group {
+            if room.wide {
+                HStack(spacing: 0) {
+                    VStack(spacing: 10) { head; if !room.low { Spacer() }; panel }.frame(width: max(270, min(420, room.size.width * 0.34)) * Machine.scale)
+                    wall(across: 4)
+                }
+                .padding(.top, room.low ? 12 : 24)
+            } else { VStack(spacing: 12) { head; wall(across: 3); panel }.padding(.top, 8) }
         }
-        .padding(.horizontal, 18).padding(.vertical, room.low ? 12 : 16)
-        .frame(maxWidth: (room.big ? 760 : 560) * Machine.scale)
-        .ceramicCard(side: 20)
-        .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
-        .padding(12)
+        .background { LinearGradient(colors: [Color(red: 234 / 255, green: 219 / 255, blue: 192 / 255), Color(red: 216 / 255, green: 195 / 255, blue: 156 / 255)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }
 
     private var head: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(AlbumText.album)).font(.of(.title).bold())
-                HStack(spacing: 12) {
-                    count(AlbumText.secrets, save.secretsFound, Album.secrets.count, "sparkles", .brick)
-                }
-                .font(.of(.footnote).bold()).monospacedDigit()
-            }
+        HStack(spacing: 12) {
+            Button { game.sheet = nil } label: { Image(systemName: "chevron.backward") }.buttonStyle(Round(size: 48)).accessibilityLabel(LocalizedStringKey(AlbumText.close))
+            Text(LocalizedStringKey(AlbumText.album)).titled(room.low ? 32 : 38).foregroundStyle(Color.cobalt).accessibilityAddTraits(.isHeader)
             Spacer()
-            Button { close() } label: { Image(systemName: "xmark") }
-                .buttonStyle(Round()).accessibilityLabel(LocalizedStringKey(AlbumText.close))
+            Text("\(game.save.secretsFound) of \(Self.wall.count)").font(.of(.headline)).monospacedDigit().foregroundStyle(Color.clay)
         }
+        .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 20).besideWindowButtons()
     }
 
-    private func count(_ name: String, _ found: Int, _ all: Int, _ sign: String, _ color: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: sign).foregroundStyle(color)
-            Text(LocalizedStringKey(name))
-            Text(verbatim: "\(found)/\(all)")
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(LocalizedStringKey(name)).accessibilityValue(Text(verbatim: "\(found)/\(all)"))
-    }
+    // MARK: the wall
 
-    // MARK: the small secrets
-
-    private var secretList: some View {
-        let all = Album.secrets, count = (all.count + perPage - 1) / perPage
-        let here = min(page, count - 1), shown = Array(all.dropFirst(here * perPage).prefix(perPage))
-        return VStack(spacing: 8) {
-            ForEach(shown) { secret in row(secret) }
-            if count > 1 {
-                HStack(spacing: 18) {
-                    Button { page = max(0, here - 1) } label: { Image(systemName: "chevron.backward") }
-                        .buttonStyle(Round()).disabled(here == 0).opacity(here == 0 ? 0.4 : 1)
-                        .accessibilityLabel(LocalizedStringKey(AlbumText.earlier))
-                    Text(verbatim: "\(here + 1)/\(count)").font(.of(.footnote).bold()).monospacedDigit()
-                    Button { page = min(count - 1, here + 1) } label: { Image(systemName: "chevron.forward") }
-                        .buttonStyle(Round()).disabled(here == count - 1).opacity(here == count - 1 ? 0.4 : 1)
-                        .accessibilityLabel(LocalizedStringKey(AlbumText.more))
-                }
-            }
-        }
-    }
-
-    private func row(_ secret: Album.Secret) -> some View {
-        let found = save.has(secret.id)
-        return HStack(alignment: .center, spacing: 12) {
-            Image(systemName: found ? secret.sign : "questionmark")
-                .font(.system(size: 20 * Machine.scale))
-                .foregroundStyle(found ? Color.brick : Color.cobalt.opacity(0.4))
-                .frame(width: 44 * Machine.scale, height: 50 * Machine.scale)
-                .background(Color.glazed.opacity(found ? 0.85 : 0.45), in: Arch(rise: 0.42, corner: 9))
-            VStack(alignment: .leading, spacing: 2) {
-                if found {
-                    Text(LocalizedStringKey(secret.name)).font(.of(.headline))
-                    if secret.id == Courtyard.secret, let seconds = save.album?.courtyardBest {
-                        let time = String(format: "%.1f", seconds)
-                        Text("Best return: \(time) s").font(.of(.footnote)).monospacedDigit()
-                    } else {
-                        Text(LocalizedStringKey(secret.note)).font(.of(.footnote)).opacity(0.9)
+    /// As large as there is room for, in whole points, so that the drawings of two tiles meet without a gap.
+    private func wall(across: Int) -> some View {
+        GeometryReader { space in
+            let down = (Self.wall.count + across) / across
+            let side = max(44, min((space.size.width - 24 - 40) / CGFloat(across), (space.size.height - 24 - 20) / CGFloat(down)).rounded(.down))
+            VStack(spacing: 0) { // a lazy grid does not lay a tile over its neighbours once it stands
+                ForEach(0..<down, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(row * across..<(row + 1) * across, id: \.self) { i in
+                            if i < Self.wall.count { piece(i, side) } else { Tile(drawing: "flower", painted: true).frame(width: side, height: side) }
+                        }
                     }
-                } else {
-                    Text(LocalizedStringKey(AlbumText.notYet)).font(.of(.headline)).opacity(0.7)
-                    Text(LocalizedStringKey(secret.hint)).font(.of(.footnote)).opacity(0.85)
+                    .zIndex(game.lifted / across == row ? 1 : 0)
                 }
             }
-            Spacer()
+            .accessibilityElement(children: .contain) // read as a wall by itself, in its own order
+            .padding(5).background(Color.cobalt).padding(4).background(Color.glazed).padding(3)
+            .background { Color.cobalt.shadow(color: Color.clay.opacity(0.45), radius: 15, y: 12) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Color.glazed.opacity(0.55), in: .rect(cornerRadius: 18))
+    }
+
+    private func piece(_ i: Int, _ side: CGFloat) -> some View {
+        let secret = Self.wall[i], found = game.save.has(secret.id), up = secret.id == lifted.id
+        return Button { game.lifted = i } label: {
+            Tile(drawing: secret.id, painted: found).frame(width: side, height: side)
+                .background { Color.clay.shadow(color: Color.night.opacity(up ? 0.6 : 0), radius: 10, y: up ? 9 : 0) } // from the tile and not from every shape on it
+                .overlay { if up { Rectangle().stroke(Color.lamp, lineWidth: 4).padding(-2) } }
+                .scaleEffect(up ? 1.08 : 1)
+        }
+        .buttonStyle(Bare()).zIndex(up ? 1 : 0).focused($focus, equals: i)
+        .onChange(of: focus) { _, now in if now == i { game.lifted = i } } // a television moves the focus by itself
+        .animation(calm ? nil : .spring(duration: 0.28, bounce: 0.35), value: up)
+        .accessibilityLabel(LocalizedStringKey(secret.name)).accessibilityValue(LocalizedStringKey(found ? "Found" : AlbumText.notYet)).accessibilityHint(LocalizedStringKey(found ? secret.note : secret.hint))
+        .accessibilityAddTraits(up ? .isSelected : []).accessibilitySortPriority(Double(-i)) // the lifted one keeps its place
+    }
+
+    // MARK: its words
+
+    private var panel: some View {
+        Group {
+            if room.low {
+                ViewThatFits(in: .vertical) { words(lifted); ScrollView { words(lifted) } }.frame(maxHeight: .infinity, alignment: .top)
+            } else {
+                ZStack(alignment: .topLeading) { // as high as the longest of them, so that the wall stays where it is
+                    ForEach(Self.wall) { words($0).hidden() }
+                    words(lifted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, room.low ? 20 : 26).padding(.top, room.low ? 18 : 26).padding(.bottom, room.low ? 4 : 18)
+        .frame(maxWidth: room.wide ? nil : 680 * Machine.scale).frame(maxWidth: .infinity)
+        .sheet()
+    }
+
+    private func words(_ secret: Album.Secret) -> some View {
+        let found = game.save.has(secret.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(LocalizedStringKey(found ? "Found" : AlbumText.notYet)).kicker(found)
+            Text(LocalizedStringKey(secret.name)).titled(28)
+            Text(LocalizedStringKey(found ? secret.note : secret.hint)).font(.of(.callout)).lineSpacing(4).opacity(0.9)
+            if found, secret.id == Courtyard.secret, let best = game.save.album?.courtyardBest {
+                Text("Best return: \(String(format: "%.1f", best)) s").kicker().monospacedDigit()
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

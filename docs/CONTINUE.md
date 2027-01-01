@@ -1,33 +1,117 @@
 # Jerusalem Cat | Current handoff
 
-Updated 1 January 2027 by Claude (Anthropic), after a night with a real Swift compiler on Linux. Branch `claude/native-ios-game`, source at 51f3776. Check Git before editing. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Written 1 January 2027, 08:40, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
 
-## Start here without a chat transcript
+## Recovery in progress by Codex
 
-1. Read [agent rules](../AGENTS.md), then the **Working now** line and **Next, in this order** in [TASKS](../TASKS.md). Check the actual branch and local changes before claiming. Do not erase local changes. Do not publish native work to main or edit Android.
-2. Read the [current direction, movement research, UI, device protocol](ROAMING.md) and the [original studio review and 60 checks](GAME_DIRECTION.md). Free exploration supersedes older numbered-course plans. Keep the archived research available for comparison.
-3. Check [build instructions](../ios/README.md), [architecture](architecture.md), [asset regeneration](binary-regen.md), [street physics](realism.md), [population](living-things.md) and [neighborhood history](free-roaming.md) as needed. The [Muse snapshot](HANDOFF-2026-12-31.md) records earlier state only.
-4. Claim in TASKS according to AGENTS. At each stopping point update the current snapshot, milestone ledger and queue, preserve decisions and evidence in Markdown, commit, push and verify. Leave the active owner as nobody when finished. Read-only reviewers should report gaps without claiming completed changes.
+See [integration](INTEGRATION_REPORT.md). The following is the January 1 snapshot.
 
-## What the owner wants
+## In one minute
 
-A native, single-player exploration game seen from a cat's height. Climbing, jumping and remaining fully supported are central. A recognizable Jerusalem courtyard should reward curiosity from street to roof and back. Keep the screen quiet, the controls readable and the world navigable without mandatory checkpoints. Finish Nahlaot first. Reuse proven mechanics across distinct locations later. The title and sunset cat icon in ROAMING are proposals only.
+A native game for iPhone: an orange cat explores Nahlaot in Jerusalem, from the lane to the roofs, looks for three lost kittens and brings them home. No courses, no timer, no way to fail. It builds for iPhone, iPad, Mac and Apple TV from one target, without any package. The owner tests on an iPhone 18 Pro Max. Install 16 (`ea7109b`, built from this folder by `phone.sh`, the same game as `ccd7c8d`) is on it since 08:21 on 1 January. Nobody has said yet how it plays.
 
-## Where work stopped
+The street is made by our own tools out of the real map. All menus are new since 1 January. By our own weights about 91 % of what the owner asked for on 31 December is in.
 
-The whole branch since 3fffb5c was reviewed, compiled against stand-ins for Apple's frameworks (iPhone, Mac and Apple TV) and run on Linux. What was found and mended is in the ledger below; the numbers are under "Verification". **Nothing of it was built in Xcode, compiled by Metal or seen on a device.** That is the next step, and it is the owner's.
+| Part | Done | What is missing |
+|---|---|---|
+| Menus and signs | 100 % | a device |
+| The climb to the roof | 100 % | |
+| Walking and jumping | 97 % | one wall of 56 |
+| Solid things | 96 % | one place where the nose goes in, and what hangs above 3.2 m |
+| True to Nahlaot | 95 % | balconies, houses of different stone, more along the walls |
+| Camera | 88 % | three places where a house hides the cat |
+| Things to do | 63 % | something new after seven minutes |
+| Speed | 25 % | 46 to 53 pictures a second in motion, 60 is the aim |
 
-What to look at first on the iPhone, in this order: getting on benches, sills, low walls, garden beds and planters, and staying there; the body against walls and corners; evening and night (the lanterns); pictures a second in the new, fuller Nahlaot (568,000 triangles in the whole place before culling, 434,000 before); the map at rest.
+## Start here
 
-First verification in a clean checkout on a Mac with Xcode and the Metal tools:
+1. Read [AGENTS](../AGENTS.md), then **Next** in [TASKS](../TASKS.md). Write your name in **Working now** before you begin.
+2. Look at `git status`. Two files with changes and one folder belong to the owner and are **never committed, reset or stashed**: `ios/JerusalemCat.xcodeproj/project.pbxproj` (the signing team), `ios/JerusalemCat/InfoPlist.xcstrings`, `ios/JerusalemCat.xcodeproj/project.xcworkspace/`. Two old stashes named "autostash" stay too.
+3. Commit in small steps, here on this Mac. **Do not push** and open no pull request until the owner says so.
+4. Work that several agents do at once: one clone for each, files split between them, and never more than one simulator.
 
-```sh
-git status --short --branch
-git log -5 --oneline
-sh ios/tools/verify-native.sh
-```
+## Commands
 
-Look at individual results, including diagnostic sweeps that can print misses yet exit zero. Then test on iPhone using the [courtyard walkthrough](ROAMING.md#courtyard-ascent-and-evidence-31-december-2026). For bench reports record which mesh, approach angle, stick, jump timing and build. Preserve public summaries only. Record the result under the corresponding TASKS item.
+Run from the root of the repository. `W` is a folder for what they leave behind, outside the repository.
+
+| You want | Command |
+|---|---|
+| All rules, played without the app, and sixteen random players | `zsh ios/tools/scenarios.sh $W/rules` (about 6 minutes), or with names: `... $W/rules kitten objects` |
+| The app in the simulator, and pictures of any spot or screen | `SIM=<id> zsh ios/tools/look.sh $W/look -4,-0.094,6,0 11.5,7.83,1.6,-0.6`. With `screen:settings:en` instead of a spot: that screen |
+| The street made again from its tools | `PY=<python> zsh ios/tools/street.sh $W/street` (about 10 minutes, in a copy), with `bring` at the end to take it into `ios/Data` |
+| The app on a phone, never opened | `PHONE=<device> zsh ios/tools/phone.sh $W/phone` |
+| How fast it really ran on the phone | `sh ios/tools/pace.sh <device> com.idanmoshe.jerusalemcat` after the owner has played and paused |
+| Static checks | `python3 ios/tools/native-regressions.py`, `audit.py`, `texts.py --check`, `contrast.py`, `light.py`, `check-models.py`, `check-people.py` |
+| Everything at once | `sh ios/tools/verify-native.sh` |
+
+A device is named by `xcrun devicectl list devices`. Python needs numpy, Pillow, scipy, scikit-image, matplotlib and fast-simplification; none of them is in the app.
+
+## How the owner wants it
+
+Said between 30 December and 1 January. The principles are in [AGENTS](../AGENTS.md).
+
+- Every object is like in real life: the cat can jump on it, walk on it and get off again.
+- Nahlaot is to be the perfect example, true to the real neighborhood in every respect. Look at real photographs first, note the source, and write down what is not known.
+- A player finds a few minutes of play and always knows what to do next.
+- The look of the menus is chosen and final: every button is a real thing from a Jerusalem street. Buttons are opaque.
+- Installs on the phone from time to time, at finished steps, **without opening the game**. Each report is short: what is new, and how much is done overall in per cent.
+- Answers are short, in plain English, with a table where things are compared. Say what was not tested.
+- Still open: the cat's name, the wording of notices on walls, what fills the quiet minutes.
+
+## What passes and what does not
+
+Measured on 1 January with the street of this commit, on a Mac. Nothing here says how it feels on a phone.
+
+| Check | Result |
+|---|---|
+| `kitten` | 60 of 60 trips and 8 of 8 whole visits end at home, every time. **Fails by chance**, 2 runs of 8: a kitten stands inside the cat for 3 to 43 pictures. People and cats decide by real dice, so no two runs are the same |
+| `camera` | **Fails by chance**, 2 runs of 8: a house hides the cat for 0.38 to 0.45 % of the time, 0.4 is allowed, and once it did so for 2.3 s. Run both three times before you believe a change made them better or worse |
+| `keys` `cape` `tree` `bench` `solid` `courtyard` `loose` `guide` `models` `layout` `home` `courts` `cars` `feel` | Pass |
+| `objects` | **Fails** by one place: the nose 10 cm inside something at (32.564, -0.227, 11.133) |
+| `roofs` | 55 of 56 walls, house 51 wall 4 is left. All 28 houses are reached |
+| The 36 recordings of the old courses | 29 match. Course 3 with tilt and courses 9 and 10 in all three ways do not. At `3ebadb7` (31 December) the same seven did not, to the last digit |
+| Static checks above | Pass |
+| `verify-native.sh` as a whole | **Not run** since `3ebadb7`, where it ended with 1 |
+| iPhone | Built and installed from `ea7109b` |
+| Mac and Apple TV | Both build from the final code (08:40). Nobody looked at them |
+| On a phone | The owner has said nothing yet about anything after 05:38 on 1 January |
+
+## Work that is not in the game yet
+
+Five lanes worked until the handoff. Each is kept in this clone's git as `refs/lanes/<name>` (no branch, not pushed) and has a page in [lanes](lanes). Look first, then take single commits: `git log --oneline HEAD..refs/lanes/stone`, `git cherry-pick <commit>`. A commit that begins with "UNFINISHED" is only kept, nobody has checked it. Leave `ios/Data/Places/roaming.mesh` and `Nahlaot.json` out and make them again with `street.sh`.
+
+| Lane | What it brings | State |
+|---|---|---|
+| [objects](lanes/objects.md) | The last wall of 56, the last nose inside a thing, no falling through the slit between two pots, and a body for everything that hangs higher than 3.2 m | Finished: `f54f9f6` `85e710e` `ae7f84b` `d602034`. 16 of 17 scenarios pass. `camera` is hidden 0.40 % of the time where less than 0.4 is allowed, by the luck of the dice |
+| [camera](lanes/camera.md) | The eye stays 0.67 m away (0.44 before), goes round posts, and two of the three hiding places are gone. 0.1 to 0.3 ms less a picture on a Mac | Finished: `5f60908` `6bafca3` `01072ee`. The bench `b438f05` is UNFINISHED and not needed by the game |
+| [stone](lanes/stone.md) | Houses of rubble, dressed stone, plaster and cement beside the rock-faced ones, and stone frames round the windows of the outer houses | Finished: `ea51cce` `1a527b3`. Brings two pictures from Poly Haven (CC0), 2.3 MB: tell the owner. Costs 0.03 to 0.08 ms a picture on a Mac in calm moments; that it stays under the agreed 0.15 is not proven |
+| [street](lanes/street.md) | No climb starts under something the cat cannot get round, and the first three balconies | `c3326d0` finished. `07ff281` has one open fault: the floor of the balcony at 12/5 is not reached from one place beside it. `7afe29e` (the higher balconies, closed porches) UNFINISHED |
+| [green](lanes/green.md) | Four cream trunks are bark. Cupboards, crates and troughs along the sunny walls | `a27149f` finished, `3fca078` UNFINISHED: a kitten is thrown aside twice in 60 trips |
+| [kitten](lanes/kitten.md) | Joined. The page holds the proposal for the quiet minutes | Needs the owner's yes |
+
+**The finished ones are joined already, for a trial, in `refs/lanes/next`:** twelve commits on `ea7109b` (`objects`, `camera`, the bark, the climb rule, the three balconies, `stone`), with the two lines solved in which `c3326d0` collides with the lane `objects` (`Walker.swift` and the list of scenarios). All 19 scenarios passed there in one run, `roofs` climbs 1,097 of 1,097 places, and the app builds for the simulator. Not done: the street is not made again with them, so balconies, stones and bark are not to be seen yet, and nobody has looked at it. To take it in:
+
+1. `git cherry-pick ea7109b..refs/lanes/next`
+2. `PY=<python> zsh ios/tools/street.sh $W/street bring`. **Not run yet:** the street tools of these lanes never ran together, nor with `roofs.py`, and neither the word `bring` nor the step `finishes.py` in this script was ever used. Read what it prints.
+3. `zsh ios/tools/scenarios.sh $W/rules`. `objects` will name the balcony at 12/5: [why](lanes/street.md).
+4. `look.sh`: the first view, the three balconies and a lane of houses, by day and at 21:30. Then `phone.sh`.
+
+## Traps
+
+- **The order of the street's tools** is fixed and written in `ios/tools/street.sh`. It starts from `ios/tools/street/start.*`, never from the finished street: that one is cut into pieces (`cells.py`) and has every layer on it already. `roofs.py`, `green.py`, `court.py` and others mark their own points, so a second run replaces what the first one made.
+- `tools/pack.py` writes `Life.json` anew and brings the old pomegranates back. They must be laid again; the scenario `kitten` says which.
+- **No `withTaskGroup` while the game loads.** It brought the app down on the phone.
+- The effect that draws over the whole picture (RealityKit's post process) crashes in the simulator. Do not use it.
+- RealityKit compiles its programs at first sight. What is new in a scene has to be known to `Game.makePrograms`, or it pops in on the first start.
+- Four simulators at once ran this Mac (24 GB) out of memory, and every app stopped at its first picture. One at a time.
+- After a new build the first picture is lost behind the shutter. `look.sh` knows it.
+- The first install after a while may end with "the tunnel was interrupted". The same command a second time worked.
+- Map credit (OpenStreetMap contributors, Overture Maps Foundation) stays on the loading screen and the city map.
+- The repository is public: no device ids, logs, pictures from the owner's phone, or names.
+
+## Facts of the place
+
+x is east, z is south, y is up, in metres. Yaw 0 looks along -z (north). The cat starts at (-4, -0.094, 6) on Einayim LaMishpat street. Kittens wait at (12.09, 7.82, 1.17), (-9.48, 5.98, -38.34) and (21.2, -0.06, -34.81), the golden pomegranate at (-23.3, 10.79, 8.65). The climb begins at the stone shelf by (7.63, 5.25). The doorway of the opening is number 16 of Einayim La-Mishpat, at (-5.55, -36.2). The real streets in these numbers: [realism](realism.md#the-real-streets-in-the-games-metres). A day lasts 24 minutes, the first visit starts at 8:42, and it is winter until 15 March.
 
 ## Code map
 
@@ -54,18 +138,8 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | daeef59, 1721b76, ad24aaf | ChatGPT (OpenAI) | Mount probes, listener timing, alignment along wall-backed benches |
 | 166b123 | ChatGPT (OpenAI) | Compact contact, four support samples, held input, prop loss, tree hold, fast falls |
 | 50c6534, 849b7dc | ChatGPT (OpenAI) | Eight visible surfaces, reverse traversal, camera framing, real roof edge, plinth contact and tests |
-| 517a1be | Claude (Anthropic) | The 36 recordings are the same again: 7 had changed through benches and park solids added to the rules |
-| eac068a | Claude | Type check on three systems, loose things come to rest, clay breaks at any frame rate, worn controller sticks |
-| 1bcbe23, bfd88b3 | Claude | Every solid as high as it is drawn, sills and low walls as tops, hops only where the body fits, a step of 20 cm |
-| 65cadc9 | Claude | Signing team in a local file that git ignores |
-| d120f25, 2379fc5 | Claude | Less work in each picture, people and animals lit by the hour |
-| f1afec5, bbb3808, 21671b5 | Claude | Courses 2, 3, 5 to 10 lighter with the same picture, Nahlaot's dressing exported for the first time |
-| 690ee7f, c4fed80, 51f3776 | Claude | Garden beds, planters, weeds, lids, bicycles (`Place.Slab`), towers with floors and balconies, lanterns with baked light |
+| 946d15e to 07ab131 | Claude (Opus 5.6) | Real heights, washing, paw tiles on the way up, the whole menu as real things of the street, the light of the hour, every drawn thing a body, retired courses out of the app |
+| b9d047e to 93dad9b | Claude (Opus 5.6) | The street of Nahlaot: dressed walls, park, courts, cars, plants, lamps, winter clothes, the doorway of the opening; the camera; the kitten's whole trip |
+| 4328872 to the handoff | Claude (Opus 5.6) | Clothes on the lines, 85 % of the dots, mirrors on cars, a body under every top, a kitten's own way down, furnished roofs, tools and documents for the next agent |
 
-## Verification at handoff
-
-- Passed on Linux, Jan 1: type check for iPhone, Mac and Apple TV without errors; all 36 recorded runs the same, step by step; the roaming's eleven tests (`solid`, `bench`, `tree`, `courtyard`, `cape`, `rest`, `street`, `loose`, `meet`, `roofs`, `keys`), two minutes of `life` and a random minute.
-- Measured: 5,029 walks against everything solid, 24 could not walk away at once (0.5%). 111 of 125 tops reached and lain on, every bench from both gaps at 30, 60 and 120 Hz. People never nearer than 75 cm to each other.
-- The tests say the line they fail at, and `main.swift` is built optimised: run `ios/tools/linux/run.sh`.
-- Pending: Xcode, Metal, every device, heat, sound, touch.
-- For every future entry include agent, scope, base and delivered source, test commands, observed outcome, unverified cases, rollback boundary and a link to the next live task. To isolate this prototype compare with 166b123 in a separate checkout. Never reset another agent's working copy.
+What the session of 31 December and 1 January did, in short: [summary](SUMMARY-2027-01-01.md). Its running log, line by line, and older stopping points: [history](HISTORY.md).

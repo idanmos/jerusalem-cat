@@ -18,7 +18,10 @@ enum Stick {
     static let coyote: Float = 0.12      // and is still good this long after an edge
 
     /// A raw stick, up to 1 long, shaped: dead zone taken out and the rest curved.
-    static func shaped(_ raw: V2, dead: Float = Stick.dead) -> V2 {
+    static func shaped(_ raw: V2) -> V2 { shaped(raw, dead: dead) }
+
+    /// Returns the input shaped for the specified device dead zone.
+    static func shaped(_ raw: V2, dead: Float) -> V2 {
         let l = hypot(raw.x, raw.y)
         guard l > dead else { return .zero }
         let k = pow(min(1, (l - dead) / (1 - dead)), curve) / l

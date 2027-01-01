@@ -3,8 +3,7 @@
 import glob, json, os, re, sys
 app = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); bad = []
 path = f'{app}/JerusalemCat/Localizable.xcstrings'; whole = json.load(open(path)); whole['strings'] = catalog = dict(sorted(whole['strings'].items(), key=lambda k: k[0].casefold()))
-if '--check' not in sys.argv: text = json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : '))
-if text != open(path).read(): open(path, 'w').write(text)   # only when it changed: three checks may run side by side   # --check only reads, for a gate that must not dirty the tree
+if '--check' not in sys.argv: open(path, 'w').write(json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : ')))   # --check only reads, for a gate that must not dirty the tree
 code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/**/*.swift', recursive=True)}
 hebrew = re.compile('[\u0590-\u05ff]')
 for f, s in code.items(): bad += [f'Hebrew in the code: {os.path.basename(f)}: {line.strip()[:90]}' for line in s.splitlines() if hebrew.search(line)]
@@ -13,12 +12,12 @@ literals = {m for s in code.values() for m in re.findall(r'"((?:[^"\\]|\\.)*)"',
 as_mark = lambda k: re.sub('%lld|%@', '%@', k)
 places = {v for p in json.load(open(f'{app}/Data/City.json'))['courses'] for v in (p['name'], p['hint'], p['find'])}
 for k, v in catalog.items():
-    he = v.get('localizations', {}).get('he', {}).get('stringUnit', {}).get('value', '')
+    he = v.get('localizations', {}).get('he', {}); he = he.get('variations', {}).get('plural', {}).get('other', he).get('stringUnit', {}).get('value', '')
     if not hebrew.search(he): bad.append(f'no Hebrew: {k}')
     if re.findall('%lld|%@', k) != re.findall('%lld|%@', he): bad.append(f'the numbers differ: {k}')
     if as_mark(k) not in literals and k not in places: bad.append(f'not used: {k}')
 bad += [f'a place without Hebrew: {k}' for k in places if k not in catalog]
-shown = r'(?:Text|Button|Label|String\(localized:|accessibilityLabel|title:|number\([^,]+,|slider)\s*\(?\s*'
+shown = r'(?:Text|Button|Label|Bilingual|String\(localized:|accessibilityLabel|title:|number\([^,]+,|slider)\s*\(?\s*'
 for f, s in code.items():
     for m in re.findall(shown + r'"((?:[^"\\]|\\.)*)"', marked(s)):
         if re.search('[A-Za-z]{2}', m.replace('%@', '')) and m not in map(as_mark, catalog): bad.append(f'not in the catalog: {m} ({os.path.basename(f)})')

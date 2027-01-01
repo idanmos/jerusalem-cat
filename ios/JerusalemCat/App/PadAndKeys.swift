@@ -12,6 +12,9 @@ final class PadAndKeys {
     /// what is in the player's hand, or nil for a finger. The touch controls hide then, and menus show what is picked.
     private(set) var used = Machine.bare
     var inUse: Bool { used != nil }
+    /// No finger was on the screen for a while: the quiet screen puts its buttons away.
+    private(set) var idle = false
+    @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored let device: Device
     @ObservationIgnored var wheel: (Float) -> Void = { _ in } // of the mouse, up is more. Only on a Mac
     @ObservationIgnored private let hands: Hands
@@ -40,8 +43,13 @@ final class PadAndKeys {
         touched()
     }
 
-    /// a finger is on the screen again
-    func touched() { hands.byDevice = Machine.bare != nil; device.now = Machine.bare; if used != Machine.bare { used = Machine.bare } }
+    /// a finger is on the screen again, or the last one has left it
+    func touched(lifted: Bool = false) {
+        hands.byDevice = Machine.bare != nil; device.now = Machine.bare; if used != Machine.bare { used = Machine.bare }
+        if idle { idle = false }
+        leaving?.cancel()
+        leaving = lifted ? Task { [weak self] in try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { self?.idle = true } } : nil
+    }
     func letGo() { device.forget(.keyboard); device.forget(.controller); device.forget(.remote) }
 
     private func lost(_ from: Device.From) {

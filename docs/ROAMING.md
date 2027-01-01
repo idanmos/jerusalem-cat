@@ -2,6 +2,8 @@
 
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).
 
+> **State on 1 January 2027.** The gate below still holds: no second district before the owner confirms Nahlaot on a phone. What changed since this page was written: the cat gets on, along and off every drawn thing up to 3.2 m high (`tools/solids.py`, `Place`, `Walker`), leaps 1.8 m, and a stone shelf replaced the first bench of the climb. All screens were made anew, so the table under "Interface concept" is history: the look is decided and described in [AGENTS](../AGENTS.md), the parts are in `DesignSystem/Street.swift`. What passes and what is open: [CONTINUE](CONTINUE.md) and [TASKS](../TASKS.md).
+
 ## Single district release gate
 
 Keep Nahlaot as the only playable proving ground. No district conversion until the owner confirms a device pass on movement, camera, interaction readability, sound, sustained frame pacing and the return loop. Once proven, reuse the systems and author each distinct location for free exploration. Merge overlapping course variants. Do not duplicate the whole neighborhood.
@@ -115,9 +117,9 @@ The west wall of the kitten's house runs from (8.1, 6) to (6.4, -21.1) in the XZ
 
 ### Design and controls
 
-From spawn, head toward positive X at roughly Z 5.25. There is a low limestone bench around (7.63, 5.25). Approach its front from the open yard. Step onto it, then release the stick and tap jump once per rise. An aimed jump can choose a neighbor instead. From the roof, return to the west edge near (8.22, -3.61). Aim back at the striped shade and jump, then aim down the facade for each lower jump. Walk off the bench into the yard. The roof is shared with the original scene. There is no new menu, timer, completion gate or save format.
+From spawn, head toward positive X at roughly Z 5.25. There is a low limestone bench around (7.63, 5.25). Approach its front from the open yard. Step onto it, then release the stick and tap jump once per rise. An aimed jump can choose a neighbor instead. From the roof, return to the west edge near (8.22, -3.61). Aim back at the tin canopy and jump, then aim down the facade for each lower jump. Walk off the bench into the yard. The roof is shared with the original scene. There is no new menu, timer, completion gate or save format.
 
-The visual sequence is the stone bench, a ledge, a teal striped timber shade, a condenser, another ledge, a shade, a ledge and a final shade. A manual camera drag overrides the alley view. A centered jump selects an upper neighbor where possible. The final roof point allows the reverse jump. The resolver checks direction, height, distance, floor and four pad samples. The player's press authorizes one transition. The existing general wall climb remains until the return journey has been demonstrated.
+The visual sequence is the stone bench, a ledge, a teal tin canopy, a condenser, another ledge, a shade, a ledge and a final shade. A manual camera drag overrides the alley view. A centered jump selects an upper neighbor where possible. The final roof point allows the reverse jump. The resolver checks direction, height, distance, floor and four pad samples. The player's press authorizes one transition. The existing general wall climb remains until the return journey has been demonstrated.
 
 ### Limits to examine
 

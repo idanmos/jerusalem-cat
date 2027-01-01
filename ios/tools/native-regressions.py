@@ -32,14 +32,18 @@ class Contracts(unittest.TestCase):
         self.assertNotIn("Album.pages(", source("Features/Album/AlbumView.swift"))
         self.assertIn("MapCredit(links: true)", source("Features/Map/MapScreen.swift"))
 
+    def test_a_visit_knows_what_was_found(self):
+        self.assertIn("found: save.album?.secrets ?? []", source("App/Game.swift"))
+        self.assertIn("known: known, secrets: found)", source("App/Roaming.swift"))
+
     def test_roaming_models(self):
         import zlib
         raw = zlib.decompress((APP.parent / "Data/Places/loose.things").read_bytes(), -15)
         self.assertEqual(raw[:4], b"CAT1")
         count = struct.unpack_from("<I", raw, 4)[0]
         parts = [struct.unpack_from("<24s4I6f", raw, 8 + i*64) for i in range(count)]
-        self.assertEqual({p[0].rstrip(b'\x00').decode() for p in parts},
-                         {"plain."+n for n in "orange football pot jug bucket crate hanging-jug hanging-lamp hanging-sign chair tank spill-earth spill-water".split()})
+        self.assertEqual({p[0].rstrip(b'\x00').decode().split(".")[1] for p in parts},
+                         set("orange football pot jug bucket crate hanging-jug hanging-lamp hanging-sign chair tank spill-earth spill-water".split()))
         indices = 8 + 64*count + sum(p[2] for p in parts)*44
         self.assertEqual(len(raw), indices + sum(p[4] for p in parts)*4)
         for name, start, size, first, length, *bounds in parts:
@@ -61,7 +65,7 @@ class Contracts(unittest.TestCase):
                 gap = [(x+y)/2 for x,y in zip(mid[:3], end[:3])]
                 self.assertGreater(min(math.dist(gap,x[:3]) for x in samples), .20)
                 self.assertLess(math.dist(gap,mid[:3]), .72)
-        self.assertEqual(centers,4)
+        self.assertEqual(centers,6)  # four at the walls, two in the park
         self.assertIn("seat.covers(p)",source("World/Place.swift"))
 
     def test_wall_backed_seats(self):
@@ -82,11 +86,12 @@ class Contracts(unittest.TestCase):
             if len(ends)!=2:
                 continue
             x,_,z = mid[:3]
-            self.assertLess(clearance(x,z),.30)
+            near = clearance(x,z)
+            self.assertTrue(near < .30 or near > .40)  # at a wall, or room behind it for a cat
             for end in ends:
                 for reach in [.29,.30,.70]:
                     self.assertGreater(clearance(x+(end[0]-x)*2*reach,z+(end[2]-z)*2*reach),.14)
-            checked += 1
+            checked += near < .30
         self.assertEqual(checked,4)
         self.assertIn("place.furnitureLanding(",source("Gameplay/Walker.swift"))
 
@@ -124,7 +129,7 @@ class Contracts(unittest.TestCase):
                             self.assertLess(abs(px*dx+pz*dz),.72)
                             self.assertLess(abs(px*dz-pz*dx),.20)
                     cases += 1
-        self.assertEqual(cases,364)
+        self.assertEqual(cases,6*91)
 
     def test_touch_hold_and_fast_fall(self):
         walker = source("Gameplay/Walker.swift")
@@ -147,7 +152,8 @@ class Contracts(unittest.TestCase):
     def test_audio_start_order(self):
         game = source("App/Game.swift")
         feel = source("Services/Feel.swift")
-        self.assertLess(game.index("try await open(.city)"), game.index("content.audioListener = eye"))
+        start = game[game.index("func start("):]   # whichever place is opened first, the listener comes after it
+        self.assertLess(start.index("try await open("), start.index("content.audioListener = eye"))
         self.assertIn("feel.begin(listener: eye)", game)
         self.assertNotIn(".playAudio(", feel[:feel.index("func begin(listener eye:")])
         begin = feel[feel.index("func begin(listener eye:"):feel.index("func update(")]
@@ -235,7 +241,7 @@ class Contracts(unittest.TestCase):
                 for kind,pos,top,depth,width,thickness in stops[:-1]:
                     if abs(a-pos) < width/2 and 0 < b < depth:
                         self.assertTrue(h>=top-.001 or h+.28<top-thickness,(a,b,h,kind))
-        self.assertIn("LedgeModels.make(ledges)",source("App/Roaming.swift"))
+        self.assertIn("LedgeModels.make(tools.world)",source("App/Roaming.swift"))
 
     def test_courtyard_route_data(self):
         data = APP.parent / "Data"
@@ -322,10 +328,39 @@ for (byte, value) in malformed {
 }
 print("Actual Swift Pack: valid and 7 malformed inputs passed")
 '''
+    run_swift("import Foundation\ntypealias V3 = SIMD3<Float>\n" + pack + tests)
+
+def run_swift(text):
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "main.swift"
-        file.write_text("import Foundation\ntypealias V3 = SIMD3<Float>\n" + pack + tests)
+        file.write_text(text)
         subprocess.run(["swift", str(file)], check=True)
+
+def swift_doorway():
+    """The first screen on sixteen screens: what is pressed is big enough for a thumb, nothing lies over anything else, and all of it is inside the safe room."""
+    stage = source("App/Stage.swift")
+    eye = stage[stage.index("struct Eye {"):stage.index("\n/// The arrow to what comes next")]
+    door = re.search(r"static let doorway = V2\(.*?\)", source("World/Life.swift")).group()
+    tests = r'''
+let screens: [(Float, Float, Float, Float, Float)] = [ // width, height, and what the system keeps at the top, on both sides and at the bottom
+    (375, 667, 20, 0, 0), (390, 844, 47, 0, 34), (402, 874, 59, 0, 34), (440, 956, 62, 0, 34), (744, 1133, 24, 0, 20), (820, 1180, 24, 0, 20), (1032, 1376, 24, 0, 20), (700, 720, 0, 0, 0),
+    (667, 375, 0, 0, 0), (844, 390, 0, 47, 21), (874, 402, 0, 59, 21), (956, 440, 0, 62, 21), (1180, 820, 24, 0, 20), (1376, 1032, 24, 0, 20), (1280, 800, 0, 0, 0), (1920, 1080, 60, 80, 60)]
+for (width, height, top, side, bottom) in screens {
+    Machine.isTV = width == 1920
+    let shot = OpeningShot(aspect: width / height), k = shot.point * height
+    var hung: [(OpeningShot.Thing, SIMD4<Float>)] = []
+    for thing in OpeningShot.Thing.allCases {
+        let p = shot.place(thing), at = shot.eye.seen(OpeningShot.on(p.u, p.v), aspect: shot.aspect), half = V2(p.wide, p.high) * k / 2
+        let middle = V2((1 + at.x) / 2 * width, (1 + at.y) / 2 * height), r = SIMD4(lowHalf: middle - half, highHalf: middle + half), what = "\(thing) on \(width) x \(height): \(r)"
+        precondition(r.x >= side && r.z <= width - side && r.y >= top && r.w <= height - bottom, "out of the room, " + what)
+        if [.enter, .map, .album, .settings].contains(thing) { precondition(half.x >= 54 && half.y >= 29.5, "small, " + what) }
+        for (other, o) in hung { precondition(r.x >= o.z || o.x >= r.z || r.y >= o.w || o.y >= r.w, "over \(other), " + what) }
+        hung.append((thing, r))
+    }
+}
+print("Actual Swift OpeningShot: nine things on \(screens.count) screens passed")
+'''
+    run_swift("import simd\ntypealias V2 = SIMD2<Float>\ntypealias V3 = SIMD3<Float>\nenum Life { " + door + " }\nenum Machine { static var isTV = false }\n" + eye + source("Features/Opening/OpeningShot.swift") + tests)
 
 if __name__ == "__main__":
     result = unittest.main(argv=[sys.argv[0]], exit=False)
@@ -333,3 +368,4 @@ if __name__ == "__main__":
         sys.exit(1)
     if "--swift" in sys.argv:
         swift_pack()
+        swift_doorway()

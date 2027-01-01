@@ -29,27 +29,25 @@ final class World {
     private var problems: [String] = []      // what could not be loaded; the rest goes on without it
     func takeProblems() -> [String] { defer { problems.removeAll() }; return problems }
     private var models: [(entity: Entity, material: String, middle: V3, far: Bool)] = [] // far: a chunk baked far from the way, culled by distance in look(from:)
+    private var lanes: (still: Entity, models: [(entity: Entity, material: String, middle: V3, far: Bool)])? // put aside while one looks at the map
     private var culledAt = V3(repeating: 1e6)
-    // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the baked afternoon and kept while
+    // The roaming's clock: a day of 24 minutes (Look.daySeconds), starting in the morning so that the first visit has daylight, and kept while
     // the player is elsewhere, so coming back finds the hour where it was left. It runs only while the roaming
     // is open. `heldHour` is staying in one hour, as the plan suggests offering; `clockHeld` is a pause.
-    private(set) var hour: Float = 14.4
+    private(set) var hour: Float = 8.7
     /// the roaming's light now, for the lamp light on the cat and who is out in the street
     var roamingLook: Look { look }
     var roamingHour: Float { heldHour ?? hour }
     private var heldHour: Float?, clockHeld = false
+    private let day = Machine.asked("CATDAY").flatMap(Int.init) ?? Look.today // the season of this visit
     private var base = Look()                    // the strengths, and the evening, as the game sets them
     private var clock: Task<Void, Never>?
     /// The light as it is now: the game's strengths, and in the roaming the hour and the season.
     private var look: Look {
         var look = base
-        if site == .roaming { look.live = true; look.hour = heldHour ?? hour; look.dayOfYear = Look.today }
+        if site == .roaming { look.live = true; look.hour = heldHour ?? hour; look.dayOfYear = day }
         return look
     }
-
-    /// The hour for who carries a pose in the four numbers of the shaders: the walls' light, and the sun's height from 0 to 1.
-    /// Surfaces.metal reads them in hourOf.
-    var poseLight: (walls: Float, height: Float) { let look = self.look; return (min(1, look.forShaders.x), (look.sunHeight + 1) / 2) }
 
     init(library: MTLLibrary) { self.library = library }
 
@@ -61,12 +59,14 @@ final class World {
         root.addChild(sun)
     }
 
-    /// Opens a place. The one before it is let go first, so that the memory never holds two.
+    /// Opens a place. The one before it is let go first, so that the memory never holds two. Only the lanes wait behind the small city of the map.
     func open(_ site: Site, _ look: Look, progress: (Double) -> Void) async throws {
         clock?.cancel(); clock = nil
         clockHeld = false
         culledAt = V3(repeating: 1e6)
         root.removeChild(still)
+        lanes = nil
+        if site == .city, self.site == .roaming { lanes = (still, models) }
         still = Entity()
         models.removeAll()
         self.site = site
@@ -81,10 +81,29 @@ final class World {
             // The screen breathes now and then. Not after every piece: while RealityKit draws, each pause can cost a whole picture, and there are hundreds
             if Date().timeIntervalSince(from) > 0.04 { progress(0.35 + 0.65 * Double(i) / Double(pack.pieces.count)); await Task.yield(); from = Date() }
         }
+        if site == .roaming { // small things that their own tools put on the finished street: lamps.py, mast.py
+            for name in ["lamps", "mast"] { if let more = try? Pack(Files.data("Places/\(name)", "mesh")) { for piece in more.pieces { try? add(more, piece) } } }
+        }
         apply(look)
         if site == .roaming { startClock() } else { clock?.cancel(); clock = nil }
     }
 
+    /// Back from the map: the lanes still stand, and only their pictures and their light are put on again.
+    func back(_ look: Look) async {
+        guard let lanes else { return }
+        self.lanes = nil; culledAt = V3(repeating: 1e6)
+        root.removeChild(still)
+        (still, models) = lanes; site = .roaming
+        root.addChild(still)
+        await dress(site)
+        apply(look); startClock()
+    }
+
+    /// The day turned by hand, on the pause screen: it stays where it was left. `full` also reaches every model that keeps its own light.
+    func turn(to new: Float, full: Bool) {
+        hour = (new + 24).truncatingRemainder(dividingBy: 24); heldHour = hour
+        if site == .roaming { applyLight(full: full) }
+    }
     /// Stay in one hour of the roaming, or let the day move again with nil.
     func stay(atHour held: Float?) { heldHour = held; if site == .roaming { applyLight(full: true) } }
     /// Hold the roaming's clock, for a pause, and let it go again.
@@ -100,30 +119,30 @@ final class World {
                 let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
                 guard !clockHeld, heldHour == nil else { continue }
                 hour = (hour + dt * 24 / Look.daySeconds).truncatingRemainder(dividingBy: 24)
-                applyLight(full: false)
+                applyLight()
             }
         }
     }
 
     func apply(_ look: Look) { base = look; applyLight(full: true) }
 
-    /// The sun and the sky move with every tick, so they never step. The other materials, which every one of
-    /// some hundreds of models holds a copy of, are told only when the eye could see the difference.
-    private var told: (numbers: SIMD4<Float>, bearing: Float)?
-    private func applyLight(full: Bool) {
-        let look = self.look, colour = look.lightColour, numbers = look.forShaders
+    private var felt = SIMD8<Float>(repeating: 9) // what the models were last told
+    /// The sun, its shadows and the sky move every time, so they never step. The materials, of which every model holds a copy, are told
+    /// only when the hour looks different on them: at noon that is once in many seconds, at sunset twice in one.
+    private func applyLight(full: Bool = false) {
+        let look = self.look, course = site != .roaming, colour = look.lightColour
         sun.look(at: .zero, from: look.toLight, relativeTo: nil)
         sun.components.set(DirectionalLightComponent(color: .init(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1), intensity: look.lux))
-        if var m = materials["sky"] as? CustomMaterial { m.custom.value = numbers; materials["sky"] = m }
+        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: course ? 46 : 24, depthBias: 1))
+        if var m = materials["sky"] as? CustomMaterial { m.custom.value = look.forShaders; materials["sky"] = m }
         sky.components[ModelComponent.self]?.materials = [material("sky")] // it lives outside the per-place model list
-        if !full, let told, abs(told.bearing - look.sunBearing) < 1.5,
-           abs(told.numbers.x - numbers.x) < 0.012, abs(told.numbers.y - numbers.y) < 0.012, abs(told.numbers.z - numbers.z) < 0.012 { return }
-        told = (numbers, look.sunBearing)
-        sun.components.set(DirectionalLightComponent.Shadow(maximumDistance: site == .roaming ? 24 : 46, depthBias: 1))
+        let change = simd_abs(look.felt - felt)
+        guard full || change.max() > 0.015 else { return }
+        felt = look.felt
         // People, animals and glows carry a pose or a colour of their own in the same four numbers, not the hour.
         let own: Set<String> = ["person", "gazelle", "beast", "glow"]
         for (name, material) in materials where !own.contains(name) {
-            if var m = material as? CustomMaterial { m.custom.value = numbers; materials[name] = m }
+            if var m = material as? CustomMaterial { m.custom.value = look.forShaders; materials[name] = m }
         }
         for m in models where !own.contains(m.material) { m.entity.components[ModelComponent.self]?.materials = [material(m.material)] }
     }
@@ -184,7 +203,7 @@ final class World {
         await fetch(Set([site.map, site.sheet].compactMap { $0 }))
         if var ground = materials["ground"] as? CustomMaterial, let name = site.map, let map = loaded[name] { ground.custom.texture = map; materials["ground"] = ground }
         guard let sheet = site.sheet, let picture = loaded[sheet] else { return }
-        for name in ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } }
+        for name in site == .roaming ? ["sign"] : ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } } // its washing has colours of its own
     }
 
     private func makeMaterials(_ look: Look) async {
@@ -221,7 +240,7 @@ final class World {
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),
         ]
-        await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
+        await fetch(Set(["ground_lamps"] + list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
             let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "beast": "beastLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
@@ -234,11 +253,10 @@ final class World {
             if let t = loaded[pictures.emissive] { m.emissiveColor = .init(color: .white, texture: t) }
             if let t = loaded[pictures.shade] { m.ambientOcclusion = .init(texture: t) } // the slot is free, and the shader reads it as it likes
             if let t = loaded[pictures.custom] { m.custom.texture = t }
+            if let t = loaded["ground_lamps"] { m.specular = .init(scale: 0, texture: t) } // not for its shine: where the lamps of the roaming hang and what they light
             m.custom.value = look.forShaders
-            if ["person", "gazelle", "beast"].contains(name) { m.roughness = .init(scale: 1, texture: nil); m.metallic = .init(scale: (look.sunHeight + 1) / 2, texture: nil) } // see poseLight
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
-            if name == "sky" { m.writesDepth = false }
             if name == "shade" || name == "glow" { m.blending = .transparent(opacity: .init(floatLiteral: 1)); m.writesDepth = false }
             materials[name] = m
         }
@@ -280,7 +298,7 @@ final class World {
     }
 
     private func addSky() {
-        sky.components.set(ModelComponent(mesh: .generateSphere(radius: 7000), materials: [material("sky")]))
+        sky.components.set(ModelComponent(mesh: .generateSphere(radius: 11000), materials: [material("sky")]))
         sky.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(sky)
     }

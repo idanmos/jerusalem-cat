@@ -7,9 +7,9 @@ final class Shapes {
     private(set) var models: [String: [ModelComponent]] = [:]
 
     convenience init(_ world: World, _ site: World.Site) throws { try self.init(world, file: site.things.0, site.things.1) }
-    init(_ world: World, file: String, _ kind: String) throws {
+    init(_ world: World, file: String, _ kind: String, only wanted: (String) -> Bool = { _ in true }) throws {
         let pack = try Pack(Files.data(file, kind))
-        for piece in pack.pieces {
+        for piece in pack.pieces where wanted(piece.name) {
             models[String(piece.name.drop { $0 != "." }.dropFirst()), default: []].append(ModelComponent(mesh: try World.mesh(pack, piece), materials: [world.material(piece.material)]))
         }
     }

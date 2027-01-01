@@ -17,11 +17,11 @@ check python3 ios/tools/native-regressions.py --swift
 app=ios/JerusalemCat
 check xcrun --sdk iphoneos swiftc -frontend -parse -target arm64-apple-ios18.0 "$app"/*/*.swift "$app"/Features/*/*.swift
 if xcrun --sdk macosx swiftc -swift-version 5 -O "$app"/Core/*.swift "$app"/Gameplay/*.swift \
-    "$app"/World/*.swift "$app"/Services/Save.swift ios/tools/linux/main.swift -o "$work/play"; then
+    "$app"/World/*.swift "$app"/Services/Save.swift $(ls ios/tools/linux/*.swift | grep -v simd.swift) -o "$work/play"; then
     check "$work/play" ios/Data/Courses run ios/tools/linux/runs/*.json
     check "$work/play" ios/Data/Courses lesson ios/tools/linux/runs/*.json
     check "$work/play" ios/Data/City.json map "$work" lying
-    for scenario in keys cape tree bench solid roofs courtyard; do
+    for scenario in keys cape tree bench solid roofs courtyard loose objects kitten camera guide models layout home courts cars feel; do
         check "$work/play" ios/Data/Nahlaot.json "$scenario" "$work"
     done
 else

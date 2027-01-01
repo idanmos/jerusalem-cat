@@ -34,6 +34,17 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld מתוך %lld"
+          }
+        }
+      }
+    },
     "%lld pictures a second · slowest %lld ms" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41,6 +52,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld תמונות בשנייה · האיטית %lld אלפיות"
+          }
+        }
+      }
+    },
+    "%lld secrets still out there" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "One secret still out there"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld secrets still out there"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "עוד סוד אחד מחכה"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "עוד %lld סודות מחכים"
+                }
+              }
+            }
           }
         }
       }
@@ -155,6 +207,17 @@
         }
       }
     },
+    "A kitten is waiting on the roof" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גור מחכה על הגג"
+          }
+        }
+      }
+    },
     "A kitten on the roof. Meow in the courtyard to call it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -206,6 +269,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שכן שפגש את החתול פעמיים מזהה אותו ממרחק גדול יותר."
+          }
+        }
+      }
+    },
+    "A new tile in the album:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אריח חדש באלבום:"
           }
         }
       }
@@ -353,6 +427,17 @@
         }
       }
     },
+    "All three kittens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל שלושת הגורים"
+          }
+        }
+      }
+    },
     "All three kittens of the free roaming were found by ear, and they follow along." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -382,6 +467,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עוד אחד בדרך הביתה"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חזרה"
+          }
+        }
+      }
+    },
+    "Back to the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בחזרה לסמטאות"
           }
         }
       }
@@ -463,13 +570,46 @@
         }
       }
     },
-    "Change the view" : {
+    "Button size" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "החלפת מבט"
+            "value" : "גודל הכפתורים"
+          }
+        }
+      }
+    },
+    "Buttons fade until you touch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכפתורים נעלמים עד שנוגעים"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצלמה"
+          }
+        }
+      }
+    },
+    "City map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפת העיר"
           }
         }
       }
@@ -551,17 +691,6 @@
         }
       }
     },
-    "Enter the courtyard" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כניסה לחצר"
-          }
-        }
-      }
-    },
     "Evening in Mahane Yehuda" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -624,6 +753,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הולכים בסמטאות עד קצה השכונה"
+          }
+        }
+      }
+    },
+    "Found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נמצא"
           }
         }
       }
@@ -727,24 +867,35 @@
         }
       }
     },
-    "Home together! %@ s" : {
+    "Hold to walk, tap to jump" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חזרתם יחד תוך %@ שניות"
+            "value" : "מחזיקים כדי ללכת, נוגעים כדי לקפוץ"
           }
         }
       }
     },
-    "Home together! New best: %@ s" : {
+    "Home, all of you." : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חזרתם יחד! שיא אישי של %@ שניות"
+            "value" : "הביתה, כולכם."
+          }
+        }
+      }
+    },
+    "Home, both of you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הביתה, שניכם."
           }
         }
       }
@@ -756,6 +907,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "קופצים בין אבני האגם, ליד הצבאים"
+          }
+        }
+      }
+    },
+    "Hour of the day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "השעה ביום"
           }
         }
       }
@@ -778,6 +940,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "באבן ישראל היו בחצר בורות המים, המקווה והתנור. היא נוסדה ב-1875 בידי 53 משפחות."
+          }
+        }
+      }
+    },
+    "Into the lanes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אל הסמטאות"
           }
         }
       }
@@ -811,6 +984,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ירושלים מתעוררת"
+          }
+        }
+      }
+    },
+    "Jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קפיצה"
           }
         }
       }
@@ -881,6 +1065,28 @@
         }
       }
     },
+    "Large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גדול"
+          }
+        }
+      }
+    },
+    "Lean the phone, tap to jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מטים את הטלפון, נוגעים כדי לקפוץ"
+          }
+        }
+      }
+    },
     "Left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -892,13 +1098,13 @@
         }
       }
     },
-    "Let the day move" : {
+    "Left-handed" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לתת ליום לזוז"
+            "value" : "ליד שמאל"
           }
         }
       }
@@ -965,6 +1171,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מפה: © OpenStreetMap contributors, Overture Maps Foundation"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בינוני"
           }
         }
       }
@@ -1090,6 +1307,17 @@
         }
       }
     },
+    "Numbers for testing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מספרים לבדיקה"
+          }
+        }
+      }
+    },
     "Ohel Moshe was the first Sephardi neighborhood here, built as a courtyard after Mazkeret Moshe. Both carry the name of Moses Montefiore." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1119,6 +1347,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "עוד פעם"
+          }
+        }
+      }
+    },
+    "One of three kittens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גור אחד מתוך שלושה"
+          }
+        }
+      }
+    },
+    "One thumb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אגודל אחד"
           }
         }
       }
@@ -1174,6 +1424,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "הפסקה"
+          }
+        }
+      }
+    },
+    "Paw marks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סימני כפות"
+          }
+        }
+      }
+    },
+    "Pictures a second, in the corner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תמונות בשנייה, בפינה"
           }
         }
       }
@@ -1240,6 +1512,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "דוחפים את המוט קדימה כדי לרוץ"
+          }
+        }
+      }
+    },
+    "Quiet screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מסך שקט"
           }
         }
       }
@@ -1332,6 +1615,17 @@
         }
       }
     },
+    "Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגדרות"
+          }
+        }
+      }
+    },
     "Seventy houses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1339,6 +1633,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שבעים בתים"
+          }
+        }
+      }
+    },
+    "Show the next step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מראים את הצעד הבא"
           }
         }
       }
@@ -1383,6 +1688,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "מגלשות, מדשאות וכלבים שמחים"
+          }
+        }
+      }
+    },
+    "Small" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קטן"
           }
         }
       }
@@ -1442,6 +1758,28 @@
         }
       }
     },
+    "Stick on the left, jump on the right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הג׳ויסטיק משמאל, הקפיצה מימין"
+          }
+        }
+      }
+    },
+    "Stick on the right, jump on the left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הג׳ויסטיק מימין, הקפיצה משמאל"
+          }
+        }
+      }
+    },
     "Sun" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1449,6 +1787,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שמש"
+          }
+        }
+      }
+    },
+    "Swaps the stick and the jump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחליף בין הג׳ויסטיק לקפיצה"
           }
         }
       }
@@ -1493,6 +1842,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "גור ראשון נמצא, והוא הולך אחריך"
+          }
+        }
+      }
+    },
+    "The kitten is still on the roof" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגור עוד מחכה על הגג"
           }
         }
       }
@@ -1618,17 +1978,6 @@
         }
       }
     },
-    "Tilt is on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הטיה פועלת"
-          }
-        }
-      }
-    },
     "Tilt to lead, touch to jump" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1695,6 +2044,17 @@
         }
       }
     },
+    "Two of three kittens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שני גורים מתוך שלושה"
+          }
+        }
+      }
+    },
     "Two sets of pawprints" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1702,6 +2062,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שני זוגות של עקבות"
+          }
+        }
+      }
+    },
+    "Two thumbs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שני אגודלים"
           }
         }
       }
@@ -1757,6 +2128,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "לב חזר אליך"
+          }
+        }
+      }
+    },
+    "You know every corner here" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אתם מכירים כאן כל פינה"
           }
         }
       }

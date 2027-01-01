@@ -14,9 +14,13 @@ struct HandsView: View {
     #elseif os(tvOS)
     var body: some View { Color.clear }
     #else
-    var body: some View { TouchPad(hands: game.hands, mode: mode, quiet: game.input.inUse) { game.input.touched() } }
+    var body: some View {
+        TouchPad(hands: game.hands, mode: mode, controls: roaming ? game.controls : Save.Controls(), near: game.hud.near, quiet: game.input.inUse,
+                 away: roaming && game.controls.quiet && game.input.idle) { game.input.touched(lifted: $0) }
+    }
+    private var roaming: Bool { game.site == .roaming }
     private var mode: TouchPad.Mode {
-        if game.site == .roaming { return .roam }
+        if roaming { return game.controls.way == .two ? .stick : .hold }
         return switch game.save.steering { case .stick: .stick; case .swipe: .swipe; case .tilt: .tilt }
     }
     #endif
@@ -25,96 +29,132 @@ struct HandsView: View {
 #if os(iOS)
 import UIKit
 
-/// The whole screen as one touch surface. Left thumb: a stick that appears where it lands. Right thumb: jump. Any finger above them turns the view.
-/// Where the cat is led by strokes, short strokes go left, right, up and down, and a touch jumps. Where the phone is tilted, every touch jumps.
+/// The whole screen as one touch surface. One thumb: a stick that appears where it lands. The other: jump. Any finger above them turns the view.
+/// One hand alone: a finger anywhere is the stick for as long as it is held, a short touch jumps, and a second finger turns the view or jumps.
+/// In the runs, where the cat is led by strokes, short strokes go left, right, up and down, and a touch jumps. Where the phone is tilted there, every touch jumps.
 struct TouchPad: UIViewRepresentable {
-    enum Mode { case roam, stick, swipe, tilt }
-    let hands: Hands, mode: Mode, quiet: Bool, touched: () -> Void // quiet: a keyboard or a controller is in use, and nothing is drawn
-    func makeUIView(context: Context) -> Pad { let pad = Pad(hands: hands); (pad.touched, pad.quiet, pad.mode) = (touched, quiet, mode); return pad }
-    func updateUIView(_ view: Pad, context: Context) { (view.quiet, view.mode) = (quiet, mode) }
+    enum Mode { case stick, hold, swipe, tilt }
+    let hands: Hands, mode: Mode, controls: Save.Controls, near: Bool
+    let quiet: Bool, away: Bool                 // quiet: a keyboard or a controller is in use, and nothing is drawn. away: the buttons rest until a touch
+    let touched: (_ lifted: Bool) -> Void
+    func makeUIView(context: Context) -> Pad { let pad = Pad(hands: hands); pad.touched = touched; updateUIView(pad, context: context); return pad }
+    func updateUIView(_ view: Pad, context: Context) { (view.quiet, view.mode, view.controls, view.near, view.away) = (quiet, mode, controls, near, away) }
 
     final class Pad: UIView {
         private enum Job { case stick, jump, look }
         private let hands: Hands
         private var jobs: [UITouch: Job] = [:]
-        private var home = CGPoint.zero
-        private let ring = Pad.disc(112, 0.30), knob = Pad.disc(44, 0.92) // read over sky and stone alike; a ghost stick was half the annoyance
-        private let leap = UIHostingController(rootView: Leap())
-        private var button: UIView { leap.view }
-        private let reach: CGFloat = CGFloat(Stick.reach), shown: CGFloat = 0.47 // knob travel: at full push its edge just meets the ring (56 - 22 = 34 = 72 * 0.47)
+        private var landed: [UITouch: (at: CGPoint, time: TimeInterval)] = [:] // to know a short touch by
+        private var home = CGPoint.zero, pull = CGPoint.zero                   // where the stick is held, and how far the thumb is from there
+        private let buttons = UIView(), ring = hosted(StickRing()), knob = hosted(StickKnob()), face = hosted(JumpFace()), echo = hosted(TapRing())
+        private let reach = CGFloat(Stick.reach)
         private let tick = UIImpactFeedbackGenerator(style: .soft)
-        private var full = false
-        private var shape = CGSize.zero
-        var touched: () -> Void = {}
-        var quiet = false { didSet { dress() } }
-        var mode = Mode.roam { didSet { if mode != oldValue { cancelTouches() }; dress() } }
-        private func dress() { [ring, knob, button].forEach { $0.isHidden = quiet || mode == .swipe || mode == .tilt } }
+        private var full = false, shape = CGSize.zero
+        private var shown = false { didSet { if shown != oldValue { dressStick() } } }  // the stick is drawn under the thumb
+        private var down = false { didSet { if down != oldValue { dressJump() } } }
+        var touched: (Bool) -> Void = { _ in }
+        var quiet = false { didSet { if quiet != oldValue { dress() } } }
+        var mode = Mode.stick { didSet { if mode != oldValue { cancelTouches(); dress(); setNeedsLayout() } } }
+        var controls = Save.Controls() { didSet { if controls != oldValue { cancelTouches(); dress(); setNeedsLayout() } } }
+        var near = false { didSet { if near != oldValue { dressJump() } } }
+        var away = false { didSet { if away != oldValue { UIView.animate(withDuration: away ? 0.5 : 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { self.buttons.alpha = self.away ? 0 : 1 } } } }
         // strokes, as swipe.js of the web game
         private var finger: UITouch?, from = CGPoint.zero, last = Stroke.none, pressed = Date.distantPast
         private enum Stroke { case none, left, right, up, down }
+        // one hand: the way the cat went before the finger left, for the jump that comes right after
+        private var way = V2.zero, left: TimeInterval = 0, keeping = false, turn = 0
+        private static let short = 0.22, soon = 0.45, still: CGFloat = 14 // seconds of a short touch, and until the way is forgotten; points that a resting finger moves
 
         init(hands: Hands) {
             self.hands = hands
             super.init(frame: .zero)
             isMultipleTouchEnabled = true
-            button.frame = CGRect(x: 0, y: 0, width: 84, height: 84)
-            button.backgroundColor = .clear
-            button.isUserInteractionEnabled = false
-            leap.safeAreaRegions = []
-            [ring, knob, button].forEach(addSubview)
+            buttons.isUserInteractionEnabled = false
+            [ring.view, knob.view, face.view].forEach(buttons.addSubview)
+            addSubview(buttons)
+            echo.view.bounds.size = CGSize(width: 72, height: 72); echo.view.alpha = 0; echo.view.isUserInteractionEnabled = false
+            addSubview(echo.view)
             isAccessibilityElement = true
+            accessibilityTraits = .allowsDirectInteraction
             accessibilityLabel = String(localized: "Steering \(Name.cat)")
+            accessibilityCustomActions = [UIAccessibilityCustomAction(name: String(localized: "Jump")) { [weak self] _ in self?.leap(); return true }]
+            dress()
         }
         required init?(coder: NSCoder) { fatalError() }
+        private static func hosted<V: View>(_ v: V) -> UIHostingController<V> { let h = UIHostingController(rootView: v); h.safeAreaRegions = []; h.view.backgroundColor = .clear; return h }
 
-        private static func disc(_ size: CGFloat, _ alpha: CGFloat) -> UIView {
-            let v = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
-            v.backgroundColor = UIColor(red: 0.055, green: 0.08, blue: 0.16, alpha: alpha)
-            v.layer.cornerRadius = size / 2
-            v.layer.borderWidth = 1.5
-            v.layer.borderColor = UIColor(red: 1, green: 0.76, blue: 0.36, alpha: 0.85).cgColor
-            v.layer.shadowColor = UIColor.black.cgColor; v.layer.shadowOpacity = 0.25; v.layer.shadowRadius = 6; v.layer.shadowOffset = CGSize(width: 0, height: 2)
-            v.isUserInteractionEnabled = false
-            return v
+        // MARK: what is seen. The looks are in Style
+
+        private var thumbs: Thumbs {
+            let e = safeAreaInsets
+            return Thumbs(size: bounds.size, edges: .init(left: e.left, right: e.right, top: e.top, bottom: e.bottom), controls: controls)
         }
-        /// a cat in a leap, on the same glass as the other buttons (Style.swift)
-        private struct Leap: View { var body: some View { Drawing.leap.fill(Color.night, style: FillStyle(eoFill: true)).frame(width: 52, height: 52).frame(width: 84, height: 84).glass(true) } }
-        private func press(_ down: Bool) {
-            UIView.animate(withDuration: down ? 0.06 : 0.3, delay: 0, usingSpringWithDamping: down ? 1 : 0.5, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.button.transform = down ? CGAffineTransform(scaleX: 0.84, y: 0.84) : .identity
+        private var none: Bool { quiet || mode == .swipe || mode == .tilt }
+        private func dress() {
+            dressStick(); dressJump()
+            accessibilityHint = switch mode { // the words of the settings
+            case .stick: controls.left ? String(localized: "Stick on the right, jump on the left") : String(localized: "Stick on the left, jump on the right")
+            case .hold: controls.way == .tilt ? String(localized: "Lean the phone, tap to jump") : String(localized: "Hold to walk, tap to jump")
+            case .swipe, .tilt: nil
             }
         }
-
-        private var rest: CGPoint { CGPoint(x: safeAreaInsets.left + 84, y: bounds.maxY - safeAreaInsets.bottom - room.thumb) }
-        private var room: Room { Room(size: bounds.size) }
+        private func dressStick() {
+            let k = thumbs.k
+            ring.view.bounds.size = CGSize(width: 128 * k, height: 128 * k); knob.view.bounds.size = CGSize(width: 56 * k, height: 56 * k)
+            ring.view.transform = shown ? .identity : CGAffineTransform(scaleX: Thumbs.ring / 128, y: Thumbs.ring / 128) // it grows under the thumb
+            ring.view.isHidden = none; knob.view.isHidden = none; knob.view.alpha = shown ? 1 : 0
+            ring.rootView = StickRing(held: shown)
+        }
+        private func dressJump() {
+            let size = Thumbs.jump * thumbs.k
+            face.view.isHidden = none || mode == .hold; face.view.bounds.size = CGSize(width: size, height: size)
+            face.rootView = JumpFace(size: size, down: down, near: near)
+        }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            button.center = CGPoint(x: bounds.maxX - safeAreaInsets.right - 74, y: bounds.maxY - safeAreaInsets.bottom - room.thumb)
-            if shape != bounds.size { shape = bounds.size; carry() }
-            if !jobs.values.contains(.stick) { ring.center = rest; knob.center = rest }
+            buttons.frame = bounds
+            face.view.center = thumbs.jump
+            if shape != bounds.size { // the phone was turned under the fingers: they are at another point of the picture now, and go on as they were
+                shape = bounds.size
+                if let finger { from = finger.location(in: self) }
+                if let p = jobs.first(where: { $0.value == .stick })?.key.location(in: self) { home = CGPoint(x: p.x - pull.x, y: p.y - pull.y) }
+            }
+            shown ? lay() : rest()
+        }
+        private func rest() { ring.view.center = thumbs.ring; knob.view.center = thumbs.ring }
+        /// The whole ring stays on the picture, and the knob goes less far than the thumb.
+        private func lay() {
+            let r = 64 * thumbs.k + 4, part = 48 * thumbs.k / reach
+            let at = CGPoint(x: min(max(home.x, r), bounds.width - r), y: min(max(home.y, r), bounds.height - r))
+            ring.view.center = at; knob.view.center = CGPoint(x: at.x + pull.x * part, y: at.y + pull.y * part)
+        }
+        private func show() { if !shown { shown = true; lay() } }
+        private func hide() {
+            guard shown else { return }
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut]) { self.shown = false; self.rest() }
         }
 
-        /// The phone was turned under the fingers: the same finger is at another point of the picture now, and it goes on as it was.
-        private func carry() {
-            if let finger { from = finger.location(in: self) }
-            guard let thumb = jobs.first(where: { $0.value == .stick })?.key else { return }
-            let p = thumb.location(in: self), d = CGPoint(x: (knob.center.x - ring.center.x) / shown, y: (knob.center.y - ring.center.y) / shown)
-            home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home; knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
-        }
+        // MARK: touches
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            touched()
+            defer { touched(false) }
             if mode == .swipe || mode == .tilt { if finger == nil, let t = touches.first { put(t) }; return }
+            let thumbs = thumbs
             for t in touches {
-                let p = t.location(in: self), low = p.y > bounds.height * (room.wide ? 0.3 : 0.5) // on a low picture the thumb rests higher
-                if low, p.x < bounds.width * 0.5, !jobs.values.contains(.stick) {
-                    jobs[t] = .stick; home = CGPoint(x: min(max(p.x, 60), bounds.width - 60), y: min(max(p.y, 60), bounds.height - 60)); ring.center = home; knob.center = home; full = false; tick.prepare() // the whole ring on the picture
-                } else if hypot(p.x - button.center.x, p.y - button.center.y) < (room.big ? 110 : 78) {
-                    if !jobs.values.contains(.jump) { jobs[t] = .jump; jump(); press(true) }
+                let p = t.location(in: self), free = !jobs.values.contains(.stick)
+                let low = p.y > bounds.height * (bounds.width > bounds.height ? 0.3 : 0.5) // on a low picture the thumb rests higher
+                landed[t] = (p, t.timestamp)
+                if mode == .hold {
+                    if free { take(t, p); hold(t.timestamp) } else { jobs[t] = .look }
+                } else if low, (p.x < bounds.width / 2) != controls.left, free {
+                    take(t, p); show()
+                } else if thumbs.isJump(p) {
+                    if !jobs.values.contains(.jump) { jobs[t] = .jump; hop(); down = true }
                 } else { jobs[t] = .look }
             }
         }
+        private func take(_ t: UITouch, _ p: CGPoint) { jobs[t] = .stick; (home, pull, full) = (p, .zero, false); tick.prepare() }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
             if let finger { if mode == .swipe, touches.contains(finger) { slide(finger.location(in: self)) }; return }
@@ -122,13 +162,15 @@ struct TouchPad: UIViewRepresentable {
                 let p = t.location(in: self)
                 switch jobs[t] {
                 case .stick:
-                    var d = CGPoint(x: p.x - home.x, y: p.y - home.y)
-                    let l = hypot(d.x, d.y)
-                    if l > reach { d.x *= reach / l; d.y *= reach / l }
-                    if l > reach { home = CGPoint(x: p.x - d.x, y: p.y - d.y); ring.center = home } // past the edge the base follows, so the thumb stays at the rim and the way never jumps
+                    pull = CGPoint(x: p.x - home.x, y: p.y - home.y)
+                    let l = hypot(pull.x, pull.y)
+                    if l > reach { pull.x *= reach / l; pull.y *= reach / l; home = CGPoint(x: p.x - pull.x, y: p.y - pull.y) } // past the edge the base follows, so the thumb stays at the rim and the way never jumps
+                    let now = Stick.shaped(V2(Float(pull.x / reach), Float(pull.y / reach)))
+                    if now != .zero { keeping = false }
+                    if !keeping { hands.finger.stick = now }
                     if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
-                    knob.center = CGPoint(x: home.x + d.x * shown, y: home.y + d.y * shown)
-                    hands.finger.stick = Stick.shaped(V2(Float(d.x / reach), Float(d.y / reach)))
+                    if hypot(pull.x, pull.y) > Pad.still { show() }
+                    if shown { lay() }
                 case .look:
                     let q = t.previousLocation(in: self)
                     hands.drag(V2(Float(p.x - q.x), Float(p.y - q.y)))
@@ -139,17 +181,76 @@ struct TouchPad: UIViewRepresentable {
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end(touches) }
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            if let finger, touches.contains(finger) { cancelTouches() } else { end(touches) }
+            if let finger, touches.contains(finger) { cancelTouches() } else { end(touches, cancelled: true) }
         }
 
         private func cancelTouches() {
-            finger = nil; last = .none; pressed = .distantPast
-            jobs.removeAll(); hands.finger = Hands.Held()
-            full = false; ring.center = rest; knob.center = rest; press(false)
+            finger = nil; last = .none; pressed = .distantPast; (way, left, keeping) = (.zero, 0, false); turn += 1
+            jobs.removeAll(); landed.removeAll(); hands.finger = Hands.Held()
+            full = false; shown = false; down = false; rest()
         }
 
-        // MARK: one finger
+        private func end(_ touches: Set<UITouch>, cancelled: Bool = false) {
+            if let finger { if touches.contains(finger) { lift() }; return }
+            for t in touches {
+                let q = t.location(in: self), first = landed.removeValue(forKey: t) ?? (q, 0)
+                let tap = mode == .hold && !cancelled && t.timestamp - first.time < Pad.short && hypot(q.x - first.at.x, q.y - first.at.y) < Pad.still
+                switch jobs.removeValue(forKey: t) {
+                case .stick where mode == .hold: release(tap, t.timestamp); hide()
+                case .stick: hands.finger.stick = .zero; hide()
+                case .jump: hands.finger.jump = false; down = false
+                case .look where tap: leap()
+                default: break
+                }
+                if tap { ripple(q) }
+            }
+            if jobs.isEmpty { touched(true) }
+        }
 
+        // MARK: one hand
+
+        /// Held, it is a stick, and in the air it holds the cape open. A finger that is back at once lets the cat go on as it went: a run, a lift and a touch are one long leap.
+        private func hold(_ now: TimeInterval) {
+            turn += 1
+            keeping = way != .zero && now - left < Pad.soon
+            hands.finger = Hands.Held(stick: keeping ? way : .zero, jump: true)
+            after(0.12) { $0.show() }                                                              // a short touch shows no stick
+            after(Pad.short) { if $0.keeping { $0.keeping = false; $0.hands.finger.stick = .zero } } // it rests in place
+        }
+        private func release(_ tap: Bool, _ now: TimeInterval) {
+            turn += 1
+            if tap {
+                if !keeping { way = .zero }
+                hands.finger.stick = way
+                leap()
+                if keeping { after(0.6) { $0.hands.finger.stick = .zero } }                         // about as long as the leap
+            } else { way = hands.finger.stick; hands.finger = Hands.Held() }
+            left = now; keeping = false
+        }
+        /// unless another finger comes first
+        private func after(_ seconds: Double, _ what: @escaping (Pad) -> Void) {
+            let now = turn
+            Task { [weak self] in try? await Task.sleep(for: .seconds(seconds)); if let self, self.turn == now { what(self) } }
+        }
+        /// The picture answers where it was touched.
+        private func ripple(_ p: CGPoint) {
+            guard let r = echo.view else { return }
+            r.layer.removeAllAnimations(); r.center = p; r.alpha = 1; r.transform = CGAffineTransform(scaleX: 0.35, y: 0.35)
+            UIView.animate(withDuration: 0.38, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { r.transform = CGAffineTransform(scaleX: 1.35, y: 1.35); r.alpha = 0 }
+        }
+
+        // MARK: jumps, and the strokes of the runs
+
+        private func hop() { pressed = Date(); hands.finger.jump = true; hands.press() }
+        /// A short touch still makes a full jump.
+        private func leap() { hop(); letGo() }
+        private func letGo() {
+            let t = pressed
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, 0.28 + t.timeIntervalSinceNow)))
+                if let self, self.pressed == t, self.finger == nil, !(self.mode == .hold && self.jobs.values.contains(.stick)) { self.hands.finger.jump = false }
+            }
+        }
         private func put(_ t: UITouch) {
             finger = t; from = t.location(in: self); last = .none
             if mode == .tilt { touch(); return }
@@ -157,8 +258,6 @@ struct TouchPad: UIViewRepresentable {
             Task { [weak self] in try? await Task.sleep(for: .seconds(0.075)); if let self, self.finger === t { self.touch() } }
         }
         private func touch() { if last == .none { last = .up; hop() } }
-        private func hop() { pressed = Date(); jump() }
-        private func jump() { hands.finger.jump = true; hands.press() }
         private func slide(_ p: CGPoint) {
             let x = p.x - from.x, y = p.y - from.y, flat = abs(x) > abs(y), way: Stroke = flat ? (x < 0 ? .left : .right) : y < 0 ? .up : .down
             if max(abs(x), abs(y)) < (way == last ? 60 : 16) { return } // a second stroke in the same direction has to be a clear one
@@ -169,24 +268,7 @@ struct TouchPad: UIViewRepresentable {
             default: hands.stroke([way == .left ? -1 : 1, 0]); tick.impactOccurred(intensity: 0.4)
             }
         }
-        private func lift() {
-            touch()
-            finger = nil; hands.finger.down = false
-            // a short touch still makes a full jump
-            let t = pressed
-            Task { [weak self] in try? await Task.sleep(for: .seconds(max(0, 0.28 + t.timeIntervalSinceNow))); if let self, self.pressed == t, self.finger == nil { self.hands.finger.jump = false } }
-        }
-
-        private func end(_ touches: Set<UITouch>) {
-            if let finger { if touches.contains(finger) { lift() }; return }
-            for t in touches {
-                switch jobs.removeValue(forKey: t) {
-                case .stick: hands.finger.stick = .zero; UIView.animate(withDuration: 0.2) { self.ring.center = self.rest; self.knob.center = self.rest }
-                case .jump: hands.finger.jump = false; press(false)
-                default: break
-                }
-            }
-        }
+        private func lift() { touch(); finger = nil; hands.finger.down = false; letGo() }
     }
 }
 #endif

@@ -3,11 +3,6 @@
 //   play <Nahlaot.json> shot <name> <out folder>      a scene for preview.cpp: the bones, the camera
 import Foundation
 import simd
-
-/// The library's own precondition says nothing in an optimised build: this one names the line.
-func precondition(_ good: @autoclosure () -> Bool, _ why: @autoclosure () -> String = "", line: Int = #line) {
-    if !good() { print("FAILED at main.swift:\(line) \(why())"); exit(1) }
-}
 // the map screen's camera: main <City.json> map <out folder>
 // the width of the picture through its height: a phone, a phone on its side, an iPad, an iPad on its side
 let shape = ["lying": 852.0 / 393, "pad": 0.75, "padlying": 4.0 / 3][CommandLine.arguments.last!] ?? 0.46
@@ -50,7 +45,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     key(.jump, false); check("the finger still jumps", hands.jumping); hands.finger.jump = false; check("no more", !hands.jumping)
     key(.jump, true); key(.jump, false); check("a short press counts", hands.takePress() && !hands.jumping)
 
-    device.lean([0.1, 0.05]); check("the dead middle", hands.stick == .zero)
+    device.lean([Stick.dead * 0.8, Stick.dead * 0.4]); check("the dead middle", hands.stick == .zero)
     device.lean([0.2, 0]); check("starts softly", hands.stick.x > 0 && hands.stick.x < 0.08); device.lean([1, 0]); check("whole", hands.stick.x == 1); device.lean(.zero); check("now a controller", used == [.keyboard, .controller])
     device.turn([1, 0]); var turned: Float = 0; for _ in 0..<60 { turned += hands.takeDrag(1 / 60).x }
     var slow: Float = 0; for _ in 0..<30 { slow += hands.takeDrag(1 / 30).x }
@@ -451,6 +446,12 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     exit(0)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+// scenarios in files of their own beside this one
+let scenarios: [String: (Place, String) throws -> Bool] = ["objects": objects, "kitten": kitten, "camera": camera, "guide": guide, "models": models, "layout": layout, "home": home, "courts": courts, "cars": cars, "feel": feel]
+if CommandLine.arguments.count > 2, let scenario = scenarios[CommandLine.arguments[2]] {
+    let passed = try scenario(place, CommandLine.arguments[1])
+    print(passed ? "PASS" : "FAIL", CommandLine.arguments[2]); exit(passed ? 0 : 1)
+}
 if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")
     let facade = CourtyardLedges()
@@ -660,7 +661,7 @@ if CommandLine.arguments[2] == "life" {
 }
 // up on every bench and off again: play <json> bench <folder>
 if CommandLine.arguments[2] == "solid" { // walks and jumps against everything from sixteen sides: how deep does the body go in
-    var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, over: [String: Int] = [:]
+    var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, shut: [V3] = [], over: [String: Int] = [:]
     for (at, name) in place.bumps where simd_length(at) < 40 {
         for side in 0..<16 {
             let a = Float(side) * .pi / 8, from = at + V2(sin(a), cos(a)) * 1.6
@@ -671,38 +672,43 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
                 if i == 120 { way = [way.y, -way.x] }            // then along it, and turning on the spot
                 if i == 180 { way = -way }
                 cat.move(1 / 60, wish: way * (side % 3 == 0 ? 0.6 : 1), press: side % 4 == 3 && i % 50 == 20, held: false)
-                guard cat.state != .climb, cat.position.y < place.ground(V2(cat.position.x, cat.position.z)) + 2.5 else { continue } // on a tiled roof the house under it is no wall
+                guard cat.state != .climb else { continue }
                 let ahead = V3(-sin(cat.yaw), 0, -cos(cat.yaw))
                 for (k, along) in [Float(0.29), 0.2, 0, -0.2, -0.28].enumerated() {
                     let deep = place.depth(cat.position + ahead * along + V3(0, 0.26, 0))
                     if deep > 0.05 { over[name, default: 0] += k == 0 ? 1 : 0 }
-                    if deep > worst[name]?.deep ?? 0 { worst[name] = (deep, along, at); if deep > 0.3 { print("deep", deep, name, "cat", cat.position, cat.state, "side", side, "picture", i, "ground", place.ground(V2(cat.position.x, cat.position.z))) } }
+                    if deep > worst[name]?.deep ?? 0 { worst[name] = (deep, along, at) }
                 }
             }
             let a0 = cat.position
-            for _ in 0..<60 { cat.move(1 / 60, wish: V2(sin(a), cos(a)), press: false, held: false) }
-            if simd_length(cat.position - a0) < 0.25 { stuck += 1 }
+            func gets(_ way: V2) -> Bool { var c = cat; for _ in 0..<60 { c.move(1 / 60, wish: way, press: false, held: false) }; return simd_length(c.position - a0) > 0.25 }
+            if !gets(V2(sin(a), cos(a))) { stuck += 1; if !(0..<8).contains(where: { gets(V2(sin(Float($0) * .pi / 4), cos(Float($0) * .pi / 4))) }) { shut.append(a0) } } // a wall may stand that way; caught is who gets away on no side
         }
     }
-    print(runs, "walks,", stuck, "could not walk away again")
+    print(runs, "walks,", stuck, "could not walk straight away again,", shut.count, "on no side at all", shut)
     for (name, w) in worst.sorted(by: { $0.key < $1.key }) { print(name, "deepest", w.deep, "m at", w.middle, "m along the body, near", w.at, "| pictures with the nose over 5 cm in:", over[name] ?? 0) }
-    exit(0)
-}
-// one try at getting onto a thing, step by step: play <json> onto x z from-angle
-if CommandLine.arguments[2] == "onto" {
-    let c = V2(Float(CommandLine.arguments[3])!, Float(CommandLine.arguments[4])!), a = Float(CommandLine.arguments[5])!, n = V2(sin(a), cos(a))
-    var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), on = false
-    for i in 0..<180 {
-        let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d)
-        cat.move(1 / 60, wish: d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); on = on || false
-        if i % 3 == 0 { print(i, "away", l, "up", cat.position.y - place.ground(c), cat.state, "hop", cat.mounting, cat.events) }
-    }
-    exit(0)
+    // the same ways straight on for three seconds: between two things it comes to rest. Pushed to and fro in the last second is a tremble
+    var ways = 0, trembles: [String] = []
+    for (at, name) in place.bumps where simd_length(at) < 40 { for side in 0..<16 {
+        let a = Float(side) * .pi / 8, out = V2(sin(a), cos(a)), from = at + out * 1.6
+        guard place.open(from, wide: 0.35) else { continue }
+        ways += 1; var cat = Walker(place: place, at: from, yaw: a), last = V3.zero, back = 0, far: Float = 0, wide: Float = 0
+        for i in 0..<180 {
+            let was = cat.position, yaw = cat.yaw, thumb = -out * (side % 3 == 0 ? 0.6 : 1); cat.move(1 / 60, wish: thumb, press: false, held: false, playerStick: thumb)
+            let d = V3(cat.position.x - was.x, turn(from: yaw, to: cat.yaw), cat.position.z - was.z), l = simd_length(V2(d.x, d.z))
+            if i > 120, cat.state == .ground, (d.x * last.x + d.z * last.z < 0 && l > 0.001) || (d.y * last.y < 0 && min(abs(d.y), abs(last.y)) > 0.008) { back += 1; far = max(far, l); wide = max(wide, abs(d.y)) }
+            last = d
+        }
+        if back > 5, far > 0.002 || wide > 0.02 { trembles.append(String(format: "%@ %.1f, %.1f (%.0f mm, %.0f degrees)", name, at.x, at.y, far * 1000, wide * 57.3)) }
+    } }
+    print("\(trembles.count) of \(ways) tremble between two things:", trembles.prefix(8).joined(separator: "; "))
+    exit(shut.isEmpty && trembles.count < ways / 100 ? 0 : 1)
 }
 if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }
-    let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 && ($0[3] == 0.16 || $0[3] == 0.2) }
-    let samples = all.filter { $0[3] == 0.2 && $0[4] == 0.42 }
+    let all = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))).solids.filter { $0.count > 4 }
+    let samples = all.filter { $0[3] == 0.2 && $0[4] == 0.42 }, benches = samples.count / 3 // three rounds to a bench
+    precondition(benches >= 4 && samples.count == benches * 3)
     var seams = 0
     for a in samples {
         for b in samples {
@@ -713,7 +719,7 @@ if CommandLine.arguments[2] == "bench" {
             seams += 1
         }
     }
-    precondition(seams > 0 && seams % 4 == 0)
+    precondition(seams == benches * 4)
     // Approach each plank across both old gaps, with no jump button. Check actual landing.
     var crossings = 0
     for mid in samples {
@@ -722,7 +728,8 @@ if CommandLine.arguments[2] == "bench" {
         guard axis.count == 2 else { continue }
         let tangent = axis[0] / simd_length(axis[0])
         let side = V2(-tangent.y, tangent.x)
-        let outward = place.solid([mid[0] + side.x * 0.5, mid[1] + 0.2, mid[2] + side.y * 0.5]) ? -side : side
+        func shut(_ way: V2) -> Int { stride(from: Float(0.2), through: 0.5, by: 0.05).reduce(0) { n, far in n + [Float(0.2), 0.57, 0.7].filter { place.blocked([mid[0] + way.x * far, mid[1] + $0, mid[2] + way.y * far]) }.count } }
+        let outward = shut(side) > shut(-side) ? -side : side // its own back, a wall or a planter stands behind it
         for offset in axis {
             let gap = center + offset * 0.5
             for hz in [30, 60, 120] {
@@ -754,7 +761,7 @@ if CommandLine.arguments[2] == "bench" {
             }
         }
     }
-    precondition(crossings == seams / 4 * 6)
+    precondition(crossings == benches * 6)
     // Exercise actual input through landing, including a tap after releasing the stick.
     let flat = try Place(Data(#"{"ground":{"x":-2,"z":-2,"step":4,"n":2,"h":[0,0,0,0]},"houses":[],"streets":[],"solids":[]}"#.utf8))
     for kind in [Loose.Thing.Kind.chair, .crate, .tank] {
@@ -765,7 +772,7 @@ if CommandLine.arguments[2] == "bench" {
                 let angle = Float(i) * .pi / 4
                 let outward = V2(sin(angle), cos(angle))
                 for tap in [true, false] {
-                    let distance: Float = tap ? 0.36 : 0.60
+                    let distance: Float = !tap ? 0.60 : kind.fixed ? object.reach + Walker.radius : 0.36 // a tank is solid: the nearest that one stands to it
                     var cat = Walker(place: flat, at: outward * distance, yaw: angle)
                     let dt = 1 / Float(hz)
                     var landed = false
@@ -843,21 +850,19 @@ if CommandLine.arguments[2] == "bench" {
     var up = 0, down = 0, tried = 0
     for s in all { // every standable disc: bench, low wall, step, sill, crate; success is its own top, not a fixed height
         let c = V2(s[0], s[2]), top = s[1] + s[4]
-        var sides = 0, reached = false, left = false
         for a in [Float(0), .pi / 2, .pi, 3 * .pi / 2] {
             let n = V2(sin(a), cos(a))
-            guard place.open(c + n * 1.3, wide: 0.15) else { continue }
-            sides += 1; var cat = Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y)), pose = CatPose(), t: Float = 0, on = false
-            while t < 9 { let d = c - V2(cat.position.x, cat.position.z), l = simd_length(d); let there = l <= s[3] + 0.16 && abs(cat.position.y - top) < 0.05 && cat.state == .ground; on = on || there
-                cat.move(1 / 60, wish: there ? .zero : d / max(l, 0.01), press: !on && l < 0.75 && cat.state == .ground, held: false); pose.update(1 / 60, cat, act: .init(loaf: t > 5)); t += 1 / 60 }
-            if !on { print("not up: radius", s[3], "height", s[4], "above ground", top - place.ground(c), "at", c, "cat", cat.position - V3(c.x, top, c.y)) }
-            if on { reached = true; if up == 0 { try scene(cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
-            for _ in 0..<90 { cat.move(1 / 60, wish: n, press: false, held: false) }; if cat.position.y < top - 0.15 { left = true }
-            if on { break } // one side that leads up is the proof; the solid test walks every side
+            guard place.open(c + n * 1.3, wide: 0.15), (20...100).allSatisfy({ !place.blocked([c.x + n.x * Float($0) / 100, top + 0.15, c.y + n.y * Float($0) / 100]) }) else { continue } // not over its own back: that takes a jump
+            tried += 1; var d = Driver(Walker(place: place, at: c + n * 1.3, yaw: atan2(n.x, n.y))), pose = CatPose() // a thumb on the stick, as a player has
+            let on = d.go(c, over: top, for: 5) { simd_length(V2($0.position.x, $0.position.z) - c) <= s[3] + 0.07 && abs($0.position.y - top) < 0.05 && $0.state == .ground }
+            for i in 0..<300 { d.step(.zero); pose.update(1 / 60, d.cat, act: .init(loaf: i > 60)) }
+            if on, abs(d.cat.position.y - top) < 0.05 { up += 1; if up == 1 { try scene(d.cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), d.cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
+            else { print("not lying on", c, "top", top, "from", c + n * 1.3, on ? "came up" : "never up", "now at", d.cat.position) }
+            var low = top; for _ in 0..<90 { d.step(n); low = min(low, d.cat.position.y) }; if low < top - 0.15 { down += 1 } else { print("not down from", c, "towards", n, "now at", d.cat.position) }
+            break // one open side per disc is the proof; the solid test walks every side
         }
-        if sides > 0 { tried += 1; up += reached ? 1 : 0; down += left ? 1 : 0 }
     }
-    let passed = tried > 100 && up * 100 >= tried * 78 && down * 100 >= tried * 94   // the rest are sills behind a box of flowers or washing, their ends, and tops with something in front; every bench is walked above
+    let passed = tried == all.count && tried > 0 && up == tried && down == tried
     print("standable \(all.count), tried \(tried): up and lying there \(up), down again \(down)", passed ? "PASS" : "FAIL")
     exit(passed ? 0 : 1)
 }
@@ -1012,7 +1017,7 @@ if CommandLine.arguments[2] == "shot" {
     let seconds = Float(CommandLine.arguments[2])!; seed = UInt64(CommandLine.arguments[3])! &* 977 &+ 3
     var cat = Walker(place: place, at: start, yaw: 0), pose = CatPose(), camera = FollowCamera(behind: cat), wish = V2.zero
     var under = 0, inwall = 0, camera_in = 0, climbs = 0, jumps = 0, lands = 0, stuck = 0, roofs = 0, bad = 0, quiet = 0, steps = 0, widest: Float = 0, worst: Float = 0, slip: Float = 0, slips = 0, jerk: Float = 0, swing: Float = 0
-    var last = cat.position, eye = camera.position, gaze = camera.yaw, soles = [V3?](repeating: nil, count: 4), seen = Set<SIMD2<Int32>>(), spent = 0.0
+    var last = cat.position, eye = camera.position, gaze = camera.yaw, soles = [V3?](repeating: nil, count: 4), seen = Set<SIMD2<Int32>>(), spent = 0.0, was: Float = 0
     let dt: Float = 1 / 60, n = Int(seconds * 60)
     for i in 0..<n {
         if i % 45 == 0 { let a = random() * 6.28, k: Float = random() < 0.85 ? 0.3 + 0.7 * random() : 0; wish = V2(sin(a), cos(a)) * k }
@@ -1020,6 +1025,13 @@ if CommandLine.arguments[2] == "shot" {
         let from = Date()
         cat.move(dt, wish: wish, press: press, held: random() < 0.7); camera.update(dt, cat); pose.update(dt, cat)
         spent += Date().timeIntervalSince(from)
+        // what the eye takes for a jolt: farther in one picture than the cat is fast, aside, up, or up at a landing
+        if !cat.mounting, !cat.events.contains(where: { if case .land = $0 { return true }; return false }) {
+            let d = cat.position - last, flat = simd_length(V2(d.x, d.z)) - max(cat.speed, was) * dt, up = d.y - max(cat.velocity.y, 0) * dt
+            if flat > 0.08 { print("JOLT side", flat, i, last, "->", cat.position, cat.state) }
+            if up > 0.12 { print("JOLT up", up, i, last, "->", cat.position, cat.state) }
+        } else if !cat.mounting, cat.position.y - last.y > 0.12 { print("JOLT landing", cat.position.y - last.y, i, last, "->", cat.position, cat.state) }
+        was = cat.speed
         let p = cat.position, g = place.ground([p.x, p.z])
         if !(p.x + p.y + p.z + pose.body.place.y + pose.skin[7].place.x + camera.position.y).isFinite { bad += 1; break }
         if p.y < g - 0.2 { under += 1 }
