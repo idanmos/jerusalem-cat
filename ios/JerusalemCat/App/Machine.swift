@@ -79,6 +79,8 @@ enum Machine {
         sysctlbyname(key, &text, &size, nil, 0)
         return String(cString: text) + ", " + ProcessInfo.processInfo.operatingSystemVersionString
     }
+    /// It changes with every new build and with every new system.
+    static var build: String { "\(name), \((try? Bundle.main.executableURL?.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0)" }
 }
 
 extension Font {

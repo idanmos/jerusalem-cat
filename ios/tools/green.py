@@ -117,10 +117,11 @@ class Wall:
 
 
 def kept(data, place):
-    """Places the game needs, as the app has them: [x, z, how much room]: its doors, its loose things and the ends of its washing lines, its spots, pomegranates and kittens, and the cat's first steps."""
+    """Places the game needs, as the app has them: [x, z, how much room]: its doors, its loose things and the ends of its washing lines, its spots, pomegranates and kittens, the cat's first steps and the doorstep where it sits when the game opens."""
     code = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../JerusalemCat/Gameplay/RoofFloor.swift')).read(); code = code[code.index('func roamingDressing'):]; code = code[:code.index('return (things')]; life = json.load(open(os.path.join(data, 'Life.json')))
     loose = [(float(x), float(z), .30) for x, z in re.findall(r'(?:ground\(\[|V2\()(-?[\d.]+), (-?[\d.]+)[\])]', code)]; assert len(loose) > 8, 'the loose things are not where they were'
-    low = [(q[0], q[2], .35) for q in life['poms'] + life['kittens'] + [k['at'] for k in life['spots']] if abs(q[1] - float(place.ground(np.array([q[0], q[2]])))) < .9]; return np.array([(*q[:2], .34) for q in place.doors] + loose + low + [(life['start'][0], life['start'][2], 1.)])
+    low = [(q[0], q[2], .35) for q in life['poms'] + life['kittens'] + [k['at'] for k in life['spots']] if abs(q[1] - float(place.ground(np.array([q[0], q[2]])))) < .9]; seat = re.search(r'doorstep = \(at: V3\((.+?), .+?, (.+?)\)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../JerusalemCat/World/Life.swift')).read()).groups()
+    return np.array([(*q[:2], .34) for q in place.doors] + loose + low + [(life['start'][0], life['start'][2], 1.), (float(seat[0]), float(seat[1]), .30)])
 
 
 class Garden:
@@ -193,7 +194,7 @@ def doorsteps(s):                                                               
             pot = clay(d, d.uniform(.155, .175), 1.32) if d.random() < .7 else glazed(d, pick(d, {'cobalt': 1, 'sea': 1, 'ochre': 1}), .165, 1.36); r = pot.half[0]; u, o = door + side * (.69 - r), d.uniform(.17, .22); under = (W.hi[:, 1] - W.lo[:, 1] < .02) & (W.lo[:, 0] < u - r * .6) & (W.hi[:, 0] > u + r * .6) & (W.lo[:, 2] < o - r * .6) & (W.hi[:, 2] > o + r * .6) & (np.abs(W.hi[:, 1] - W.ground(u, o)) < .35)
             if not under.any(): s.said.append(f'no step under a pot at {x:.1f}, {z:.1f}'); continue
             y = float(W.hi[under, 1].max()); stuck = W.met((u - r, y + .01, o - r), (u + r, y + pot.high, o + r)).any() or any(np.hypot(b[0] - q[0], b[2] - q[2]) < b[3] + r for q in [W.world([u, y, o])] for b in s.bodies)
-            if stuck: s.said.append(f'left out: a pot on the step at {x:.1f}, {z:.1f}'); continue
+            if stuck or np.any(np.hypot(*(s.keep[:, :2] - W.world([u, y, o])[[0, 2]]).T) < s.keep[:, 2]): s.said.append(f'left out: a pot on the step at {x:.1f}, {z:.1f}'); continue
             plant(s, W, pot, pick(d, {'geranium': 3, 'aloe': 2, 'herb': 2, 'strap': 1, 'jade': 1}), u, o, d.uniform(.5, .62), d, y)
 def windows(s):                                                                  # the boxes under the windows stay, with earth and geraniums in them
     for number, (lo, hi, q) in enumerate(sorted(s.boxes, key=lambda b: tuple(b[0]))):

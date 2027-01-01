@@ -73,9 +73,8 @@ final class Roaming: Stage {
     }
     /// The opening: the cat sits on the step of a doorway, and the place lives on around it.
     func wait() {
-        let cat = OpeningShot.cat
         shot = .opening; word = nil; life.opening = true; rising = false
-        put([cat.at.x, walker.floor([cat.at.x, cat.at.z], below: cat.at.y + 0.2), cat.at.z], yaw: cat.yaw)
+        put(Life.doorstep.at, yaw: Life.doorstep.yaw)
         for _ in 0..<160 { pose.update(0.05, walker) } // it has sat there for a while
     }
     /// The player comes in, and the cat gets up.

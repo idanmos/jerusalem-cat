@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import QuartzCore
 import RealityKit
 
 /// Moves the skin and the fur of all the cats on the GPU, straight into their meshes. Fur.metal does the work.
@@ -19,11 +20,14 @@ final class CatFur {
     let parts: [Part]
     private let queue: MTLCommandQueue
     private let grow: MTLComputePipelineState
+    let took: Double                                     // to make that program, in seconds
 
     init(device: MTLDevice, library: MTLLibrary) throws {
         guard let queue = device.makeCommandQueue(), let function = library.makeFunction(name: "growFur") else { throw Files.Missing.file("growFur") }
         self.queue = queue
+        let began = CACurrentMediaTime()
         grow = try device.makeComputePipelineState(function: function)
+        took = CACurrentMediaTime() - began
         parts = try Files.data("cat", "body").withUnsafeBytes { raw in
             func u32(_ at: Int) -> Int { Int(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
             guard raw.count >= 8, raw.prefix(4).elementsEqual("BODY".utf8) else { throw Files.Missing.file("cat.body header") }

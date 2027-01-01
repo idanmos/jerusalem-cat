@@ -111,6 +111,10 @@ func courts(_ place: Place, _ file: String) throws -> Bool {
     } }
     check("every door is reached", apart == 0 && lost == 0, "\(near.count) doors, \(pairs) ways, \(apart) without a way, \(lost) lost on it, the longest \(Int(longest)) m"); check("nobody walks through a wall", through == 0, "\(through) steps")
     for home in [V2(6.5, -7.5), [6.69, -4.49], [-11.35, 9.11], [26.43, -12.61], [30.1, -12.11], [33.15, -3.35]] { if !lanes.doors.contains(where: { simd_length($0.at - home) < 0.05 }) { check("the door behind the gate at \(home) is used", false) } }
+    // the cat of the opening: nothing may stand on its doorstep, or it hangs in the air over a pot
+    var cat = Walker(place: place, on: Life.doorstep.at, yaw: Life.doorstep.yaw); let sat = cat.position; var slid: Float = 0
+    for _ in 0..<240 { cat.move(1 / 60, wish: .zero, press: false, held: false); slid = max(slid, simd_length(cat.position - sat)) }
+    check("the doorstep of the opening is free for the cat", abs(sat.y - Life.doorstep.at.y) < 0.02 && slid < 0.02, String(format: "it sits %.1f cm over the step and moves %.1f cm", (sat.y - Life.doorstep.at.y) * 100, slid * 100))
     // the lane of the real map between its houses and the new walls
     let widths = stride(from: Float(-20), through: -3.5, by: 0.5).map { z -> Float in
         let mid = V2(-3.1 - 0.4 * (z + 25) / 22, z); func room(_ d: Float) -> Float { var r: Float = 0; while r < 9, place.open(mid + [d * r, 0], wide: 0.05) { r += 0.05 }; return r }

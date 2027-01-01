@@ -69,6 +69,7 @@ final class Game {
     @ObservationIgnored private var nearClip: Float = 0
     @ObservationIgnored private var wordLeft: Float?
     @ObservationIgnored private var fresh = 0             // quick pictures that a new place still owes (settle)
+    @ObservationIgnored private var above = false         // everything is shown from above (makePrograms)
     @ObservationIgnored private var updates: EventSubscription?
     @ObservationIgnored private var stillFor: Float = 0 // a screen at rest draws less
     @ObservationIgnored private var resting = false
@@ -104,6 +105,7 @@ final class Game {
             if let stage { look(through: stage) }
             content.audioListener = eye
             Task { // the view draws nothing before this setup has returned
+                await makePrograms()
                 await settle()
                 pace.loaded(in: Date().timeIntervalSince(from))
                 if Machine.asked("CATPOS") != nil { begin() } else { screen = .opening }
@@ -165,6 +167,17 @@ final class Game {
         let new = try Roaming(tools, view: view, known: save.known ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
         new.marks = controls.marks
         return new
+    }
+
+    /// On the first start of a build the system makes its graphics programs while it draws, and leaves out what is not ready: a wall, a door, the cat.
+    /// So behind the loading screen it is shown everything from above for three seconds, or longer where one program takes long.
+    private func makePrograms() async {
+        let made = URL.cachesDirectory.appending(path: "programs.txt"), build = Machine.build // they lie in the caches too, and go with them
+        guard (try? String(contentsOf: made, encoding: .utf8)) != build else { return }
+        above = true
+        try? await Task.sleep(for: .seconds(min(8, max(3, (tools?.fur.took ?? 0) * 30))))
+        above = false
+        try? build.write(to: made, atomically: true, encoding: .utf8)
     }
 
     /// The first pictures of a place are slow: they pass behind the loading screen, until six quick ones have come.
@@ -411,7 +424,7 @@ final class Game {
 
     private func update(_ delta: Float) {
         guard let stage else { return }
-        if screen == .loading { wake(); look(through: stage); if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
+        if screen == .loading { wake(); look(through: stage); if above { eye.look(at: .zero, from: [0, 45, 130], relativeTo: nil) }; if delta < 0.04, fresh > 0 { fresh -= 1 }; return }
         tools?.feel.begin(listener: eye)
         // A screen at rest draws less: the map untouched with its camera arrived, or a pause menu.
         // A touch, a new place picked, or any other screen wakes it at once.

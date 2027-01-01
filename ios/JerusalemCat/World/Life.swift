@@ -25,6 +25,7 @@ struct Life {
     private(set) var antics: Antics
     private(set) var loose: Loose
     static let doorway = V2(-5.55, -36.2)  // before it the game opens
+    static let doorstep = (at: V3(-5.357, 0.63, -36.725), yaw: Float(-2.667)) // and there the cat sits. green.py keeps the pots off it
     var opening = false                    // it is there still: whoever comes near waits outside the picture, or the signs would lie over them
     private static func seen(_ p: V2) -> Bool { simd_length(p - doorway) < 6 }
     private(set) var events: [Event] = []

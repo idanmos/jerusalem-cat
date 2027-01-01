@@ -13,11 +13,6 @@ struct OpeningShot {
     private static let back = V3(sin(yaw), 0, cos(yaw)), right = V3(back.z, 0, -back.x), far: Float = 4.8
     /// A point by metres: to the right of the door's middle, over its sill, and out of the wall
     static func on(_ u: Float, _ v: Float, out: Float = 0) -> V3 { door + right * u + [0, v, 0] + back * out }
-    /// The cat sits on the step, half turned to whoever comes.
-    static var cat: (at: V3, yaw: Float) {
-        let way = back * sin(0.5) - right * cos(0.5)
-        return (on(0.53, 0, out: 0.18), atan2(-way.x, -way.z))
-    }
 
     enum Thing: CaseIterable { case plaque, enter, note, map, album, settings, number, bell, post }
     /// The middle of each thing in metres, as `on` takes them, and its size in points. The number covers the plate that is drawn on the wall.
