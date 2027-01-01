@@ -130,8 +130,64 @@ TILES = {k: re.sub(r'inside \? (\S+) : ([\d.]+)', r'(\1 if inside else \2)', pla
 def tile_at(kind, along, height, depth, inside=False):     # CourtyardLedges.tile, read from there: along the wall, up, out
     u, z, y = eval(TILES[kind], {'t': SimpleNamespace(along=along, height=height, depth=depth), 'inside': inside}); return u, y, z
 
+def trellis(t):
+    """Dress the sealed arch under the first slab without changing the playable ledges."""
+    rng = np.random.default_rng(481)
+    enamel = worn(paint(.035, .39, .41), grain=.18, edge=[.15, .14, .06], edges_=.35, seed=23)
+    center = np.array([-1.509, 1.60, .033])
+
+    def arc(angle, scale):
+        return center + scale * np.array([.39 * np.cos(angle), .395 * np.sin(angle), 0])
+
+    for scale in (1, .45):
+        t.add('metal', pipe([arc(a, scale) for a in np.linspace(0, np.pi, 25)], .015, 7), enamel)
+    for a in np.linspace(0, np.pi, 9):
+        t.add('metal', pipe([arc(a, .45), arc(a, 1)], .011, 6), enamel)
+    for y in (0, -.13):
+        t.add('metal', pipe([center + [x, y, 0] for x in (-.39, .39)], .016, 7), enamel)
+    for x in np.linspace(-.39, .39, 7):
+        t.add('metal', pipe([center + [x, y, 0] for y in (-.13, 0)], .012, 6), enamel)
+
+    def blade(base, angle, length, width, tint):
+        """Fold a leaf or petal along its midrib, with the front facing the street."""
+        u = np.array([np.cos(angle), np.sin(angle), .18])
+        v = np.array([-u[1], u[0], 0])
+        mid = base + u * length * .48
+        tip = base + u * length
+        faces = [[base, tip, mid + v * width - [0, 0, .009]],
+                 [base, mid - v * width - [0, 0, .009], tip]]
+        normals = [unit(np.cross(b - a, c - a)) for a, b, c in faces]
+        t.add('plain', Part(faces, np.repeat(np.array(normals)[:, None], 3, axis=1)), tint)
+
+    # A shallow wall planter sits on the bench, clear of its landing edge.
+    foot = np.array([center[0] + .39, dict((k, h) for k, _, h, *_ in TOPS)['bench'], .046])
+    pot = turned([(0, 0), (.081, 0), (.107, .125), (.12, .13), (.12, .16),
+                  (.112, .166), (.096, .164), (.094, .149), (0, .149)], 20)
+    t.add('plain', pot, worn(paint(.66, .32, .19), grain=.3, seed=91),
+          m=np.diag([1., 1., .55]), at=foot)
+    t.add('plain', turned([(0, 0), (.093, 0), (.093, .002), (0, .002)], 20),
+          paint(.18, .12, .07), at=foot + [0, .149, 0])
+    stem = paint(.27, .30, .10)
+    for start, stop, offset in ((0, 1, 0), (.25, .61, -.16), (.47, .93, .15)):
+        points = []
+        for i, s in enumerate(np.linspace(start, stop, int(43 * (stop - start)))):
+            x = .39 + .063 * np.sin(14 * s) + offset * (s - start) / (stop - start)
+            x -= 2.65 * max(s - .71, 0)
+            p = center + [x, 1.66 * s - 1.09, .038]
+            points.append(p)
+            for side in (0, np.pi):
+                blade(p, side + rng.uniform(-1, 1), rng.uniform(.066, .135), .031,
+                      paint(.29, .385, .16) * rng.uniform(.48, 1.5))
+            if i % 14 == 9:
+                for _ in range(6):
+                    bud = p + rng.uniform(-.052, .052, 3) * [1, 1, .2] + [0, 0, .033]
+                    for a in np.arange(5) * np.pi * .4:
+                        blade(bud, a, .032, .015, paint(.81, .21, .20) * rng.uniform(.62, 1.1))
+        t.add('plain', pipe(points, .008, 5), stem)
+
 def climb():
     t = Thing('steps'); n = 0
+    trellis(t)
     for kind, along, h, depth, width, thick in TOPS:
         x = -along
         if kind == 'bench': bench(t, x, h, depth, width, thick)
