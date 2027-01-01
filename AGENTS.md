@@ -81,7 +81,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 - Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.
 - **Every object is like in real life** (31 December): the cat jumps on it, walks on it and gets off again. No invisible floors and no invisible walls.
 - **Free roaming in Nahlaot is to be the perfect example**, true to the real neighborhood in every respect, with a few minutes of play in which one always knows what to do.
-- **The January 1 design is under review** ([art direction](docs/ART_DIRECTION.md)): loading and pause are a painted iron shutter, buttons are enamel plates, the settings an electricity box, the album a wall of tiles. Buttons are opaque. The parts are in `DesignSystem/Street.swift`, drawn by `tools/street-art.py`.
+- **Preview 19 uses a courtyard print and native touch menus on iOS. The following describes the January 1 design** ([art direction](docs/ART_DIRECTION.md)): loading and pause are a painted iron shutter, buttons are enamel plates, the settings an electricity box, the album a wall of tiles. Buttons are opaque. The parts are in `DesignSystem/Street.swift`, drawn by `tools/street-art.py`.
 - Installs on the owner's phone come at finished steps and **never open the game**. Report the delta from the previous install and measured results. Keep untested items explicit.
 - The owner's own uncommitted files are never committed, reset or stashed: `project.pbxproj` (the signing team), `InfoPlist.xcstrings`, `project.xcworkspace/`.
 - **The repository is public:** no personal details, passwords, keys, or pictures and videos from Idan's devices.

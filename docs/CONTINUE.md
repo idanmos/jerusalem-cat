@@ -1,8 +1,8 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. The verified source is `be22426`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Preview 19 uses `a3d09df`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
-Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) concerns proposals, not a shipped redesign. The owner launches physical installs personally.
+Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
 ## January 2 ledger
 
@@ -13,8 +13,10 @@ Explore Nahlaot as an orange cat and bring three kittens home. Default free expl
 | 3c28135, faa9860, c882902 | Races, controller focus, scaled counters, comfort settings | All 12 stages loaded in simulator, exploration album preserved |
 | 77cebb6 | Follower support and bounded navigation retry | Portable and native kitten cases passed |
 | 08e448c, be22426 | Swift 6 app, AppKit isolation, single explicit plist | Four Debug destinations, signed Release, full native verification, preview 18 installed without launch |
+| 7af60cc through 80ed8f9 | iOS icons, entry, pause, preferences, HUD, cape and daylight pupils | Native verification passed. Inspected simulator views including English and Hebrew entry and restart confirmation. |
+| a3d09df | Trellis and wall planter | Regenerated steps, simulator inspection, signed Release, bundled mesh comparison and verified installation of preview 19. Owner to launch. |
 
-Next action is device acceptance. Read [known residuals](INTEGRATION_REPORT.md) before reporting quality. No FPS claim for preview 18. All references below to local-only work, old versions, retired courses, unmerged lanes and assignments belong to the earlier handoff.
+Next action is device acceptance. Read [known residuals](INTEGRATION_REPORT.md) before reporting quality. No FPS claim for preview 19. All references below to local-only work, old versions, retired courses, unmerged lanes and assignments belong to the earlier handoff.
 
 ---
 
