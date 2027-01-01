@@ -133,8 +133,13 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         float n = max(1.0, floor(size.x / (2.7 + fract(seed * 0.37) * 0.9) + 0.3)), floors = max(1.0, floor(size.y / 3.15 + 0.25));
         float2 cell = float2(size.x / n, size.y / floors), id = floor(m / cell), f = (fract(m / cell) - 0.5) * cell;
         float r1 = chance(id + seed * 1.7), r2 = chance(id * 1.3 + seed + 5.0), r3 = chance(id * 2.1 + seed * 0.7 + 9.0);
-        float has = step(0.16, r1) * step(0.0, id.y) * step(id.y + 0.5, floors);
+        float has = step(mix(0.16, 0.03, tower), r1) * step(0.0, id.y) * step(id.y + 0.5, floors);
         float2 w = float2(min(0.44 + 0.14 * chance(float2(seed, 3.0)), cell.x * 0.36), 0.66);
+        // a high house of our time has whole columns of balconies: a deep dark opening over a wall of stone
+        float balcony = tower * step(chance(float2(id.x * 3.1 + seed, 7.0)), 0.42) * step(0.5, id.y);
+        w = mix(mix(w, float2(min(0.72, cell.x * 0.3), 0.72), tower), float2(cell.x * 0.44, 1.12), balcony);
+        float edge = min(fract(m.y / cell.y), 1.0 - fract(m.y / cell.y)) * cell.y; // the line of each floor
+        c *= 1.0 - tower * (0.16 * (1.0 - smoothstep(0.05, 0.16, edge)) + 0.10 * chance(float2(id.x * 1.7 + seed, 2.0)));
         f.y -= 0.08;
         float d = max(abs(f.x) - w.x, abs(f.y) - w.y), far = length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz);
         float soft = max(far * 0.0016, 0.01), open = smoothstep(soft, -soft, d) * has, frame = smoothstep(soft, -soft, d - 0.15) * has * (1.0 - open);
@@ -142,10 +147,12 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
         float shut = step(r3, 0.42);
         float3 inside = mix(float3(0.02, 0.026, 0.032), r2 < 0.5 ? float3(0.30, 0.28, 0.23) : float3(0.10, 0.16, 0.17), shut);
         inside *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.45, w.y - f.y)); // the thickness of the wall throws its shade
+        float rail = balcony * step(f.y + w.y, 0.92); // its wall, lit, with a shadow under the floor above it
+        inside = mix(mix(inside, float3(0.10, 0.085, 0.07), balcony * 0.7), c * 1.06, rail);
         c = mix(c, inside, open);
-        s.rough = mix(0.92, mix(0.12, 0.8, shut), open);
+        s.rough = mix(0.92, mix(mix(0.12, 0.8, shut), 0.9, balcony), open);
         s.bump = mix(s.bump, float3(0, 0, 1), open);
-        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * step(mix(0.88, 0.52, lamps(p)), r2) * 0.7; // someone is home
+        s.glow = float3(1.0, 0.58, 0.24) * open * (1.0 - shut) * (1.0 - rail) * step(mix(0.88, 0.52, lamps(p)), r2) * 0.7; // someone is home
     }
     s.color = weather(p, c, at, 1.0) * mix(0.62, 1.0, smoothstep(-0.4, 2.4, m.y));
     s.sky = 0.82;
