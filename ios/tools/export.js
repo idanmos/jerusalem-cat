@@ -20,7 +20,7 @@ async function gather({cx, cz, joined, path, bounds}) {
   else if (course && !joined) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
   else way.push([cx, cz]);
   const off = (x, z, y = 1e9) => { let d = 1e9; for (const p of way) { const e = (p[0] - x) ** 2 + (p[1] - z) ** 2 + max(0, (p[2] ?? -1e9) - y - 1) ** 2 * 4; if (e < d) d = e; } return Math.sqrt(d); }; // what lies deep under the way counts as further off
-  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', ...course ? ['cloth', 'sign', 'water', 'grass'] : []];
+  const IDS = ['wall', 'facade', 'roof', 'tiles', 'ashlar', 'plaster', 'leaf', 'plain', 'prop', 'ground', 'hill', 'glass', 'metal', 'wood', 'bark', 'grass', ...course ? ['cloth', 'sign', 'water'] : []];
   const soup = Object.fromEntries(IDS.map((k) => [k, []])); // 14 numbers a point: place, normal, uv, colour, extra
   const names = new Map(Object.entries(M).map(([k, v]) => [v, k]));
   const kindOf = (m) => {
@@ -281,6 +281,61 @@ async function gather({cx, cz, joined, path, bounds}) {
     green(V, 26, r, (r) => { const a = r() * 6.28, w = Math.sqrt(r()) * .16 * size; return [u + Math.cos(a) * w, y + r() * .34 * size * tall, d + Math.sin(a) * w * .7, .9]; }, .26 * size, kind, BLOOM[floor(r() * 5)]);
     stands.push([p[0], p[1], p[2], .2 * size]);
   };
+  // ---- what lies and grows at the foot of a wall and on the paving (the free roaming only)
+  const flat = (kind, x, y, z, a, w, d, c, high = .008) => { // a low plate on the ground, turned by `a`
+    const u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], P = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, j]) => [x + u[0] * i * w / 2 + v[0] * j * d / 2, z + u[1] * i * w / 2 + v[1] * j * d / 2]);
+    for (const k of [0, 1, 2, 0, 2, 3]) soup[kind].push(P[k][0], y + high, P[k][1], 0, 1, 0, P[k][0], P[k][1], ...c, 0, 0, 0);
+  };
+  const fallen = (x, z, wide, n, colours, r) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, e = wide * Math.sqrt(r()), X = x + Math.cos(a) * e, Z = z + Math.sin(a) * e; flat('plain', X, G.at(X, Z), Z, r() * 3, .022 + .018 * r(), .016 + .014 * r(), colours[floor(r() * colours.length)].map((q) => q * (.7 + .5 * r())), .006 + .004 * r()); } };
+  const bicycle = (V, land, u, r) => { // leaning on a wall, along it. Measures of a city bicycle: wheels of 0.68 m, 1.05 m between them
+    const y = land(u), paint = [[.05, .13, .22], [.28, .05, .04], [.07, .07, .08], [.06, .20, .15]][floor(r() * 4)], dark = [.03, .03, .03], steel = [.45, .45, .45], tilt = .17, R = .34, way = r() < .5 ? 1 : -1;
+    const at = (a, h, side = 0) => { const q = V(u + a * way, 0, .30 - h * tilt + side); return new T.Vector3(q[0], y + h, q[2]); };
+    const tube = (p, q, w, c, kind = 'metal') => { const d = q.clone().sub(p), l = d.length(); add(kind, new T.CylinderGeometry(w, w, l, 6, 1), new T.Matrix4().compose(p.clone().add(q).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.divideScalar(l)), new T.Vector3(1, 1, 1)), {tint: c}); };
+    for (const a of [-.525, .525]) { // a wheel: tyre, rim and spokes, all in the leaning plane
+      const ring = (rad, w, c) => { for (let i = 0; i < 18; i++) { const f = i / 18 * 2 * PI, g = (i + 1) / 18 * 2 * PI; tube(at(a + Math.cos(f) * rad, R + Math.sin(f) * rad), at(a + Math.cos(g) * rad, R + Math.sin(g) * rad), w, c); } };
+      ring(R - .017, .017, dark); ring(R - .042, .008, steel); for (let i = 0; i < 10; i++) { const f = i / 10 * 2 * PI + .1; tube(at(a, R), at(a + Math.cos(f) * (R - .045), R + Math.sin(f) * (R - .045)), .0022, steel); }
+    }
+    const back = at(-.525, R), front = at(.525, R), crank = at(-.10, .29), seat = at(-.24, .78), head = at(.33, .80), neck = at(.36, .69);
+    for (const [p, q, w] of [[crank, seat, .016], [crank, neck, .018], [seat, head, .015], [back, crank, .010], [back, seat, .009], [neck, front, .012], [neck, head, .018]]) tube(p, q, w, paint);
+    tube(seat, at(-.27, .92), .012, steel); tube(at(-.40, .93), at(-.14, .94), .035, dark); tube(at(-.38, .93, .05), at(-.38, .93, -.05), .03, dark);
+    tube(head, at(.34, .95), .012, steel); tube(at(.34, .95, .27), at(.34, .95, -.05), .011, steel); tube(at(.34, .95, .27), at(.30, .95, .36), .016, dark);
+    tube(at(-.10, .29, -.05), at(-.10, .29, .06), .05, steel); tube(at(-.10, .29, .07), at(.02, .17, .07), .008, steel); tube(at(.02, .17, .07), at(.02, .17, .15), .014, dark); // crank and pedal
+    roll.bicycles = (roll.bicycles || 0) + 1;
+  };
+  // a bush: cards of leaves over a ball, standing on `y`; `high` is its height
+  const bush = (V, u, y, d, high, wide, r, bloom) => { const kind = r() < .55 ? 'olive' : 'carob'; green(V, round(16 + 60 * high * wide), r, (r) => { const a = r() * 6.28, k = Math.sqrt(r()), h = r(); return [u + Math.cos(a) * k * wide * (1 - h * .35), y + h * high * .8, d + Math.sin(a) * k * wide * .7 * (1 - h * .35), .9]; }, .17 + .06 * r(), kind, bloom); };
+  const SOIL = [.13, .085, .05], slabs = []; // what is low and wide enough to walk on: [x, z, its axis, half its length and depth, the height of its top at both ends]
+  const ways = L.streets || [], onWay = (x, z, far) => ways.some(([a, b]) => hypot(a - x, b - z) < far);
+  const bed = ({V, land, u0, u1, lo, box, tone}) => { // a strip of garden along a wall, behind a low edge of stone
+    const r = q2, deep = .62 + .22 * r(), high = .15 + .03 * r(), stone = tone.map((q) => q * .92), shade = (k) => stone.map((q) => q * k); roll.beds = (roll.beds || 0) + 1;
+    for (let u = u0; u < u1 - .01; u += .5) { // it follows the slope in steps, a stone at a time
+      const e = min(u + .5, u1), g = lerp(land(u0), land(u1), ((u + e) / 2 - u0) / (u1 - u0));
+      box('plaster', u + .006, e - .006, g - .3, g + high, deep, deep + .13, shade(.88 + .2 * r()), .5); box('plain', u, e, g - .1, g + high - .012, .0, deep, SOIL);
+    }
+    { const m = V((u0 + u1) / 2, 0, (deep + .13) / 2), a = V(0, 0, 0), b = V(1, 0, 0); slabs.push([m[0], m[2], b[0] - a[0], b[2] - a[2], (u1 - u0) / 2 + .12, (deep + .13) / 2, land(u0) + high, land(u1) + high]); }
+    for (const u of [u0 - .12, u1]) { const g = land(u); box('plaster', u, u + .12, g - .3, g + high, .0, deep + .13, stone, .5); }
+    const same = r() < .5 ? BLOOM[floor(r() * 5)] : null;
+    for (let u = u0 + .1; u < u1 - .05; u += .16 + .1 * r()) bush(V, u, land(u) + high - .09, deep * (.15 + .7 * r()), .12 + .08 * r(), .13, r, null); // low herbs cover the soil
+    for (let u = u0 + .2; u < u1 - .15; u += .26 + .26 * r()) { const g = land(u) + high - .08; bush(V, u, g, deep * (.35 + .3 * r()), .22 + .55 * r() * r() + (r() < .18 ? .35 : 0), .2 + .1 * r(), r, r() < .6 ? same || BLOOM[floor(r() * 5)] : null); }
+  };
+  const foot = ({len, V, land, covered, lo, box, tone}) => { // weeds in the joint between wall and paving, as they grow where nobody steps; a grate; a bicycle
+    const r = q2, door = (u) => { const q = V(u, 0, .75); return sills.some(([x, z]) => hypot(x - q[0], z - q[2]) < .95); }, free = (u) => { const g = land(u); return g - lo < .75 && !covered(u, g + .4) && !climb(V, u); };
+    // beds first: where three metres of wall and more stand free, nobody walks and no door opens
+    const apart = (u) => free(u) && !door(u) && !stands.some(([x, , z]) => { const q = V(u, 0, .35); return hypot(x - q[0], z - q[2]) < .62; }) && (() => { const q = V(u, 0, .6), w = V(u, 0, 2.3); return !onWay(q[0], q[2], 1.15) && !near.some((h) => inside(h.p, w[0], w[2])); })();
+    const beds = [];
+    for (let u = .5; u < len - 2.2 && beds.length < 2;) { let e = u; while (e < min(len - .5, u + 5.2) && apart(e)) e += .25; if (e - u > 1.9 && r() < .62) { const a = u + .2, b = min(e - .25, a + 1.6 + 3 * r()); bed({V, land, u0: a, u1: b, lo, box, tone}); beds.push([a - .2, b + .2]); u = b + 1.6; } else u = max(e, u) + .5; }
+    const inBed = (u) => beds.some(([a, b]) => u > a && u < b);
+    for (let u = .15 + r() * .6; u < len - .1; u += .25 + 1.5 * r() * r() + (r() < .25 ? 1.4 : 0)) {
+      if (!free(u) || door(u) || inBed(u)) continue;
+      const g = land(u), big = r() < .3 ? 2.6 : 1.1 + .7 * r();
+      green(V, big > 1.5 ? 9 : 5, r, (r) => [u + (r() - .5) * .22 * big, g - .015, .015 + .07 * r() * big, .85], .085 * big, r() < .6 ? 'olive' : 'carob', r() < .16 ? [.62, .50, .05, .35] : null);
+      for (let i = 0; i < 7; i++) { const a = u + (r() - .5) * .3, d = .012 + .09 * r(), h = (.05 + .09 * r()) * big, w = .004 + .003 * r(), lean = (r() - .5) * .07, c = [.16 + .1 * r(), .22 + .1 * r(), .06], P = [V(a - w, g, d), V(a + w, g, d), V(a + lean, g + h, d + .02)], no = V(0, 0, 1).map((q, k) => q - V(0, 0, 0)[k]);
+        for (const k of [0, 1, 2]) soup.grass.push(...P[k], no[0] * .5, .86, no[2] * .5, 0, 0, ...c.map((q) => q * (k === 2 ? 1 : .5)), 0, k === 2 ? h : 0, 0); }
+      roll.weeds = (roll.weeds || 0) + 1;
+    }
+    const u = len * (.25 + .5 * r()), clear = (k) => free(u + k) && !inBed(u + k) && !door(u + k) && !stands.some(([x, , z]) => { const q = V(u + k, 0, .3); return hypot(x - q[0], z - q[2]) < .5; });
+    if (len > 3.4 && r() < .5 && u > 1.1 && u < len - 1.1 && [-.9, -.45, 0, .45, .9].every(clear)) { bicycle(V, land, u, r); const m = V(u, 0, .2); for (const k of [-.5, 0, .5]) { const q = V(u + k, 0, .2); stands.push([q[0], land(u + k), q[2], .17]); } }
+  };
   // The climb of the courtyard (World/CourtyardLedges.swift) goes up this wall: nothing else is put there.
   const climb = (V, u) => { if (course) return false; const p = V(u, 0, 0), x = p[0] - cx - 8.1, z = p[2] - cz - 6, l = hypot(1.7, 27.1), along = (x * -1.7 + z * -27.1) / l, out = (x * -27.1 + z * 1.7) / l; return along > -1 && along < 11.2 && Math.abs(out) < 1; };
   // what people of Nahlaot add to a door and to a window
@@ -325,6 +380,7 @@ async function gather({cx, cz, joined, path, bounds}) {
     if (what < .20) {
       const high = min(fh * floors - .4, 2.6 + r() * 2.4), wide = .45 + .35 * r(), bloom = r() < .6 ? BLOOM[0] : BLOOM[2], bend = (r() - .5) * .8; roll.climbers++;
       for (let i = 0; i < 9; i++) { const y = g + high * .8 * i / 9, w = .028 - .0022 * i, x = u + bend * (i / 9) ** 2 + .04 * Math.sin(i * 1.9), x2 = u + bend * ((i + 1) / 9) ** 2 + .04 * Math.sin(i * 1.9 + 1.9); box('bark', min(x, x2) - w, max(x, x2) + w, y - .02, y + high * .8 / 9 + .02, .0, .05, [.5, .5, .5]); }
+      if (!course && bloom) { const q = V(u + bend * .6, 0, .35); fallen(q[0], q[2], .95, 70, [bloom.slice(0, 3)], r); }
       green(V, round(130 * wide * high / 1.6), r, (r) => { const k = r() ** .75; return [u + bend * k * k + (r() + r() - 1) * wide * (.45 + .9 * k), g + .35 + (high - .35) * k, .03 + .10 * r(), .75]; }, .30, 'carob', bloom);
       if (r() < .6) pot(V, land, u + .42, .24, .8, r);
     } else if (what < .32) {
@@ -413,10 +469,40 @@ async function gather({cx, cz, joined, path, bounds}) {
       }
       if (fine && h.para) box('plaster', -.06, len + .06, top - .03, top + .09, -.24, .09, pale, .5); // the stones that close the wall on top
       if (fine) corners({len, cols, cw, box, V, covered, land, fh, lo: h.lo, floors, tone});
+      if (fine && !course) foot({len, V, land, covered, lo: h.lo, box, tone});
       // a rain pipe at some corners
       if (e % 3 === 0 && len > 4 && !covered(.35, h.lo + 1.5)) for (let i = 0; i < 6; i++) { const w = i * PI / 3, q = w + PI / 3, R = .045, F = (z) => [.35 + R * cos(z), .07 + R * sin(z)], [p, s] = [F(w), F(q)]; face('metal', [[p[0], h.lo - .5, p[1]], [p[0], top - .1, p[1]], [s[0], top - .1, s[1]], [s[0], h.lo - .5, s[1]]], [.34, .33, .30]); }
     });
   });
+
+  if (!course && !joined) { // lids in the paving: round iron ones over the sewer along the alleys, small square ones over the water meters
+    const r = rnd(4711), lids = [];
+    for (const [x, z] of L.streets) {
+      if (hypot(x - cx, z - cz) > 62 || lids.some((q) => hypot(q[0] - x, q[1] - z) < 11) || near.some((h) => inside(h.p, x, z) || polyIn(h.p, x, z) < .7)) continue;
+      const y = G.at(x, z), round_ = r() < .7; lids.push([x, z]);
+      if (round_) {
+        const ring = (a, b, c, h) => { for (let i = 0; i < 24; i++) { const f = i / 24 * 2 * PI, g = (i + 1) / 24 * 2 * PI, P = [[a, f], [b, g], [b, f], [a, f], [a, g], [b, g]]; for (const [R, t] of P) { const X = x + Math.cos(t) * R, Z = z + Math.sin(t) * R; soup.metal.push(X, G.at(X, Z) + h, Z, 0, 1, 0, X, Z, ...c, 0, 0, 0); } } };
+        ring(.33, .40, [.20, .19, .17], .006); ring(.315, .33, [.02, .02, .02], .005); ring(0, .315, [.13, .12, .11], .007);
+        for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (hypot(i, j) < 4.3 && (i || j)) flat('metal', x + i * .062, G.at(x + i * .062, z + j * .062), z + j * .062, (i + j) % 2 ? .785 : -.785, .046, .017, [.24, .22, .20], .011);
+      } else { const a = r() * .3; flat('metal', x, y, z, a, .46, .46, [.03, .03, .03], .006); flat('metal', x, y, z, a, .42, .42, [.26, .25, .23], .009); flat('metal', x + .12, y, z, a, .07, .03, [.03, .03, .03], .011); }
+    }
+    roll.lids = lids.length;
+    // planters of stone in the wide places, with a bush and herbs: a seat for people and for cats
+    const tubs = [], face = (kind, P, no, c) => { for (const k of [0, 1, 2, 0, 2, 3]) soup[kind].push(...P[k], ...no, ...(no[1] ? [P[k][0] * .5, P[k][2] * .5] : [(P[k][0] * no[2] - P[k][2] * no[0]) * .5, P[k][1] * .5]), ...c, 0, 0, 0); };
+    const block = (kind, x, z, y0, y1, a, w, d, c) => { const u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], q = (i, j, y) => [x + u[0] * i * w / 2 + v[0] * j * d / 2, y, z + u[1] * i * w / 2 + v[1] * j * d / 2];
+      face(kind, [q(-1, -1, y1), q(-1, 1, y1), q(1, 1, y1), q(1, -1, y1)], [0, 1, 0], c);
+      for (const [i, j, I2, J2, n] of [[-1, 1, 1, 1, v], [1, -1, -1, -1, v.map((k) => -k)], [1, 1, 1, -1, u], [-1, -1, -1, 1, u.map((k) => -k)]]) face(kind, [q(i, j, y0), q(I2, J2, y0), q(I2, J2, y1), q(i, j, y1)], [n[0], 0, n[1]], c); };
+    for (let k = 0; k < 6000 && tubs.length < 12; k++) {
+      const x = cx + (r() - .5) * 110, z = cz + (r() - .5) * 110, h = near.reduce((m, h) => min(m, inside(h.p, x, z) ? 0 : polyIn(h.p, x, z)), 9);
+      if (hypot(x - cx, z - cz) > 56 || h < 2.3 || h > 4.5 || onWay(x, z, 1.5) || hypot(x - cx + 4, z - cz - 6) < 6 || tubs.some((q) => hypot(q[0] - x, q[1] - z) < 11) || stands.some((q) => hypot(q[0] - x, q[2] - z) < 2) || L.fx.some((f) => hypot(f.x - x, f.z - z) < 2) || lids.some((q) => hypot(q[0] - x, q[1] - z) < 1.4)) continue;
+      tubs.push([x, z]); q2 = r; const y = G.at(x, z), a = r() * 3, w = 1.15 + .35 * r(), stone = STONE[floor(r() * 6)].map((q) => q * .95);
+      slabs.push([x, z, Math.cos(a), Math.sin(a), w / 2 + .05, w / 2 + .05, y + .44, y + .44]);
+      block('ashlar', x, z, y - .4, y + .36, a, w, w, stone); block('plaster', x, z, y + .36, y + .44, a, w + .1, w + .1, stone.map((q) => min(1, q * 1.08))); block('plain', x, z, y + .3, y + .446, a, w - .28, w - .28, SOIL);
+      const V = (u, yy, d) => [x + u, yy, z + d]; bush(V, 0, y + .43, 0, .95 + .35 * r(), .36, r, BLOOM[floor(r() * 4)]); bush(V, 0, y + .55, 0, .8, .3, r, null);
+      for (let i = 0; i < 6; i++) { const f = i * 1.05 + r(); bush(V, Math.cos(f) * w * .28, y + .43, Math.sin(f) * w * .28, .25 + .15 * r(), .15, r, r() < .5 ? BLOOM[floor(r() * 5)] : null); }
+    }
+    roll.tubs = tubs.length;
+  }
 
   const things = [];
   const thing = (name, list, back = I) => { // list: [[geometry, matrix, kind, tint], ...]
@@ -487,7 +573,7 @@ async function gather({cx, cz, joined, path, bounds}) {
   const people = Array.from({length: 8}, () => ({size: +(.92 + any() * .12).toFixed(3)})); // their shapes: tools/people.py
   const life = {start: [start[0], G.at(...start), start[1]], poms, kittens, golden, spots, people};
   return {...pack({centre: [cx, cz], cy: G.at(cx, cz), way: path || [[cx, cz]], bounds: bounds || undefined,
-    ground: groundRect || {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids,
+    ground: groundRect || {x: cx - n0, z: cz - n0, n: size, h: heights}, houses, boxes, solids, slabs: slabs.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 75),
     doors: sills.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 50),
     streets: L.streets.filter(([x, z]) => bounds ? inBounds(x, z) : hypot(x - cx, z - cz) < 60), guide: L.D.ground}), life};
 }

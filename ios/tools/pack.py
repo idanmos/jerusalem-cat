@@ -61,6 +61,7 @@ P = lambda p: [[R(x - cx), R(z - cz)] for x, z in p]
 house = lambda h: {'p': P(h['p']), 'top': R(h['y'] - cy), 'rim': R(h['para']), 'tris': [[[R(a[0] - cx), R(a[1] - cy), R(a[2] - cz)] for a in t] for t in h['tris']]}
 gx, gz, gw = d['guide']
 place = {'ground': {'x': g['x'] - cx, 'z': g['z'] - cz, 'n': n, 'h': [R(h - cy) for h in g['h']]}, 'houses': [house(h) for h in d['houses'] + d['boxes']], 'solids': [[R(x - cx), R(y - cy), R(z - cz), r, *h] for x, y, z, r, *h in d['solids']], 'doors': [[R(x - cx), R(z - cz), round(a, 3)] for x, z, a in d.get('doors', [])], 'streets': [[R(x - cx), R(z - cz)] for x, z, _ in d['streets']]}
+if d.get('slabs'): place['slabs'] = [[R(x - cx), R(z - cz), round(a, 4), round(b, 4), R(l), R(w), R(y0 - cy), R(y1 - cy)] for x, z, a, b, l, w, y0, y1 in d['slabs']]  # garden beds and planters
 if g.get('m'): place['ground']['m'] = g['m']              # a rectangle of ground, when the place is two places joined
 if g.get('step'): place['ground']['step'] = g['step']
 if d.get('bounds'): place['bounds'] = [R(d['bounds'][0] - cx), R(d['bounds'][1] - cx), R(d['bounds'][2] - cz), R(d['bounds'][3] - cz)]  # west, east, north, south

@@ -93,6 +93,9 @@ if not mesh_mode:
     draw, at = ImageDraw.Draw(covered), lambda x, z: ((x - OX) / CELL, (z - OZ) / CELL)
     for h in place['houses']: draw.polygon([at(*q) for q in h['p']], fill=1); draw.line([at(*q) for q in h['p'] + h['p'][:1]], fill=1, width=5)
     for s in place['solids']: x, z = at(s[0], s[2]); r = (s[3] + .08) / CELL; draw.ellipse((x - r, z - r, x + r, z + r), fill=1)
+    for s in place.get('slabs', []):                  # a bed or a planter has its own exact shape
+        (x, z, a, b, l, w), g1 = s[:6], .12
+        draw.polygon([at(x + a * i * (l + g1) - b * j * (w + g1), z + b * i * (l + g1) + a * j * (w + g1)) for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))], fill=1)
     def bare(): return seen & (np.asarray(covered) == 0)   # drawn once, then each new solid is drawn in
 
     left = bare()
@@ -118,6 +121,7 @@ for name, p, nor in drawn:
     if name not in MATS or not len(p): continue
     c = p.mean(1); h = c[:, 1] - ground(c[:, 0], c[:, 2])
     keep = (nor > .85) & in_place(c[:, 0], c[:, 2]) & (h > .12) & (h < 2.4)
+    for s in place.get('slabs', []): dx, dz = c[:, 0] - s[0], c[:, 2] - s[1]; keep &= (np.abs(dx * s[2] + dz * s[3]) > s[4] + .06) | (np.abs(dz * s[2] - dx * s[3]) > s[5] + .06)
     p = p[keep]
     if not len(p): continue
     a, b, cc = p[:, 0], p[:, 1], p[:, 2]

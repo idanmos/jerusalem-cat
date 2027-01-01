@@ -12,11 +12,26 @@ final class Place {
         var full: Float { top + rim }
     }
     struct Wall { let normal: V2, top: Float }
+    /// A low block to walk around or step up on, as a garden bed or a stone planter. Its top may slope along it.
+    struct Slab {
+        let at: V2, axis: V2, half: V2, from: Float, to: Float   // `half`: along the axis and across it; the height at both ends
+        init(_ s: [Float]) { at = [s[0], s[1]]; axis = [s[2], s[3]]; half = [s[4], s[5]]; from = s[6]; to = s[7] }
+        func local(_ p: V2) -> V2 { let d = p - at; return [simd_dot(d, axis), d.y * axis.x - d.x * axis.y] }
+        func top(_ q: V2) -> Float { lerp(from, to, clamp(q.x / half.x * 0.5 + 0.5)) }
+        /// How far outside it a point is; below zero inside.
+        func away(_ q: V2) -> Float { let d = V2(abs(q.x), abs(q.y)) - half; return simd_length(simd_max(d, .zero)) + min(max(d.x, d.y), 0) }
+        /// The way out of it from there.
+        func out(_ q: V2) -> V2 {
+            let d = V2(abs(q.x), abs(q.y)) - half, side = V2(q.x < 0 ? -1 : 1, q.y < 0 ? -1 : 1)
+            let n = d.x > 0 && d.y > 0 ? simd_normalize(d) * side : d.x > d.y ? V2(side.x, 0) : V2(0, side.y)
+            return axis * n.x + V2(-axis.y, axis.x) * n.y
+        }
+    }
     /// A tree that would carry a cat: where it stands, the ground there, how thick the trunk is,
     /// how high its fork or a thick branch is, and how wide a seat that fork makes.
     struct Tree { let at: V2, base: Float, trunk: Float, fork: Float, seat: Float }
     private struct Ground: Decodable { let x, z: Float; let n: Int; let m: Int?; let step: Float?; let h: [Float] }
-    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let trees: [[Float]]?; let bounds: [Float]? }
+    private struct File: Decodable { let ground: Ground; let houses: [House]; let solids: [[Float]]; let streets: [V2]; let doors: [[Float]]?; let trees: [[Float]]?; let slabs: [[Float]]?; let bounds: [Float]? }
 
     static let reach: Float = 46   // the heart of the place: who lives there stays this close to the middle
     /// Where the cat may go: [west, east, north, south]. Nahlaot alone is the disc of `reach`;
@@ -31,6 +46,8 @@ final class Place {
     private let houses: [House]
     private let solids: [[Float]]                    // what stands in the street: place, radius, and for a thing to stand on its height
     let trees: [Tree]
+    let slabs: [Slab]
+    private var slabNet: [SIMD2<Int32>: [Int]] = [:]
     // Legacy seat exports use three discs 50 cm apart for a continuous 144 x 40 cm plank.
     private struct Seat {
         let center, axis: V2
@@ -163,6 +180,7 @@ final class Place {
         let file = try JSONDecoder().decode(File.self, from: data)
         (ground, houses, solids, streets, doors) = (file.ground, file.houses, file.solids, file.streets, file.doors ?? [])
         trees = (file.trees ?? []).filter { $0.count > 5 }.map { Tree(at: [$0[0], $0[2]], base: $0[1], trunk: $0[3], fork: $0[4], seat: $0[5]) }
+        slabs = (file.slabs ?? []).filter { $0.count > 7 }.map(Slab.init)
         bounded = file.bounds?.count == 4
         bounds = bounded ? file.bounds! : [-Place.reach, Place.reach, -Place.reach, Place.reach]
         let supports = solids.filter { $0.count >= 5 && $0[3] == 0.2 && $0[4] == 0.42 }
@@ -185,6 +203,10 @@ final class Place {
             let low = h.p.reduce(h.p[0]) { simd_min($0, $1) } - 1, high = h.p.reduce(h.p[0]) { simd_max($0, $1) } + 1
             let a = key(low), b = key(high)
             for x in a.x...b.x { for z in a.y...b.y { net[[x, z], default: []].append(i) } }
+        }
+        for (i, s) in slabs.enumerated() {
+            let r = V2(repeating: simd_length(s.half) + 1.2), a = key(s.at - r), b = key(s.at + r)
+            for x in a.x...b.x { for z in a.y...b.y { slabNet[[x, z], default: []].append(i) } }
         }
         for (i, s) in solids.enumerated() {
             let r = s[3] + 1.2, a = key([s[0] - r, s[2] - r]), b = key([s[0] + r, s[2] + r])
@@ -241,6 +263,7 @@ final class Place {
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
         for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
+        for i in slabNet[key(p)] ?? [] { let s = slabs[i], q = s.local(p); if s.away(q) < 0.03 { let top = s.top(q); if top <= y, top > best { best = top } } }
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }
@@ -262,20 +285,24 @@ final class Place {
         }
         for i in around(q) where houses[i].full > p.y && houses[i].top > p.y && Place.inside(houses[i].p, q) { deep = max(deep, Place.nearest(houses[i].p, q).distance) }
         for i in things(q) { let s = solids[i]; if p.y > s[1] - 0.5, p.y < s[1] + (s.count > 4 ? s[4] : 1.3) { deep = max(deep, s[3] - simd_length(V2(s[0], s[2]) - q)) } }
+        for i in slabNet[key(q)] ?? [] { let s = slabs[i], l = s.local(q); if p.y < s.top(l), p.y > s.top(l) - 1 { deep = max(deep, -s.away(l)) } }
         for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork { deep = max(deep, t.trunk - simd_length(t.at - q)) }
         return deep
     }
     /// Where a body can walk against something: around every thing in the street, and along the walls of the houses.
     var bumps: [(at: V2, name: String)] {
-        solids.map { (V2($0[0], $0[2]), $0.count > 4 ? "bench" : "thing") }
-            + trees.map { ($0.at, "tree") }
-            + houses.flatMap { h in h.p.indices.flatMap { i in let a = h.p[i], b = h.p[(i + 1) % h.p.count]; return [(a, "corner"), ((a + b) / 2, "wall")] } }
+        var all: [(at: V2, name: String)] = solids.map { (V2($0[0], $0[2]), $0.count > 4 ? "bench" : "thing") }
+        for s in slabs { for k: Float in [-0.8, 0, 0.8] { all.append((s.at + s.axis * (s.half.x * k), "slab")) } }
+        for t in trees { all.append((t.at, "tree")) }
+        for h in houses { for i in h.p.indices { let a = h.p[i], b = h.p[(i + 1) % h.p.count]; all.append((a, "corner")); all.append(((a + b) / 2, "wall")) } }
+        return all
     }
 
     /// Is there room to stand for a body this wide?
     func open(_ p: V2, wide r: Float) -> Bool {
         let y = ground(p) + 0.35
         if things(p).contains(where: { let s = solids[$0]; return abs(s[1] - y) < 1.5 && simd_length(V2(s[0], s[2]) - p) < s[3] + r }) { return false }
+        if (slabNet[key(p)] ?? []).contains(where: { slabs[$0].away(slabs[$0].local(p)) < r }) { return false }
         if trees.contains(where: { abs($0.base - y) < 1.5 && simd_length($0.at - p) < $0.trunk + r }) { return false }
         return ![V2(0, 0), V2(r, 0), V2(-r, 0), V2(0, r), V2(0, -r)].contains { solid([p.x + $0.x, y, p.y + $0.y]) }
     }
@@ -329,6 +356,13 @@ final class Place {
                     p.x += normal.x * out; p.z += normal.y * out; moved = true
                     // a bench or a statue base taller than a step is a wall to climb, with its top to land on
                     if s.count > 4, hit == nil || s[1] + s[4] < hit!.top { hit = Wall(normal: normal, top: s[1] + s[4]) } } // the bench before the house wall behind it
+            }
+            for i in slabNet[key([p.x, p.z])] ?? [] {
+                let s = slabs[i], q = s.local([p.x, p.z]), top = s.top(q), out = radius - s.away(q)
+                guard out > 0, p.y < top - step, p.y > top - 1 else { continue }
+                let n = s.out(q)
+                p.x += n.x * out; p.z += n.y * out; moved = true
+                if hit == nil || top < hit!.top { hit = Wall(normal: n, top: top) }
             }
             for t in trees where p.y > t.base - 0.5 && p.y < t.base + t.fork - 0.35 {
                 let d = V2(p.x, p.z) - t.at, l = simd_length(d), out = t.trunk + radius - l
