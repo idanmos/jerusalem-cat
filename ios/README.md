@@ -119,6 +119,7 @@ python3 ios/tools/dress.py <in.mesh> ios/Data <out.mesh>               # shutter
 python3 ios/tools/park.py ios/Data                                  # Sharizli Park
 python3 ios/tools/court.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # garden walls, gates, the tree in its ring. --check only looks
 python3 ios/tools/cars.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json    # parked cars, scooters, a bicycle. --check only looks
+python3 ios/tools/green.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # pots, climbers, trees of the courts. --check only looks
 python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes

@@ -74,3 +74,20 @@ To look for: names of streets and their tiles, wear and stains where rain runs d
 - Pack the free roaming as the courses are: 35 MB become about 15 *(judgment)*.
 - Points close by need 44 bytes, far ones could do with 24. To try before the fifth place more.
 - *Suggested:* the app comes with Nahlaot, the free roaming and the map; every other place is downloaded when its pin is first touched, by Apple's own means for that. *Not known:* which of them fits iOS 18, macOS 15 and tvOS 26 alike. Read Apple's documentation first.
+
+## What grows in January
+
+| What | How it is drawn | Source |
+|---|---|---|
+| Geranium (Pelargonium) | green, leggy, a flower head here and there; leaves 5 to 8 cm | File:Ohel_Moshe_P2080033.JPG (8 February 2008), en.wikipedia Pelargonium |
+| Bougainvillea | in flower, thinner than in summer, some canes bare | File:Jerusalem_-_Fleurs_%26_barbel%C3%A9s_-_Flowers_and_barbed_wire_-_Photo_image_picture_(12858900065).jpg (Jerusalem, 24 February 2014, full); File:Flowers_-_Israel_(9).jpg and _(10).jpg (25 February 2016, nearly bare); File:Boungainvillea_bush_in_Israel.jpg (14 December 2020). None is dated January |
+| A climber over a gate of a court | iron frame, two feet on the wall and two in the yard; how the frame is built is a guess | File:Ohel_Moshe_P2080034.JPG (8 February 2008): a green climber on a pergola over a gate |
+| Vine | bare canes, a few dry leaves | months of the community garden, Ministry of Agriculture: in January "רוב העצים הנשירים מסיימים החודש את נשירתם" https://www.gov.il/BlobFolder/reports/recommendationstakingcarecommunitygarden_monthsoftheyear/he/recommendationstakingcarecommunitygarden_monthsoftheyear.pdf ; File:PikiWiki_Israel_17078_Cities_in_Israel.jpg (2 December 2011) a dry climber over a gate |
+| Lemon | green, with fruit | the same guide, January: "זוהי שעתם היפה של ההדרים" |
+| Fig | bare | the same guide: fig, vine and pomegranate are pruned from December to February |
+| Loquat | green, its last flowers | he.wikipedia, שסק: flowers from autumn on, for 80 to 100 days |
+| Ivy | green, on a wall in the shade | File:Ohel_Moshe_P2080034.JPG; en.wikipedia Hedera helix |
+| Prickly pear, pots of washed pebbles, a lime green bucket with strap leaves | as in the photographs | File:Ohel_Moshe_P2080030.JPG, _P2080034.JPG |
+| Banana plant, geranium in a tub, weeds at the foot of a wall | as in the photograph | File:Jerusalem_Nahlaot_pergola_P1060264.JPG and the one beside it (summer) |
+Sizes of the vessels: 18 litre tin 23.8 x 23.8 x 34.9 cm (ja.wikipedia 一斗缶, the Israeli one is not known); round tin and pail of 18 litres (pachmas.com/info/products/tin_plate/18.htm and 18plastic.htm); foam boxes 60 x 40 x 25 cm (tingstad.com); clay pots from 11 x 10 to 32 x 28 cm (rhsplants.co.uk). Chosen by us and not from a source: clay pots up to 39 cm wide, pots on doorsteps 1.32 to 1.36 times as high as wide, large basins 26 to 30 cm high, and the half blocks of 19 cm under small pots, all so that each is high enough to be a body. Not known: saucers, and which house grows what: that was chosen by dice.
+Young date palm of the park: that one stands there is from Panoramax a89f9746; its size, its 36 leaves and its trunk are as palms are, not measured.

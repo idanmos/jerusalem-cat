@@ -194,14 +194,21 @@ def eucalyptus(seed, h):  # two huge pale trunks from one foot, the leaves hang 
     return t
 
 
-def palm(x, z, h=1.1):  # a young date palm: its leaves hang over the western gate (Panoramax a89f9746)
-    y = ground(x, z); r = np.random.default_rng(8); turned(x, y, z, [(.20, -.05), (.17, h * .5), (.19, h), (.05, h + .2)], np.array([.30, .24, .16]), 9); green = paint(0x6F8A55); post(x, y, z, .2)
-    for k in range(17):
-        a = k * 2.4 + r.random() * .3; up = .35 + .95 * (k / 17); long = 1.9 + .5 * r.random(); d, side = P(np.cos(a), 0, np.sin(a)), P(-np.sin(a), 0, np.cos(a)); line = [P(x, y + h + .1, z) + d * long * t * np.cos(up * .8) + UP * long * (t * np.sin(up) - .62 * t * t) for t in np.linspace(0, 1, 8)]
-        for p, q in zip(line, line[1:]): m.face('grass', [p - side * .012, p + side * .012, q + side * .008, q - side * .008], green * .8, UP)
-        for t in np.linspace(.10, .99, 17):
-            i = min(6, int(t * 7)); p = line[i] + (line[i + 1] - line[i]) * (t * 7 - i); l = .46 * np.sin(np.pi * min(1, t * .9 + .12)) + .05
-            for s in (-1, 1): tip = p + (side * s * .72 + d * .62 + UP * (.28 - .5 * t)) * l; m.face('grass', [p - d * .014, p + d * .014, tip], green * r.uniform(.8, 1.15), UP + side * s * .4)
+def palm(x, z, h=1.1):  # a young date palm: its leaves hang over the western gate (Panoramax a89f9746), its trunk is rough with the cut stems of old ones
+    y = ground(x, z); r = np.random.default_rng(8); post(x, y, z, .2); bark, cut = np.array([.17, .125, .08]), np.array([.36, .28, .17]); green, straw = paint(0x6F8A55), np.array([.42, .33, .16]); rows, n = 8, 14
+    def ring(q, R, out, high): a = (np.arange(n + 1) + q) * 2 * np.pi / n; w = np.where(np.arange(n + 1) % 2, R, R + out); return np.stack([x + np.cos(a) * w, np.full(n + 1, y + high), z + np.sin(a) * w], 1)
+    low = ring(0, .145, 0, -.05)
+    for k in range(rows):  # one row of stems over the other, half a stem aside
+        up = ring(k % 2, .165, .05, h * (k + 1) / rows - .015); back = ring((k + 1) % 2, .145 if k < rows - 1 else .07, 0, h * (k + 1) / rows + .01 * (k == rows - 1))
+        for e in range(n): out = up[e] + up[e + 1] - 2 * P(x, y + h, z); m.face('plain', [low[e], low[e + 1], up[e + 1], up[e]], bark * r.uniform(.75, 1.3), out * [1, 0, 1]); m.face('plain', [up[e], up[e + 1], back[e + 1], back[e]], cut * r.uniform(.7, 1.15), UP)
+        low = back
+    for k in range(36):  # the oldest leaves hang, the young ones stand
+        t = k / 35; a = k * 2.39996 + r.normal(0, .12); d, side = P(np.cos(a), 0, np.sin(a)), P(-np.sin(a), 0, np.cos(a)); rise = -.10 + 1.45 * t ** .8; long = r.uniform(2.0, 2.4) * (1 - .25 * t ** 6); q = P(x, y + h - .06 + .10 * t, z) + d * .05; line, ways = [q], []
+        for j in range(7): way = d * np.cos(rise) + UP * np.sin(rise); q = q + way * long / 7; line.append(q); ways.append(way); rise -= (1.35 - .6 * t) / 7 * (.5 + j / 6)
+        for j in range(7): w0, w1 = (.021 * (1 - i / 7) + .003 for i in (j, j + 1)); m.face('grass', [line[j] - side * w0, line[j] + side * w0, line[j + 1] + side * w1, line[j + 1] - side * w1], green * 1.15, np.cross(side, ways[j]) * (1 if np.cross(side, ways[j])[1] > 0 else -1) + UP * .01)
+        for u in np.linspace(.17, .995, 20):
+            j = min(6, int(u * 7)); p = line[j] + (line[j + 1] - line[j]) * (u * 7 - j); f = ways[j]; nor = np.cross(f, side); nor = nor if nor @ (UP * np.cos(rise) + d * .2) > 0 else -nor; l = .42 * np.sin(np.pi * (.20 + .72 * (u - .17) / .83)); old = max(0, 1 - k / 2.5) * min(1, .4 + u)
+            for s in (-1, 1): go = unit(f * (.5 + .5 * u) + side * s * .8 + nor * r.normal(.36, .15)); tip = p + go * l - UP * l * .10; m.face('grass', [p - f * .027, p + f * .027, tip], (green * (1 - old) + straw * old) * r.uniform(.74, 1.14), nor + side * s * .3)
 
 
 def weeds(x0, z0, x1, z1, many):  # after the first rains every bed in the city is green

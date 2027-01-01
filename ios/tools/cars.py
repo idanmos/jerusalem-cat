@@ -94,7 +94,7 @@ class Shell(Body):
         if rear: j = max(i for i in range(k) if s.where[i] == 'side'); a, b, line, crown, sweep = top[k:][::-1], top[j:k + 1][::-1], c.boot, c.crownt, -c.sweep
         else: j = next(i for i in range(len(s.P)) if s.where[i] in ('arch', 'side') and s.P[i, 1] < c.cowl + .02); a, b, line, crown, sweep = top[:k + 1], top[k:j + 1], c.hood, c.crown, c.sweep
         end = b[-1]; x = np.linspace(0, 1, len(a)); back = np.stack([x * end[0], end[1] + crown * (1 - x ** 2), end[2] + sweep * (1 - x ** 2)], 1); z = a[0, 2] + (back[0, 2] - a[0, 2]) * along(b); mid = np.stack([0 * z, line(z), z], 1); mid[0], mid[-1] = a[0], back[0]
-        net = patch(a, b, back, mid); s.sheet(net, 'paint'); d = -1 if rear else 1; s.sheet([back, back - [0, .02, 0], back - [0, .028, .10 * d]], 'black', to=[0, 9, 0]); return net
+        net = patch(a, b, back, mid); s.sheet(net, 'paint'); d = -1 if rear else 1; dip = (x < 1)[:, None]; s.sheet([back, back - dip * [0, .02, 0], back - dip * [0, .028, 0] - [0, 0, .17 * d]], 'black', to=[0, 9, 0]); return net
     def glass(s):
         """What stands on the body: windscreen, pillars, windows, roof. Each column has a foot and a head."""
         c = s.c; Q = np.array([q[:4] for q in c.columns], float); kinds = [q[4] for q in c.columns]; foot, head = Q[:, :2], Q[:, 2:]; n = len(Q); d = np.gradient(head, axis=0); N = unit(np.stack([-d[:, 1], d[:, 0]], 1)); N[0], N[-1] = [0, 1], [0, -1]; N3 = np.stack([N[:, 0], 0 * N[:, 0], N[:, 1]], 1)
@@ -206,14 +206,14 @@ def longer(top, end, by):
     """The same plane, drawn out at its front (1) or its back (-1): it dips under its neighbour, and nobody steps between the two."""
     p = top[0].copy(); k = np.linalg.lstsq(np.c_[p[:, [0, 2]], np.ones(len(p))], p[:, 1], rcond=None)[0]; far = p[:, 2] * end > (p[:, 2] * end).max() - .13; p[far] += np.array([0, k[1], 1]) * end * by; return (p, *top[1:])
 def two(p): p = np.reshape(p, (-1, 3)); return np.concatenate([p, p * [-1, 1, 1]])
-def planes(net, thick, first=0, corner=0, off=.018):
+def planes(net, thick, first=0, corner=0, least=.06, off=.018):
     """As few planes as lie within 1.8 cm of a drawn lid, row after row from the cabin to its end; each goes on 3 cm under the one before it, the first as much as told.
-    The last is narrower by so many columns as bend down at the corner, and what is shorter than 6 cm there is left out."""
+    The last is narrower by so many columns as bend down at the corner, and what is shorter there than `least` is left out."""
     out, j = [], len(net) - 1; cut = lambda i, j: slab(two(net[i:j + 1, :net.shape[1] - corner * (i == 0)]), thick)
     while j:
         i = j - 1
         while i and cut(i - 1, j)[3] <= off: i -= 1
-        if i or abs(net[0, 0, 2] - net[j, 0, 2]) > .06: out.append(longer(cut(i, j), np.sign(net[j, 0, 2] - net[i, 0, 2]), .03 if out else first))
+        if i or abs(net[0, 0, 2] - net[j, 0, 2]) > least: out.append(longer(cut(i, j), np.sign(net[j, 0, 2] - net[i, 0, 2]), .03 if out else first))
         j = i
     return out
 def car(c, wall, number):
@@ -252,13 +252,13 @@ def car(c, wall, number):
     # in the rules: the body up to the edge of the bonnet, the bonnet, the glass, the cabin, the roof, the wheels
     net, belt = s.net, s.net[-1]; low = float(belt[0, 1]) - .015; body = net[(net[..., 1] < low)]; solid = [slab(two(body * [1, 0, 1] + [0, low, 0]), low - c.sill, 0)]
     solid += planes(hood, .22, .10, 4); front = next(k for k, q in enumerate(c.columns) if q[4] == 'paint')
-    solid.append(longer(slab(two(s.pane[1:, :front + 1]), .30), 1, .06)); solid.append(slab(two(belt[[k for k in range(len(belt)) if (c.tail + .5 if c.boot else -9) < belt[k, 2] < c.cowl]]), .30, 0))
-    if c.boot: solid += planes(boot, .22, .10, 2) + [longer(slab(two(s.pane[1:, -(front + 1):]), .30), -1, .06)]
-    pane = s.pane; low, top = float(pane[0, 9, 1]), float(pane[-1, 9, 1]) - .01
+    pane = s.pane; behind = lambda q, e: longer(longer(slab(two(q), .30), e, .06), -e, .05); glass = behind(pane[1:, :front + 1], 1); solid.append(glass); solid.append(slab(two(belt[[k for k in range(len(belt)) if (c.tail + .5 if c.boot else -9) < belt[k, 2] < c.cowl]]), .30, 0))
+    if c.boot: solid += planes(boot, .22, .10, 2) + [behind(pane[1:, -(front + 1):], -1)]
+    low, top = float(pane[0, 9, 1]), float(pane[-1, 9, 1]) - .01
     for a, b in ((low, (low + top) / 2), ((low + top) / 2, top)):                                                             # the cabin in two steps, no wider than it is drawn half way up each
-        row = np.array([[np.interp((a + b) / 2, pane[:, k, 1], pane[:, k, i]) for i in range(3)] for k in range(pane.shape[1])]); lead, back = np.interp(b, pane[:, 0, 1], pane[:, 0, 2]), np.interp(b, pane[:, -1, 1], pane[:, -1, 2])
+        row = np.array([[np.interp((a + b) / 2, pane[:, k, 1], pane[:, k, i]) for i in range(3)] for k in range(pane.shape[1])]); lead, back = (np.interp(b - .03 * glass[2], pane[:, k, 1], pane[:, k, 2]) - e * .32 * glass[2] for k, e in ((0, 1), (-1, -1)))      # a nose behind the glass, or it stops the cat that comes up there
         row[:, 2] = np.clip(row[:, 2], back if c.boot else -9, lead); solid.append(slab(two(row * [1, 0, 1] + [0, b, 0]), b - a, 0))
-    solid += planes(s.top[:, :-1], .12)
+    *roof, edge = planes(s.top[:, :-1], .12, least=0); solid += [*roof, longer(edge, 1, .02)]
     for (x, z), _ in wheels: solid.append(slab([(x + i * c.tyre / 2, c.sill + .02, z + e * (c.R - .03)) for i in (-1, 1) for e in (-1, 1)], c.sill + .02, 0))
     return s.parts() + more, wheels, solid, (c.nose - c.tail, 2 * c.X, float(c.roof(-.5)))
 
@@ -398,7 +398,7 @@ if __name__ == '__main__':
     if same: print('nothing to do'); sys.exit()
     for n, (v, f) in made.items(): m.parts[n] = [v, f]; m.fresh[n] = 0; m.touched.append(v['p'])
     m.finish(); light = os.path.join(os.path.dirname(file), 'ground_light.png'); px = np.array(Image.open(light)); n = len(px); at = (np.arange(n) + .5) / n * 124 - 62                # the shade on the street, as in bake.cpp:
-    near = np.zeros((n, n), bool); q = np.floor((np.concatenate(m.touched)[:, [2, 0]] + 62) / 124 * n).astype(int); q = q[((q >= 0) & (q < n)).all(1)]; near[q[:, 0], q[:, 1]] = True; near = binary_dilation(near, iterations=9)      # 1.4 m round all that came or went
+    near = np.zeros((n, n), bool); q = np.floor((np.concatenate(m.touched)[:, [2, 0]] + 62) / 124 * n).astype(int); q = q[((q >= 0) & (q < n)).all(1)]; near[q[:, 0], q[:, 1]] = True; near = binary_dilation(near, np.ones((3, 3)), 9)      # 1.4 m round all that came or went
     q = np.argwhere(near); a = np.zeros(len(q), [('p', '<f4', 3), ('n', '<f4', 3), ('rays', '<i4'), ('seed', '<i4')]); xz = np.stack([at[q[:, 1]], at[q[:, 0]]], 1); a['p'] = np.stack([xz[:, 0], mend.Place(file).ground(xz), xz[:, 1]], 1); a['n'] = UP; a['rays'] = 100; a['seed'] = q[:, 0] * n + q[:, 1]
     px[q[:, 0], q[:, 1], :2] = np.round(255 * np.sqrt(np.clip(m.trace('light', m.soup('leaf', 'hill', 'grass')[0], a, '<f4').reshape(-1, 2), 0, 1))); Image.fromarray(px).save(light, optimize=True)
     rules['cars'] = solid; json.dump(rules, open(file, 'w'), separators=(',', ':'))

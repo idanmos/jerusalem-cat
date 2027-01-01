@@ -581,7 +581,8 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
     float3 at = p.geometry().world_position();
     float a = t * 1.35 + at.x * 0.22 + at.z * 0.27, gust = 0.55 + 0.45 * sin(t * 0.37 + at.x * 0.03), flutter = sin(t * 7.0 + dot(at, float3(5.0, 3.0, 4.0)));
     float3 sway = float3(sin(a) + 0.4 * sin(a * 2.7 + at.y * 2.0), 0.25 * sin(a * 1.9 + at.x), cos(a * 0.9) + 0.4 * sin(a * 3.1 + at.x * 2.0));
-    p.geometry().set_world_position_offset(sway * 0.05 * gust + float3(flutter, flutter * 0.6, -flutter) * 0.012 * gust);
+    float held = 1.0 - p.geometry().uv1().y; // a plant in a pot and ivy on a wall hardly move, a tree does (tools/green.py)
+    p.geometry().set_world_position_offset((sway * 0.05 + float3(flutter, flutter * 0.6, -flutter) * 0.012) * gust * held);
 }
 
 // ---- feathers: white on their sheet, coloured by the points. The low sun shines through the wings
