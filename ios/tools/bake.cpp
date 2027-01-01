@@ -60,8 +60,10 @@ int main(int, char **av) {
   if (steps) for (auto &w : parts) {
     if (w.name != "plain" && w.name != "prop" && w.name != "metal") continue;
     struct Look { V3 n{0, 0, 0}, c{0, 0, 0}; int k = 0; }; unordered_map<string, Look> looks; // and points of a cell that look the same way share one normal and one colour
+    vector<V3> walks; if (const char *f = getenv("STREETS")) { ifstream l(f); V3 a; while (l >> a.x >> a.z) walks.push_back(a); } // in the free roaming the cat comes close to all that stands on a street
+    auto street = [&](V3 p) { float q = 1e9f; for (auto &a : walks) q = min(q, (a.x - p.x) * (a.x - p.x) + (a.z - p.z) * (a.z - p.z)); return sqrt(q); };
     struct Cell { V3 sum{0, 0, 0}; int n = 0; }; unordered_map<string, Cell> cells; vector<Cell *> of(w.t.size());
-    for (size_t i = 0; i < w.t.size(); i++) { V3 p = w.t[i].p, s = way[step(p)]; float d = hypot(p.x - s.x, p.z - s.z) + max(0.f, s.y - p.y - 1) * 2, c = d < 6 ? .03f : d < 14 ? .07f : d < 45 ? .14f : .3f;
+    for (size_t i = 0; i < w.t.size(); i++) { V3 p = w.t[i].p, s = way[step(p)]; float d = hypot(p.x - s.x, p.z - s.z) + max(0.f, s.y - p.y - 1) * 2, c = !walks.empty() && street(p) < 6 ? .012f : d < 6 ? .03f : d < 14 ? .07f : d < 45 ? .14f : .3f;
       long k[4] = {lround(p.x / c), lround(p.y / c), lround(p.z / c), lround(c * 1000)}; Cell &e = cells[string((char *)k, sizeof k)]; e.sum = e.sum + p; e.n++; of[i] = &e; }
     vector<P> kept; unordered_map<string, int> faces;
     for (size_t i = 0; i < w.t.size(); i += 3) { Cell *a[3] = {of[i], of[i + 1], of[i + 2]}; if (a[0] == a[1] || a[1] == a[2] || a[0] == a[2]) continue; Cell *o[3] = {a[0], a[1], a[2]}; sort(o, o + 3);

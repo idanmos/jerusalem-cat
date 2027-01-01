@@ -14,6 +14,14 @@ async function gather({cx, cz, path, bounds, market}) {
   // How far from the way each thing is still taken. The way is the course, or the middle of the place where the cat roams freely.
   // `bounds`: the free roaming with the market in it, one rectangle of the real city. `market`: where its shops stand, {box, lanes: [[name, [[x, z], ...]], ...]}
   const {NEAR, FINE, MID, FULL, LIGHT, SMALL, WOODS, TOWN, FAR} = course ? {NEAR: 11, FINE: 6, MID: 110, FULL: 7, LIGHT: 45, SMALL: 45, WOODS: 110, TOWN: 260, FAR: 1500} : {NEAR: 54, FINE: 40, MID: 200, FULL: 24, LIGHT: 60, SMALL: 70, WOODS: 150, TOWN: 400, FAR: 1500};
+  const laneAt = ([x, , z]) => { // the street a wall looks on
+    const [x0, x1, z0, z1] = market.box; if (x < x0 || x > x1 || z < z0 || z > z1) return null;
+    let best = null, far = 4.6;
+    for (const [name, line] of market.lanes) for (let i = 1; i < line.length; i++) { const d = lineFar(line[i - 1], line[i], x, z); if (d < far) { far = d; best = name; } }
+    return best;
+  };
+  const lineFar = (p, q, x, z) => { const a = q[0] - p[0], b = q[1] - p[1], k = max(0, min(1, ((x - p[0]) * a + (z - p[1]) * b) / (a * a + b * b || 1))); return hypot(p[0] + a * k - x, p[1] + b * k - z); };
+  const noTree = (x, y, z) => { const lane = market && laneAt([x, y, z]); return lane && !['אגריפס', 'יפו', 'הקו האדום'].includes(lane); }; // the city's own map spreads trees between the houses; in the market's lanes there is no room for one
   const way = [];
   if (path) for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]); }
   else if (course) for (let i = 1; i < L.route.length; i++) { const [a, b] = [L.route[i - 1], L.route[i]], n = Math.ceil(hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let k = 0; k < n; k++) way.push([lerp(a[0], b[0], k / n), lerp(a[2], b[2], k / n), lerp(a[1], b[1], k / n)]); }
@@ -87,7 +95,7 @@ async function gather({cx, cz, path, bounds, market}) {
       }
       if (course && (kind === 'plaster' || kind === 'ashlar')) for (const p of t) { const l = p[8] * .3 + p[9] * .59 + p[10] * .11; (kind === 'plaster' ? [1.02, 1.1, 1.26] : [1.08, 1.01, .9]).forEach((k, i) => { p[8 + i] = min(1, lerp(p[8 + i], l * k * 1.12, kind === 'plaster' ? .85 : .5)); }); } // the warm light is here already, so the stone itself is paler than in the web game
       const x = (t[0][0] + t[1][0] + t[2][0]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
-      if (off(x, z) > far || skip?.(x, z, t)) continue;
+      if (off(x, z) > far || skip?.(x, z, t) || market && (kind === 'leaf' || kind === 'bark') && noTree(x, 0, z)) continue;
       for (const p of t) q.push(...p);
     }
   };
@@ -326,14 +334,10 @@ async function gather({cx, cz, path, bounds, market}) {
   };
   // ---- the market. A street wall in it is a row of shops, three metres each: a roller shutter in its box, a board over it, an awning, and before it
   // boards of fruit and vegetables with the full crates under them, which is what a cat sees. No names and no paintings: those belong to people.
-  const laneAt = ([x, , z]) => { // the street a wall looks on
-    const [x0, x1, z0, z1] = market.box; if (x < x0 || x > x1 || z < z0 || z > z1) return null;
-    let best = null, far = 4.6;
-    for (const [name, line] of market.lanes) for (let i = 1; i < line.length; i++) { const d = lineFar(line[i - 1], line[i], x, z); if (d < far) { far = d; best = name; } }
-    return best;
-  };
-  const lineFar = (p, q, x, z) => { const a = q[0] - p[0], b = q[1] - p[1], k = max(0, min(1, ((x - p[0]) * a + (z - p[1]) * b) / (a * a + b * b || 1))); return hypot(p[0] + a * k - x, p[1] + b * k - z); };
-  const ball = (() => { const g = new T.IcosahedronGeometry(1, 0), P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) N.setXYZ(i, P.getX(i), P.getY(i), P.getZ(i)); return g; })();
+  const upper = (g) => { // a fruit, smooth, without its lowest part, which lies in the heap
+    const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position, p = []; for (let i = 0; i < P.count; i += 3) if (P.getY(i) + P.getY(i + 1) + P.getY(i + 2) > -1.2) for (let k = 0; k < 3; k++) p.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k));
+    const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(p, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(p, 3)); return o; };
+  const ball = upper(new T.IcosahedronGeometry(1, 0)), round_ = upper(new T.SphereGeometry(1, 7, 4));
   const GOODS = [[.86, .30, .03, .042], [.80, .55, .03, .038], [.62, .04, .03, .040], [.20, .36, .06, .034], [.10, .02, .07, .055], [.60, .09, .03, .036], [.34, .44, .12, .062], [.46, .34, .18, .040], [.72, .62, .40, .036]]; // oranges, lemons, tomatoes, cucumbers, aubergines, apples, cabbages, potatoes, onions
   const SPICE = [[.45, .05, .02], [.70, .38, .03], [.30, .14, .04], [.24, .26, .06], [.66, .48, .16]], CLOTHS = [[.50, .07, .05], [.05, .24, .12], [.06, .13, .33], [.60, .55, .44], [.42, .38, .32]], ROLLS = [[.30, .33, .34], [.13, .24, .30], [.24, .12, .08], [.12, .22, .16], [.42, .40, .36]];
   const CRATES = [[.03, .03, .035], [.04, .16, .08], [.05, .10, .26], [.34, .05, .04], [.44, .30, .16]];
@@ -341,13 +345,13 @@ async function gather({cx, cz, path, bounds, market}) {
   const shops = ({len, V, land, covered, lo, box, face, lane}) => {
     const r = q2, trade = !['אגריפס', 'יפו', 'הקו האדום'].includes(lane), n = max(1, round(len / 3.1)), w = len / n;
     const crate = (u, d, y, c) => { // a picking crate of plastic, sixty by forty
-      const [a, b, e, f] = [u - .28, u + .28, d - .19, d + .19]; box('plain', a + .012, b - .012, y, y + .27, e + .012, f - .012, c.map((q) => q * .3));
-      for (const [p, q] of [[0, .035], [.10, .13], [.19, .22], [.265, .30]]) box('plain', a, b, y + p, y + q, e, f, c);
+      const [a, b, e, f] = [u - .28, u + .28, d - .19, d + .19]; box('plain', a + .012, b - .012, y, y + .27, e + .012, f - .012, c.map((q) => q * .16));
+      for (const [p, q] of [[0, .035], [.075, .10], [.14, .165], [.205, .23], [.265, .30]]) box('plain', a, b, y + p, y + q, e, f, c);
     };
     const heap = (u, d, y, hu, hd, [cr, cg, cb, size], tilt) => { // a board of one kind, and a ridge along its middle
-      const s = max(.046, size * 1.15); for (const [layer, k] of [[0, 1], [1, .6]]) for (let a = -hu * k; a <= hu * k; a += s * 2.2) for (let b = -hd * k; b <= hd * k; b += s * 2.2) {
+      const s = max(.054, size * 1.2); for (const [layer, k] of [[0, 1], [1, .6]]) for (let a = -hu * k; a <= hu * k; a += s * 2.2) for (let b = -hd * k; b <= hd * k; b += s * 2.2) {
         const q = V(u + a + (r() - .5) * s * .7, 0, d + b + (r() - .5) * s * .7), t = .8 + .35 * r();
-        add('plain', ball, new T.Matrix4().makeScale(s, s, s).setPosition(q[0], y + s * (.8 + 1.35 * layer) - b * tilt, q[2]), {tint: [cr * t, cg * t, cb * t]});
+        add('plain', b > hd * k - s * 2.2 && hd > .2 ? round_ : ball, new T.Matrix4().makeScale(s, s, s).setPosition(q[0], y + s * (.8 + 1.35 * layer) - b * tilt, q[2]), {tint: [cr * t, cg * t, cb * t]});
       }
     };
     const room = (u) => { let d = .4; while (d < 6 && !near.some((h) => { const q = V(u, 0, d); return hypot(h.cx - q[0], h.cz - q[2]) < h.r + 1 && inside(h.p, q[0], q[2]); })) d += .2; return d; };
@@ -362,8 +366,16 @@ async function gather({cx, cz, path, bounds, market}) {
       if (r() < .8) box('plain', u0, u1, top + .40, top + .86, 0, .09, [[.52, .47, .36], [.06, .16, .24], [.34, .07, .05], [.07, .18, .11], [.55, .55, .52]][floor(r() * 5)]); // a board, with nothing written on it
       if (what === 'shut') for (let y = foot; y < top; y += .095) face('metal', [[u0, y, .055], [u1, y, .055], [u1, y + .048, .085], [u0, y + .048, .085]], roll), face('metal', [[u0, y + .048, .085], [u1, y + .048, .085], [u1, y + .095, .055], [u0, y + .095, .055]], roll);
       else { // open: a dark room with its shelves
-        box('plain', u0, u1, foot, top, .0, .03, [.045, .038, .032]);
-        for (let y = g + .62; y < top - .3; y += .46) { box('wood', u0 + .1, u1 - .1, y, y + .03, .03, .30, [.42, .32, .22], .7); for (let u = u0 + .2; u < u1 - .2;) { const a = .09 + .17 * r(), e = .12 + .2 * r(), c = r() < .4 ? [.30 * r() + .12, .20 * r() + .08, .12 * r() + .05] : [[.45, .40, .32], [.30, .22, .13], [.52, .50, .46]][floor(r() * 3)]; if (r() < .85) box('plain', u, u + a, y + .03, y + .03 + e, .06, .24, c); u += a + .02; } }
+        box('plain', u0, u1, foot, top, .0, .03, [.13, .105, .08]);
+        const back = what === 'room' ? r() < .5 ? 'bar' : 'shelves' : what === 'fruit' && r() < .62 ? 'rack' : 'shelves';
+        if (back === 'rack') for (const [y, d] of [[g + 1.06, .22], [g + 1.52, .14]]) { // more boards of produce, standing up the wall
+          for (let u = u0 + .12; u < u1 - .5; u += .62) { face('wood', [[u, y - .12, d + .17], [u + .58, y - .12, d + .17], [u + .58, y + .1, d - .1], [u, y + .1, d - .1]], [.46, .36, .25], .7); box('wood', u, u + .58, y - .17, y - .09, d + .165, d + .185, [.48, .37, .25], .7); heap(u + .29, d + .03, y, .23, .11, GOODS[floor(r() * GOODS.length)], .75); }
+        }
+        else if (back === 'bar') { // a counter of tiles, bottles behind it
+          const tile = [[.10, .20, .26], [.42, .38, .30], [.22, .10, .07]][floor(r() * 3)]; box('plain', u0 + .15, u1 - .6, foot, g + 1.02, .03, .34, tile); box('wood', u0 + .1, u1 - .55, g + 1.02, g + 1.07, .03, .42, [.34, .22, .13], .7);
+          for (const y of [g + 1.42, g + 1.78]) { box('wood', u0 + .2, u1 - .2, y, y + .025, .03, .16, [.34, .22, .13], .7); for (let u = u0 + .26; u < u1 - .25; u += .1 + .05 * r()) box('glass', u, u + .06, y + .025, y + .2 + .08 * r(), .07, .13, [[.10, .16, .07], [.22, .10, .03], [.20, .22, .22]][floor(r() * 3)]); }
+        }
+        else for (let y = g + .62; y < top - .3; y += .46) { box('wood', u0 + .1, u1 - .1, y, y + .03, .03, .30, [.42, .32, .22], .7); for (let u = u0 + .2; u < u1 - .2;) { const a = .09 + .17 * r(), e = .12 + .2 * r(), c = r() < .4 ? [.30 * r() + .12, .20 * r() + .08, .12 * r() + .05] : [[.45, .40, .32], [.30, .22, .13], [.52, .50, .46]][floor(r() * 3)]; if (r() < .85) box('plain', u, u + a, y + .03, y + .03 + e, .06, .24, c); u += a + .02; } }
       }
       if (what !== 'shut' && free > 2.4) { // an awning on two arms, its stripes woven in
         const out = min(1.7, free * .42), y1 = top + .34, y2 = top - .12, k = max(4, round(wide / .28)), plain = r() < .45, pale = [.62, .58, .50];
@@ -397,7 +409,7 @@ async function gather({cx, cz, path, bounds, market}) {
       if (what !== 'shut') for (const u of what === 'fruit' ? [u0 + wide * .28, u1 - wide * .28] : [mid]) { // a bare bulb on its wire
         const d = min(.9, free * .3); box('metal', u - .004, u + .004, top - .22, top + .2, d - .004, d + .004, [.04, .04, .04]); glow(V, u, top - .27, d, .045, .09);
       }
-      if (what !== 'shut') { const q = V(mid, 0, min(.9, free * .3)); lanterns.push([q[0], top - .3, q[2], 1.3]); }
+      if (what !== 'shut') { const q = V(mid, 0, min(.9, free * .3)); lanterns.push([q[0], top - .3, q[2], .85]); }
       roll2[what] = (roll2[what] || 0) + 1;
     }
   };
@@ -673,9 +685,9 @@ async function plant(trees) {
 }
 
 // The way from Nahlaot to the market, along the real streets: north out of the courtyards,
-// over Agrippas Street, and in by Etz Hayim Street to the fruit lanes and Mahane Yehuda Street.
+// over Agrippas Street, and in by Etz Hayim Street and Almond Lane to Mahane Yehuda Street. No step of it is in a house.
 // Both stand in the city's own metres (x east, z south), on one map of its houses: it is one place.
-const SEAM = [[100, 232], [97, 196], [97, 160], [88, 146], [77, 132], [76, 114], [52, 105], [29, 100], [25, 72], [19, 34], [-8, 25], [-26, 24], [-27, -16], [-14, -42]];
+const SEAM = [[100, 232], [97, 196], [97, 160], [98, 150], [97, 141], [77, 139], [79, 127], [77, 116], [52, 110], [43.5, 106.5], [29.5, 54.5], [28, 42], [24, 39.7], [13.6, 40.3], [1.7, 41], [-10.3, 41.7], [-22.5, 42.3], [-24, 11], [-27, -50]];
 const BOUNDS = [-58, 150, -58, 280];   // west, east, north, south: the market, the seam, and Nahlaot
 const MARKET = [-64, 64, -74, 118];    // the walls that face a street in here are shops
 

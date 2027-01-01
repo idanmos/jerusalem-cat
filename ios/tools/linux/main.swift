@@ -527,11 +527,11 @@ let start = V2(-4, 6)
 // north over Agrippas Street and in by Etz Hayim Street, with no loading screen: the same Walker,
 // the same Place. Waypoints are the seam of tools/export.js, less the middle of Nahlaot (100, 232).
 if CommandLine.arguments[2] == "seam" {
-    let seam: [V2] = [[0, 0], [-3, -36], [-3, -72], [-12, -86], [-23, -100], [-24, -118], [-48, -127], [-71, -132], [-75, -160], [-81, -198], [-108, -207], [-126, -208], [-127, -248], [-114, -274]]
+    let seam: [V2] = [[0, 0], [-3, -36], [-3, -72], [-2, -82], [-3, -91], [-23, -93], [-21, -105], [-23, -116], [-48, -122], [-56.5, -125.5], [-70.5, -177.5], [-72, -190], [-76, -192.3], [-86.4, -191.7], [-98.3, -191], [-110.3, -190.3], [-122.5, -189.7], [-124, -221], [-127, -282]]
     var cat = Walker(place: place, at: seam[0], yaw: 0), next = 1, t: Float = 0, stuck: Float = 0, deep: Float = 0, sunk: Float = 0
     while next < seam.count, t < 900 {
         let p = V2(cat.position.x, cat.position.z), to = seam[next] - p, far = simd_length(to)
-        if far < 2.5 { next += 1; continue }
+        if far < 1.2 { next += 1; continue }
         let wish = to / far
         stuck = cat.speed < 0.4 && cat.state == .ground ? stuck + 1 / 60 : 0
         cat.move(1 / 60, wish: wish, press: stuck > 1.2, held: false)

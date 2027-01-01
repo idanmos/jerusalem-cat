@@ -46,6 +46,7 @@ if d.get('lamps'): open(raw + '/lamps.txt', 'w').write('\n'.join(' '.join(map(st
 if d.get('lanterns'): open(raw + '/lanterns.txt', 'w').write('\n'.join(' '.join(map(str, q)) for q in d['lanterns'])); os.environ['LANTERNS'] = raw + '/lanterns.txt' # a place with a day and a night: their light is kept beside that of the day
 if d.get('bounds'): # a place the cat roams in, joined to another: its way is the seam, and its light
     os.environ['ROAM'] = '1'; os.environ['REACH'] = '95'   # is worked out that far from the way, as in Nahlaot alone
+    open(raw + '/streets.txt', 'w').write('\n'.join(f'{x - cx} {z - cz}' for x, z, *_ in d['streets'])); os.environ['STREETS'] = raw + '/streets.txt'
     os.environ['FRAME'] = f"{g['x'] - cx} {g['z'] - cz} {g['n'] - 1} {g['m'] - 1}" # and the light on its ground is one picture of the whole rectangle
 subprocess.check_call([exe, raw + '/raw.bin', raw + '/raw.parts', raw, 'Course' if course else 'Nahlaot'])
 if not course:                                          # its shapes packed, like those of a course; its light on the ground as it is
