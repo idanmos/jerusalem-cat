@@ -13,6 +13,7 @@ struct Courtyard {
     }
     private(set) var phase = Phase.quiet
     private(set) var elapsed = 0.0
+    private var away = 0.0        // since the cat last left the courtyard: a visit that began without a call counts from there
     private var reveal: Float = 0
     private var reply: Float?
     var answering: Bool { reply != nil }
@@ -26,21 +27,23 @@ struct Courtyard {
     mutating func call() {
         guard phase != .home, cooldown <= 0 else { return }
         cooldown = 1.6
-        if phase == .quiet { phase = .looking }
+        if phase == .quiet { phase = .looking; elapsed = away }
         if phase == .looking { reply = 0.45 }
         reveal = 7
     }
 
     /// The game supplies unclamped active frame time. Menus and loading never tick it.
-    mutating func tick(_ seconds: Float) {
+    mutating func tick(_ seconds: Float, inside: Bool = false) {
         if phase == .looking || phase == .returning { elapsed += Double(seconds) }
+        away = inside ? 0 : away + Double(seconds)
     }
 
     /// True for exactly one frame when the kitten should answer.
     mutating func step(_ dt: Float, joined: Bool, together: Bool) -> Bool {
         cooldown = max(0, cooldown - dt)
         reveal = max(0, reveal - dt)
-        if phase == .looking && joined {
+        if joined, phase == .quiet || phase == .looking {
+            if phase == .quiet { elapsed = away }
             phase = .returning
             reply = nil
             reveal = 9

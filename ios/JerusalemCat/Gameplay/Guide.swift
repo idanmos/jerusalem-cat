@@ -41,13 +41,3 @@ struct Guide {
         told = (kind, wish.at); stay = 2.4
     }
 }
-
-// A stand-in until the rules of the whole trip bring their own.
-struct Wish: Equatable { enum Kind { case kitten, home, golden, corner }; let kind: Kind, at: V3 }
-extension Life {
-    func wish(from p: V3) -> Wish? {
-        if let i = rooftopKitten, !kittens[i].found { return Wish(kind: .kitten, at: kittens[i].walker.position) }
-        if courtyard.phase == .returning { return Wish(kind: .home, at: start) }
-        return golden.taken ? nil : Wish(kind: .golden, at: golden.at)
-    }
-}
