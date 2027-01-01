@@ -48,6 +48,14 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
         for (fault, n) in trip.faults { faults[fault, default: 0] += n }
         if !ended || !trip.faults.isEmpty { print("  over the roofs \(i), \(hz) Hz: \(ended ? "done" : "NOT DONE, \(trip.where_)") \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
     }
+    // and newcomers who go where they like for ten minutes, led by what they see and by the arrow: over other roofs, onto tanks and under panels, and the kittens after them
+    for seed in 0..<seeds { for i in [11, 15, 18, 19] {
+        var trip = Trip.newcomer(try Life(data, place: place), ways, seed * 24 + i)
+        trip.firstVisit(minutes: 10, pointed: true)
+        for (fault, n) in trip.faults { faults[fault, default: 0] += n }
+        if !trip.faults.isEmpty { print("  newcomer \(seed * 24 + i): \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
+    } }
+    print("\(4 * seeds) newcomers for ten minutes each")
     print("\(brought) of \(brings) times one of the other two came home with him alone")
     print("\(whole) of \(wholes) whole visits found all and brought all three home, \(long.min() ?? 0) to \(long.max() ?? 0) s")
     waits.sort()
@@ -509,10 +517,12 @@ extension Trip {
     }
 
     /// The table: minute by minute, what a crowd of newcomers met.
+    static func newcomer(_ life: Life, _ ways: Ways, _ i: Int) -> Trip { Trip(life, ways, hz: 20, pace: [0.6, 0.8, 1][i % 3], down: Down.allCases[i % 4], seed: UInt64(i * 31 + 5), calls: true) }
+
     static func table(_ life: () throws -> Life, _ ways: Ways, players: Int, minutes: Int, pointed: Bool) rethrows -> Bool {
         var all: [[(at: Float, what: String)]] = [], faults: [String: Int] = [:], met: [String: Int] = [:]
         for i in 0..<players {
-            var trip = Trip(try life(), ways, hz: 20, pace: [0.6, 0.8, 1][i % 3], down: Down.allCases[i % 4], seed: UInt64(i * 31 + 5), calls: true)
+            var trip = newcomer(try life(), ways, i)
             trip.firstVisit(minutes: Float(minutes), pointed: pointed)
             for (fault, n) in trip.faults { faults[fault, default: 0] += n }
             if !trip.faults.isEmpty { print("  player \(i): \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }

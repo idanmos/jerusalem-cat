@@ -173,7 +173,7 @@ struct Life {
         if rooftopKitten != nil, courtyard.phase != .home { return .home }
         func nearest(_ all: [(Goal, V3)]) -> Goal? {
             guard let best = all.min(by: { simd_length($0.1 - p) < simd_length($1.1 - p) }) else { return nil }
-            if let kept = all.first(where: { $0.0 == goal }), simd_length(best.1 - p) > simd_length(kept.1 - p) * 0.4 - 2 { return kept.0 }
+            if let kept = all.first(where: { $0.0 == goal }), simd_length(best.1 - p) > simd_length(kept.1 - p) * 0.3 - 2 { return kept.0 }
             return best.0
         }
         return nearest(kittens.indices.filter { !kittens[$0].found }.map { (.kitten($0), kittens[$0].walker.position) })
