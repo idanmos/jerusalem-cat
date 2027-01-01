@@ -21,12 +21,21 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
         for (fault, n) in trip.faults { faults[fault, default: 0] += n }
         if !ended || !trip.faults.isEmpty { print("  \(hz) Hz, stick \(pace), \(down), seed \(seed): \(ended ? "home" : "NOT HOME, \(trip.where_)") \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
     } } } }
-    // and a whole visit, led by nothing but the wish: every kitten, the golden pomegranate, every secret, down to the last pomegranate
+    // the other two, each for itself: up to the northern roof or along the lanes, and home with it by a jump or with the cape
+    var brought = 0, brings = 0
+    for hz in [20, 30, 60, 120] { for pace in [Float(0.6), 1] { for down in [Trip.Down.jump, .glide] { for seed in 0..<seeds { for i in try Life(data, place: place).kittens.indices where i != (try Life(data, place: place).rooftopKitten) {
+        var trip = Trip(try Life(data, place: place), ways, hz: hz, pace: pace, down: down, seed: UInt64(hz * 10 + Int(pace * 10) + seed * 7 + i), calls: false)
+        let ended = trip.bring(i)
+        brings += 1; if ended { brought += 1 }
+        for (fault, n) in trip.faults { faults[fault, default: 0] += n }
+        if !ended || !trip.faults.isEmpty { print("  kitten \(i) alone, \(hz) Hz, stick \(pace), \(down), seed \(seed): \(ended ? "home" : "NOT HOME, cat \(trip.hero.position), it \(trip.life.kittens[i].walker.position)") \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
+    } } } } }
+    // and a whole visit, led by nothing but the wish: every kitten, the golden pomegranate, every secret, down to the last pomegranate, and home with all three
     var whole = 0, wholes = 0, long: [Float] = []
     for (i, hz) in [20, 30, 60, 120].enumerated() { for seed in 0..<seeds {
         let pace: Float = (i + seed) % 2 == 0 ? 1 : 0.7
         var trip = Trip(try Life(data, place: place), ways, hz: hz, pace: pace, down: i < 2 ? .steps : .glide, seed: UInt64(hz * 100 + Int(pace * 10) + seed), calls: i % 2 == 0)
-        let ended = trip.play() && trip.everything()
+        let ended = trip.play() && trip.everything() && trip.home(with: [0, 1, 2])
         wholes += 1; if ended { whole += 1; long.append(trip.time) }
         for (fault, n) in trip.faults { faults[fault, default: 0] += n }
         if !ended || !trip.faults.isEmpty { print("  whole visit, \(hz) Hz, stick \(pace), seed \(seed): \(ended ? "done" : "NOT DONE, wish \(trip.wishes.last.map { "\($0)" } ?? "none") \(trip.where_)") \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
@@ -39,11 +48,12 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
         for (fault, n) in trip.faults { faults[fault, default: 0] += n }
         if !ended || !trip.faults.isEmpty { print("  over the roofs \(i), \(hz) Hz: \(ended ? "done" : "NOT DONE, \(trip.where_)") \(trip.faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) \(trip.note)") }
     }
-    print("\(whole) of \(wholes) whole visits found all, \(long.min() ?? 0) to \(long.max() ?? 0) s")
+    print("\(brought) of \(brings) times one of the other two came home with him alone")
+    print("\(whole) of \(wholes) whole visits found all and brought all three home, \(long.min() ?? 0) to \(long.max() ?? 0) s")
     waits.sort()
     print("\(homes) of \(runs) trips came home, \(times.min() ?? 0) to \(times.max() ?? 0) s | the cat waited for the kitten \(waits[waits.count / 2]) s in the middle, \(waits.last!) at most | faults \(faults.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     let laid = trail(try Life(data, place: place), place), corners = try corners({ try Life(data, place: place) }, place)
-    return homes == runs && whole == wholes && faults.isEmpty && laid && corners
+    return homes == runs && brought == brings && whole == wholes && faults.isEmpty && laid && corners
 }
 
 /// Every pomegranate lies level on something that is really there, clear of everything else. On the ground each one is in the picture
@@ -89,7 +99,7 @@ struct Trip {
     enum Down: CaseIterable { case steps, jump, glide, slip, away }   // step by step, a leap from the roof, the same with the cape, off the side of a step, and with the cape off any side of the roof
     var life: Life, hero: Walker, time: Float = 0, faults: [String: Int] = [:], note = ""
     let dt: Float, pace: Float, down: Down, calls: Bool
-    private var dice: UInt64, still: Float = 0, inside: [Float] = [0, 0, 0], alone: [Float] = [0, 0, 0], last: [V3], rooftop = V3.zero, fetched = [0, 0, 0], heights: [Float] = [0, 0, 0], floats: [Float] = [0, 0, 0], airs: [Float] = [0, 0, 0], idle: [Float] = [0, 0, 0], spot = [V3](repeating: .zero, count: 3)
+    private var dice: UInt64, still: Float = 0, inside: [Float] = [0, 0, 0], alone: [Float] = [0, 0, 0], last: [V3], rooftop = V3.zero, fetched = [0, 0, 0], heights: [Float] = [0, 0, 0], floats: [Float] = [0, 0, 0], airs: [Float] = [0, 0, 0], sinks: [Float] = [0, 0, 0], idle: [Float] = [0, 0, 0], spot = [V3](repeating: .zero, count: 3)
     private(set) var longest: Float = 0          // that he waited for the kitten
     private(set) var wishes: [Wish] = []         // one after the other
     private var since: [(time: Float, finds: Int)] = [] // when each began, and what had been found until then
@@ -129,7 +139,8 @@ struct Trip {
             } else if c.state == .ground {
                 airs[i] = c.position.y - c.place.walkingFloor(p, below: c.position.y + 0.1) > 0.15 ? airs[i] + dt : 0 // up to 14 cm any cat steps down gently
                 if airs[i] > 0.11 { fault("walks on air") } // a moment over the edge before it falls is every cat's
-                if c.place.walkingFloor(p, below: c.position.y + 0.3) - c.position.y > 0.06 { fault("sunk") }
+                sinks[i] = c.place.walkingFloor(p, below: c.position.y + 0.3) - c.position.y > 0.06 ? sinks[i] + dt : 0
+                if sinks[i] > 0.11 { fault("sunk") } // a stair takes a moment, paw after paw
             } else if c.gliding { // the hero's flag: the kitten falls there at its own speed
                 floats[i] += went.y > -3 * dt ? dt : 0; if floats[i] > 0.25 { fault("glides without a cape") }
             } else { floats[i] = 0 }
@@ -234,8 +245,7 @@ struct Trip {
             if steps, wish.at.y > hero.position.y + 0.5 { guard climb() else { note += " never got up again"; return false } }
             if high {
                 // the street below it that is nearest, then up the wall as a cat does
-                let below = hero.place.streets.filter { hero.place.open($0, wide: 0.3) }.min { simd_length($0 - goal) < simd_length($1 - goal) }!
-                guard walk(to: below, near: 0.4, for: 120) else { note += " never got below"; return false }
+                guard walk(to: street(at: goal), near: 0.4, for: 120) else { note += " never got below"; return false }
                 var t: Float = 0
                 while t < 25, hero.position.y < wish.at.y - 0.6 || hero.state != .ground { let d = goal - here; frame(d / max(0.01, simd_length(d)), jump: Int(t / dt) % max(1, Int(0.6 / dt)) == 0, held: false); t += dt }
             }
@@ -248,35 +258,67 @@ struct Trip {
             }
             guard life.wish(from: hero.position) != wish else { note += " nothing there"; return false }
             pause(4)
-            if onRoof || step != nil { _ = comeDown(); pause(4) } else if high { // off the roof, back to the street it came from, with the cape
-                let out = hero.place.streets.filter { hero.place.open($0, wide: 0.3) }.min { simd_length($0 - here) < simd_length($1 - here) }!
-                t = 0
-                while t < 20, hero.position.y > hero.place.ground(here) + 1 || hero.state != .ground { let d = out - here; frame(simd_length(d) > 0.3 ? d / simd_length(d) * max(0.6, pace) : .zero, jump: hero.state == .ground && Int(t / dt) % max(1, Int(0.7 / dt)) == Int(0.4 / dt), held: true); t += dt }
-                for _ in 0..<Int(0.5 / dt) { frame(.zero) }
-                pause(6)
-            }
+            if onRoof || step != nil { _ = comeDown(); pause(4) } else if high { off(cape: true); pause(6) }
         }
         return false
     }
 
+    private func street(at p: V2) -> V2 { hero.place.streets.filter { hero.place.open($0, wide: 0.3) }.min { simd_length($0 - p) < simd_length($1 - p) }! }
+
+    /// Off a roof into the nearest street.
+    private mutating func off(cape: Bool) {
+        let out = street(at: here)
+        var t: Float = 0
+        while t < 20, hero.position.y > hero.place.ground(here) + 1 || hero.state != .ground { let d = out - here; frame(simd_length(d) > 0.3 ? d / simd_length(d) * max(0.6, pace) : .zero, jump: hero.state == .ground && Int(t / dt) % max(1, Int(0.7 / dt)) == Int(0.4 / dt), held: cape); t += dt }
+        for _ in 0..<Int(0.5 / dt) { frame(.zero) }
+    }
+
+    /// Straight at something high, up whatever stands between. `stop`: he stays where he came over the edge.
+    private mutating func up(to p: V3, stop: Bool) -> Bool {
+        let goal = V2(p.x, p.z)
+        var t: Float = 0
+        while t < 40, stop ? hero.position.y < p.y - 0.1 || hero.state != .ground : simd_length(goal - here) > 0.4 || hero.position.y < p.y - 0.5 { let d = goal - here; frame(d / max(0.01, simd_length(d)), jump: Int(t / dt) % max(1, Int(0.6 / dt)) == 0); t += dt }
+        if t >= 40 { note += " never got up to \(p)" }
+        return t < 40
+    }
+
+    /// He stands, and these kittens come to him.
+    private mutating func gather(_ them: [Int], _ name: String, home: Bool = false) -> Bool {
+        var t: Float = 0
+        while t < 20 {
+            if them.allSatisfy({ let c = life.kittens[$0], p = c.walker.position; return c.found && simd_length(p - hero.position) < 2.7 && c.walker.state == .ground && !c.clings && (!home || Courtyard.inside(p, life.start)) }) { return true }
+            frame(.zero); t += dt
+        }
+        note += " \(name): \(them.map { life.kittens[$0].walker.position }) did not come to \(hero.position)"
+        return false
+    }
+
+    /// Back to the courtyard, and each of these comes along.
+    mutating func home(with them: [Int]) -> Bool {
+        guard walk(to: [life.start.x, life.start.z], near: 1, for: 150) else { note += " never got back"; return false }
+        return gather(them, "at home", home: true)
+    }
+
+    /// One of the other two, before any other was found: up to it or along the lanes, and home with it.
+    mutating func bring(_ i: Int) -> Bool {
+        let at = life.kittens[i].walker.position, goal = V2(at.x, at.z), high = at.y > hero.place.ground(goal) + 2
+        pause(2)
+        guard walk(to: high ? street(at: goal) : goal, near: 0.5, for: 150) else { note += " never got there"; return false }
+        if high { guard up(to: at, stop: false) else { return false } }
+        var t: Float = 0
+        while !life.kittens[i].found, t < 5 { let d = goal - here; frame(simd_length(d) > 0.3 ? d / simd_length(d) * pace : .zero); t += dt }
+        guard life.kittens[i].found else { note += " never met it"; return false }
+        pause(5)
+        if high { off(cape: down == .glide); pause(5) }
+        return home(with: [i])
+    }
+
     /// Up the wall to the northern kitten, where he stops at the very edge, and then from the courtyard straight at the golden pomegranate, up whatever stands between.
     mutating func overRoofs() -> Bool {
-        func up(to p: V3, stop: Bool) -> Bool {
-            let goal = V2(p.x, p.z)
-            var t: Float = 0
-            while t < 40, stop ? hero.position.y < p.y - 0.1 || hero.state != .ground : simd_length(goal - here) > 0.4 || hero.position.y < p.y - 0.5 { let d = goal - here; frame(d / max(0.01, simd_length(d)), jump: Int(t / dt) % max(1, Int(0.6 / dt)) == 0); t += dt }
-            if t >= 40 { note += " never got up to \(p)"; return false }
-            t = 0
-            while t < 20, simd_length(kitten.walker.position - hero.position) > 2.7 || kitten.walker.state != .ground { frame(.zero); t += dt }
-            if t >= 20 { note += " it never came up to \(hero.position)"; return false }
-            return true
-        }
-        let north = life.kittens[0].walker.position, home = V2(life.start.x, life.start.z)
-        guard walk(to: [-4.2, north.z + 1.5]), up(to: north, stop: true), up(to: north, stop: false) else { return false }
-        let out = V2(-3.5, north.z + 2)
-        var t: Float = 0
-        while t < 20, hero.position.y > 1.5 || hero.state != .ground { let d = out - here; frame(d / max(0.01, simd_length(d)), jump: hero.state == .ground && Int(t / dt) % max(1, Int(0.7 / dt)) == Int(0.4 / dt), held: true); t += dt }
-        return walk(to: home, near: 1) && up(to: life.golden.at, stop: false) && life.golden.taken
+        let north = life.kittens[0].walker.position, with = life.rooftopKitten!
+        guard walk(to: [-4.2, north.z + 1.5]), up(to: north, stop: true), gather([with], "at the edge"), up(to: north, stop: false), gather([with], "on the roof") else { return false }
+        off(cape: true)
+        return walk(to: [life.start.x, life.start.z], near: 1) && up(to: life.golden.at, stop: false) && gather([with], "on the golden roof") && life.golden.taken
     }
 
     private mutating func walkRoof(to goal: V2) -> Bool {
@@ -296,7 +338,7 @@ struct Trip {
         switch down {
         case .steps, .slip:
             for _ in 0..<4 {
-                if onRoof { guard walkRoof(to: [inner.x, inner.z]) else { return false }; pause(1); if !hop(to: ledges.tops[7]) { continue } }
+                if step == nil, hero.position.y > 7.5 { guard walkRoof(to: [inner.x, inner.z]) else { return false }; pause(1); if !hop(to: ledges.tops[7]) { continue } }
                 let leave = down == .slip ? 2 + Int(roll() * 4) : 0
                 while let i = step, i > leave { pause(1.2); if !hop(to: ledges.tops[i - 1]) { break } }
                 if let i = step, i <= max(leave, 0) { for _ in 0..<Int(1.2 / dt) { frame(out * max(0.5, pace)) } }

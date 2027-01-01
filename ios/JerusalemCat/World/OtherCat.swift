@@ -123,7 +123,7 @@ struct Kitten {
             if lost > 0.6 { (way, lost, held) = (.streets, 0, 0); return false } // too far or around a corner
             rest(dt, cats, hero); return false
         }
-        if goal == at, let end = trail.landing(after: at), trail.far(at, end) { goal = end } // he stands where he came down
+        if goal == at, let end = trail.landing(after: at), trail.far(at, end) || trail.climbed(at, end) != nil && room(beside: trail[end].cat.position, all) { goal = end } // he stands where he came down, or up
         if goal > at { // the last of his steps that it can simply walk to, so that it does not run all his circles after him
             if look <= at || look > goal { look = goal }
             if trail[look].cat.state == .ground, walker.reaches(trail[look].cat.position) { at = look; look = goal } else { look -= max(1, (look - at) / 3) }
@@ -285,9 +285,16 @@ struct Kitten {
         if hop { held = 0 }
     }
 
+    /// The roof under the tank or the panel on which somebody stands.
+    private func roof(under p: V3) -> V3 {
+        let y = walker.floor([p.x, p.z], below: p.y - 0.2)
+        return y > walker.place.ground([p.x, p.z]) + 1.5 && p.y - y < 2.2 ? [p.x, y, p.z] : p
+    }
+    private var turned: Float { Float(Int(clock * 4) % 3) * .pi / 36 } // what one look at the walls misses, the next one sees
+
     /// The steps if they are near, or else a wall of this roof that is free all the way, rather on his side.
     private mutating func findWayDown(_ trail: Trail, _ end: Int) -> Bool {
-        let place = walker.place, here = walker.position, goal = trail[end].cat.position
+        let place = walker.place, here = roof(under: walker.position), goal = trail[end].cat.position
         func on(_ way: Way, from foot: V3) -> Bool { // from its foot it walks on after him, or goes round by the streets
             let cat = Walker(place: place, on: foot, yaw: 0)
             let i = stride(from: end, through: min(trail.last, end + 120), by: 6).first { trail[$0].cat.state == .ground && cat.reaches(trail[$0].cat.position) }
@@ -295,10 +302,15 @@ struct Kitten {
             (self.way, next, round, time, held, lost) = (way, i ?? end, i == nil, 0, 0, 0); return true
         }
         if place.ledges?.leadsDown(from: walker.position) == true, on(.steps, from: CourtyardLedges.foot) { return true }
-        for (foot, wall) in place.walls(round: here, by: { simd_length($0 - V2(here.x, here.z)) + simd_length($0 - V2(goal.x, goal.z)) * 0.5 }) {
-            let brink = V2(foot.x, foot.z) - wall.normal * 0.6
-            guard simd_length(brink - V2(here.x, here.z)) < 1 || walker.reaches([brink.x, here.y, brink.y], hop: 0.5), on(.wall, from: foot) else { continue }
-            drop = Drop(brink: brink, crest: max(here.y, wall.top) + 0.1, yaw: atan2(wall.normal.x, wall.normal.y), edge: [foot.x, here.y - 0.3, foot.z], floor: foot.y)
+        for (foot, wall) in place.walls(round: here, turned: turned, by: { simd_length($0 - V2(here.x, here.z)) + simd_length($0 - V2(goal.x, goal.z)) * 0.5 }) {
+            let brink = V2(foot.x, foot.z) - wall.normal * 0.6, top = walker.floor(brink, below: here.y + 0.3), way = brink - V2(here.x, here.z), l = simd_length(way)
+            var cat = walker
+            if here.y < walker.position.y { // first it hops off the tank it stands on
+                guard let off = stride(from: Float(0.2), to: min(l, 2), by: 0.1).first(where: { place.depth([here.x + way.x / l * $0, here.y + 0.2, here.z + way.y / l * $0]) <= 0 }) else { continue }
+                cat = Walker(place: place, on: [here.x + way.x / l * (off + 0.2), here.y, here.z + way.y / l * (off + 0.2)], yaw: 0)
+            }
+            guard abs(here.y - top) < 0.7, l < 1 || cat.reaches([brink.x, top, brink.y], hop: 0.6), on(.wall, from: foot) else { continue }
+            drop = Drop(brink: brink, crest: max(top, wall.top) + 0.1, yaw: atan2(wall.normal.x, wall.normal.y), edge: [foot.x, top - 0.3, foot.z], floor: foot.y)
             return true
         }
         return false
@@ -360,7 +372,7 @@ struct Kitten {
         }
         guard let aim, let mark else { lost += dt; fetch(trail, hero); rest(dt, cats, hero); return }
         let foot = simd_length(aim.foot - here), there = foot < 0.25 || lost > 0.3 && foot < 0.7, d = mark - here, l = simd_length(d) // a low wall before it: it jumps from there
-        lost = stuck(lost, dt)
+        lost = there && aim.up == nil ? 0 : stuck(lost, dt) // below the bench he stands on it is where it wants to be
         if l < 1, cats.contains(where: { simd_length(V2($0.x, $0.z) - mark) < 0.45 && abs($0.y - walker.position.y) < 0.6 }) { rest(dt, cats, hero); return } // he stands there himself
         if !step(dt, there ? aim.up ?? .zero : d / max(l, 0.01) * clamp(l, 0.3, 0.85), press: there && aim.up != nil && (walker.wall != nil || place.tree(near: here, reach: 0.4) != nil), cats) { rest(dt, cats, hero) }
         fetch(trail, hero)
@@ -368,12 +380,18 @@ struct Kitten {
 
     /// The street beside him, or below him at a wall that is free all the way up.
     private func aim(at goal: V3, _ lanes: Lanes) -> Aim? {
-        let place = walker.place, on = V2(goal.x, goal.z), here = V2(walker.position.x, walker.position.z)
+        let place = walker.place, here = V2(walker.position.x, walker.position.z)
+        var on = V2(goal.x, goal.z)
         func door(_ p: V2) -> Int? {
             lanes.doors.indices.map { ($0, simd_length(lanes.doors[$0].at - p)) }.filter { $0.1 < 18 }.sorted { $0.1 < $1.1 }.first { place.open(from: lanes.doors[$0.0].at, to: p, wide: 0.13) }?.0
         }
-        if goal.y < place.ground(on) + 1.5 { return door(on).map { Aim(goal: goal, foot: on, door: $0, up: nil) } }
-        for (foot, wall) in place.walls(round: goal, by: { simd_length($0 - on) + simd_length($0 - here) * 0.5 }) where foot.y < place.ground([foot.x, foot.z]) + 0.5 {
+        if goal.y < place.ground(on) + 1.5 {
+            if !place.open(on, wide: 0.13) { // he stands on a bench: to the free ground beside it
+                on = (2..<32).lazy.map { on + V2(sin(Float($0) * .pi / 4), cos(Float($0) * .pi / 4)) * (0.3 + 0.2 * Float($0 / 8)) }.first { place.open($0, wide: 0.13) } ?? on
+            }
+            return door(on).map { Aim(goal: goal, foot: on, door: $0, up: nil) }
+        }
+        for (foot, wall) in place.walls(round: roof(under: goal), turned: turned, by: { simd_length($0 - on) + simd_length($0 - here) * 0.5 }) where foot.y < place.ground([foot.x, foot.z]) + 0.5 {
             if let door = door([foot.x, foot.z]) { return Aim(goal: goal, foot: [foot.x, foot.z], door: door, up: -wall.normal) }
         }
         return nil
@@ -390,16 +408,17 @@ struct Kitten {
 
 private extension Place {
     /// The walls of a roof that are free from top to bottom: where a cat stands below them, the best first.
-    func walls(round roof: V3, by cost: (V2) -> Float) -> [(foot: V3, wall: Wall)] {
+    func walls(round roof: V3, turned: Float, by cost: (V2) -> Float) -> [(foot: V3, wall: Wall)] {
         (0..<24).compactMap { k -> (V3, Wall)? in
-            let d = V3(sin(Float(k) * .pi / 12), 0, cos(Float(k) * .pi / 12))
+            let a = Float(k) * .pi / 12 + turned, d = V3(sin(a), 0, cos(a))
             var p = roof; p.y -= 0.6
             for _ in 0..<64 where solid(p) { p += d * 0.25 }
             for _ in 0..<5 where !solid(p - d * 0.05) { p -= d * 0.05 }
             guard !solid(p), let wall = push(&p, radius: 0.13, step: 0), wall.top < roof.y + 0.6 else { return nil }
             let floor = walkingFloor([p.x, p.z], below: p.y)
             let foot = V3(p.x + wall.normal.x * 0.2, floor + 0.12, p.z + wall.normal.y * 0.2)
-            return depth(foot) < 0.01 && stride(from: floor + 0.25, to: roof.y - 0.2, by: 0.25).allSatisfy { depth([p.x, $0, p.z]) < 0.02 } ? ([p.x, floor, p.z], wall) : nil
+            let q = V2(p.x, p.z) - wall.normal * 0.16 // and no window on the way, whose recess holds no claws
+            return depth(foot) < 0.01 && stride(from: floor + 0.25, to: roof.y - 0.2, by: 0.25).allSatisfy { depth([p.x, $0, p.z]) < 0.02 && solid([q.x, $0, q.y]) } ? ([p.x, floor, p.z], wall) : nil
         }.sorted { cost([$0.0.x, $0.0.z]) < cost([$1.0.x, $1.0.z]) }
     }
 }
