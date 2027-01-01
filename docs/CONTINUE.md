@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Written 1 January 2027, 08:50, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
+Written 1 January 2027, 08:40, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
 
 ## In one minute
 
@@ -69,7 +69,7 @@ Measured on 1 January with the street of this commit, on a Mac. Nothing here say
 | Static checks above | Pass |
 | `verify-native.sh` as a whole | **Not run** since `3ebadb7`, where it ended with 1 |
 | iPhone | Built and installed from `ea7109b` |
-| Mac and Apple TV | Both build from the final code (08:50). Nobody looked at them |
+| Mac and Apple TV | Both build from the final code (08:40). Nobody looked at them |
 | On a phone | The owner has said nothing yet about anything after 05:38 on 1 January |
 
 ## Work that is not in the game yet
@@ -88,7 +88,7 @@ Five lanes worked until the handoff. Each is kept in this clone's git as `refs/l
 **The finished ones are joined already, for a trial, in `refs/lanes/next`:** twelve commits on `ea7109b` (`objects`, `camera`, the bark, the climb rule, the three balconies, `stone`), with the two lines solved in which `c3326d0` collides with the lane `objects` (`Walker.swift` and the list of scenarios). All 19 scenarios passed there in one run, `roofs` climbs 1,097 of 1,097 places, and the app builds for the simulator. Not done: the street is not made again with them, so balconies, stones and bark are not to be seen yet, and nobody has looked at it. To take it in:
 
 1. `git cherry-pick ea7109b..refs/lanes/next`
-2. `PY=<python> zsh ios/tools/street.sh $W/street bring`
+2. `PY=<python> zsh ios/tools/street.sh $W/street bring`. **Not run yet:** the street tools of these lanes never ran together, nor with `roofs.py`, and neither the word `bring` nor the step `finishes.py` in this script was ever used. Read what it prints.
 3. `zsh ios/tools/scenarios.sh $W/rules`. `objects` will name the balcony at 12/5: [why](lanes/street.md).
 4. `look.sh`: the first view, the three balconies and a lane of houses, by day and at 21:30. Then `phone.sh`.
 

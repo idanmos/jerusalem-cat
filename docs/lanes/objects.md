@@ -31,7 +31,7 @@ Clone `$T/objects`, branch `claude/native-ios-game`, four commits on the joined 
 
 ## Next, and how
 1. Balconies: mesh tools first, solids.py last (`--mesh ios/Data/Places/roaming.mesh ios/Data`, 90 s, then `--check`), then `roofs objects kitten balconies`. Only a made-up balcony was tried; it came out right.
-2. The street's climb commit (2a654fb in `$T/street`) collides with 85e710e in one line of Walker.swift. Keep both: my line `if asked > 0, let w = wall, w.thing` first, then their condition with `place.clear(...)`. Not tried together.
+2. The street's climb commit (`c3326d0`) collides with 85e710e in one line of Walker.swift. Keep both: my line `if asked > 0, let w = wall, w.thing` first, then their condition with `place.clear(...)`. Not tried together.
 3. Cost: while `flies` (Walker.swift:453) refuses a hop, ask it only every sixth picture.
 4. Give `solid` the question of `Driver.nose` (objects.swift).
 5. A new thing becomes a body with a top when it is one connected piece, over 2.8 cm wide, with a plane that is at least 10 cm narrow and 0.06 m2, no steeper than 40 degrees. A rail must share corners with its top and foot rail, separate bars get no body.
