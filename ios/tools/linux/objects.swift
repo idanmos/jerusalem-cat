@@ -251,12 +251,14 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
 
     // ---- what carries nobody: a pot, a gas bottle, a post. It slips off, gently: put down on it, whichever way it faces with its whole
     // body in the air, and when it came there by itself, at a run or with a jump from every side that is free, and the thumb lets go
-    var pots = 0, stays = 0, runs = 0, sticks = 0, grooves = 0
+    var pots = 0, stays = 0, runs = 0, sticks = 0, grooves = 0, astride = 0
     for s in shapes where !s.carries && s.tilt == .zero && s.plan > 0.01 && simd_length(s.middle) < Place.reach - 1.5 {
         guard abs(place.walkingFloor(s.middle, below: s.top + 0.02) - s.top) < 0.02, !place.carries(s.middle, at: s.top) else { continue }
         func off(_ d: inout Driver) -> Bool {
             for _ in 0..<150 { d.step(.zero) }; if d.snaps > 0 { return false }; if place.carries(d.at, at: d.cat.position.y) { return true }
-            guard place.slip(d.at, at: d.cat.position.y, facing: V2(-sin(d.cat.yaw), -cos(d.cat.yaw))) == nil else { return false }; grooves += 1; return true
+            let y = d.cat.position.y, way = V2(-sin(d.cat.yaw), -cos(d.cat.yaw)) // its front and its hind paws on what carries, a rail or a low pot between them
+            if [way, -way].allSatisfy({ end in [Float(0.12), 0.2].contains { let p = d.at + end * $0, floor = place.walkingFloor(p, below: y + 0.1); return floor > y - 0.1 && place.carries(p, at: floor) } }) { astride += 1; return true }
+            guard place.slip(d.at, at: y, facing: way) == nil else { return false }; grooves += 1; return true
         }
         func say(_ d: Driver) -> String { String(format: "%@: %.2f, %.2f top %.2f, %.2f x %.2f, now at %.2f, %.2f, %.2f", d.snaps > 0 ? "snaps off, " + d.worst.how : "does not slip off", s.middle.x, s.middle.y, s.top, s.size.x, s.size.y, d.at.x, d.at.y, d.cat.position.y) }
         func room(_ yaw: Float) -> Bool { [Float(-0.2), 0, 0.21].allSatisfy { var p = V3(s.middle.x - sin(yaw) * $0, s.top, s.middle.y - cos(yaw) * $0); let was = p; place.push(&p, radius: 0.09, step: Walker.step, cat: true); return simd_length(p - was) < 0.02 } }
@@ -268,7 +270,7 @@ func objects(_ place: Place, _ file: String) throws -> Bool {
             if !off(&d) { sticks += 1; if sticks < 20 { fails.append("came from \(k * 45) degrees, " + say(d)) } }
         }
     }
-    print("put down on \(pots) that carry nobody, it slips off \(pots - stays). It runs or jumps at them from \(runs) places and lets go: \(sticks) times it stays there, \(grooves) times it stands in a groove between two things")
+    print("put down on \(pots) that carry nobody, it slips off \(pots - stays). It runs or jumps at them from \(runs) places and lets go: \(sticks) times it stays there, \(grooves) times it stands in a groove between two things, \(astride) times astride a rail or a low pot")
     if snaps > 0 { fails.append("\(snaps) snaps") }; if spinning > 0.5 { fails.append("it runs on the spot for \(spinning) s") }; if nose > 0.06 { fails.append("its nose is \(nose) m inside something") }
 
     // ---- drawn

@@ -238,7 +238,7 @@ struct Walker: Mover {
         velocity.z += (aimed.y - velocity.z) * grip
         if rest == nil, speed > 0.12 { let want = turn(from: yaw, to: atan2(-velocity.x, -velocity.z)); yaw += clamp(want * ease(grounded ? Stick.turn : 5, dt), -(grounded ? Stick.turnCap : 5) * dt, (grounded ? Stick.turnCap : 5) * dt) } // capped: the body swings round, it never snaps
 
-        if grounded, let off = place.slip(here, at: position.y, facing: V2(-sin(yaw), -cos(yaw))) { // the rim of a pot, a gas bottle: off to the nearest side
+        if grounded, !place.carries(here, at: position.y), astride == nil, let off = place.slip(here, at: position.y, facing: V2(-sin(yaw), -cos(yaw))) { // the rim of a pot, a gas bottle: off to the nearest side
             let push = (1.3 - simd_dot(V2(velocity.x, velocity.z), off)) * ease(16, dt)
             if push > 0 { velocity.x += off.x * push; velocity.z += off.y * push }
         }
@@ -333,8 +333,9 @@ struct Walker: Mover {
         // A drop from a seat is a fall, never a grounded blend through the edge.
         // At 20 Hz a fast fall can travel 80 cm, beyond the old 50 cm query.
         let ceiling = max(position.y + Walker.step, previousY + 0.02)
-        let floor = place.walkingFloor([position.x, position.z], below: ceiling)
+        var floor = place.walkingFloor([position.x, position.z], below: ceiling)
         if state == .ground {
+            if floor < position.y - 0.05 || !place.carries([position.x, position.z], at: floor), let between = astride { floor = between }
             if floor < position.y - 0.14 {
                 state = .air
                 velocity.y = 0
@@ -366,6 +367,17 @@ struct Walker: Mover {
             position.y = min(floor, max(position.y, previousY + max(0.05, min(6 * dt, far * 1.2 + 0.9 * dt)))) // paws on an edge above it: it pulls itself up
             velocity.y = 0; state = .ground; gliding = false; soar = false
         }
+    }
+
+    /// Across a narrow gap, as between two panels, it stands on its front and its hind paws, whatever is under its belly.
+    private var astride: Float? {
+        let way = V2(-sin(yaw), -cos(yaw)), ends = [way, -way].compactMap { end -> Float? in
+            [Float(0.12), 0.2].lazy.map { reach -> (y: Float, holds: Bool) in
+                let p = V2(position.x, position.z) + end * reach, y = place.walkingFloor(p, below: position.y + 0.1)
+                return (y, y > position.y - 0.1 && place.carries(p, at: y))
+            }.first { $0.holds }?.y
+        }
+        return ends.count == 2 ? (ends[0] + ends[1]) / 2 : nil
     }
 
     /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
