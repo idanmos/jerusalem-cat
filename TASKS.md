@@ -65,6 +65,19 @@ This is the only task list. The first open item under **Next** is the next step.
 - Added eight supports on the west elevation of the existing kitten house. Sources: ios/Data/Nahlaot.json footprint (8.1,6) to (6.4,-21.1), roof 7.821 and rim 0.395, ios/Data/Life.json kitten 1. The architecture added to this elevation is fictional, not verified by on-site photography. 7 static material batches, no measured GPU time. Follow camera, collision and visible surfaces share the layout. The existing direct climb remains available.
 - 16 Python checks passed including 1,616 center trajectory samples against data, plus audit, fixture validation and Swift delimiter checks. Mac Swift round trip at 20/30/60/120 Hz added but not executed. Neither Xcode nor device validation available here. Follow-up to 50c6534: six ground samples exposed up to 8 mm of daylight beneath the drawn bench base. Extended the plinth to match the collision depth, added a ground-contact assertion, and allowed a centered tap to turn back from the roof. Re-ran all 16 checks, fixture and source audit. Mac and device results pending. Source checkpoint 849b7dc. The Markdown handoff now records ownership, release gate, tests, research and physical limitations. Agent entry points link to it. Next: native verification below.
 
+## The night of Jan 1 (Claude, Anthropic)
+
+Review of everything since 3fffb5c, asked for by Idan on Dec 31 ("תבצע לו ביקורת ותיקונים, באגים ביצועים וכו׳, תסיים מה שהוא לא סיים"). Details and numbers: [docs/CONTINUE.md](docs/CONTINUE.md).
+
+- [x] Compiles for three systems on Linux, 36 recordings the same, all roaming tests pass.
+- [x] No code was lost in the file moves, and nothing of the lanes `night/a` to `night/g` is missing.
+- [x] The data that could be pushed only as binary: Nahlaot's dressing, lighter 2, 3, 5, 6, 7, 8, 9 and 10, softer water birds. The gardens of course 5 were green already. Puddles were drawn, looked like painted ovals and were left out.
+- [x] Nahlaot fuller: beds, planters, weeds, lids, bicycles, lanterns; the towers behind it. Night light from real lamps.
+- [x] The map at rest asks for 15 pictures a second (Pixel wrote it, read and found right). **Measure it on the phone.**
+- [ ] Idan builds in Xcode and plays. Build errors and remarks come before anything below.
+- [ ] For Idan to decide, left as the other agents made them: only Nahlaot can be played and the other eleven places are hidden; the map and the place panel are in the dark look, not the ceramic he chose; the word under the meow button is back, though he asked for a picture instead; the ledges and canopies on the kitten's house are invented.
+- [ ] Android: the next merge into `claude/android` has to take `Place.slabs`, `Place.lamps`, uv1.y as lantern light on stone, metal, wood, prop and bark, and the blue channel of `ground_light.png`.
+
 ## Next, in this order
 
 The owner retired courses. The native game now presents Nahlaot exploration. The numbered plan below is historical and must not re-enable routes. Keep original save IDs, assets and regression fixtures.

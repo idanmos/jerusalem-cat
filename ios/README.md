@@ -53,6 +53,8 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 - **The sun's direction**: the baked afternoon's is written in `Look.swift`, `Surfaces.metal`, `tools/export.js` and `tools/sky.py`. In the free roaming the sun moves by the hour and the season (`Look.swift`); the shaders are told its bearing and height packed into the look's fourth number, and the previewer draws an hour with `HOUR=<solar time> DAYOFYEAR=<day>`.
 - **One place in memory at a time.** `World.open` lets go of the last one first.
 - **A pin opens by itself** once `Data/Places/<number>.mesh` exists (`World.Site.ready`).
+- **Lanterns** of the roaming are `lamps` in Nahlaot.json. `bake.cpp` keeps their light beside the day's: in uv1.y of a point and in the blue of `ground_light.png`. The shader turns it up at dusk (`lanternLit`).
+- **Slabs** in Nahlaot.json are garden beds and planters: one exact low box each (`Place.Slab`), not many round solids.
 - **A point** is 44 bytes and goes to the GPU as it is in the file. `World.layout` and `Out` in `tools/bake.cpp` have to agree.
 - **When something is missing**, a picture, a sound, the sky, the game goes on without it. It is listed in `problems`: a red strip, the console (`JerusalemCat:`) and the copied numbers. Only Metal, or the shapes and rules of the place itself, stop it.
 - **Texts.** English in the code, Hebrew in `Localizable.xcstrings`. A new text goes into both; `tools/texts.py` finds what is missing. The layout follows the language, so what belongs under a thumb is placed by `layoutDirection`, never by leading and trailing alone.

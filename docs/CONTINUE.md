@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 31 December 2026 by ChatGPT (OpenAI). Branch `claude/native-ios-game`. Last gameplay source reviewed for this handoff: [849b7dc](https://github.com/idanmos/jerusalem-cat/commit/849b7dcd24fece5da68c89d6defddfce8b818df3). Documentation may be ahead. Check Git before editing. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 1 January 2027 by Claude (Anthropic), after a night with a real Swift compiler on Linux. Branch `claude/native-ios-game`, source at 51f3776. Check Git before editing. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -15,7 +15,9 @@ A native, single-player exploration game seen from a cat's height. Climbing, jum
 
 ## Where work stopped
 
-A first two-way ascent has been implemented on the kitten house. The owner previously reported failed and partial bench mounts on an iPhone. The exact tested SHA is unknown. No newer device pass has been recorded. Do not mark this resolved until an actual build demonstrates controlled approaches, full contact, sustained rest, camera clearance, renewed movement, descent and return. Old wall climb is deliberately retained. The new layout is fictional gameplay dressing on a mapped wall. No city-wide coverage is implied.
+The whole branch since 3fffb5c was reviewed, compiled against stand-ins for Apple's frameworks (iPhone, Mac and Apple TV) and run on Linux. What was found and mended is in the ledger below; the numbers are under "Verification". **Nothing of it was built in Xcode, compiled by Metal or seen on a device.** That is the next step, and it is the owner's.
+
+What to look at first on the iPhone, in this order: getting on benches, sills, low walls, garden beds and planters, and staying there; the body against walls and corners; evening and night (the lanterns); pictures a second in the new, fuller Nahlaot (568,000 triangles in the whole place before culling, 434,000 before); the map at rest.
 
 First verification in a clean checkout on a Mac with Xcode and the Metal tools:
 
@@ -52,9 +54,18 @@ Use `git log --format='%h %s%n%b' -- ios docs AGENTS.md TASKS.md` for the comple
 | daeef59, 1721b76, ad24aaf | ChatGPT (OpenAI) | Mount probes, listener timing, alignment along wall-backed benches |
 | 166b123 | ChatGPT (OpenAI) | Compact contact, four support samples, held input, prop loss, tree hold, fast falls |
 | 50c6534, 849b7dc | ChatGPT (OpenAI) | Eight visible surfaces, reverse traversal, camera framing, real roof edge, plinth contact and tests |
+| 517a1be | Claude (Anthropic) | The 36 recordings are the same again: 7 had changed through benches and park solids added to the rules |
+| eac068a | Claude | Type check on three systems, loose things come to rest, clay breaks at any frame rate, worn controller sticks |
+| 1bcbe23, bfd88b3 | Claude | Every solid as high as it is drawn, sills and low walls as tops, hops only where the body fits, a step of 20 cm |
+| 65cadc9 | Claude | Signing team in a local file that git ignores |
+| d120f25, 2379fc5 | Claude | Less work in each picture, people and animals lit by the hour |
+| f1afec5, bbb3808, 21671b5 | Claude | Courses 2, 3, 5 to 10 lighter with the same picture, Nahlaot's dressing exported for the first time |
+| 690ee7f, c4fed80, 51f3776 | Claude | Garden beds, planters, weeds, lids, bicycles (`Place.Slab`), towers with floors and balconies, lanterns with baked light |
 
 ## Verification at handoff
 
-- Passed here: 16 Python contract and numerical tests including 364 bench projection cases and 1,616 facade trajectory samples, source audit (69 Swift files, 161 bilingual texts), fixture structure check (36 recordings, 217,616 steps), shell syntax and delimiter checks.
-- Pending: compiler, Xcode build, actual Swift simulation including 20/30/60/120 Hz courtyard exercise, Metal and rendering, iPhone touch, performance, thermal load and audio. Fixture structure is not replay parity. The container had no Swift compiler or Xcode.
+- Passed on Linux, Jan 1: type check for iPhone, Mac and Apple TV without errors; all 36 recorded runs the same, step by step; the roaming's eleven tests (`solid`, `bench`, `tree`, `courtyard`, `cape`, `rest`, `street`, `loose`, `meet`, `roofs`, `keys`), two minutes of `life` and a random minute.
+- Measured: 5,029 walks against everything solid, 24 could not walk away at once (0.5%). 111 of 125 tops reached and lain on, every bench from both gaps at 30, 60 and 120 Hz. People never nearer than 75 cm to each other.
+- The tests say the line they fail at, and `main.swift` is built optimised: run `ios/tools/linux/run.sh`.
+- Pending: Xcode, Metal, every device, heat, sound, touch.
 - For every future entry include agent, scope, base and delivered source, test commands, observed outcome, unverified cases, rollback boundary and a link to the next live task. To isolate this prototype compare with 166b123 in a separate checkout. Never reset another agent's working copy.
