@@ -6,6 +6,8 @@ The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that gam
 
 *Suggested* and *not known* mean what they mean in [living-things.md](living-things.md), where the figures are planned. How things fall, roll and swing, and the rule of realism, are in [realism.md](realism.md).
 
+> **State on 1 January 2027.** The table and the steps below are of 30 and 31 December. Since then the street was made anew (park, courts, dressed walls, cars, plants, lamps), people wear winter clothes, every drawn thing carries the cat or stops it, and there is one guide to the next thing to do. Files moved from `Play/` and `Scene/` to `Gameplay/`, `World/` and `Rendering/`. Still to come from this page: the day of a street cat, the small secrets beyond the six places, and the market.
+
 ## What there is today
 
 | Part | Where | State |

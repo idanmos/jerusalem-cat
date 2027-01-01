@@ -2,6 +2,8 @@
 
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).
 
+> **State on 1 January 2027.** The gate below still holds: no second district before the owner confirms Nahlaot on a phone. What changed since this page was written: the cat gets on, along and off every drawn thing up to 3.2 m high (`tools/solids.py`, `Place`, `Walker`), leaps 1.8 m, and a stone shelf replaced the first bench of the climb. All screens were made anew, so the table under "Interface concept" is history: the look is decided and described in [AGENTS](../AGENTS.md), the parts are in `DesignSystem/Street.swift`. What passes and what is open: [CONTINUE](CONTINUE.md) and [TASKS](../TASKS.md).
+
 ## Single district release gate
 
 Keep Nahlaot as the only playable proving ground. No district conversion until the owner confirms a device pass on movement, camera, interaction readability, sound, sustained frame pacing and the return loop. Once proven, reuse the systems and author each distinct location for free exploration. Merge overlapping course variants. Do not duplicate the whole neighborhood.

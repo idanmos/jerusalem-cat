@@ -2,7 +2,7 @@
 
 > **Start every session with [CONTINUE.md](../docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](../TASKS.md) is the only live queue.
 
-Swift and RealityKit, no browser and no outside libraries. One city entrance and free exploration in Nahlaot. Course code remains for regression tests and reuse. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
+Swift and RealityKit, no browser and no outside libraries. Free exploration of Nahlaot: the game opens in a doorway of the lane. Course code remains for regression tests and reuse. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
 
 ## Run it
 
@@ -16,7 +16,7 @@ open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 1. Under Signing & Capabilities pick your team. The bundle identifier is `com.idanmoshe.jerusalemcat`.
 2. Pick the iPhone, My Mac or an Apple TV, and run. The scheme is already on Release: in Debug the numbers mean nothing. The simulator shows that everything opens, but its speed, heat and haptics say nothing about a phone.
 
-Update: `git pull --rebase --autostash` in the folder, and run again. From the command line:
+The newest state is the owner's own folder: it is ahead of the server until they allow a push. From the command line:
 
 | Platform | Build |
 |---|---|
@@ -41,11 +41,15 @@ Update: `git pull --rebase --autostash` in the folder, and run again. From the c
 
 ## Pictures of any spot, in the simulator
 
+`SIM=<simulator id> zsh ios/tools/look.sh <out folder> x,y,z,yaw ...` builds the app, takes them and lays them side by side. By hand:
+
 A simulator build reads these from the environment (`Machine.asked`), any other build ignores them. Put `SIMCTL_CHILD_` before each name with `xcrun simctl launch`.
 
 | Name | What it does |
 |---|---|
-| `CATPOS=x,y,z,yaw;x,y,z,yaw` | Puts the cat there, three seconds a spot, and prints `TOUR n` at each. Yaw 0 looks along -z, -1.5708 along +x |
+| `CATPOS=x,y,z,yaw;x,y,z,yaw` | Puts the cat there, three seconds a spot, and prints `TOUR n` at each. Yaw 0 looks along -z, -1.5708 along +x. Six numbers, `x,y,z,yaw,pitch,field`, are a camera without a cat |
+| `CATDAY=180` | The day of the year: clothes, light and sky follow it |
+| `CATSHARP=0.85` | How many of its dots a picture is drawn with, along each side |
 | `CATHOUR=16.5` | The hour of the day |
 | `CATSCREEN=opening` | Opens that screen: `opening`, `playing`, `paused`, `home`, `map`, `album`, `settings`, or `look` for every part of the menus on one page |
 | `CATKEYS=down,down,jump` | Presses these on a controller, one after the other, three seconds after the screen is open: `left`, `right`, `up`, `down`, `jump`, `second`, `act`, `pause`, `view`. `up*12` holds it for twelve seconds |
@@ -57,9 +61,10 @@ The retired courses (`Data/Places/0` to `11`, `Data/Courses`) stay here for the 
 
 | Folder | What | Files |
 |---|---|---|
-| `JerusalemCat/Play` | The rules and the maths. Plain Swift without anything of Apple's, so it runs on Linux too | Courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` (how the course's cat and kittens are shown). Free roaming: `Place`, `Walker`, `FollowCamera`, `Life`, `Antics`, `Person`, `OtherCat`. Both: `CatPose`, `Cape`, `Lean`, `Hands` (what the player asks for), `Device` (what a key or a button means), `Lesson` (the introduction), `Birds`, `Save`, `CityView` |
-| `JerusalemCat/Scene` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `CourseThings`, `BirdBodies`, `Shapes`, `Sky`, `Look` |
-| `JerusalemCat/App` | The screen and the hands | `Game` ties it together. `Stage` is what is on now: `CityMap`, `Run` or `Roaming`. `GameView`, `MapScreen`, `LoadingScreen`, `LessonView`, `Room` (how much room there is; ask it, not the size class), `Machine` (all that differs between an iPhone, an iPad, a Mac and an Apple TV; letters are `Font.of`), `TouchPad`, `PadAndKeys` (keyboard and controller), `Tilt`, `Feel` (sound and haptics), `Pace` (measuring) |
+| `JerusalemCat/Core`, `Gameplay`, `World` | The rules and the maths. Plain Swift without anything of Apple's, so the tests play them without the app | The cat: `Walker`, `Place`, `CatPose`, `Cape`, `FollowCamera`, `Antics`. Who lives there: `Life`, `Person`, `Lanes`, `OtherCat`, `Birds`. What to do: `Courtyard`, `CourtyardLedges`, `Guide`. What moves when touched: `Loose`, `RoofFloor`. Hands: `Hands`, `Stick`, `Thumbs`, `Device`. Retired courses: `Course`, `Rail`, `Runner`, `Pilot`, `Score`, `CourseCamera`, `Troop` |
+| `JerusalemCat/Rendering` | What is seen | `World` (opens a place, materials), `CatBody` and `CatFur`, `Things`, `LedgeModels`, `PeopleBodies`, `Shapes`, `Sky`, `Look` |
+| `JerusalemCat/DesignSystem`, `Features` | The parts of the menus (`Street`: plates, breaker, shutter), and a folder for each screen | |
+| `JerusalemCat/App`, `Services` | The app and the hands | `Game` ties it together, `Roaming` is the play, `GameView` the screen, `Machine` all that differs between an iPhone, an iPad, a Mac and an Apple TV. `Save`, `Feel` (sound and haptics), `Pace` (what it really did on a phone) |
 | `Surfaces.metal`, `Fur.metal` | The materials; the skin that moves and the fur that grows on it | |
 | `Data`, `Sound` | Made by `tools`, never by hand | |
 
@@ -71,6 +76,17 @@ The retired courses (`Data/Places/0` to `11`, `Data/Courses`) stay here for the 
 - **When something is missing**, a picture, a sound, the sky, the game goes on without it. It is listed in `problems`: a red strip, the console (`JerusalemCat:`) and the copied numbers. Only Metal, or the shapes and rules of the place itself, stop it.
 - **Texts.** English in the code, Hebrew in `Localizable.xcstrings`. A new text goes into both; `tools/texts.py` finds what is missing. The layout follows the language, so what belongs under a thumb is placed by `layoutDirection`, never by leading and trailing alone.
 - **Wide and upright.** Every camera takes `aspect` and eases to it. Screens ask `Room` (`low`, `wide`, `big`).
+
+## Test it on a Mac
+
+```sh
+zsh ios/tools/scenarios.sh /tmp/rules                 # every scenario and sixteen random players, about six minutes
+zsh ios/tools/scenarios.sh /tmp/rules kitten objects  # only these
+python3 ios/tools/native-regressions.py               # the static checks
+sh ios/tools/verify-native.sh                         # everything, with the old recordings and a build for the iPhone
+```
+
+What each scenario holds is written at its top in `tools/linux/`. What passes today: [CONTINUE](../docs/CONTINUE.md#what-passes-and-what-does-not).
 
 ## Test it without Xcode
 
@@ -106,6 +122,8 @@ For any browser-dependent command below, create a disposable export copy first. 
 work=$(sh ios/tools/prepare-export.sh) && cd "$work"
 ```
 
+The street of Nahlaot needs none of that: `PY=<python> zsh ios/tools/street.sh <work folder>` makes it again from `tools/street/start.*`, every tool below in its right order.
+
 Inside that copy:
 
 ```sh
@@ -120,6 +138,7 @@ python3 ios/tools/park.py ios/Data                                  # Sharizli P
 python3 ios/tools/court.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # garden walls, gates, the tree in its ring. --check only looks
 python3 ios/tools/cars.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json    # parked cars, scooters, a bicycle. --check only looks
 python3 ios/tools/green.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # pots, climbers, trees of the courts. --check only looks
+python3 ios/tools/roofs.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   # white sheets, pipes, vents, aerials, a shed and a table on the flat roofs, heaters on the houses further off. --check only looks
 python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes

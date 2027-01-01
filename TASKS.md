@@ -1,104 +1,83 @@
 # Tasks: the native game
 
-> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
+> **Start with [CONTINUE](docs/CONTINUE.md)**: what the game is now, how to build, look and test, what fails, and where unfinished work is kept. [AGENTS](AGENTS.md) has the rules. This file is the only task list.
 
-> **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
+> Free exploration of Nahlaot is the only thing a player does ([why](docs/ROAMING.md)). The numbered courses are retired: keep their data, recordings, save keys and tests, and never bring back a course menu. Proposals need the owner's yes ([research and 60 checks](docs/GAME_DIRECTION.md)).
 
-**Working now:** Claude (Opus 5.6), since 1 January, 03:50: the lanes of the [current handoff](docs/CONTINUE.md) are joined one after another: camera, street, kitten, opening, lamps, plants, clothes, then all checks. Local on one Mac, not pushed.
+**Working now:** nobody. Claude (Opus 5.6) handed over on 1 January 2027. Everything is committed on `claude/native-ios-game` on one Mac and **not pushed**: the owner wants local commits only.
 
-This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step. What was done until 31 December, how it was tested, and the plan of the retired courses: [history](docs/HISTORY.md).
+What was made until then, with every source: [history](docs/HISTORY.md#the-night-of-31-december-2026-to-1-january-2027-claude-opus-56).
 
-## Android (branch `claude/android`)
+## The plan that the owner approved on 31 December
 
-**Working now:** nobody. Stopped by Idan Dec 31, 12:20; he continues with another agent. Exact state - done, not done, in progress, known bugs, CI/APK, tests, what waits for Idan - is in [HANDOFF-ANDROID.md](https://github.com/idanmos/jerusalem-cat/blob/claude/android/HANDOFF-ANDROID.md). Head before the handoff commit: 6c41759, CI run #25 green, jerusalem-cat.apk 169 MB in that run, nothing tested on the Xiaomi 15C. All of it is in `android/` ([README](https://github.com/idanmos/jerusalem-cat/blob/claude/android/android/README.md)).
+| Step | Who | State |
+|---|---|---|
+| 1. A solid body: nothing goes through things, every step works | agent | Done but for item 3 below |
+| 2. The first minute: nothing hides the cat | agent | Done |
+| 3. The kitten comes home with the cat | agent | Done in tests: 60 of 60 trips. Not seen by the owner yet |
+| 4. Ten minutes of play on the owner's phone | **owner** | Open. Install 15 (`ccd7c8d`) is on the iPhone 18 Pro Max since 08:13, 1 January |
+| 5. Five new players without any help, four of them bring a kitten home | **owner** | Open |
+| 6. Retired courses out of the app, short documents | agent | Done: 467 MB before, about 85 MB now |
+| 7. The Mahane Yehuda market on foot | agent | **Only after 4 and 5** |
+| 8. The store: the cat's name, price, pictures | **owner**, an agent helps | Open |
 
-Its steps as they were recorded here: [history](docs/HISTORY.md#android-as-recorded-here).
-
-## Now: a street that feels real - Claude (Opus 5.6), since 31 December 2026
-
-What changed when, and what the owner said, is in the [running log](docs/CONTINUE.md#running-log-31-december-claude-opus-56). Here are the sources and what is open.
-
-- [x] Benches, the old well and stopping on a raised top (`946d15e`, `94bc8bd`). The owner on the phone, `2f0bd5e`: it works. The sitting that was fixed after that is not confirmed yet.
-- [x] Washing on lines (`2f0bd5e`). Washing across the courts of Nahlaot: [ESRA magazine](https://magazine.esra.org.il/esramagazine/look-into-it/latest-esramagazine/entry/nachlaot-magnetic-magical-neighborhoods-of-yesteryear-jerusalem.html), [Jerusalem Insiders Guide](https://jerusalem-insiders-guide.com/nahlaot.html).
-- [x] The washing is clothes: shirts, trousers, socks, sheets and towels cut out of the same cloth (`Loose.Cloth.Cut`, held by `loose`), on the two lines in the lane and on iron arms under three upper windows. Heavily laden lines on the verandas of Nahlaot: [ESRA magazine](https://magazine.esra.org.il/esramagazine/look-into-it/latest-esramagazine/entry/nachlaot-magnetic-magical-neighborhoods-of-yesteryear-jerusalem.html), washing in its alleys: [Jerusalem Insider's Guide](https://jerusalem-insiders-guide.com/nahlaot.html). *Not known:* a photograph of arms under a window there, and which homes have them.
-- [x] A paw tile on every step (`49f563c`). Glazed ceramic street signs are real here: [Jerusalem Design](https://jerudesign.org/book/muslim-design-identities/chapter-g-ceramic-tiles/4-ceramic-street-signs/). A paw on one is the game's own idea.
-- [x] Lamp and jug on wall arms (`4eba088`). **Not known:** which fixture really carries the lamps in these lanes. No source found.
-- [x] The flow of the new menu in a first plain form (`6750c26`), as the approved mock has it.
-- [x] The play screen: a paw for a pause, the meow above the jump, numbers that come for three seconds and leave, a ring where one touches and two when the cat calls, a halo on the jump when something is in reach. The places of the thumbs live in one file (`Gameplay/Thumbs.swift`), checked on sixteen screens by the scenario `layout`.
-- [x] The settings: one thumb, two thumbs or tilt, tried at once on a strip of pavement, three sizes, left-handed, quiet screen, paw marks, camera, numbers for tests. **Not tried on a phone:** one thumb and tilt.
-- [x] The gap in the roof walls and the flat sheets (`df43a63`, `ios/tools/mend.py`).
-- [x] The chair, the loose things and the steps of the climb are real things (`tools/loose.py`, `tools/steps.py`, held by `tools/check-models.py`). The white chair is one moulded piece of 55 x 53 x 81 cm, the jug is 30.5 cm and not 46, the steps are dressed stone on carved consoles, tin canopies on iron frames and an air conditioner in its frame. A thing that is pushed over falls the way it was pushed and lies on the ground, and a swinging cord stays on its arm. Sources: chair [Grosfillex Miami, 53 x 57 x 81 cm](https://www.webstaurantstore.com/grosfillex-us282304-us023004-miami-white-lowback-stacking-resin-armchair/383US282304PK.html), sold in Israel as [this kind](https://www.homecenter.co.il/products/1213001059); jug [West Bank water pitcher, 30.5 x 17 cm](https://collection.internationalfolkart.org/objects/25985/water-pitcher); air conditioner [Tadiran, 83 x 54 x 32.5 cm](https://e-catalog.co.uk/TADIRAN-TAD-AL-12SDIFA.htm); [stone consoles of Jerusalem](https://jerudesign.org/book/christian/chapter-f-structural-decorative-stone-design/5-bracket-supports). **Judged, not measured:** flower pot, crate, lamp, the canopy's sheet and frame, and the drum (the common 200 litre size, no source link).
-- [x] Walls, ground, glass and towers as in the real Nahlaot. Walls: courses of 28 cm (43 before), mud on the lowest 70 cm. Ground: grey patched asphalt in the lanes, small uneven stones in the courts, flags in Rabbi Aryeh, pavers in the park (`tools/streets.py` paints `ground_map.png`, run it after `pack.py`). Glass mirrors the sky, and the 417 windows are lit one by one, with curtains (`tools/panes.py`, run it last, after every tool that adds glass). The Clal Center is pale with 13 dark bands of windows, the two Etz Chaim towers have glass balconies at the corners. **Not known:** real width of the lanes (3.4 m is an estimate), where the real patches and iron covers lie, which other lanes are asphalt, exact stone sizes. Sources, looked at and nothing traced: stone courses [1](https://commons.wikimedia.org/wiki/File:Israeli_House_(17250887152).jpg); lanes and courts [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13159_Mazkeret_Moshe_Jerusalem.jpg), [2](https://commons.wikimedia.org/wiki/File:130675_jerusalem-nahlaot_PikiWiki_Israel.jpg), [3](https://commons.wikimedia.org/wiki/File:130677_jerusalem-nahlaot_PikiWiki_Israel.jpg), [4](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_P1060230.JPG), [5](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060263.JPG), [6](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060264.JPG); windows [1](https://commons.wikimedia.org/wiki/File:Windows_in_Nachlaot.JPG); Clal Center [1](https://commons.wikimedia.org/wiki/File:Mercaz_Clal_exterior2.jpg), [2](https://commons.wikimedia.org/wiki/File:Klal22.jpg); [Etz Chaim towers](https://ashtrom.co.il/en/projects/tree-of-life).
-- [x] The light of the real hour: pale stone in the sun, cool shade, gold only before sunset, a blue sky with clouds all round. The sun loses its blue by the air before it (Kasten and Young, 1989). Before, our wall had a colour strength of 0.54, nine daylight photographs of the place give 0.10 to 0.42.
-- [x] Open shade and asphalt by a [photograph of a lane here](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060264.JPG), held by `tools/light.py`: in the sun a street is about 4 times as light as in open shade, and the asphalt has the warm tone of its dust.
-- [x] The street itself is that of Nahlaot. **Sharizli Park** (`tools/park.py`) lies where the map has it: pitch, playground, old trees, benches, pergola, cistern; edge and pitch from [OpenStreetMap](https://www.openstreetmap.org/), looks from [1](https://commons.wikimedia.org/wiki/File:Mazkeret_Moshe_P2080022.JPG), [2](https://commons.wikimedia.org/wiki/File:Mazkeret_Moshe_P2080023.JPG), [3](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060263.JPG), [4](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_pergola_P1060264.JPG). **Courts** (`tools/court.py`) are closed by garden walls and gates: [1](https://commons.wikimedia.org/wiki/File:123389_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [2](https://commons.wikimedia.org/wiki/File:123413_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [3](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_blue_door_P1060250.JPG). **Walls** (`tools/dress.py`): shutters, bars, pipes, cables, meters, letter boxes, house numbers, and the real street names in Hebrew, Arabic and English, redrawn from [1](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_street_sign_P1060252.JPG) and P1060258, P1060302 and P2080019 on Wikimedia Commons; the emblem of the city is left out. **Parked cars** (`tools/cars.py`), one row close to the wall, as on 14 December 2025 in [Tavor](https://api.panoramax.xyz/#focus=pic&pic=37aa0a06-ba3e-428d-9d60-f119aaa62b01) and [Shomron](https://api.panoramax.xyz/#focus=pic&pic=0caacd94-ad24-4857-959f-d8906fa80c39), shapes of no maker. **Judged, not measured:** where a garden wall stands, what the playground has, where the park's gates are. Each tool names its sources beside each part and changes nothing when it runs twice. Order: `mend`, `dress`, `park`, `court`, `cars`, `solids --mesh`, `panes`, `steps`.
-- [x] After dark the lanes are lit by their own lamps (`tools/lamps.py`, worked out ahead with the shadows): warm lanterns over doors and small flat white lamps on bent arms, as in December 2024 in [this lane](https://commons.wikimedia.org/wiki/File:123394_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg). The stone keeps its color, a wall is bright beneath a lamp and dark above it, and the light that went with the cat is gone. **Not known:** on which houses the white ones hang; one about every 18 m is a guess, none on a place of worship.
-- [x] The Clal Center has its blank head and its red and white mast (`tools/mast.py`), by photographs of [2008](https://commons.wikimedia.org/wiki/File:Klal22.jpg) and [2016](https://commons.wikimedia.org/wiki/File:Mercaz_Clal_exterior2.jpg). **Not known:** the exact heights; about 16 m for the mast by counting floors.
-- [x] The parts of the look: tin plates in six colours with one meaning each, a word in two languages, a breaker, a shutter. Play and settings wear them.
-- [x] The look of the menus: the owner left the choice to the studio on 1 January. Every button is a real thing from a Jerusalem street: loading and the pause are a painted iron shutter as in the Mahane Yehuda market, the play buttons enamel plates, the settings an electricity box, the album a wall of tiles, home and the city map wear the same plates.
-- [x] From a touch to the hands of the cat, medians on a Mac: a move of the stick 0.023 to 0.008 ms, a jump 0.077 to 0.015 ms. Not measured on a phone.
-- [x] The opening is a doorway in the lane with the live cat on its step, number 16 of Einayim La-Mishpat by OpenStreetMap (`addr:housenumber`). **Not done:** VoiceOver by ear, a phone, a television.
-- [x] The wall beside the door of the opening is free where the album and the settings hang (`tools/dress.py`).
-- [x] On the first start after an install everything is there when the shutter opens (`Game.makePrograms`). Filmed in the simulator, **not seen on a phone.**
-- [x] The courts of the lanes (`tools/court.py`, after `park.py`, held by the scenario `courts`): garden walls with one level coping, gates, a walled-up doorway behind the climb, earth around the tree of the yard. Looked at only, sizes by eye, and the walls are chosen and not surveyed: [filled arch](https://commons.wikimedia.org/wiki/File:123389_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [ring and railing](https://commons.wikimedia.org/wiki/File:123413_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [courses and coping](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_blue_door_P1060250.JPG), [gate](https://commons.wikimedia.org/wiki/File:Jerusalem_Nahlaot_cats_P1060261.JPG), [open leaves](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_49119_Religion_in_Israel.jpg).
-- [x] People dress by the day: coats, scarves and closed shoes from November 15 to March 15, both halves of the year in one `people.things` (7.49 MB), held by `tools/check-people.py`. From photographs of Mahane Yehuda and Jaffa Road of February 12, 2020 on Wikimedia Commons and the monthly highs of [Jerusalem](https://en.wikipedia.org/wiki/Jerusalem#Climate) (January 12.7 degrees).
-- [x] The green of the lanes (`tools/green.py`, models in `tools/greenery.py`, after `cars.py` and before `solids.py`). The one red pot and the eight flat climbers of the exporter are gone. Now 147 pots, tins, tubs and boxes in groups at doors, earth and geraniums in the 57 window boxes, bougainvillea on two walls, over Rabbi Aryeh and over the gate of a court, a bare vine, ivy on a wall that looks north, a lemon tree with fruit, a loquat, a bare fig, and a young palm with a rough trunk in the park. It is January there all year. What grows when, with sources: [realism](docs/realism.md#what-grows-in-january). Not built: caper and moss (in none of our photographs), jasmine (bare in winter).
-- [x] Parked cars, two scooters and an electric bicycle on the three real roads (`tools/cars.py`, held by the scenario `cars`): the cat gets up on every one in its reach, 23 of 23 lines lead to a roof on foot. Plates are of [series that nobody was given](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Israel), no brands. Beneath a car it cannot go: its back is 26 cm high by the rules, the floors are at 18.5 to 20 cm. Since 1 January their paint and glass mirror the sky over the roofs, the houses across the lane and the road (`laneAround` in `Surfaces.metal`); inside there are still no seats.
-- [x] People: no hem of a summer shirt stretches into a spike any more, 92 cm in the wave before, now 12 at the most (held by `tools/check-people.py`).
-- [ ] People: skirts have no inner side.
-- [x] No text is left over that no screen shows (`python3 ios/tools/texts.py --check`).
-- [x] Every object, first round: every drawn piece is a body with a flat, sloping or round top (`tools/solids.py --mesh`), 418 of 908 carry a cat, and the cat gets on and off 196 of the 197 in its reach. The leap of 1.8 m is the top of what pet-care sites give for a grown cat from standing, [1.5 to 1.8 m](https://strangeanimals.info/pets/cats/how-high-can-cats-jump), five to six times its height; no study was found, so it is not known better.
-- [ ] Every object, second round: the one nose that the scenario `objects` names, `bench` 11 of 12, under a bench and under a parked car, the tail in the shoulder of a tank, a paw over a narrow edge.
-- [x] The things on the roofs are whole, second round of `mend.py`. Solar collectors here [look south](https://www.energy.gov/node/1265711), dishes to [4 degrees west](https://satbeams.com/satellites/2368-amos-3), bearing 237 by our own sum.
-- [x] The kitten's whole trip in a test (scenario `kitten`): 60 of 60 trips and 8 of 8 whole visits end at home, and a kitten set down alone on 1,000 roofs, rims, tanks and garden walls comes to the cat 999 times. The scenario passes without a fault since 1 January. *Not tried:* a phone.
-- [ ] Always something to do next: in the first ten minutes the longest stretch with nothing new is 302 s at worst and 146 s in the middle.
-- [x] A camera that never jumps close (`FollowCamera`, held by the scenario `camera`, 5,065 seconds of play): 14.0 m/s at the most, 1 picture in 1,000 faster than 8.1 (limit 10), the cat hidden for 0.52 s at the longest (limit 0.6). A fence or a net is nothing to the eye, a parked car opens up before the cat. **Not good yet:** in eleven hours of play by lot the eye rose into the sky twice, and three places hide the cat for 0.8 to 1.5 s.
-- [ ] A steady frame rate of 60. Read from the owner's iPhone 18 Pro Max on 1 January, 42 stretches of ten seconds: 57 to 59 pictures a second while the cat rests, 46 to 53 while it moves, the slowest picture 33 to 42 ms, never warm. Since then the finest screens are drawn with 85 % of their dots along each side (`Machine.sharp`, 28 % fewer), and the log says how many pictures came late and how busy the processor was. **Not read yet with it.** On a Mac a picture costs 5.8 ms: sun shadows 1.4, leaves 0.55 at the start and 1.1 in the park, plain things 0.5 to 0.7, the ground 0.4 to 0.55. The shadows are no way back: what can go unseen saves 3 % at the most.
-- [x] The scenario `keys` passes again.
-- [x] The scenario `bench` counts the seats from the data: 18 of 18.
-- [ ] Run all of `verify-native.sh`.
-- [x] What lies under the album or the settings is hidden from VoiceOver (`GameView`). Not listened to on a device.
-- [x] The retired courses are left out of the app and stay in the project (`ios/Retired.xcconfig`): 467 MB before, 72 MB after, in the simulator. The files in the two apps differ only by the courses. The opening, play and the city map look and report the same. Not on a device yet.
-- [x] The rows of the settings are reached with keys and a game controller: a step goes to the next row, the button of the jump turns it to its next value. Seen in the simulator with `CATKEYS`, not with a real controller.
+Not now: Android, Apple TV, more neighborhoods, new animals. Wished for on the way and in: the whole new menu, a street true to Nahlaot, every object to jump on and walk on, something to do for a few minutes.
 
 ## Next, in this order
 
-The owner retired courses. The native game now presents Nahlaot exploration. The numbered plan below is historical and must not re-enable routes. Keep original save IDs, assets and regression fixtures.
+1. [ ] **Join the finished lanes, one at a time.** They are kept in git as `refs/lanes/<name>`, each with a page in [docs/lanes](docs/lanes): [CONTINUE](docs/CONTINUE.md#work-that-is-not-in-the-game-yet) says what each holds and how to join it. *Done when* the street is made again with `ios/tools/street.sh`, `ios/tools/scenarios.sh` says what the page promises, and the place was looked at with `ios/tools/look.sh`.
+2. [ ] **60 pictures a second in motion.** Measured on the owner's iPhone 18 Pro Max with installs 12 and 13: 57 to 59 at rest, 46 to 53 in motion, the slowest picture 33 to 42 ms, never warm. Since install 14 the game draws 85 % of the dots along each side and writes down late pictures and the work of the processor. After the owner has played install 15, read the log: `sh ios/tools/pace.sh <device> com.idanmoshe.jerusalemcat`. If the number rises, the graphics chip was the limit (**a hypothesis until then**): let `Machine.sharp` follow the pace of the last visit, for older phones. **First thing to try:** RealityKit draws motion blur on an iPhone unless it is told not to, and nothing in the game turns it off. In `Game.start`, before anything is added: `content.renderingEffects.motionBlur = .disabled`, the same for `.cameraGrain` and `.depthOfField`. It fits 59 pictures at rest against 49 in motion, which is a guess until the phone tells. Movement will look sharper, so ask the owner how it feels. Then what each part costs, and the next three steps: [camera page](docs/lanes/camera.md). The log itself never goes into the repository.
+3. [ ] **Every object, the last faults.** In the game today: the nose is 10 cm inside something at (32.564, -0.227, 11.133), the last wall of 56 is house 51 wall 4 at (-9.93, 9.34), and what hangs higher than 3.2 m is no body. All three are mended in the lane `objects`, not joined yet. Left after that: 34 of 4,099 walks tremble between two things, the tail of a sitting cat in a thing, paws that sink where two layers of tiles lie over each other: [objects page](docs/lanes/objects.md).
+4. [ ] **The camera's last places.** In the game today three spots hide the cat for 0.8 to 1.5 s, and the eye once came as near as 0.44 m. Mended in the lane `camera`, not joined yet: [camera page](docs/lanes/camera.md). The limit of 0.4 % hidden time is met by luck: played three times as long it is 0.45 %.
+5. [ ] **Something new in the quiet minutes.** A newcomer with the arrow has found everything after about seven minutes. Proposal: the wish then leads on to neighbours and street cats that the cat has not met. About 12 lines, no new text or save field, **needs the owner's yes**: [kitten page](docs/lanes/kitten.md).
+6. [ ] **Look at what only tests have seen.** The new ways down of a kitten (backwards from tiles, out between pots), the furnished roofs at night, found secrets over two visits, the mirrors on parked cars at dusk, one thumb and tilt, a real controller, VoiceOver by ear.
+7. [ ] **Still unlike the real Nahlaot**, most seen first. Sources: [realism](docs/realism.md#nahlaot-against-the-real-one).
+   - [ ] Nothing is written on the walls but street names and numbers: no notices, charity boxes, blue boards of the city, paint. **The wording needs the owner's yes.**
+   - [ ] Parked cars from two metres: wheels with corners, flat lamps, few models, no seats.
+   - [ ] Doors and shutters are mostly one turquoise and one green. Real ones are also white, grey, brown and bare iron.
+   - [ ] No balcony, closed porch, outside stair or awning (begun: [street page](docs/lanes/street.md)). One stone everywhere (done, not joined: [stone page](docs/lanes/stone.md)). Too little along the walls, flat crowns of trees (begun: [green page](docs/lanes/green.md)).
+   - [ ] People: skirts have no inner side.
+8. [ ] **Run all of `verify-native.sh`.** Its parts were run one by one on 1 January ([what passed](docs/CONTINUE.md#what-passes-and-what-does-not)), the whole script was not. Seven of the 36 recordings do not match, the same seven as at `3ebadb7`: course 3 with tilt, courses 9 and 10 in all three ways. Find out why before anybody calls it green.
+9. [ ] **Mac and Apple TV.** Both were built several times on 1 January and nobody looked at them. Build them again after every joined lane.
+10. [ ] The market of Mahane Yehuda on foot, **after steps 4 and 5 of the plan**: [how the two places join](docs/free-roaming.md#the-mahane-yehuda-market). Reuse the systems, no course selector.
 
-1. [ ] Build source 849b7dc or its documented successor. On Mac run `sh ios/tools/verify-native.sh`, then on iPhone walk across each bench, try crate, chair, tank and sill from all sides. Check head and feet against geometry, falls and input recovery. Test previous saves, muted play, controller and both languages.
-2. [ ] Review the street-level prop pack in sunlight and shade. Check material response, contact, draw calls and memory against the previous build. Complete the courtyard return on a device before expanding.
-3. [ ] Validate the first [two-way ascent](docs/ROAMING.md#courtyard-ascent-and-evidence-31-december-2026) without climbing the wall. Check the first bench, all eight surfaces, parapet, kitten and walk home, including the kitten following on descent. Record any failure by index, input, camera and build. Keep wall climbing until this and an alternative path are confirmed.
-4. [ ] Audit untagged street objects and tree forks against the packed mesh. Author real support and collision bounds, grip and safe exits. Address paws, body and camera at each contact. Do not add invisible floors to guess at decorations.
-5. [ ] Recheck audio startup and re-entry on iPhone. Separate listener failures from ray tracer, geometry, lighting and shader warnings. Measure sustained frame cost under the same conditions as 166b123.
-6. [ ] Only after the owner confirms the Nahlaot quality gate, generalize the proven systems to another distinct neighborhood. Preserve the old course data, avoid a course selector.
+## Waiting for the owner
+
+- [ ] Play install 15 for ten minutes, then say what feels wrong. Said so far on the phone: benches, well and washing work, the arrow no longer shows all the time. Everything since 05:38 on 1 January has no word yet.
+- [ ] Yes or no: the quiet minutes (item 5), the wording of notices on the walls (item 7).
+- [ ] The cat's name. The owner called it Tai Lung (טאי לונג) on 31 December. It is also the name of a character in the film Kung Fu Panda, so it may be a rights problem at release. It stands in one place (`Name` in `App/Style.swift`, and its Hebrew in the catalog). Nothing of the film's look comes in.
+- [ ] Five new players.
 
 ## Open before the App Store
 
-- [ ] **The cat's name.** Idan called it Tai Lung (טאי לונג) on Dec 31. It is also the name of a character in the film Kung Fu Panda, so it may be a rights problem at release. It stands in one place (`Name` in `App/Style.swift`, and its Hebrew in the catalog). Only the name: nothing of the film's look comes in.
-- [ ] Store pictures, price and texts: [docs/store-pictures.md](docs/store-pictures.md) and [docs/native-plan.md](docs/native-plan.md), "The store".
+- [ ] Pictures, price and texts: [store pictures](docs/store-pictures.md), [the store](docs/native-plan.md#the-store). The pictures have to be taken again: the street and all menus changed.
+- [ ] Signing, accounts and payments are the owner's alone. The signing team in the project file is never committed.
 
 ## Waiting for a device
 
-Nothing below was seen on a device since Idan's video of Dec 30. It passed the type check and the tests on Linux, and was drawn by the previewer.
+Nobody has seen these on a device. They pass the tests, and were looked at in the simulator where that is possible.
 
-- [ ] The round of Dec 30, noon: the three views and their button, the glide in the free roaming, the new buttons and what their glass costs, the smaller stick, red pomegranates, and whether music and wind are heard (they started before the scene could play them).
-- [ ] Loading time. It was 8 seconds. The new time is in the copied numbers (touch the speed line at the top of the screen).
-- [x] The game keeps its own speed (`Services/Pace.swift`): ten seconds of play to a line, with the place of the slowest picture and the heat. Written at a pause into the app's cache, read with `tools/pace.sh`. Read from a phone on 1 January.
-- [x] The street is drawn in 172 pieces of 8,000 triangles at the most, not 121 (`tools/cells.py`). On the graphics chip of an M5 Mac, a picture of 1320x2868: start 5.66 to 5.42 ms, well 4.86 to 4.63, roof 4.60 to 4.30, before the park 5.56 to 5.58. The real street costs 0.7 to 1.5 ms more than the old one, so this is no way back by itself. 4,000 to a piece costs the processor about 1 ms more, 16,000 wins less.
-- [ ] Pictures a second, heat and memory. First a steady 60 with room to spare on iPhone 16 and iPhone 18 Pro Max, then see whether 120 on Pro models is worth it.
-- [ ] The softer movement, the cape, the loading screen, the white numbers.
-- [ ] Landscape: turning the phone during a run, both ways, with a thumb on the stick and with tilt.
-- [ ] English: long words on small screens, and the layout from left to right.
-- [ ] iPad: reach of the thumbs, size of the words, a small window, and the frame rate at its larger picture. RealityView has no setting for a lower resolution, so an old iPad may need lighter drawing.
-- [ ] Mac: it was never built, so the project's settings come first. Then the keys (no beep), the mouse, the wheel on the map, resizing, full screen, the icon, and that the loading picture is not upside down (`LayerView`).
-- [ ] Apple TV: it was never built. First whether a thumb on the remote steers and presses well, whether Back pauses in a run and leaves the game on the map, whether the focus stays on the button of the map, and the frame rate. The console prints the numbers at every pause.
-- [ ] The birds: the beat of the wings, the sound of a flock that takes off, and what twenty pigeons cost.
-- [ ] Keyboard and controller: a keyboard on an iPhone or iPad (or the simulator's), and on the Mac. **No controller was ever tried: Idan has none.**
-- [ ] Sound and haptics.
-- [ ] The packed points (`World.layout`): normals are packed into bytes. If the light looks wrong on every wall, look there first.
+- [ ] Loading time. It was 8 seconds on 30 December. The new time is in the copied numbers (touch the speed line at the top of the screen, when it is switched on).
+- [ ] The first start after an install: nothing may be missing when the shutter opens (`Game.makePrograms`).
+- [ ] The opening, home, album, settings and city map in both languages, upright and on its side.
+- [ ] Landscape: turning the phone during play, both ways, with a thumb on the stick and with tilt.
+- [ ] iPad: reach of the thumbs, size of the words, a small window, the frame rate at its larger picture.
+- [ ] Mac: the keys (no beep), the mouse, the wheel on the map, resizing, full screen, the icon.
+- [ ] Apple TV: whether a thumb on the remote steers and presses well, whether Back pauses, the frame rate.
+- [ ] Keyboard and controller. **No real controller was ever tried: the owner has none.**
+- [ ] Sound and haptics, a visit with the sound off, a save of an older version.
+- [ ] iPhone 16: the frame rate. Then see whether 120 on Pro models is worth it.
+- [ ] One line of the owner's console to watch: "EnvironmentResource with no skybox texture is no longer supported" (`Sky.swift`). It was never seen in the simulator, and the log showed no crash.
+
+## Android (branch `claude/android`)
+
+**Working now:** nobody, since 31 December, 12:20. Not before the owner says so. Exact state: [HANDOFF-ANDROID.md](https://github.com/idanmos/jerusalem-cat/blob/claude/android/HANDOFF-ANDROID.md). Its steps as they were recorded here: [history](docs/HISTORY.md#android-as-recorded-here).
 
 ## Known, and left as it is
 
-- In 3 of 36 runs the rules move the cat a whole metre in one step beside the last house (`stop` in `Runner.collide`). The browser has it too. The rule stays the same, and the drawing smooths it (`CourseCat.ease`).
+- In 3 of 36 runs the rules of the old courses move the cat a whole metre in one step beside the last house (`stop` in `Runner.collide`). The browser has it too. The rule stays the same, and the drawing smooths it (`CourseCat.ease`).
 - `tools/record.js` holds the rules of collecting as a hand-made copy (`tally`), because in the browser they are mixed into the drawing.
 - When the free roaming's cat runs, its paws still slide a little on the ground (0.15 m a second at 1.8 m a second).
+- Beneath a parked car the cat cannot go: its back is 26 cm high by the rules, the floors are at 18.5 to 20 cm.
+- A kitten set down alone on the ledge at (-17.24, 8.38, 11.88) stays there. Of 1,000 places it is the only one.
+- The ball pitch of the park has one way out on foot, its south-west gate.

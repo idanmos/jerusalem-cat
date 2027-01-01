@@ -55,6 +55,8 @@ changes, never for fashion.
    where they live (`Stick.swift`, `Course.swift`, `Save.swift`), and a change
    there notes what Android must mirror.
 
+> **State on 1 January 2027.** The tree above is what is there. `Features/` has Album, Home, Map, Onboarding, Opening, Pause, Play and Settings. The parts of the menus are in `DesignSystem/Street.swift`. `Places` and data are made by `ios/tools`, never by hand.
+
 ## Audit, Dec 31
 
 - 66 Swift files, about 8,000 lines. Largest: `Play/Loose.swift` (486),

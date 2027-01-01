@@ -26,6 +26,39 @@ What the eye meets first is on top. Each line is taken off when it is mended, wi
 | 1, 5, 7 | some laundry runs from blue to red across one cloth | a fault of merging points of different colours, `bake.cpp` |
 | All places | signs and names of streets were never checked against the real ones | the first step of the round below |
 
+## Nahlaot against the real one
+
+What is still unlike the real neighborhood, most seen first. By eye, from 25 pictures by day and 4 at night of the game on 1 January 2027, beside photographs on Wikimedia Commons. Photographs are only looked at.
+
+| | What | Real | Source |
+|---|---|---|---|
+| 1 | Every house wears the same rock-faced stone. **Made, not joined yet:** [stone](lanes/stone.md) | rubble with wide mortar, smooth stone, plaster, cement patches, side by side | [1](https://commons.wikimedia.org/wiki/File:123396_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [2](https://commons.wikimedia.org/wiki/File:123409_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 2 | Too little stands along the walls: a pot or two at some doors. **Begun:** [green](lanes/green.md) | pots, oil tins, tubs, cupboards and shelves of plants almost without a gap, so that of 5.4 m about 3.5 look free | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13160_Mazkeret_Moshe_Jerusalem.jpg), [2](https://commons.wikimedia.org/wiki/File:123397_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 3 | No balcony on iron struts, no closed porch of wood and glass, no outside stair, no awning. **Begun:** [street](lanes/street.md) | on many houses | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_29902_Cities_in_Israel.JPG) |
+| 4 | Nothing is written on the walls but street names and numbers | notices, charity boxes, blue boards of the city, paint. *The wording needs the owner's yes* | [1](https://commons.wikimedia.org/wiki/File:123386_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [2](https://commons.wikimedia.org/wiki/File:123393_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [3](https://commons.wikimedia.org/wiki/File:123404_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg), [4](https://commons.wikimedia.org/wiki/File:123406_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+| 5 | Crowns of trees are dark flat patches with hard edges. **Begun:** [green](lanes/green.md) | light comes through | [1](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13159_Mazkeret_Moshe_Jerusalem.jpg) |
+| 6 | Cars from two metres: wheels with corners, flat lamps, few models, no seats. Spot 56.2,-0.45,7.3,-2.116 | | |
+| 7 | Doors and shutters are mostly one turquoise and one green | also white, grey, brown, bare iron | [1](https://commons.wikimedia.org/wiki/File:123400_jerusalem_nachlaot_neighborhood_PikiWiki_Israel.jpg) |
+
+Mended since that list was made: washing is clothes and no striped towels, the sky at night glows over a lit town, and most roofs have heaters (`tools/roofs.py`: white sheets of bitumen, pipes, vents, aerials, by [a roof in the middle of Jerusalem, 5 November 2016](https://commons.wikimedia.org/wiki/File:איטום_הגג.jpg), [the roofs of Nahlaot, 5 April 2012](https://commons.wikimedia.org/wiki/File:Jerusalem_Red_Roofs_of_Nahlaot.jpg) and [2008](https://commons.wikimedia.org/wiki/File:Klal22.jpg)).
+
+*Not known:* on which houses the real lamps hang (ours are a guess, one about every 18 m), which lanes are paved and which are asphalt, the real width of the lanes (3.4 m is an estimate), the real colors of single houses, and what stands on which roof.
+
+### The real streets in the game's metres
+
+From OpenStreetMap, as (x, z). 707 of 708 points of the real roads fall on the painted roads of our own map. Map data: OpenStreetMap contributors.
+
+| Street | Course | Ground |
+|---|---|---|
+| Einayim LaMishpat, where the cat starts | (-1.6,-89.6) (-2.3,-71.7) (-3.8,14.7) | |
+| Rabbi Aryeh | (56.9,7.9) (22.7,11.5) (12.7,12.5) (-3.8,14.7) (-29.3,19) (-52.3,20.9) | |
+| Shirizli | (22.7,11.5) to (19.4,-87.4) | asphalt |
+| A path without a name | (12.7,12.5) to (13.9,38.1) | asphalt |
+| Tavor, one way | (59.1,32.5) (26.2,36.9) (2.4,39.7) (-28.8,41.1) (-51.8,43.3) | asphalt, cars |
+| Mazkeret Moshe | (-28.8,41.1) (-29.3,19) (-26.9,-15.5) (-25.2,-28.1) and on north | asphalt, cars |
+| Shomron | (59.1,32.5) (56.9,7.9) and on north | asphalt, cars |
+| Sharizli Park | corners (0.1,-25.7) (17.9,-25.2) (16.9,-63.7) (-0.9,-63.7), playground at (4,-35), ball pitch at the north end | |
+
 ## Things with weight
 
 **The rule:** what the cat touches behaves as the real thing would, by weight, friction and bounce of its material. On a course things **answer the cat and never block it**, so the rules and the 36 recordings stay exactly as they are. In the free roaming they may also block, and be climbed.
@@ -67,7 +100,7 @@ To look for: names of streets and their tiles, wear and stains where rain runs d
 
 | | |
 |---|---|
-| Today | 177 MB: 173 of data, 3.5 of sound *(measured)* |
+| Today | the installed app is about 85 MB, with Nahlaot alone *(measured, 1 January 2027)*. It was 177 MB and more with the retired courses |
 | A place | 14 to 26 MB packed *(measured)* |
 | At the end | an estimate of 500 to 700 MB with all places and the market *(told to Idan, not measured)*. The earlier aim of 300 MB is given up |
 

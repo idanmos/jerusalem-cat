@@ -3,6 +3,8 @@
 Sizes and the six scenes are in [native-plan.md](native-plan.md), "The store".
 This page is the working checklist, so taking them is one sitting, not a hunt.
 
+> **State on 1 January 2027.** The street and all menus are new, and only Nahlaot is played, so scenes of other places below are out until they are back in the game. `ios/tools/look.sh` takes pictures of any spot or screen in the simulator.
+
 ## Before the sitting
 
 - [ ] Read Apple's own screenshot specifications page again (the sizes in the

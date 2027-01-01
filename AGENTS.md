@@ -11,7 +11,9 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | You want | It is in |
 |---|---|
 | what is being done now, what is next, what is open | [TASKS.md](TASKS.md), the only task list |
-| what was done until 31 December 2026, how it was tested, the plan of the retired courses | [docs/HISTORY.md](docs/HISTORY.md) |
+| how it stands right now, commands, what fails, traps | [docs/CONTINUE.md](docs/CONTINUE.md) |
+| what was done until 1 January 2027, how it was tested, every source, the plan of the retired courses | [docs/HISTORY.md](docs/HISTORY.md) |
+| work that is begun or finished but not in the game yet | [docs/lanes](docs/lanes) |
 | why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md) |
 | the free roaming and the market, step by step | [docs/free-roaming.md](docs/free-roaming.md) |
 | people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
@@ -20,7 +22,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 ## Permanent handoff requirement
 
-Keep the project resumable without any chat history. Every agent updates the Markdown in the same branch as the work. Claim the work in TASKS before editing. For each delivery record the agent, decisions, affected files, commands, observed results, missing evidence and next reproducible action. Keep the current snapshot and milestone ledger in [CONTINUE](docs/CONTINUE.md) in sync at handoff. Use a preceding verified source SHA or git history, never guess the hash of a pending commit. Link research and record how it influenced a decision, with uncertainty. Mark obsolete material as historical and preserve it. Never paste private logs, tokens, device identifiers or private share links into this public repository. Verify the remote head and changed files after pushing.
+Keep the project resumable without any chat history. Every agent updates the Markdown in the same branch as the work. Claim the work in TASKS before editing. For each delivery record the agent, decisions, affected files, commands, observed results, missing evidence and next reproducible action. Keep the current snapshot and milestone ledger in [CONTINUE](docs/CONTINUE.md) in sync at handoff. Use a preceding verified source SHA or git history, never guess the hash of a pending commit. Link research and record how it influenced a decision, with uncertainty. Mark obsolete material as historical and preserve it. Never paste private logs, tokens, device identifiers or private share links into this public repository. Since 31 December 2026 the owner wants **local commits only**: nobody pushes until the owner says so, and then verify the remote head and the changed files.
 
 ## The first principle
 
@@ -28,7 +30,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 - What the cat touches behaves as the real thing would: weight, friction and bounce by its material. It answers the cat and never blocks it, so the rules of a run and their recordings stay as they are.
 - That goes for places, sizes, materials, the light of the hour and the season, plants, animals and how they move, people, sounds, weight and motion.
-- Every new thing is checked against a real source (the map, photographs, the place's own pages) before it counts as done, and the source is noted in TASKS.md. What is not known is written down as not known, never invented.
+- Every new thing is checked against a real source (the map, photographs, the place's own pages) before it counts as done, and the source is noted in TASKS.md, or beside the part in the tool that makes it. Finished items move to HISTORY.md with their sources. What is not known is written down as not known, never invented.
 - The cape, the glide and the pomegranates are the game itself, and stay. Everything around them is as in Jerusalem.
 - A detail earns its place where the eye meets it, and its cost in frames is written beside it.
 
@@ -47,19 +49,18 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 ## 2. Before you start
 
-1. `git fetch`, then `git pull --rebase`. Never start from an old copy.
+1. `git status` and `git log -5`. The newest state is this folder on the owner's Mac, and the server is behind it (`3ebadb7`) until the owner allows a push. So do not pull over it. In a clone elsewhere: `git fetch`, then `git pull --rebase`.
 2. Read **Working now** at the top of [TASKS.md](TASKS.md).
-   - "nobody": write your agent's name, the task and the hour there, and push **before** you work.
+   - "nobody": write your agent's name, the task and the hour there **before** you work.
    - Somebody else: leave their files alone. After 12 hours without a commit, ask Idan.
-   - If the push is refused, somebody was faster. Pull and read again.
 3. Take the first open item under **Next**. Do not invent another task.
 
 ## 3. While you work, and when you stop
 
-1. One small step, a test, a commit, a push. Then the next one, so that work can stop at any moment.
+1. One small step, a test, a local commit. Then the next one, so that work can stop at any moment. **No push and no pull request until the owner says so.**
 2. The branch always builds. Work that does not build stays with you.
 3. Every commit is in English and names the agent that made it.
-4. With every pushed step, **also when you stop half way**, update TASKS.md: what was done, how it was tested, what was *not* tested, and what is next. When you leave, set **Working now** to "nobody".
+4. With every step, **also when you stop half way**, update TASKS.md and the state in CONTINUE.md: what was done, how it was tested, what was *not* tested, and what is next. When you leave, set **Working now** to "nobody".
 5. Never `push --force`, and never delete another agent's work.
 6. No pull request unless Idan asks for one.
 
@@ -67,7 +68,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 - Documents, tasks, plans, comments, commit messages: **English**.
 - The game itself: **Hebrew and English**. Every text a player sees exists in both.
-- Answers to Idan: Hebrew, short, and plain about what was tested and what was not.
+- Answers to Idan: English, short and plain, the answer first, and honest about what was tested and what was not (until 31 December it was Hebrew).
 
 ## 5. Idan's rules
 
@@ -77,6 +78,11 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 - Ask before a new idea, a payment, or a big change in look or control.
 - Jerusalem of today, as true to life as can be. The cat never runs on holy buildings. Roofs have only cats and doves on them.
 - Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.
+- **Every object is like in real life** (31 December): the cat jumps on it, walks on it and gets off again. No invisible floors and no invisible walls.
+- **Free roaming in Nahlaot is to be the perfect example**, true to the real neighborhood in every respect, with a few minutes of play in which one always knows what to do.
+- **The look of the menus is chosen and final** (1 January): loading and pause are a painted iron shutter, buttons are enamel plates, the settings an electricity box, the album a wall of tiles. Buttons are opaque. The parts are in `DesignSystem/Street.swift`, drawn by `tools/street-art.py`.
+- Installs on the owner's phone come at finished steps and **never open the game**. Each report says what is new and how much is done overall in per cent.
+- The owner's own uncommitted files are never committed, reset or stashed: `project.pbxproj` (the signing team), `InfoPlist.xcstrings`, `project.xcworkspace/`.
 - **The repository is public:** no personal details, passwords, keys, or pictures and videos from Idan's devices.
 - The map credit (OpenStreetMap contributors, Overture Maps Foundation) shows on the loading screen, and with its links on the city map. Not on the play screen (Idan, Dec 30). OpenStreetMap allows a game to show it on a screen at the start, if it is easy to read and the details can be found later. Never take it out.
 - Never copy a character, name, picture or sound from another game.
