@@ -38,6 +38,7 @@ func balconies(_ place: Place, _ file: String) throws -> Bool {
         let rest = d.cat; var ends: [Float] = [], left = 0, found: [String] = []
         for way in [along, -along] { d = Driver(rest); for _ in 0..<240 { d.step(way * 0.6) }; ends.append(simd_dot(d.at - s.middle, way)) }
         for share: Float in [-0.6, 0, 0.6] {
+            Driver.trace = ProcessInfo.processInfo.environment["AT"].map { a in let q = a.split(separator: ",").compactMap { Float($0) }; return simd_length(s.middle - V2(q[0], q[1])) < 1 } ?? false; if Driver.trace { print("---- share", share) }; defer { Driver.trace = false }
             let goal = s.middle + along * half * share; d = Driver(rest); _ = d.go(goal, over: nil, for: 3) { simd_length(flat($0) - goal) < 0.15 }
             if d.go(near.point + along * half * share + out * 3, over: nil, for: 5, until: { s.far(flat($0)) > 0.3 }) { left += 1 }; if d.snaps > 0 { fail("\(d.snaps) snaps, \(d.worst.how)") }
         }

@@ -18,7 +18,7 @@ from PIL import Image
 from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-import mend
+import balconies, mend
 from mend import POINT, Mesh, Place, Side, depth, far, joined, stored
 from greenery import *
 
@@ -110,12 +110,12 @@ class Lanes:
     def free(s, lo, hi): return not ((s.lo < hi) & (s.hi > lo)).all(1).any()     # whether nothing is drawn in this box of the world
 class Wall:
     """One side of a house, near a place, in its own measures: u along it, y up, d out of it; and the boxes of all that is drawn there."""
-    def __init__(s, lanes, x, z, reach=6.):
+    def __init__(s, lanes, x, z, reach=6., far=.9):
         q = np.array([x, z], float); s.lanes, best = lanes, None
         for h in lanes.place.houses:
             for e in range(len(h['p'])):
                 w = Side(None, h['p'][(e + 1) % len(h['p'])], h['p'][e]); u, d = w.u(q), (q - w.a) @ w.out
-                if w.long > .4 and -.3 < u < w.long + .3 and -.1 < d < .9 and (best is None or d < best[0]): best = d, w, u
+                if w.long > .4 and -.3 < u < w.long + .3 and -.1 < d < far and (best is None or d < best[0]): best = d, w, u
         assert best, f'no wall at {x}, {z}'; _, s.side, s.u = best; w = s.side; s.long = w.long; s.m = np.stack([[w.along[0], 0, w.along[1]], UP, [w.out[0], 0, w.out[1]]], 1); s.at = np.array([w.a[0], 0, w.a[1]])
         near = np.abs(lanes.mid[:, [0, 2]] - q).max(1) < reach; p = s.local(lanes.F[near]); s.lo, s.hi, s.kind = p.min(1), p.max(1), lanes.K[near]; s.see = np.isin(s.kind, [lanes.kinds.index(k) for k in ('glass', 'wood', 'sign', 'lamp')]) & (s.lo[:, 2] < .25) & (s.hi[:, 2] > -.6); s.litter = s.hi[:, 1] < lanes.place.ground(lanes.mid[near][:, [0, 2]]) + .05; s.body = (s.hi[:, 2] > .05) & ((s.hi - s.lo)[:, :2].min(1) > .10)   # cabinets and coolers on the wall, but not the wires
         d = lanes.doors - w.a; s.doors = [float(u) for u, o in zip(d @ w.along, d @ w.out) if abs(o - .75) < .12 and -1 < u < s.long + 1]
@@ -136,7 +136,7 @@ def kept(data, place):
 
 class Garden:
     """All that grows here, and what it stands in."""
-    def __init__(s, lanes, boxes, keep): s.keep = keep; s.lanes, s.place, s.boxes, s.pieces, s.leaves, s.bodies, s.count, s.said = lanes, lanes.place, boxes, [], Leaves(), [], {}, []
+    def __init__(s, lanes, boxes, keep): s.keep = keep; s.lanes, s.place, s.boxes, s.pieces, s.leaves, s.bodies, s.count, s.said, s.shades = lanes, lanes.place, boxes, [], Leaves(), [], {}, [], []
     def add(s, what, parts, at, m):
         t = Thing('green'); [t.add(*q) for q in parts]; n = sum(len(q[1].p) for q in parts); s.count[what] = s.count.get(what, 0) + n; s.pieces += t.pieces(np.full((n, 3), .6), place=(m, at))
     def grow(s, what, at, m, room, plant, *a): L = s.leaves; L.at, L.m, L.room = at, m, room; n = len(L.p); r = plant(L, *a); s.count[what] = s.count.get(what, 0) + 2 * (len(L.p) - n); return r
@@ -208,9 +208,16 @@ def doorsteps(s):                                                               
             plant(s, W, pot, pick(d, {'geranium': 3, 'aloe': 2, 'herb': 2, 'strap': 1, 'jade': 1}), u, o, d.uniform(.5, .62), d, y)
 def windows(s):                                                                  # the boxes under the windows stay, with earth and geraniums in them
     for number, (lo, hi, q) in enumerate(sorted(s.boxes, key=lambda b: tuple(b[0]))):
-        d = np.random.default_rng(900 + number); mid = (lo + hi) / 2; W = Wall(s.lanes, mid[0], mid[2], 3.); p = W.local(q); a, b = np.ptp(p[:, 0]) / 2 - .02, np.ptp(p[:, 2]) / 2 - .02; at = W.world([(p[:, 0].min() + p[:, 0].max()) / 2, hi[1] + .002, (p[:, 2].min() + p[:, 2].max()) / 2])
-        soil = Part([[(-a, 0, -b), (a, 0, b), (a, 0, -b)], [(-a, 0, -b), (-a, 0, b), (a, 0, b)]], np.tile(UP, (2, 3, 1))); s.add('window boxes', [('plain', soil, EARTH)], at, W.m); wall = lambda q: W.local(q)[:, 2].min() > .01 and W.local(q)[:, 2].max() < OUT
+        d = np.random.default_rng(900 + number); mid = (lo + hi) / 2; W = Wall(s.lanes, mid[0], mid[2], 3., 1.6); p = W.local(q); a, b = np.ptp(p[:, 0]) / 2 - .02, np.ptp(p[:, 2]) / 2 - .02; at = W.world([(p[:, 0].min() + p[:, 0].max()) / 2, hi[1] + .002, (p[:, 2].min() + p[:, 2].max()) / 2])
+        soil = Part([[(-a, 0, -b), (a, 0, b), (a, 0, -b)], [(-a, 0, -b), (-a, 0, b), (a, 0, b)]], np.tile(UP, (2, 3, 1))); s.add('window boxes', [('plain', soil, EARTH)], at, W.m); wall = lambda q: W.local(q)[:, 2].min() > .01 and W.local(q)[:, 2].max() < max(OUT, p[:, 2].max() + .35)   # on a rail it may hang over the lane
         name = pick(d, {'geranium': 7, 'herb': 1.5, 'trail': 2, 'dead': .8}); s.grow('window boxes', at, W.m, wall, PLANTS[name], d, np.array([0, 0, .02]), np.array([a, b]), d.uniform(.62, .95), *([d.choice(['red', 'red', 'pink', 'salmon', 'white', 'magenta']), .6 if at[1] - float(W.ground(W.u, .3)) > 3 else 1.] if name == 'geranium' else []))
+
+def floors(s):                                                                   # pots on the balconies, and on the low wall round one
+    for number, (x, z, wide, y, deep, _, pots_) in enumerate(balconies.PLACES):
+        W = Wall(s.lanes, x, z, 3.); k = np.linspace(-.5, .5, 6); s.shades.append(W.world([[W.u + a * wide, y, b * deep] for a in k for b in (.1, .5, .9)]))
+        for n, (u, o, what, *up) in enumerate(pots_):
+            d = np.random.default_rng(1100 + 10 * number + n); pot = clay(d, d.uniform(.22, .28)) if what == 'clay' else bucket(d, 'purple', .24, .23) if what == 'purple' else glazed(d, 'cobalt', .25) if what == 'glazed' else tin(d, pick(d, {'gold': 3, 'red': 2, 'green': 2, 'bare': 2}))
+            much = len(s.bodies); plant(s, W, pot, pick(d, {'geranium': 4, 'aloe': 2, 'herb': 2, 'strap': 2, 'jade': 1}), W.u + u, o, d.uniform(.7, .95), d, y + sum(up) + .004); del s.bodies[much:]   # those on the ground beneath stand in nobody's way
 
 
 # ---- Climbers. A wall: where the root stands, and the stretches it covers, as (from, to, low, high) along the wall from the root and over its foot
@@ -308,7 +315,7 @@ def trees(s):
     if not s.lanes.free((x - r, y + .05, z - r), (x + r, y + 1.5, z + r)): s.said.append(f'left out: the banana at {x}, {z}, something stands there'); return
     s.add('trees', pot.parts, at, np.eye(3)); s.grow('trees', at + UP * pot.earth, np.eye(3), lambda q: s.lanes.free(q.min(0), q.max(0)), lambda L: s.add('trees', banana(L), at + UP * pot.earth, np.eye(3))); s.bodies.append([x, y, z, r, pot.high - .004, len(s.bodies)])
 
-MAKE = [pots, doorsteps, windows, climbers, gate, trees, weeds]
+MAKE = [pots, doorsteps, windows, climbers, gate, trees, weeds, floors]
 
 def read(path, rules):
     data = os.path.dirname(rules); place = Place(rules); js = json.load(open(rules)); place.doors = js['doors']; m = Mesh(path)
@@ -326,6 +333,7 @@ def plant_all(m, place, data):
     for make in MAKE: make(s)
     print('\n'.join(s.said)); print(', '.join(f'{k} {n}' for k, n in s.count.items()), '=', sum(s.count.values()), 'triangles,', len(s.bodies), 'pots'); assert sum(s.count.values()) <= LIMIT, 'too many triangles'
     for name, v, f in s.pieces: merge(m, name.split('.')[0], v, f)
+    m.touched += s.shades                                                    # under a balcony the ground sees less of the sky
     merge(m, 'leaf', *cards(s.leaves)); m.parts = dict(sorted(m.parts.items())); return s, n
 def shine(m, place, px):
     """The light of the leaves, one for each, and the shade on the ground round all that is new or gone, as in bake.cpp."""
