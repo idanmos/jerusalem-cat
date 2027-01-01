@@ -12,7 +12,9 @@ cement, 3 cladding or sheet metal, which are not made here. The two counts diffe
   flush mortar File:Jerusalem,_Nahlaot_P1060233.JPG, bush-hammered File:Jerusalem,_Nahlaot_blue_door_P1060250.JPG, smooth with a course that stands out File:123404_jerusalem_...,
   plaster over a floor of stone File:123382_jerusalem_..., ochre over a white painted foot File:Nahlaot_IMG_9590.jpg, brown over white File:PikiWiki_Israel_873_A_street_in_Nahlaot.JPG,
   cement File:123409_jerusalem_..., terracotta File:Jerusalem,_Nahlaot_P1060257.JPG
-What is not known: which house wears what. No photograph was matched with a house of the map, so the dice choose, always the same, and no house as its neighbour.
+Which house wears what: 54 of the photographs carry the place of the camera, which laid over the map (100.7 and 232.0 m from the origin of tools/data/geo.py, no turn) falls into these
+lanes. Two name their house by its address, thirteen were taken a few metres from one (SEEN; such a place is good to some ten metres, so this is likely and not sure). For all other houses it is
+not known: the dice choose, always the same, and no house as its neighbour. In 123396 the end of the house one climbs seems to be rubble beside dressed stone; it stays as it is, for its steps.
 The stones were photographed by Poly Haven, CC0: https://polyhaven.com/a/medieval_blocks_05, /a/white_sandstone_blocks_02 and /a/medieval_blocks_03, cut here from joint to joint."""
 import json, os, re, sys, zlib
 import numpy as np
@@ -24,7 +26,12 @@ SHARE = dict(zip(LOOKS, (22, 23, 11, 8, 4, 5, 9, 5, 7, 2, 4)))                  
 FAR = dict(zip(LOOKS, (30, 45, 5, 0, 0, 4, 8, 0, 8, 0, 0)))                                                      # of the city behind: judged. Since the British days a house there has to be faced with stone
 HOLY = [(29.8, 47.6), (52.9, 58.4), (-7.5, 72.5), (37.9, 77.9)]                                                  # as in dress.py: left as they are
 KEPT = HOLY + [(-6.5, -36.2), (12., -8.)]                                                                        # and so are the house of the opening and the one the cat climbs, whose steps are cut from the same rock
-STEP, TWO = 256, .15                                                                                             # the number: look below + 16 x look above + 256 x where they meet, in steps of 15 cm
+SEEN = [((34.8, 16.6), 'clay', 'P1060257, by its address'), ((-11.5, -58.9), 'dressed', 'P1060250, by its address'), ((3.7, 20.2), 'worn', '123397'), ((-9.4, 21.4), 'rock', '123400'), ((21.9, 18.), 'rubble', 'P1060249'), ((4.9, 30.1), 'wide', 'P1060249'),
+        ((-35.2, 12.6), 'dressed', '130679'), ((-21.6, 5.5), 'dressed', '130679'), ((-34.6, 1.4), 'cream', '130679'), ((-44.6, .8), 'cement', '123409'), ((-32.8, 52.1), 'dressed', '123404'), ((-43., 30.), 'worn', 'Nahlaot_CC_wall'),
+        ((67.8, -3.8), 'cement', '123393'), ((40.9, -75.8), 'worn', 'P1060233'), ((76.4, 36.9), 'wide', 'IMG_9601'),
+        ((-10.5, -7.3), 'wide', 'by hand: the wall in the first picture of the game')]
+START = (-4., 6.)                                                                                                # where the cat begins: the houses round it are seen most, so no two of them are alike
+STEP, TWO = 256, .05                                                                                             # the number: look below + 16 x look above + 256 x where they meet, in steps of 5 cm
 
 
 # ---- the picture of the walls
@@ -92,19 +99,15 @@ def inside(x, z, p): a, b = np.array(p), np.roll(p, -1, 0); m = (a[:, 1] > z) !=
 class Street:
     def __init__(s, mesh, place):
         from mend import Mesh
-        s.mesh, place = Mesh(mesh), json.load(open(place)); g = place['ground']; n = g['n']; ground = np.array(g['h'], float).reshape(n, n); s.houses = []
-        for q in place['houses']:                            # the rules keep low walls and steps in the same list. The houses come first
-            if len(s.houses) == 87: break
-            s.houses.append(np.array(q['p'], float))
-        s.top = [q['top'] for q in place['houses'][:len(s.houses)]]; seg = np.array([(h, *p[(e + 1) % len(p)], *p[e]) for h, p in enumerate(s.houses) for e in range(len(p))]); A, D = seg[:, 1:3], seg[:, 3:5] - seg[:, 1:3]; L = np.hypot(*D.T); N = np.stack([-D[:, 1], D[:, 0]], 1) / L[:, None]
-        s.walls, s.fronts = [], []                           # (piece, faces, house), and the outer houses, whose faces know only their colour
-        feet = {}
+        s.mesh, place = Mesh(mesh), json.load(open(place)); many = next(i for i, q in enumerate(place['houses']) if q['top'] < 1 and not q['tris'])     # the houses come first, then low walls and steps
+        s.houses, s.top = [np.array(q['p'], float) for q in place['houses'][:many]], [q['top'] for q in place['houses'][:many]]; seg = np.array([(h, *p[(e + 1) % len(p)], *p[e]) for h, p in enumerate(s.houses) for e in range(len(p))]); A, D = seg[:, 1:3], seg[:, 3:5] - seg[:, 1:3]; L = np.hypot(*D.T); N = np.stack([-D[:, 1], D[:, 0]], 1) / L[:, None]
+        s.walls, s.fronts, feet = [], [], {}                 # each: piece, faces, way to every edge, foot, area, height over the foot, colour, height of a front, house
         for name, (v, i) in s.mesh.parts.items():
             kind = name.split('.')[0]
             if kind not in ('wall', 'facade') or not len(i): continue
             q = v['p'][i].astype(float); c, n = q.mean(1)[:, [0, 2]], np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); area = np.linalg.norm(n, axis=1) / 2; n = n[:, [0, 2]] / np.maximum(np.hypot(n[:, 0], n[:, 2]), 1e-9)[:, None]
             t = np.clip(((c[:, None] - A) * D).sum(2) / L ** 2, 0, 1); away = np.hypot(*np.moveaxis(c[:, None] - A - t[..., None] * D, 2, 0)) + .5 * (1 - np.abs((n[:, None] * N).sum(2))); high = (1 - v['uv'][i][:, :, 1].astype(float)) * 3; foot = np.round(q[..., 1] - high, 2).mean(1)
-            (s.walls if kind == 'wall' else s.fronts).append([name, i, away, foot, area, high.mean(1), v['c'][i[:, 0], :3], v['e'][i[:, 0], 1] % STEP])
+            (s.walls if kind == 'wall' else s.fronts).append([name, i, away, foot, area, high.mean(1), v['c'][i[:, 0], :3], np.round(v['e'][i[:, 0], 1].astype(float) % STEP, 3)])
             if kind == 'wall':
                 for h, f, w in zip(seg[away.argmin(1), 0].astype(int), foot, area): feet.setdefault(h, {}); feet[h][f] = feet[h].get(f, 0) + w
         s.foot = {h: max((w, f) for f, w in q.items() if f < 8)[1] for h, q in feet.items() if max(q.values()) > 1}
@@ -118,7 +121,11 @@ class Street:
             for k in np.unique(of[w[1][band][:, 0]]) if band.any() else (): on = band & (of[w[1][:, 0]] == k); h = mine[on]; mine[on] = max(set(h.tolist()), key=lambda q: w[4][on][h == q].sum())
             w.append(mine)
         for w in s.fronts: w.append(np.where(w[2].min(1) < .3, seg[w[2].argmin(1), 0].astype(int), -1))
-        s.kept = {h for h, p in enumerate(s.houses) if any(inside(*q, p) for q in KEPT)}; s.open = {}
+        s.band = {}                                          # the band of pale stone that some houses wear between two floors: an added floor begins there
+        for v, i in (q for k, q in s.mesh.parts.items() if k[:7] == 'plaster' and len(q[1])):
+            q = v['p'][i].astype(float); q = q[(np.abs(np.ptp(q[..., 1], 1) - .15) < .012) & (np.hypot(*np.ptp(q[..., [0, 2]], axis=1).T) > 1.5)]; c = q[:, :, None, [0, 2]] - A; along = (c * D).sum(3) / L ** 2
+            for k, e in zip(*np.nonzero((np.abs((c * N).sum(3) - .07) < .012).all(1) & (along > -.02).all(1) & (along < 1.02).all(1))): h = int(seg[e, 0]); s.band.setdefault(h, set()).add(round(float(q[k][:, 1].min() - s.foot.get(h, 0)), 2))
+        s.up = {}; s.kept, s.chosen = {h for h, p in enumerate(s.houses) if any(inside(*q, p) for q in KEPT)}, {h: k for h, p in enumerate(s.houses) for q, k, _ in SEEN if inside(*q, p)}; s.open = {}
         for n in place['niches']: s.open.setdefault(n[0], []).append((n[1], n[2]))
         ends = [np.concatenate([p, (p + np.roll(p, -1, 0)) / 2]) for p in s.houses]; s.touch, s.face = {}, {}
         def apart(a, b):                                     # the least way between two outlines
@@ -134,31 +141,38 @@ class Street:
     def area(s, pieces, h, lo=-99., hi=99.): return sum(float(w[4][(w[-1] == h) & (w[5] > lo) & (w[5] <= hi)].sum()) for w in pieces)
 
     def storey(s, h):                                        # where a floor can have been added: between the windows
-        foot = s.foot[h]; free = [k for k in range(18, int((s.top[h] - foot - 2.2) / TWO)) if all(not b - .3 < foot + k * TWO < t + .45 for b, t in s.open.get(h, []))]; return min(free, key=lambda k: abs(k * TWO - 3.4)) if free else None
+        foot, high = s.foot[h], s.top[h] - s.foot[h]; band = [b for b in s.band.get(h, ()) if b < high - 2]
+        if band: return round(min(band) / TWO)
+        free = [k for k in range(54, int((high - 2.2) / TWO)) if all(not b - .3 < foot + k * TWO < t + .45 for b, t in s.open.get(h, []))]; return min(free, key=lambda k: abs(k * TWO - 3.4)) if free else None
 
     def deal(s):
-        walls = sorted(s.foot); size = {h: s.area(s.walls, h) for h in walls}; total = sum(size.values()); storeys = {h: s.storey(h) for h in walls}; best = (1e9,)
-        fronts = sorted({int(h) for w in s.fronts for h in np.unique(w[-1]) if h >= 0} - set(walls)); wide = {h: s.area(s.fronts, h) for h in fronts}
-        for seed in range(1500):
-            r = np.random.RandomState(seed); got = dict.fromkeys(LOOKS, 0.); made = {h: ('rock', 'rock', 0) for h in s.kept}; second = bad = 0
-            for h in s.kept & set(walls): got['rock'] += size[h] / total * 100
-            def pick(h, of=LOOKS):
-                no = {k for o in s.touch.get(h, ()) if o in made for k in made[o][:2]}; dim = {k for o in s.face.get(h, ()) if o in made for k in made[o][:2]}; q = [k for k in of if k not in no] or of
-                p = np.array([max(SHARE[k] - got[k], .15) * (.3 if k in dim else 1) for k in q]); return q[r.choice(len(q), p=p / p.sum())]
-            for h in r.permutation([h for h in walls if h not in s.kept]):
-                low = high = pick(h); at = 0
-                if storeys[h] and r.rand() < .45: high = pick(h, ['cream', 'white', 'ochre'] if LOOKS.index(low) < 5 and r.rand() < .6 else ['dressed', 'worn', 'rock']); at = storeys[h] * (high != low)
-                elif low in ('ochre', 'brown', 'cream') and r.rand() < .4: low, at = 'white', r.randint(11, 16)     # the foot of the wall painted over in white, as high as an arm reaches
-                made[h] = low, high, int(at); second += at > 0; cut = s.cut(h, at) if at else 0.; got[low] += size[h] / total * 100 * (cut if at else 1); got[high] += size[h] / total * 100 * (1 - cut) * (at > 0)
-            bad = sum(made[a][0] == made[b][0] for a in walls for b in s.touch.get(a, ()) if b < a and b in made and not {a, b} <= s.kept); same = sum(made[a][0] == made[b][0] for a in walls for b in s.face.get(a, ()) if b < a and b in made)
-            cost = sum((got[k] - SHARE[k]) ** 2 for k in LOOKS) + 60 * bad + 4 * same + 30 * max(0, abs(second - len(walls) / 7) - 1)
-            if cost < best[0]: best = cost, made, got
-        made = best[1]; r = np.random.RandomState(7); got = dict.fromkeys(LOOKS, 0.); all_ = sum(wide.values())
-        for h in sorted([h for h in fronts if h not in s.kept], key=lambda h: -wide[h]):                            # the outer houses, one look each
-            no = {k for o in s.touch.get(h, ()) if o in made for k in made[o][:2]}; q = [k for k in LOOKS if k not in no]; p = np.array([max(SHARE[k] - got[k], .15) for k in q]); k = q[r.choice(len(q), p=p / p.sum())]; made[h] = k, k, 0; got[k] += wide[h] / all_ * 100
+        walls = sorted(s.foot); free = [h for h in walls if h not in s.kept and h not in s.chosen]; size = {h: s.area(s.walls, h) for h in walls}; total = sum(size.values()) / 100; storeys = {h: s.storey(h) for h in walls}
+        pairs = [(a, b) for a in walls for b in s.touch.get(a, ()) if b < a and b in size and not {a, b} <= s.kept]; across = [(a, b) for a in walls for b in s.face.get(a, ()) if b < a and b in size]
+        row = [(a, b) for a in walls for b in {c for o in s.touch.get(a, ()) for c in s.touch.get(o, ())} if b < a and b in size]; first = [h for h in walls if np.hypot(*(s.houses[h].mean(0) - START)) < 30]; r = np.random.RandomState(7); any_ = lambda of: of[r.choice(len(of), p=np.array([SHARE[k] for k in of]) / sum(SHARE[k] for k in of))]
+        def one(h):                                          # as on the photographs: one finish, or the foot painted white as high as an arm reaches, or plaster or later stone over an old floor
+            dice = r.rand(); at = storeys[h]
+            if dice < .06: return 'white', any_(['cream', 'ochre', 'brown']), r.randint(33, 48)
+            if dice < .16 and at: return any_(LOOKS[:5]), any_(['cream', 'white', 'ochre']), at
+            if dice < .22 and at: return any_(['worn', 'wide', 'rubble']), any_(['rock', 'dressed']), at
+            k = any_(LOOKS); return k, k, 0
+        def cost(made):
+            got = dict.fromkeys(LOOKS, 0.); alike = lambda of: sum(made[a][0] == made[b][0] for a, b in of)
+            kinds = [0, 0, 0]
+            for h, (low, high, at) in made.items(): part = s.cut(h, at) if at else 1.; got[low] += size[h] / total * part; got[high] += size[h] / total * (1 - part); kinds[0 if low == 'white' else 1 if LOOKS.index(high) > 5 else 2] += at > 0
+            return sum((got[k] - SHARE[k]) ** 2 / SHARE[k] for k in LOOKS) * 9 + 60 * alike(pairs) + 8 * alike(across) + 8 * alike(row) + 12 * (len(first) - len({made[h][0] for h in first})) + 20 * sum(made[h][0] == 'cement' for h in first) + 15 * sum(abs(k - n) for k, n in zip(kinds, (2, 2, 3)))
+        made = {h: one(h) if h in free else (s.chosen.get(h, 'rock'),) * 2 + (0,) for h in walls}; best = cost(made)
+        for _ in range(20000):                               # one house after the other tries something else, and keeps it if the street gets no worse
+            h = free[r.randint(len(free))]; was = made[h]; made[h] = one(h); now = cost(made)
+            if now > best: made[h] = was
+            else: best = now
+        fronts = sorted({int(h) for w in s.fronts for h in np.unique(w[-1]) if h >= 0} - set(walls) - s.kept - set(s.chosen)); wide = {h: s.area(s.fronts, h) for h in fronts}; got = dict.fromkeys(LOOKS, 0.); all_ = sum(wide.values()) / 100; made.update({h: ('rock', 'rock', 0) for h in s.kept}); made.update({h: (k, k, 0) for h, k in s.chosen.items()})
+        for h in sorted(fronts, key=lambda h: -wide[h]):     # the outer houses, one finish each
+            no = {k for o in s.touch.get(h, ()) if o in made for k in made[o][:2]}; of = [k for k in LOOKS if k not in no]; p = np.array([max(SHARE[k] - got[k], .15) for k in of]); k = of[r.choice(len(of), p=p / p.sum())]; made[h] = k, k, 0; got[k] += wide[h] / all_
         return made
 
-    def cut(s, h, at): w = s.area(s.walls, h); return s.area(s.walls, h, hi=at * TWO) / w
+    def cut(s, h, at):                                       # how much of its wall is lower than that
+        if h not in s.up: high, area = (np.concatenate([w[k][w[-1] == h] for w in s.walls]) for k in (5, 4)); o = high.argsort(); s.up[h] = high[o], area[o].cumsum() / area.sum()
+        high, share = s.up[h]; k = np.searchsorted(high, at * TWO); return float(share[k - 1]) if k else 0.
 
     def write(s, made):
         number = {h: LOOKS.index(a) + 16 * LOOKS.index(b) + 256 * k for h, (a, b, k) in made.items()}; far = np.cumsum([FAR[k] for k in LOOKS]) / sum(FAR.values())
@@ -171,7 +185,7 @@ class Street:
 
 def check(s):
     """Every wall of a house says the same, in numbers the shader knows; the shares and the neighbours are as they should be; and the picture is what the shader takes it for.
-    It cannot prove that a wall looks right: for that, look at it beside a photograph. Nor that the real house there is made so: nobody matched them."""
+    It cannot prove that a wall looks right: for that, look at it beside a photograph. Nor that the real house there is made so, and for the houses of SEEN it is only likely."""
     wrong = []; code = open(here + '/../JerusalemCat/Surfaces.metal').read(); rows = [list(map(float, q)) for q in re.findall(r'float4\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)', re.search(r'STONES\[4\] = \{.*?\};', code, re.S)[0])]; paints = len(re.findall(r'float3\(', re.search(r'PAINTS\[6\] = \{.*?\};', code, re.S)[0]))
     if len(rows) + paints + 1 != len(LOOKS): wrong.append(f'the shader knows {len(rows) + paints + 1} looks, this tool {len(LOOKS)}')
     starts = np.r_[0, np.cumsum([ROWS[h] for _, h, _ in CUT])]; picture = linear(np.asarray(Image.open(data + 'walls.jpg').convert('RGB')) / 255.)
@@ -193,6 +207,7 @@ def check(s):
         if max(low, high) >= len(LOOKS): wrong.append(f'house {h} has a look nobody knows'); continue
         got[low] += s.area(s.walls, h) * cut; got[high] += s.area(s.walls, h) * (1 - cut)
         if h in s.kept and min(q): wrong.append(f'house {h} is not to be changed')
+        if LOOKS[low] != s.chosen.get(h, LOOKS[low]): wrong.append(f'house {h} is {LOOKS[low]}, and {s.chosen[h]} on the photograph')
         for o in s.touch.get(h, ()):
             if o < h and o in made and made[o][0] == low and not {o, h} <= s.kept: wrong.append(f'houses {o} and {h} stand wall to wall and are both {LOOKS[low]}')
         if at and high < 5 and any(b - .15 < s.foot[h] + at * TWO < t + .15 for b, t in s.open.get(h, [])): wrong.append(f'the new floor of house {h} begins in the middle of a window')

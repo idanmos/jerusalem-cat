@@ -167,11 +167,11 @@ static Laid laid(float2 uv, float2 dx, float2 dy, float house) { // uv as the mo
 
 // What a house is made of. Before, every one of them wore the rock-faced stone; on photographs of the real lanes a quarter of the walls do. tools/finishes.py has
 // the count, the sources and the choice. It writes one number into uv1.y of all walls of a house: the look of its lower part, 16 times the look above that,
-// and 256 times the height where the two meet, in steps of 15 cm.
+// and 256 times the height where the two meet, in steps of 5 cm.
 constant float4 STONES[4] = { // looks 1 to 4, dressed, worn, in wide mortar, rubble. In walls.jpg: where their rows begin, how high one is, how many; and how high in metres
     float4(1504.0, 136.0, 4.0, 0.27), float4(960.0, 136.0, 4.0, 0.27), float4(0.0, 160.0, 4.0, 0.32), float4(320.0, 160.0, 4.0, 0.32)};
 constant float3 PAINTS[6] = { // looks 5 to 10: bare cement, and plaster in cream, ochre, white, terracotta and brown
-    float3(0.44, 0.40, 0.34), float3(0.68, 0.60, 0.40), float3(0.58, 0.42, 0.21), float3(0.70, 0.64, 0.56), float3(0.50, 0.23, 0.13), float3(0.44, 0.33, 0.22)};
+    float3(0.45, 0.41, 0.36), float3(0.71, 0.59, 0.44), float3(0.58, 0.42, 0.21), float3(0.70, 0.64, 0.56), float3(0.50, 0.23, 0.13), float3(0.44, 0.33, 0.22)};
 struct Made { float3 color, bump; float tone, grain; }; // tone: of this stone alone. grain: how much of rock there is close to the eye
 static Made madeOf(realitykit::surface_parameters p, float2 uv, float look, float house, float bump) {
     float2 dx = dfdx(uv), dy = dfdy(uv), m = float2(uv.x, 1.0 - uv.y) * 3.0; // metres along the wall, and over its foot
@@ -192,16 +192,25 @@ static Made madeOf(realitykit::surface_parameters p, float2 uv, float look, floa
         s.color = float3(p.textures().roughness().sample(tiled, at, gradient2d(dx * size, dy * size)).rgb) * s.tone;
         s.bump = bumpFrom(float3(p.textures().metallic().sample(tiled, at, gradient2d(dx * size, dy * size)).rgb), bump) * float3(turn, 1.0);
         s.grain = 0.6;
-    } else { // plaster, laid by hand. Here and there it has come off, more so near the ground, and the grey coat under it shows
-        float2 cloud = float2(p.textures().custom().sample(soft, (m * 1.7 + house * float2(7.3, 3.1)) / 64.0, gradient2d(dx * 0.08, dy * 0.08)).rg);
-        float3 n = float3(p.textures().ambient_occlusion().sample(tiled, uv * 1.5, gradient2d(dx * 1.5, dy * 1.5)).rgb);
-        float off = cloud.g + 0.25 * (n.x - 0.5) - mix(0.62, 0.72, smoothstep(0.2, 1.8, m.y)), bare = smoothstep(0.0, 0.012, off);
-        float3 paint = PAINTS[int(look) - 5] * (0.92 + 0.16 * fract(house * 0.37));
+        if (look > 1.5 && fract(house * 0.29) < 0.4) { // cement over a place that was mended: it fills the hollows, and the faces of some stones still look out
+            float2 cloud = float2(p.textures().custom().sample(soft, (m * float2(0.7, 1.0) + house * float2(3.7, 9.1)) / 64.0, gradient2d(dx * 0.04, dy * 0.04)).rg);
+            float mended = smoothstep(0.0, 0.03, cloud.g - 0.52 - 0.28 * s.color.r);
+            s.color = mix(s.color, PAINTS[0] * (0.8 + 0.35 * cloud.r), mended);
+            s.bump = mix(s.bump, float3(0.0, 0.0, 1.0), 0.8 * mended);
+        }
+    } else { // plaster, laid by hand. On one house in three it has come off, mostly at the foot, and the grey coat under it shows
+        bool cement = look < 5.5;
+        float2 cloud = float2(p.textures().custom().sample(soft, (m * 1.1 + house * float2(7.3, 3.1)) / 64.0, gradient2d(dx * 0.05, dy * 0.05)).rg);
+        float2 at = uv * (cement ? 4.1 : 1.5) + (cement ? cloud * 0.5 : float2(0.0)); // cement is thrown on with a brush. The cloud bends the picture, or its repeat would show
+        float fine = cement ? 4.1 : 1.5;
+        float3 n = float3(p.textures().ambient_occlusion().sample(tiled, at, gradient2d(dx * fine, dy * fine)).rgb);
+        float off = cloud.g + 0.5 * (n.x - 0.5) - 0.60 - 0.34 * fract(house * 0.61) - 0.13 * smoothstep(0.1, 1.5, m.y), bare = smoothstep(0.0, 0.01, off);
+        float3 paint = PAINTS[int(look) - 5] * (0.92 + 0.16 * fract(house * 0.37)) * (0.93 + 0.14 * cloud.r);
         paint *= float3(p.textures().emissive_color().sample(tiled, uv * 1.5, gradient2d(dx * 1.5, dy * 1.5)).rgb) / float3(0.754, 0.642, 0.500);
-        s.color = mix(paint, float3(0.36, 0.31, 0.25) * (0.8 + 0.4 * cloud.r), bare * (look < 5.5 ? 0.5 : 1.0)) * (1.0 - 0.35 * fall(0.0, 0.016, abs(off)));
-        s.bump = bumpFrom(n, bump * mix(1.6, 3.5, bare));
-        s.tone = 0.90 + 0.2 * cloud.r;
-        s.grain = look < 5.5 ? 1.2 : mix(0.25, 0.8, bare); // cement is thrown on with a brush and stays rough
+        s.color = mix(paint, float3(0.36, 0.31, 0.25) * (0.8 + 0.4 * cloud.r), bare * (cement ? 0.4 : 1.0)) * (1.0 - 0.35 * fall(0.0, 0.012, abs(off)));
+        s.bump = bumpFrom(n, bump * (cement ? 5.0 : mix(1.6, 3.5, bare)));
+        s.tone = 1.0;
+        s.grain = 0.0; // the picture seen close is of stone, and has joints
     }
     return s;
 }
@@ -216,7 +225,7 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     bool laidOut = upright > 0.0 && !own && placeOf(p.uniforms().custom_parameter()) < 1.0;
     if (laidOut) {
         float house = dot(floor(p.geometry().color().rgb * 255.0 + 0.5), float3(1.0, 0.37, 0.11)), made = floor(p.geometry().uv1().y + 0.5), high = (1.0 - uv.y) * 3.0;
-        float over = high - floor(made / 256.0) * 0.15 - 0.02 * sin(uv.x * 11.0 + house), below = fmod(made, 16.0), above = fmod(floor(made / 16.0), 16.0), look = over > 0.0 ? above : below;
+        float over = high - floor(made / 256.0) * 0.05 - 0.02 * sin(uv.x * 11.0 + house), below = fmod(made, 16.0), above = fmod(floor(made / 16.0), 16.0), look = over > 0.0 ? above : below;
         if (high < -4.0 && look > 5.5) look = 5.0; // the low band that stands out at the foot of a plastered house is of cement
         Made s = madeOf(p, uv, look, house, bump);
         c = s.color;
@@ -379,7 +388,15 @@ static Pane painted(realitykit::surface_parameters p, float2 f, float2 w, float 
         f.y -= 0.08;
         float d = max(abs(f.x) - w.x, abs(f.y) - w.y), far = length((p.uniforms().world_to_view() * float4(at, 1.0)).xyz);
         float soft = max(far * 0.0016, 0.01), open = smoothstep(soft, -soft, d) * has, frame = smoothstep(soft, -soft, d - 0.15) * has * (1.0 - open);
-        c = mix(c, c * 1.18 + 0.02, frame * 0.7);
+        if (roaming && tower < 1.0) { // stones round it, long and short in turn, a wedge over it and a sill that throws a shadow: as on the houses near by
+            float2 a = abs(f) - w;
+            float turn = step(0.5, fract(f.y / 0.56)), high = f.y - w.y, low = -w.y - f.y, rim = has * (1.0 - open);
+            float side = smoothstep(soft, -soft, max(a.x - 0.14 - 0.10 * turn, a.y)), top = smoothstep(soft, -soft, max(a.x - 0.14 - 0.35 * high, max(-high, high - 0.26))), sill = smoothstep(soft, -soft, max(a.x - 0.20, max(-low, low - 0.10)));
+            float gap = high > 0.0 ? abs(fract((f.x / (1.0 + 1.2 * high)) / 0.21) - 0.5) * 0.21 : abs(fract(f.y / 0.28) - 0.5) * 0.28, joint = fall(0.004, 0.004 + soft, gap) * 0.012 / (0.008 + soft);
+            c *= 1.0 - 0.45 * has * smoothstep(soft, -soft, max(a.x - 0.20, max(0.10 - low, low - 0.22)));
+            c = mix(c, float3(0.68, 0.60, 0.50) * (1.0 - 0.5 * joint * (1.0 - sill)) * (0.95 + 0.1 * turn), rim * max(max(side, top), sill));
+            s.bump = mix(s.bump, float3(0, 0, 1), 0.7 * rim * max(max(side, top), sill));
+        } else c = mix(c, c * 1.18 + 0.02, frame * 0.7);
         if (roaming && tower < 1.0) {
             if (open > 0.0) {
                 Pane one = painted(p, f, w, id.y, float4(r1, r2, r3, fract(seed * 0.618)), max(far * 0.0006, 0.002), far, c);

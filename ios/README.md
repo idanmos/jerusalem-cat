@@ -144,6 +144,7 @@ python3 ios/tools/roofs.py ios/Data/Places/roaming.mesh ios/Data/Nahlaot.json   
 python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        # what stops a cat and what carries it, from the drawn street -> Nahlaot.json. 80 seconds
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
+python3 ios/tools/finishes.py                                       # what every house is made of: stone of four kinds, plaster or cement, one number in its walls. After steps.py, before lamps.py. --check only looks
 python3 ios/tools/cells.py ios/Data/Places/roaming.mesh                 # the very last: cuts the street into pieces that the eye can leave out. With 0 it joins them again: do that before any tool above runs on a finished street
 python3 ios/tools/lamps.py                                          # hangs the street lamps (Places/lamps.mesh) and works out what every lamp lights after dark (ground_lamps.png). After any change of the street. --check only looks
 python3 ios/tools/mast.py                                           # the head and the mast of the Clal Center (Places/mast.mesh). --check only looks
