@@ -262,25 +262,35 @@ extension Loose {
         mutating func brush(_ velocity: V3) { speed += V2(velocity.x, velocity.z) / length; asleep = false }
     }
 
-    /// A drying line: two iron posts with a rope on each side of them. `from` and `to` are the tops of the posts.
+    /// A drying line: two iron posts with a rope on each side of them, or two arms from the wall under a window. `from` and `to` are their tops.
     struct Line {
         static let high: Float = 1.6, apart: Float = 0.2
         let from, to: V3
+        var home = 0                                              // whose washing it is: two in the lane, the others at their windows
+        var out: V3?                                              // from the wall, which is `off` behind the arms
+        static let off: Float = 0.36
         var side: V3 { simd_normalize(V3(from.z - to.z, 0, to.x - from.x)) }
         /// The washing of a home, piece by piece along both ropes.
         var washing: [Cloth] {
-            let long = simd_length(to - from), along = (to - from) / long, cream = V3(0.80, 0.74, 0.60)
-            let front: [(wide: Float, drop: Float, colour: V3, trim: V3?)] = [
-                (0.52, 0.95, cream, [0.50, 0.10, 0.06]), (0.48, 0.64, [0.20, 0.32, 0.50], nil),
-                (0.52, 0.90, [0.62, 0.36, 0.10], cream), (0.36, 0.52, cream, [0.08, 0.30, 0.28])]
-            let back: [(wide: Float, drop: Float, colour: V3, trim: V3?)] = [(1.15, 1.12, [0.50, 0.56, 0.50], cream), (0.6, 0.78, [0.48, 0.18, 0.11], nil)]
+            typealias Piece = (cut: Cloth.Cut, wide: Float, drop: Float, colour: V3, trim: V3?)
+            let long = simd_length(to - from), along = (to - from) / long
+            let white = V3(0.78, 0.77, 0.73), denim = V3(0.10, 0.16, 0.27), black = V3(0.035, 0.037, 0.045)
+            let (front, back): ([Piece], [Piece]) = switch home {
+            case 0: ([(.shirt, 0.92, 0.70, white, nil), (.trousers, 0.40, 1.02, denim, nil), (.shirt, 0.62, 0.48, white, [0.46, 0.09, 0.06]), (.socks, 0.40, 0.33, black, [0.30, 0.30, 0.31])],
+                     [(.square, 1.28, 1.10, white, nil), (.square, 0.6, 0.86, [0.27, 0.36, 0.38], white)])
+            case 1: ([(.trousers, 0.42, 1.04, black, nil), (.shirt, 0.92, 0.72, [0.36, 0.47, 0.62], nil), (.trousers, 0.27, 0.56, [0.36, 0.29, 0.19], nil), (.shirt, 0.58, 0.44, [0.60, 0.42, 0.08], nil)],
+                     [(.square, 1.32, 1.08, [0.66, 0.68, 0.72], nil), (.square, 0.5, 0.70, white, [0.20, 0.30, 0.48])])
+            case 2: ([(.shirt, 0.90, 0.68, [0.30, 0.10, 0.09], nil), (.trousers, 0.38, 0.94, [0.22, 0.21, 0.19], nil), (.socks, 0.38, 0.33, [0.42, 0.42, 0.42], black)], [(.square, 1.3, 0.62, white, nil)])
+            case 3: ([(.shirt, 0.90, 0.70, white, nil), (.shirt, 0.90, 0.70, white, nil)], [(.square, 0.5, 0.84, [0.45, 0.31, 0.16], nil), (.trousers, 0.40, 1.0, black, nil)])
+            default: ([(.shirt, 0.54, 0.42, [0.14, 0.33, 0.22], white), (.trousers, 0.26, 0.52, denim, nil), (.shirt, 0.50, 0.40, [0.62, 0.30, 0.33], nil), (.socks, 0.30, 0.20, white, [0.50, 0.16, 0.13])], [(.square, 0.62, 0.88, [0.60, 0.55, 0.42], [0.34, 0.14, 0.10])])
+            }
             return [(front, Float(1)), (back, -1)].flatMap { row, sign -> [Cloth] in
-                let gap = (long - row.reduce(0) { $0 + $1.wide }) / Float(row.count + 1)
+                let gap = (long - row.reduce(0) { $0 + $1.wide * $1.cut.room }) / Float(row.count + 1)
                 var at = gap
                 return row.map { piece in
-                    let a = from + side * sign * Line.apart + along * at, b = a + along * piece.wide
-                    at += piece.wide + gap
-                    return Cloth(.laundry, from: a, to: b, drop: piece.drop, colour: piece.colour, trim: piece.trim)
+                    let room = piece.wide * piece.cut.room, a = from + side * sign * Line.apart + along * (at + (room - piece.wide) / 2), b = a + along * piece.wide
+                    at += room + gap
+                    return Cloth(.laundry, from: a, to: b, drop: piece.drop, colour: piece.colour, trim: piece.trim, cut: piece.cut)
                 }
             }
         }
@@ -296,8 +306,33 @@ extension Loose {
             var weight: Float { self == .laundry ? 0.35 : 1.4 }   // kg, wet cotton against canvas
             var pegs: Bool { self == .laundry }                   // an awning is sewn to its frame
         }
-        let kind: Kind, home: [V3], colour: V3, across: Int, down: Int
-        var trim: V3?                                             // woven bands near both ends
+        /// What a piece of washing is. It hangs and blows as a square of 12 by 9 threads, and only what lies inside its cut is drawn.
+        enum Cut {
+            case square, shirt, trousers, socks
+            /// The threads it is pegged by: a shirt at the shoulders, trousers at the waist, every sock by itself.
+            var pegs: [Int] { switch self { case .square: [0, 6, 12]; case .shirt: [3, 9]; case .trousers: [0, 12]; case .socks: [1, 4, 7, 10] } }
+            /// The share of its width that it takes up on the rope: the sleeves fall.
+            var room: Float { self == .shirt ? 0.84 : 1 }
+            /// Where in the square, counted in threads, point `i` of row `j` is drawn.
+            func place(_ i: Int, _ j: Int) -> V2 {
+                let u = Float(i) / 12, far = abs(u - 0.5), way: Float = i < 6 ? -1 : 1
+                switch self {
+                case .square: return [Float(i), Float(j)]
+                case .shirt: // the neck, two sleeves, and a straight body below the arms
+                    let end: Float = [0.47, 0.47, 0.45][min(j, 2)], neck: Float = j == 0 && far < 0.1 ? 0.07 - far * 0.3 : 0
+                    return [12 * (far <= 0.25 ? u : 0.5 + way * (j > 2 ? 0.25 : 0.25 + (far - 0.25) * 4 * (end - 0.25))), 9 * (j < 4 ? [neck, 0.1, 0.2, 0.28][j] : 0.28 + 0.12 * Float(j - 3))]
+                case .trousers:
+                    let t = Float(j - 3) / 6
+                    return [12 * (j < 3 ? u : i == 6 ? 0.5 : 0.5 + way * simd_mix(0.07 * t, 0.5 - 0.09 * t, (far * 12 - 1) / 5)), 9 * (j < 4 ? [0, 0.05, 0.18, 0.3][j] : 0.3 + 0.7 * t)]
+                case .socks: // the foot hangs to one side
+                    return [12 * (Float(i / 3 * 3 + 1) / 12 + Float(i % 3 - 1) * 0.1 + 0.1 * max(0, Float(j) / 9 - 0.5) * 2), Float(j)]
+                }
+            }
+            /// Between the legs, and between one sock and the next.
+            func open(_ i: Int, _ j: Int) -> Bool { self == .trousers ? j > 2 && (i == 5 || i == 6) : self == .socks && i % 3 == 2 }
+        }
+        let kind: Kind, home: [V3], colour: V3, across: Int, down: Int, cut: Cut
+        var trim: V3?                                             // woven bands near both ends, the stripes of a shirt, the other pair of socks
         fileprivate(set) var points: [V3], slipped = false
         fileprivate var was: [V3], pinned: [Bool], still: Float = 1
         fileprivate let pinned0: [Bool]
@@ -305,24 +340,44 @@ extension Loose {
         var middle: V3 { points[points.count / 2] }
         var reach: Float { simd_length(home[home.count - 1] - home[0]) / 2 }
         /// `topLeft` to `topRight` is the line it hangs from; it falls `drop` metres below it.
-        init(_ kind: Kind, from a: V3, to b: V3, drop: Float, colour: V3 = [0.85, 0.83, 0.78], trim: V3? = nil) {
-            self.kind = kind; self.colour = colour; self.trim = trim; across = kind.across; down = kind.down
-            let side = simd_normalize(V3(a.z - b.z, 0, b.x - a.x))
+        init(_ kind: Kind, from a: V3, to b: V3, drop: Float, colour: V3 = [0.85, 0.83, 0.78], trim: V3? = nil, cut: Cut = .square) {
+            self.kind = kind; self.colour = colour; self.trim = trim; self.cut = cut; across = kind.across; down = kind.down
+            let side = simd_normalize(V3(a.z - b.z, 0, b.x - a.x)), wide = simd_length(b - a)
             let n = kind.across + 1
             home = (0...kind.down).flatMap { j in (0...kind.across).map { i in
                 // cotton sags between its pegs and falls in folds
                 let u = Float(i) / Float(kind.across), v = Float(j) / Float(kind.down)
-                let sag = 0.03 * abs(sin(2 * .pi * u)) * (1 - 0.6 * v), fold: Float = j == 0 ? 0 : 0.035 * (0.3 + 0.7 * v) * sin(5 * .pi * u + drop * 9)
+                let sag = (cut == .square ? 0.03 * abs(sin(2 * .pi * u)) : 0.014 * sin(.pi * u)) * (1 - 0.6 * v), fold: Float = j == 0 ? 0 : (cut == .square ? 0.035 : 0.016) * (0.3 + 0.7 * v) * sin(5 * .pi * u + drop * 9)
+                let out = abs(u - 0.5) - 0.25
+                if cut == .shirt, out > 0 { // a sleeve falls from the shoulder, and its end turns with it
+                    let arm = (b - a) / wide * (u < 0.5 ? -1 : 1), t = out * 4, hang = simd_normalize(simd_mix(V3(0, -1, 0), arm * -0.64 - [0, 0.77, 0], V3(repeating: t)))
+                    return (a + b) / 2 + arm * wide * 0.25 + (arm * 0.77 - [0, 0.64, 0]) * out * wide + hang * drop * v + side * (fold + 0.012 * t)
+                }
                 return simd_mix(a, b, V3(repeating: u)) + side * fold + [0, -sag - drop * v, 0]
             } }
             points = home; was = home
-            pinned = home.indices.map { k in k < n && (!kind.pegs || k == 0 || k == kind.across || k == kind.across / 2) }
+            pinned = home.indices.map { k in k < n && (!kind.pegs || cut.pegs.contains(k)) }
             pinned0 = pinned
         }
         /// A cloth already laid out, point by point: an awning over its frame, pinned round its edge.
         init(_ kind: Kind, grid: [V3], across: Int, down: Int, pinned: [Bool], colour: V3 = [0.72, 0.5, 0.34]) {
             self.kind = kind; home = grid; points = grid; was = grid
-            self.across = across; self.down = down; self.pinned = pinned; pinned0 = pinned; self.colour = colour
+            self.across = across; self.down = down; self.pinned = pinned; pinned0 = pinned; self.colour = colour; cut = .square
+        }
+        /// What colour it has at point `i` of a row: bands near both ends of a towel, stripes across a shirt, two pairs of socks.
+        func colour(_ i: Int, _ row: Int) -> V3 {
+            guard let trim else { return colour }
+            switch cut {
+            case .square: return [1, 2, down - 3, down - 2].contains(row) ? trim : colour
+            case .shirt: return row % 2 == 0 ? trim : colour
+            case .socks: return i > 5 ? trim : colour
+            case .trousers: return colour
+            }
+        }
+        /// Where point `i` of row `j` of the cut is now.
+        func drawn(_ i: Int, _ j: Int) -> V3 {
+            let at = cut.place(i, j), a = min(Int(at.x), across - 1), b = min(Int(at.y), down - 1), k = b * (across + 1) + a, x = V3(repeating: at.x - Float(a))
+            return simd_mix(simd_mix(points[k], points[k + 1], x), simd_mix(points[k + across + 1], points[k + across + 2], x), V3(repeating: at.y - Float(b)))
         }
         /// The triangles of the grid, the same for every cloth of its kind.
         var indices: [UInt32] {
@@ -496,8 +551,9 @@ extension Loose {
         }
         // one end slips off its peg when the cat tears through, and then it hangs from the other
         if c.kind.pegs, !c.slipped, pull > 2.6 {
-            c.slipped = true; c.pinned[c.across] = false
-            knocks.append(Knock(material: .cloth, at: c.home[c.across], speed: pull, broke: false))
+            let peg = c.cut.pegs.last ?? c.across
+            c.slipped = true; c.pinned[peg] = false
+            knocks.append(Knock(material: .cloth, at: c.home[peg], speed: pull, broke: false))
         }
         let drift = zip(c.points, moved).map { simd_length($0 - $1) }.max() ?? 0
         c.still = drift < 0.0004 && pull == 0 ? c.still + h : 0
@@ -590,6 +646,14 @@ extension Loose {
                         "parted \(parted) m, peg slipped \(wash.cloths[0].slipped)"))
         }
         // an awning dips under a push and comes back, its frame holding every peg
+        // the washing of five homes: each piece hangs free, between the posts, and touches neither the next one nor the ground
+        for (home, long) in [(0, Float(2.33)), (1, 2.33), (2, 1.64), (3, 1.64), (4, 1.64)] {
+            let line = Line(from: [0, Line.high, 0], to: [long, Line.high, 0], home: home), pieces = line.washing.map { c in (0...c.down).flatMap { j in (0...c.across).filter { !c.cut.open(min($0, c.across - 1), min(j, c.down - 1)) }.map { c.drawn($0, j) } } }
+            let ends = pieces.map { p in (row: p[0].z > 0, low: p.map(\.x).min()!, high: p.map(\.x).max()!, foot: p.map(\.y).min()!, top: p.map(\.y).max()!) }
+            let close = ends.indices.flatMap { i in ends.indices.filter { $0 > i && ends[i].row == ends[$0].row }.map { max(ends[$0].low - ends[i].high, ends[i].low - ends[$0].high) } }.min()!
+            out.append(("washing of home \(home)", close > 0.01 && ends.allSatisfy { $0.low > 0 && $0.high < long && $0.foot > 0.35 && $0.top < Line.high + 0.01 },
+                        "\(pieces.count) pieces, the closest two \(close) m apart, the lowest \(ends.map(\.foot).min()!) m over the ground"))
+        }
         var shade = Loose([], cloths: [Cloth(.awning, from: [-0.8, 1.4, 0], to: [0.8, 1.4, 0], drop: 0.9)])
         shade.cloths[0].stir([0, -1.5, 0]); run(&shade, 6)
         let home = shade.cloths[0].home, back = zip(shade.cloths[0].points, home).map { simd_length($0 - $1) }.max() ?? 9

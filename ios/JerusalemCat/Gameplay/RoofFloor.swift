@@ -109,7 +109,7 @@ extension RoofFloor {
 
 extension Loose {
     /// The same, first in the free roaming, round the court where the football and the oranges lie:
-    /// a pot and a crate by the wall, a bucket, a jug and a lamp on iron arms, washing on two lines by the walls.
+    /// a pot and a crate by the wall, a bucket, a jug and a lamp on iron arms, washing on two lines by the walls and under three windows.
     /// Life adds these to the balls it already makes; Things draws them from the same shapes file.
     static func roamingDressing(_ place: Place) -> (things: [Thing], hanging: [Hanging], lines: [Line]) {
         func ground(_ p: V2, _ up: Float = 0) -> V3? { place.open(p, wide: 0.18) ? [p.x, place.ground(p) + up, p.y] : nil }
@@ -128,7 +128,13 @@ extension Loose {
             hanging.append(hung)
         }
         for (a, b) in [(V2(-5.55, -5.3), V2(-4.2, -3.4)), (V2(-6.3, 9.9), V2(-3.9, 10.2))] {
-            if let a = ground(a, Line.high), let b = ground(b, Line.high) { lines.append(.init(from: a, to: b)) }
+            if let a = ground(a, Line.high), let b = ground(b, Line.high) { lines.append(.init(from: a, to: b, home: lines.count)) }
+        }
+        // under three upper windows: where the window is, the way out of its wall, and how high its sill
+        for (window, out, sill) in [(V2(-6.09, -5.07), V2(1, 0.08), Float(5.01)), (V2(15.45, 17.27), V2(-0.99, 0.11), 4.75), (V2(-24.95, -8.78), V2(-0.99, -0.11), 5.47)] {
+            guard let wall = place.wall(near: window + out) else { continue }
+            let at = wall + out * Line.off, side = V2(out.y, -out.x) * 0.82
+            lines.append(.init(from: [at.x - side.x, sill - 0.2, at.y - side.y], to: [at.x + side.x, sill - 0.2, at.y + side.y], home: lines.count, out: [out.x, 0, out.y]))
         }
         return (things, hanging, lines)
     }

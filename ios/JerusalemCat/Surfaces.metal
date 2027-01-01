@@ -642,7 +642,8 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
     float2 uv = p.geometry().uv0();
     float3 c = float3(p.textures().base_color().sample(framed, uv).rgb);
     float2 w = uv * float2(4.0, 8.0) * 120.0;
-    Skin s = lit(p, c * tint(p) * (0.94 + 0.06 * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
+    float threads = 0.06 * (1.0 - smoothstep(0.15, 0.4, max(fwidth(w.x), fwidth(w.y)))); // seen from a hand away only, further off they would draw rings
+    Skin s = lit(p, c * tint(p) * (0.94 + threads * sin(w.x * 6.2832) * sin(w.y * 6.2832)));
     float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0); // the sun shines through it
     s.glow = s.color * float3(1.3, 0.95, 0.6) * (0.05 + 0.4 * through) * s.sky * day(p);
     s.smooth = true;

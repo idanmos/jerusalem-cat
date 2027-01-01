@@ -70,6 +70,13 @@ enum LedgeModels {
         for line in loose.lines {
             let along = simd_normalize(line.to - line.from), side = line.side, arm = Loose.Line.apart + 0.05
             for top in [line.from, line.to] {
+                if let out = line.out { // an arm from the wall with a brace under it
+                    let wall = top - out * Loose.Line.off
+                    iron.bar([wall - out * 0.06, top + out * arm], 0.011)
+                    iron.bar([wall - up * 0.27 - out * 0.02, wall - up * 0.24 + out * 0.04, top - up * 0.004 + out * 0.05], 0.008, round: 8)
+                    iron.box(wall - up * 0.13 + out * 0.004, out * 0.004, up * 0.17, along * 0.022)
+                    continue
+                }
                 iron.bar([top - up * (Loose.Line.high + 0.1), top + up * 0.012], 0.021, round: 14)
                 iron.bar([top - side * arm, top + side * arm], 0.013)
                 for sign: Float in [-1, 1] { iron.bar([top - up * 0.16, top + side * sign * arm * 0.62], 0.007, round: 8) }
@@ -81,7 +88,7 @@ enum LedgeModels {
                 for (p, way) in [(a, -along), (b, along)] { rope.bar([p + way * 0.012, p + way * 0.034], 0.008, round: 8) }   // the knots
             }
             for cloth in loose.cloths where cloth.kind == .laundry {
-                for k in [0, cloth.across / 2, cloth.across] { oak.box(cloth.home[k], along * 0.006, up * 0.032, side * 0.012) }
+                for k in cloth.cut.pegs { oak.box(cloth.home[k], along * 0.006, up * 0.032, side * 0.012) }
             }
         }
         return try entity([.iron: iron, .rope: rope, .oak: oak])

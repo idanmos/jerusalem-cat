@@ -81,7 +81,6 @@ final class Things {
     private func clothMesh(_ cloth: Loose.Cloth) throws -> (LowLevelMesh, Entity) {
         var d = LowLevelMesh.Descriptor()
         d.vertexCapacity = cloth.down * 2 * (cloth.across + 1)   // every row of threads has its own colour, with a clean edge
-        d.indexCapacity = cloth.indices.count
         d.indexType = .uint32
         d.vertexAttributes = [
             .init(semantic: .position, format: .float3, offset: 0), .init(semantic: .normal, format: .float3, offset: 12),
@@ -89,11 +88,12 @@ final class Things {
             .init(semantic: .color, format: .float4, offset: 40), // after two float3s and two float2s
         ]
         d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<ClothPoint>.stride)]
-        let mesh = try LowLevelMesh(descriptor: d)
         let n = UInt32(cloth.across + 1)
-        let rows = (0..<UInt32(cloth.down)).flatMap { j in (0..<n - 1).flatMap { i in
+        let rows = (0..<UInt32(cloth.down)).flatMap { j in (0..<n - 1).filter { !cloth.cut.open(Int($0), Int(j)) }.flatMap { i in
             let a = j * 2 * n + i, b = a + n; return [a, b, a + 1, a + 1, b, b + 1]
         } }
+        d.indexCapacity = rows.count
+        let mesh = try LowLevelMesh(descriptor: d)
         mesh.withUnsafeMutableIndices { to in rows.withUnsafeBytes { to.copyMemory(from: $0) } }
         mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: d.indexCapacity, topology: .triangle, bounds: BoundingBox(min: [-60, -10, -60], max: [60, 30, 60]))])
         let e = Entity()
@@ -103,16 +103,14 @@ final class Things {
         return (mesh, e)
     }
     private func writeCloth(_ mesh: LowLevelMesh, _ cloth: Loose.Cloth) {
-        let n = cloth.across + 1
+        let n = cloth.across + 1, at = (0...cloth.down).flatMap { j in (0..<n).map { cloth.drawn($0, j) } }
         mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { to in
             let to = to.bindMemory(to: ClothPoint.self)
             for strip in 0..<cloth.down {
-                let colour = cloth.trim.map { [1, 2, cloth.down - 3, cloth.down - 2].contains(strip) ? $0 : cloth.colour } ?? cloth.colour
                 for edge in 0...1 { for i in 0..<n {
-                    let j = strip + edge, k = j * n + i, v = Float(j) / Float(cloth.down)
-                    let a = cloth.points[j * n + min(i + 1, cloth.across)] - cloth.points[j * n + max(i - 1, 0)]
-                    let b = cloth.points[min(j + 1, cloth.down) * n + i] - cloth.points[max(j - 1, 0) * n + i]
-                    let p = cloth.points[k], normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
+                    let j = strip + edge, k = j * n + i, v = Float(j) / Float(cloth.down), colour = cloth.colour(i, strip)
+                    let a = at[j * n + min(i + 1, cloth.across)] - at[j * n + max(i - 1, 0)], b = at[min(j + 1, cloth.down) * n + i] - at[max(j - 1, 0) * n + i]
+                    let p = at[k], normal = simd_normalize(simd_cross(b, a) + [0, 0, 0.0001])
                     to[(strip * 2 + edge) * n + i] = ClothPoint(place: (p.x, p.y, p.z), normal: (normal.x, normal.y, normal.z),
                                                                 uv: (Float(i) / Float(cloth.across), v), uv1: (0.12, 0.2 * v), // the hem stirs in the wind
                                                                 colour: (sqrt(colour.x), sqrt(colour.y), sqrt(colour.z), 1), pad: (0, 0))
