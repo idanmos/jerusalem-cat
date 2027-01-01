@@ -101,6 +101,7 @@ What fails or was not run, so nobody takes it for green:
 | 05:22, 1 January | `c5fb276` | Five texts that no screen shows any more are gone | `texts.py`, `audit.py` and `contrast.py` pass. Mac and Apple TV builds of `5c69e17` succeed, nobody looked at them |
 | 05:34, 1 January | `f3a4195` | The street is drawn in 172 smaller pieces, and the game keeps its own speed at every pause | Same triangles before and after. 0 to 0.3 ms less a picture on a Mac, no phone measured. The log was read from the simulator |
 | 05:38, 1 January | `f3a4195` on the phone | Installed on the iPhone 18 Pro Max, not launched: everything since `07ab131` | Build and install exit 0, the street in the built app is the one of the commit. The owner has not said yet |
+| 05:58, 1 January | `people.py`, the commit after `eb689d8` | No summer hem stretches into a spike when somebody waves: 92 cm before, 12 at the most now. Summer is held to the same limit as winter | `check-people.py`, 50 checks. Six people drawn before and after with a viewer of our own, not looked at in the game: it is winter there until March 15 |
 
 ### The owner's decisions of this day
 

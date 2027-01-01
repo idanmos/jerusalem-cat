@@ -4,7 +4,7 @@
 
 One file holds the eight people: what the whole year shows of each is there once, beside it the clothes of either half.
 The eyes are where PeopleBodies.swift closes the lids, and everybody stands on the ground.
-In winter no leg, foot or arm is bare; the walk, the wave and a turned head pull no cloth into a thread; nobody has an opening of a hand's size
+In winter no leg, foot or arm is bare. The walk, the wave and a turned head pull no cloth into a thread, in summer or winter; nobody has an opening of a hand's size
 to look through; it costs no more triangles than summer. The old man's cap is cloth that falls over its band, not a helmet, and no hair comes through the kippa.
 It cannot see whether a coat looks right, nor how it hangs between these poses: that takes pictures, in both lights.
 """
@@ -66,7 +66,7 @@ if __name__ == '__main__':
         check(f'{i} the same eyes, under the lids', np.abs(eye[0] - eye[1]).max() < 5e-4 and abs(eye[1][1] - lids[i][0]) < .011 and abs(eye[1][2] - lids[i][1]) < .013)
         check(f'{i} stands on the ground', abs(w['p'][:, 1].min()) < .002)
         bare = (w['e'][:, 0].round() == SKIN) & (a != HEAD) & (b != HEAD) & ~((a == 0) & (y > 1.34)) & ~(np.isin(a, (3, 5)) & (y < .95)); check(f'{i} nothing bare but face and hands', not bare[wf].all(1).any(), f'{bare[wf].all(1).sum()} triangles')
-        m = pulled(w, wf); check(f'{i} no cloth pulled into a thread', m[0] < .20, '%.0f cm in the %s; in summer %.0f cm in the %s' % (m[0] * 100, m[1], *(lambda q: (q[0] * 100, q[1]))(pulled(s, sf))))
+        m, warm = pulled(w, wf), pulled(s, sf); check(f'{i} no cloth pulled into a thread', max(m[0], warm[0]) < .20, '%.0f cm in the %s; in summer %.0f cm in the %s' % (m[0] * 100, m[1], warm[0] * 100, warm[1]))
         rest, go = through(w['p'].astype(float), wf), through(posed(w, np.pi / 2, 1, 0, 0), wf); check(f'{i} is not looked through', rest[0] < 30 and go[0] < 60, 'standing %.0f cm2, striding %.0f' % (rest[0], go[0]))
     for name, pack in (('summer', summer), ('winter', winter)):   # a helmet is widest at its rim
         d = pack['person.body3'][0]; e = d['p'][d['e'][:, 0].round() == EYE].mean(0); q = d['p'][(d['e'][:, 0].round() == CLOTH) & (d['e'][:, 1] % 32 == HEAD)] - [0, e[1], e[2] + .095]; back = q[q[:, 2] > .02]; r = np.hypot(back[:, 0], back[:, 2]); h = back[r > r.max() - .002, 1].mean() - back[:, 1].min(); check(f'the flat cap in {name} falls over its band', h > .012, '%.0f mm over its edge' % (h * 1000))

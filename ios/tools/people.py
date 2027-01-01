@@ -122,7 +122,7 @@ class Person:
         p,f,x=self.cloth(d,ease,40 if self.child else 24 if self.woman else 12,folds)
         if self.rim is not None and not inner:                                  # over the waist of a skirt
             c=self.rim[1]; q=p[:,[0,2]]-c; r=np.linalg.norm(q,axis=1); an=np.arctan2(q[:,0],q[:,1])%(2*np.pi); k=np.clip(np.searchsorted(-self.rim[2],-p[:,1]),0,len(self.rim[2])-1); lo=np.maximum(k-1,0); need=np.maximum(np.stack([np.interp(an,np.linspace(0,2*np.pi,113),np.r_[self.rim[0][m],self.rim[0][m][0]]) for m in range(len(self.rim[2]))])[k,np.arange(len(p))],np.stack([np.interp(an,np.linspace(0,2*np.pi,113),np.r_[self.rim[0][m],self.rim[0][m][0]]) for m in range(len(self.rim[2]))])[lo,np.arange(len(p))])+.006; g=np.maximum(0,need-r)*(p[:,1]<1.03)*(np.abs(x[:,2:6].sum(1))<.4); p=p.copy(); p[:,[0,2]]+=q/np.maximum(r,1e-6)[:,None]*g[:,None]
-        P,F,X_=p,f,x; q=hem(p,f,x,.018,.004); self.put(*q,CLOTH,self.dye(q[0],rgb(color)),faces)
+        P,F,X_=p,f,x; q=hem(p,f,x,.018,.004); self.put(*q,CLOTH,self.dye(q[0],rgb(color)),faces,own=True)
         if open_: return
         if buttons and collar:
             n=normals(P,F); g=clip(P+n*.0022,F,X_,np.where(P[:,2]<0,.0155-np.abs(P[:,0]),-1)); self.put(*hem(*g,.003,.002),CLOTH,rgb(color)*.97,700)
@@ -158,7 +158,7 @@ class Person:
             return .0045*np.sin(y_*105+z_*45+3*noise(p,12,S))*near(.49,.065)*(1+.4*(z_>0))*(not short)+.0065*np.sin(y_*120+z_*50+2.5*noise(p,11,S+1))*near(.10,.05)*(not short)*(1 if under is None else .6*step(.05,.09,y_))+.0045*np.sin((y_+ax*.9)*95+2*noise(p,9,S))*near(.80,.06)*(z_<.03)+.0035*np.sin(y_*60-ax*70+2*noise(p,9,S+4))*near(.70,.09)*(z_>0)+.0035*np.sin(x_*70+y_*9+3*noise(p,6,S+6))*step(.7,.3,y_)+.0012*noise(p,34,S)
         p,f,x=self.cloth(d,ease,16,folds); f=f; q=hem(p,f,x,.016 if under is None else .010,.004); q=q if under is None else clip(*q,under+.10-q[0][:,1]); c=rgb(color)
         if jeans: g=np.exp(-((q[0][:,1]-.62)/.17)**2)*(q[0][:,2]<-.01)*.35+.2*np.exp(-((q[0][:,1]-.5)/.05)**2); c=c*(1+g[:,None]*[1.0,.8,.6])
-        self.put(*q,CLOTH,c,4000 if under is None else 2700,own=under is not None); self.legs_=(p,f,x)
+        self.put(*q,CLOTH,c,4000 if under is None else 2700,own=True); self.legs_=(p,f,x)
         if short: self.shins(.6)
         if under is not None: self.lining(p,f,.17-p[:,1],x,color,240); self.shins(.24,0x1c1c20)
     def thighs(self,p,y=.90,over=.12):                                           # cloth that hangs from the hips goes with the two legs
