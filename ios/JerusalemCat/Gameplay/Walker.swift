@@ -146,6 +146,25 @@ struct Walker: Mover {
 
     /// `wish` is the way to go on the ground, up to 1 long. `held` is whether the jump button is down.
     mutating func move(_ dt: Float, wish: V2, press: Bool, held: Bool, playerStick: V2? = nil) {
+        advance(dt, wish: wish, press: press, held: held, playerStick: playerStick, mounting: .assisted)
+    }
+
+    /// Direct control requires a fresh jump request for any assisted leap. Ordinary stairs remain walkable.
+    /// - Parameters:
+    ///   - dt: Simulation step in seconds.
+    ///   - wish: World-space direction and speed.
+    ///   - press: Jump button down edge.
+    ///   - held: Current button state for gliding.
+    ///   - stick: Original input before camera rotation.
+    mutating func movePlayer(_ dt: Float, wish: V2, press: Bool, held: Bool, stick: V2) {
+        advance(dt, wish: wish, press: press, held: held, playerStick: stick, mounting: .onPress)
+    }
+
+    /// Followers can negotiate low obstacles independently of the player's jump button.
+    private enum MountPolicy { case assisted, onPress }
+
+    /// Integrates both kinds of movement with the same collision solver and landing rules.
+    private mutating func advance(_ dt: Float, wish: V2, press: Bool, held: Bool, playerStick: V2?, mounting policy: MountPolicy) {
         events.removeAll(keepingCapacity: true)
         asked = press ? Stick.buffer : max(0, asked - dt)
         let amount = min(1, simd_length(wish)), way = amount > 0.05 ? wish / simd_length(wish) : .zero
@@ -191,7 +210,7 @@ struct Walker: Mover {
                 landingBrake = max(0, landingBrake - dt)
             }
         }
-        if state == .ground, tree == nil, amount > 0.12 || asked > 0, crouch == nil, landingBrake == 0,
+        if state == .ground, tree == nil, (policy == .assisted && amount > 0.12) || asked > 0, crouch == nil, landingBrake == 0,
            let target = landing(aim, deliberate: asked > 0, standing: amount <= 0.12, player: playerStick != nil) {
             let rise = target.goal.y - position.y
             let direction = atan2(-target.facing.x, -target.facing.y)

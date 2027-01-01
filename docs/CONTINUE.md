@@ -6,6 +6,8 @@ Explore Nahlaot as an orange cat and bring three kittens home. Default free expl
 
 Codex, January 2. Simulator build passed. Captured a controlled baseline with CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 (cat xyz and yaw, eye xyz, target xyz, field). Next compare coat and ground contact. No device changes in this step.
 
+Codex, January 2. Player input now requires jump for assisted mounts. Autonomous paths retain their own assistance. Simulator build and courtyard test passed at 20, 30, 60, 90 and 120 Hz including held approach, planter clearance and ascent and descent. Next check movable props and cape fit on a device.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

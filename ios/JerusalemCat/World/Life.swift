@@ -84,7 +84,11 @@ struct Life {
         let own = antics.update(dt, &hero)
         events += antics.events.map { .antic($0) }
         hero.place.setSupports(loose.things)
-        hero.move(dt, wish: own ?? wish, press: own == nil && press, held: held, playerStick: own == nil ? (stick ?? wish) : nil)
+        if let own {
+            hero.move(dt, wish: own, press: false, held: held)
+        } else {
+            hero.movePlayer(dt, wish: wish, press: press, held: held, stick: stick ?? wish)
+        }
         makeWay(&hero)
         trail.add(dt, hero)
 

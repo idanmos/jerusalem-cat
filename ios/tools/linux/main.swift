@@ -461,6 +461,19 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     for hz in [20, 30, 60, 90, 120] {
         let dt = 1 / Float(hz)
         var cat = Walker(place: place, at: V2(street.x,street.z), yaw: 0)
+        // Hold towards the wall, then press once per landing. A held button is not a fresh press.
+        var approach = cat
+        let inward = -CourtyardLedges.out
+        let initialHeight = cat.position.y
+        for _ in 0..<(2 * hz) {
+            approach.movePlayer(dt, wish: inward, press: false, held: true, stick: inward)
+            precondition(approach.state == .ground && !approach.mounting && abs(approach.position.y - initialHeight) < 0.08)
+            precondition(CourtyardLedges.local([approach.position.x, approach.position.z]).y >= facade.tops[0].depth + 0.08)
+        }
+        var probe = CourtyardLedges.point(1.119, 0.10, facade.tops[0].height)
+        place.push(&probe, radius: Walker.radius, step: Walker.step, cat: true)
+        precondition(CourtyardLedges.local([probe.x, probe.z]).y >= 0.25)
+        cat = approach
         var camera = FollowCamera(behind: cat)
         for (index, goal) in (landings + Array(landings.dropLast().reversed())).enumerated() {
             let aim = simd_normalize(V2(goal.x-cat.position.x, goal.z-cat.position.z))
@@ -468,7 +481,7 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
             // Alternate a centered jump and an aimed jump on the way up.
             let wish: V2 = up && index % 2 == 1 ? .zero : aim
             for frame in 0..<hz {
-                cat.move(dt, wish: wish, press: index > 0 && frame == 0, held: false, playerStick: wish)
+                cat.movePlayer(dt, wish: wish, press: frame == 0, held: false, stick: wish)
                 cat.keepOut(of: [])
                 camera.update(dt, cat)
                 precondition(camera.position.x.isFinite && camera.position.y.isFinite && camera.position.z.isFinite)

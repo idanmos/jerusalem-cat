@@ -455,6 +455,21 @@ final class Place {
             // Block the exposed edge of a slab, leaving space to pass beneath it.
             if let ledges, p.x > 5, p.x < 10, p.z > -5, p.z < 7 {
                 let q = CourtyardLedges.local([p.x, p.z])
+                // The shallow terracotta planter in steps.py is fixed to the wall above the bench.
+                // Resolve towards the street so a cat cannot be wedged behind its rim.
+                if cat, p.y < 0.536, p.y + Place.tall > 0.37 {
+                    let sideways = max(0, abs(q.x - 1.119) - 0.12)
+                    if sideways < radius, q.y >= 0 {
+                        let depth = 0.112 + sqrt(radius * radius - sideways * sideways)
+                        if q.y < depth {
+                            let shift = CourtyardLedges.out * (depth - q.y)
+                            p.x += shift.x
+                            p.z += shift.y
+                            moved = true
+                            continue
+                        }
+                    }
+                }
                 for top in ledges.tops where top.kind != .roof && p.y < top.height - step
                     && p.y + 0.26 > top.height - top.thickness {
                     let u = q.x - top.along
@@ -494,7 +509,7 @@ final class Place {
                     let normal = l > 1e-5 ? d / l : V2(1, 0)
                     p.x += normal.x * out; p.z += normal.y * out; moved = true; hit = hit ?? Wall(normal: normal, top: p.y) }
             }
-            if cat { for t in props where t.kind.fixed && p.y > t.at.y - 0.3 && p.y < t.at.y + t.kind.height - step {
+            if cat { for t in props where t.kind.fixed && p.y > t.at.y - 0.3 && p.y < t.at.y + t.kind.height - min(step, 0.05) {
                 let d = V2(p.x - t.at.x, p.z - t.at.z), l = simd_length(d), out = t.reach + radius - l
                 if out > 0 {
                     let normal = l > 1e-5 ? d / l : V2(1, 0)
