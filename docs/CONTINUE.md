@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 1 January 2027, 06:50, by Claude (Opus 5.6). Branch `claude/native-ios-game`. All of this work is **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 1 January 2027, 07:15, by Claude (Opus 5.6). Branch `claude/native-ios-game`. All of this work is **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -59,7 +59,7 @@ What fails or was not run, so nobody takes it for green:
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
 - `keys` passes since 1 January: its stick stood outside the dead middle. `bench` passes too: 18 places of 18.
 - On the street of 06:50 on 1 January 14 of the 17 scenarios pass. `camera` fails by one centimetre (the eye comes as near as 0.44 m once, the limit is 0.45), `kitten` by two trips of 60 in which the kitten moves too far in one picture (all 60 come home), `objects` by one place where the nose is 10 cm inside something (32.56, 11.13).
-- 48 to 56 pictures a second on an iPhone 18 Pro Max, the slowest 31 to 38 ms, read from the counter on the owner's phone. The cause has not been measured.
+- The pace is not steady: on an iPhone 18 Pro Max 57 to 59 pictures a second at rest, 46 to 53 in motion, the slowest 33 to 42 ms, on the streets of installs 12 and 13 alike (`tools/pace.sh`). The game's own work is 0.4 to 1.6 ms of that. In the simulator the main thread needs 2.5 ms a picture whether the cat moves or not, so the drawing is the suspect, **a hypothesis** until the next log from the phone.
 
 ## Running log, 31 December (Claude, Opus 5.6)
 
@@ -112,7 +112,10 @@ What fails or was not run, so nobody takes it for green:
 | 06:25, 1 January | `37b6754` | A found kitten goes after the cat on its own legs, round closed courts, over roofs and low walls, up where he went up, and finds its own way down from a height | Scenario `kitten`: 60 of 60 trips come home, in 8 of 8 whole visits all three do, the cat waits for it 16.9 s at most. It still fails on named small faults: a kitten moves too far in one picture, three times |
 | 06:37, 1 January | `93ecf2c` | The eye finds its way back to the cat and never rises into the sky. Across a narrow gap the cat stands on its front and hind paws, and a hop turns beside a wall and not through it | 13 of 17 scenarios pass. Failing: `camera` (nearest 0.44 m, limit 0.45), `objects` (nose 10 cm inside something at one place), `kitten` (above), `courts` (a pot on the doorstep of the opening, gone with the next street). In hours of play by lot the eye stands behind the cat anew once in 2,500 s at most |
 | 06:45, 1 January | `1796bb8` | On the first start after an install nothing is missing when the shutter opens. The cat of the opening sits on its step and no longer hangs over a pot | Filmed in the simulator with programs this Mac had never seen: the first picture of the opening and of the lanes is whole. Not seen on a phone |
-| 06:50, 1 January | The commit after `1796bb8` | The street is made again: doors of old wood with two leaves, hinges and a letter slot, lanterns with an iron cap and arm, and the cabinet no longer hangs behind the album. Stone beside a lantern no longer burns out to white. At night the lights of the town glow low in the sky, and about two hundred stars are left | Every tool ends without a fault, its `--check` too. 14 of 17 scenarios, `courts` among them again. Opening and twelve places looked at in the simulator at 10:30 and 21:30. 843,269 triangles. Not seen on a phone |
+| 06:50, 1 January | `93dad9b` | The street is made again: doors of old wood with two leaves, hinges and a letter slot, lanterns with an iron cap and arm, and the cabinet no longer hangs behind the album. Stone beside a lantern no longer burns out to white. At night the lights of the town glow low in the sky, and about two hundred stars are left | Every tool ends without a fault, its `--check` too. 14 of 17 scenarios, `courts` among them again. Opening and twelve places looked at in the simulator at 10:30 and 21:30. 843,269 triangles. Not seen on a phone |
+| 06:50, 1 January | `93dad9b` on the phone | Installed on the iPhone 18 Pro Max, not launched. 85 MB | Build and install exit 0, the street in the built app is the one of this commit. The same build lying on its side was looked at in the simulator: opening, pause and settings are whole |
+| 07:15, 1 January | The two commits after `93dad9b` | Shirts, trousers, socks and sheets on the lines instead of striped towels, and on iron arms under three upper windows | Scenario `loose`: each of the 25 pieces hangs free of its neighbour and over the ground. Seen from five places in the simulator |
+| 07:15, 1 January | The same | The finest screens are drawn with 85 % of their dots along each side. The speed log counts late pictures and the work of the processor | The same picture with all, 85 % and 70 % of the dots side by side, dot for dot: no difference at a normal distance. No gap at the edges. iOS simulator, macOS and tvOS build. What it brings on a phone is not known yet |
 
 ### The owner's decisions of this day
 

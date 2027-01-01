@@ -46,6 +46,17 @@ enum Machine {
     #if !os(macOS)
     static var calm: Bool { UIAccessibility.isReduceMotionEnabled }
     #endif
+    /// The dots that are drawn of those the screen has, along one side: 1080p also on a 4K television, and a little under the finest screens,
+    /// whose dots are smaller than an eye can tell. What is left over goes into an even pace.
+    static let sharp: CGFloat = {
+        #if os(macOS)
+        1
+        #elseif os(tvOS)
+        1 / max(1, UIScreen.main.scale)
+        #else
+        asked("CATSHARP").flatMap { Double($0) }.map { CGFloat($0) } ?? (UIScreen.main.scale > 2 ? 0.85 : 1)
+        #endif
+    }()
     /// The Siri Remote plays best where the cat runs by itself: a thumb strokes and presses.
     static let steering: Save.Steering = isTV ? .swipe : .stick
     /// posted when something else comes before the game
@@ -119,15 +130,15 @@ extension View {
 }
 
 extension View {
-    /// The game is drawn in 1080p also on a 4K television, and enlarged: four times fewer points. RealityView has no such setting of its own.
+    /// The game is drawn with fewer dots than the screen has, and enlarged: `Machine.sharp`. RealityView has no such setting of its own.
     @ViewBuilder func lighter() -> some View {
-        #if os(tvOS)
-        let k = 1 / max(1, UIScreen.main.scale)
+        #if os(macOS)
+        self
+        #else
+        let k = Machine.sharp
         GeometryReader { space in
             frame(width: space.size.width * k, height: space.size.height * k).scaleEffect(1 / k).frame(width: space.size.width, height: space.size.height)
         }
-        #else
-        self
         #endif
     }
 }

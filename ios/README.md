@@ -48,7 +48,7 @@ A simulator build reads these from the environment (`Machine.asked`), any other 
 | `CATPOS=x,y,z,yaw;x,y,z,yaw` | Puts the cat there, three seconds a spot, and prints `TOUR n` at each. Yaw 0 looks along -z, -1.5708 along +x |
 | `CATHOUR=16.5` | The hour of the day |
 | `CATSCREEN=opening` | Opens that screen: `opening`, `playing`, `paused`, `home`, `map`, `album`, `settings`, or `look` for every part of the menus on one page |
-| `CATKEYS=down,down,jump` | Presses these on a controller, one after the other, three seconds after the screen is open: `left`, `right`, `up`, `down`, `jump`, `second`, `act`, `pause`, `view` |
+| `CATKEYS=down,down,jump` | Presses these on a controller, one after the other, three seconds after the screen is open: `left`, `right`, `up`, `down`, `jump`, `second`, `act`, `pause`, `view`. `up*12` holds it for twelve seconds |
 | `NOHUD=1` | Hides the buttons |
 
 ## How it is laid out

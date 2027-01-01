@@ -116,8 +116,10 @@ final class Game {
 
     /// CATSCREEN, for pictures of a screen in the simulator, and CATKEYS, what a controller does there
     private func wish(_ name: String?, keys: String?) {
-        if let keys { Task { try? await Task.sleep(for: .seconds(3)); for key in keys.split(separator: ",").compactMap({ Device.Key(rawValue: String($0)) }) {
-            for down in [true, false] { input.device.press(-99, key, .controller, down); try? await Task.sleep(for: .seconds(0.2)) }
+        if let keys { Task { try? await Task.sleep(for: .seconds(3)); for wish in keys.split(separator: ",") {
+            let parts = wish.split(separator: "*"), long = parts.count > 1 ? Double(parts[1]) ?? 0.2 : 0.2
+            guard let key = Device.Key(rawValue: String(parts[0])) else { continue }
+            for down in [true, false] { input.device.press(-99, key, .controller, down); try? await Task.sleep(for: .seconds(down ? long : 0.2)) }
         } } }
         guard let name else { return }
         if ["playing", "paused", "home"].contains(name), screen == .opening { (stage as? Roaming)?.arrive(); begin() }

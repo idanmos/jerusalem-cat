@@ -64,15 +64,19 @@ final class Pace {
 
     // Ten seconds of play to a line, and where the slowest picture was. At a pause they go into the app's own cache and nowhere else; tools/pace.sh fetches them over the cable.
     @ObservationIgnored private var lines: [String] = []
-    @ObservationIgnored private var span = (time: 0.0, count: 0, work: 0.0, slow: 0.0, at: V3.zero)
+    @ObservationIgnored private var span = (time: 0.0, count: 0, late: 0, work: 0.0, slow: 0.0, at: V3.zero, main: 0.0, all: 0.0)
     /// `work`: how long the game itself took for this picture
     func note(_ dt: Double, work: Double, at p: V3) {
+        func busy(_ clock: clockid_t) -> Double { var t = timespec(); clock_gettime(clock, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
+        if span.count == 0 { (span.main, span.all) = (busy(CLOCK_THREAD_CPUTIME_ID), busy(CLOCK_PROCESS_CPUTIME_ID)) }
         span.time += dt; span.count += 1; span.work += work
+        if dt > 1.25 / 60 { span.late += 1 }
         if dt > span.slow { (span.slow, span.at) = (dt, p) }
         guard span.time > 10 else { return }
-        lines.append(String(format: "%.0f a second, own work %.1f ms, slowest %.0f ms at %.0f %.0f %.0f, heat %d", Double(span.count) / span.time, 1000 * span.work / Double(span.count), 1000 * span.slow,
-                            span.at.x, span.at.y, span.at.z, ProcessInfo.processInfo.thermalState.rawValue))
-        span = (0, 0, 0, 0, .zero)
+        let n = Double(span.count), ms = 1000 / n
+        lines.append(String(format: "%.0f a second, %.0f %% late, own work %.1f ms, main thread %.1f, all threads %.1f, slowest %.0f ms at %.0f %.0f %.0f, heat %d, sharp %.2f", n / span.time, 100 * Double(span.late) / n, ms * span.work,
+                            ms * (busy(CLOCK_THREAD_CPUTIME_ID) - span.main), ms * (busy(CLOCK_PROCESS_CPUTIME_ID) - span.all), 1000 * span.slow, span.at.x, span.at.y, span.at.z, ProcessInfo.processInfo.thermalState.rawValue, Machine.sharp))
+        span = (0, 0, 0, 0, 0, .zero, 0, 0)
     }
     func keep() {
         guard !lines.isEmpty, let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appending(path: "pace.txt") else { return }
