@@ -537,13 +537,17 @@ static bool opens(realitykit::surface_parameters p, float wide, float near, floa
     return grain(p) >= stays;
 }
 static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24, 0.5, 0.0, 0.46); } // a pot, a post, a pipe; what the cat stands on stays
-[[visible]] void plainSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment();
+// What may open hides nothing from the chip. So each comes twice, and what is too far from the eye to open wears the one that cannot (World.letOpen)
+#define OPENS(thing, test) \
+    [[visible]] void thing##Surface(realitykit::surface_parameters p) { if (test) discard_fragment(); thing##Dots(p); } \
+    [[visible]] void thing##Whole(realitykit::surface_parameters p) { thing##Dots(p); }
+static void plainDots(realitykit::surface_parameters p) {
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
     float shine = p.geometry().uv1().y;
     s.glow = s.color * lamps(p) * (shine > 1.5 ? float3(9.0, 8.6, 7.8) : shine * float3(5.0, 3.6, 2.2)); // a lamp, lit as the sun sets; 2 is a white one
     finish(p, s);
 }
+OPENS(plain, thingOpens(p))
 // What something polished mirrors in a lane: the sky over the roofs, house beside house, and the road. The light that RealityKit brings back knows the sky alone,
 // the same on every side, and in that a parked car looks like clay.
 static float3 laneAround(float3 r, float3 at, float day) {
@@ -554,8 +558,7 @@ static float3 laneAround(float3 r, float3 at, float day) {
     return mix(DUSK + seen * 0.015, seen, day);
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
-[[visible]] void plumageSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment(); // a parked car
+static void plumageDots(realitykit::surface_parameters p) {
     float2 q = p.geometry().uv0(), how = p.geometry().uv1();
     float row = floor(q.x), at = fract(q.x), side = fract(q.y + 0.5 * fmod(abs(row), 2.0)) - 0.5;
     float tip = at + side * side * 1.6;                                     // how far along its feather a dot is; past the tip the next row begins
@@ -573,7 +576,9 @@ static float3 laneAround(float3 r, float3 at, float day) {
     }
     finish(p, s);
 }
-[[visible]] void metalSurface(realitykit::surface_parameters p) { if (thingOpens(p)) discard_fragment(); Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+OPENS(plumage, thingOpens(p)) // also a parked car
+static void metalDots(realitykit::surface_parameters p) { Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.42; s.metal = 0.7; finish(p, s); }
+OPENS(metal, thingOpens(p))
 [[visible]] void glassSurface(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(0.02, 0.025, 0.03)); s.smooth = true; s.rough = 0.06;
     float3 lamp = float3(1.0, 0.60, 0.27) * step(0.45, chance(floor(p.geometry().world_position() * 0.42) + 3.0)) * 0.55; // in the evening somebody is home
@@ -617,21 +622,21 @@ static float3 laneAround(float3 r, float3 at, float day) {
     float gust = 0.5 + 0.5 * sin(t * 0.5 - at.x * 0.09 + at.z * 0.05), a = t * 2.1 - at.x * 0.6 + at.z * 0.35; // gusts cross the meadow
     p.geometry().set_world_position_offset(float3(1.0, 0.0, 0.45) * high * (0.05 + 0.13 * gust + 0.07 * sin(a) + 0.02 * sin(a * 3.3 + at.x * 5.0)));
 }
-[[visible]] void propSurface(realitykit::surface_parameters p) {
-    if (thingOpens(p)) discard_fragment();
+static void propDots(realitykit::surface_parameters p) {
     Skin s = lit(p, float3(p.textures().base_color().sample(tiled, p.geometry().uv0()).rgb) * tint(p));
     s.rough = 0.7;
     s.smooth = true;
     finish(p, s);
 }
-[[visible]] void barkSurface(realitykit::surface_parameters p) {
-    if (opens(p, 0.35, 1.2, 1.4, 100.0)) discard_fragment();
+OPENS(prop, thingOpens(p))
+static void barkDots(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0() * float2(3.0, 1.0);
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, float3(0.125, 0.107, 0.088) * (0.2 + dot(c, float3(0.85))));
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 2.4);
     finish(p, s);
 }
+OPENS(bark, opens(p, 0.35, 1.2, 1.4, 100.0))
 [[visible]] void woodSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0().yx;
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
