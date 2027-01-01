@@ -20,8 +20,8 @@ TOPS = [(k, *map(float, v.split(','))) for k, v in re.findall(r'Top\(\.(\w+),\s*
 ORIGIN = np.array([*map(float, re.search(r'origin = V2\(([^)]*)\)', SWIFT)[1].split(','))]); ALONG = unit(np.array([*map(float, re.search(r'along = simd_normalize\(V2\(([^)]*)\)', SWIFT)[1].split(','))]))
 OUT = np.array([ALONG[1], -ALONG[0]]); TURN = np.array([[-ALONG[0], 0, OUT[0]], [0, 1, 0], [-ALONG[1], 0, OUT[1]]]); PLACE = (TURN, np.array([ORIGIN[0], 0, ORIGIN[1]]))
 STREET, PARAPET = -.10, .24                                # the paving at the foot of the wall; how thick the wall is at the roof
-# along the wall: where a console finds solid stone, clear of the doors and the windows
-CONSOLES = {2.00: [2.30], 5.66: [5.385, 5.935], 8.26: [8.25, 8.67]}
+# along the wall: where a console finds solid stone, clear of the doors and the windows. The first slab sits over the doorway that court.py closes
+CONSOLES = {2.00: [1.70, 2.30], 5.66: [5.385, 5.935], 8.26: [8.25, 8.67]}
 
 def paint(r, g, b): c = np.array([r, g, b]); return np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)     # a colour as it is seen -> as light
 DRESSED, HEWN = [.893, .849, .567], [.813, .772, .509]     # the tints of the window frames and of the wall itself
@@ -48,19 +48,15 @@ def bench(t, x, y, depth, width, thick):
     for a, b, k in ((x - width / 2, x + .118, 1), (x + .122, x + width / 2, 2)): t.add('plaster', block(((a + b) / 2, y - .055, depth / 2), (b - a, .11, depth), .010, .07), stone(k), scale=.5, about=None)
 
 def console(t, x, y, seed):
-    curve = smooth([(.500, -.052), (.478, -.082), (.418, -.108), (.330, -.132), (.245, -.172), (.170, -.236), (.112, -.300), (.060, -.336), (.004, -.345)], 17); line = [(-.02, 0), (.505, 0), (.505, -.040), (.492, -.052), *curve, (-.02, -.345)]
+    curve = smooth([(.500, -.052), (.478, -.082), (.418, -.108), (.330, -.132), (.245, -.172), (.170, -.236), (.112, -.300), (.060, -.336), (.004, -.345)], 17); line = [(-.06, 0), (.505, 0), (.505, -.040), (.492, -.052), *curve, (-.06, -.345)]
     t.add('plaster', cutout(line, .125, .007, .032), stone(seed), scale=.5, m=np.array([[0, 0, -1.], [0, 1, 0], [1, 0, 0]]), at=(x, y, 0))
     t.add('plaster', block((x, y - .013, .262), (.155, .026, .530), .005, .06), stone(seed + 1), scale=.5)
 def slab(t, x, y, depth, width, thick, along):
-    """One dressed slab with a drip under its lip, on carved consoles. The first stands before a door that is no longer used, so its free end stands on two iron legs."""
+    """One dressed slab with a drip under its lip, on carved consoles."""
     under = [(-.075, -.222), (-.060, -.222), (-.052, -.214), (-.044, -.200), (-.030, -.190), (-.022, -.188), (-.022, -.178), (-.006, -.178), (0, -.172)]; rim_ = [(0, -.172), (0, -.120), (0, -.060), (0, -.009), (-.009, 0)]
     a, b = x - width / 2, x + width / 2; up = lambda q: q.moved((0, y, 0)); t.add('plaster', up(ringed(a, b, depth, [*under, *rim_[1:]])), stone(int(along * 9)), scale=.5)
     t.add('plaster', level(a + .009, b - .009, .009, depth - .009, y, 1), stone(int(along * 9)), scale=.5).add('plaster', level(a + .075, b - .075, .075, depth - .075, y - .222, -1), stone(3), scale=.5)
     for i, u in enumerate(CONSOLES[along]): console(t, -u, y - .222, 40 + i)
-    if len(CONSOLES[along]) == 1:
-        side = b - .10
-        for z, foot in ((.13, -.04), (depth - .13, STREET)): t.add('metal', pipe([(side, foot, z), (side, (foot + y) / 2, z), (side, y - .226, z)], .017, 12), iron(5)).add('metal', block((side, foot + .004, z), (.09, .010, .09), .002), iron(6)).add('metal', block((side, y - .227, z), (.10, .010, .10), .002), iron(7))
-        t.add('metal', bar((side, .14, .13), (side, .14, depth - .13), .008, .030), iron(8)).add('metal', pipe([(side, .15, .14), (side, y - .26, depth - .14)], .007, 7), iron(9))
 
 def sheet(x0, x1, z0, z1, y, seed, tint):
     """Ribbed tin: broad flats at the height the cat stands on, narrow grooves between them that lead the rain out."""

@@ -6,8 +6,9 @@ climb, and gives the tree in the yard its earth.
 It runs after mend.py, cut.py, dress.py and park.py, and before cars.py and solids.py --mesh, which measures all of it: only
 the mesh, the shade on the ground and the list of doors change here. A second run changes nothing, to the byte. It stops if a
 wall does not end 3 cm deep in what holds it, if a pillar is no stair but a jump over its walls, or if there is too much of it.
---check changes nothing and fails if the files are not what this makes. It cannot tell whether a wall looks right, nor
-whether a cat walks on it: for that there are pictures, and the scenario `courts` of the rules.
+--check changes nothing and fails if these walls are not in the files as this makes them; it holds after cars.py and solids.py
+too. It cannot tell whether a wall looks right, nor whether a cat walks on it: for that there are pictures, and the scenario
+`courts` of the rules.
 
 Where a wall stands is chosen, not surveyed: along the edge of a real lane (OpenStreetMap), where our houses leave more
 room than its 3 to 4 metres. How it is made, from photographs on Wikimedia Commons, sizes judged by eye:
@@ -114,6 +115,8 @@ def coursed(long, y1, foot, dice):
 def crest(s, a, b, high):
     """How high a stretch of wall is, level from end to end: `high` over the highest ground beside it. And its lowest foot."""
     long, at, m = frame(a, b); low = [s.ground(*(at + m @ [u, 0, w])[[0, 2]]) for u in np.linspace(0, long, 9) for w in (-.2, .2)]; return max(low) + high, min(low)
+
+
 def wall(s, a, b, high, dice, color=STONE, iron=None):
     """From a to b, both ends in something else. iron: a railing on it, near the side that z looks to."""
     long, at, m = frame(a, b); top, foot = crest(s, a, b, high); y = top - CAP
@@ -168,7 +171,7 @@ def leaf(s, hinge, way, swing, long, y, high, color, seed, sheet=.42):
 
 # ---- Where the walls stand. A run goes from point to point. Between two of them: a height is a wall, a height with a paint a low wall with a railing, and
 # (how wide, paint, how far the leaf is turned, two leaves or one) a gate. At every point there is a pillar, but for the ends in a house.
-SEAM, STAIR, PILE = .03, .14, .06                                               # how deep a wall ends in what holds it; what a cat walks up without a jump; how much higher than its walls a pillar is
+SEAM, STAIR, PILE = .03, .11, .035                                              # how deep a wall ends in what holds it; what a cat walks up without a jump (a shaft under its slab may be 5 cm over its paws: Place.push); how much higher than its walls a pillar is
 L, M = .93, 1.13                                                                # three courses, or four
 LANE = lambda z: (-.86 - .30 * (z + 20.85) / 18, z)                              # the edge of the lane, 2 to 3 m from its middle
 def split(run, at, clear): a, b = map(np.array, run); e = unit(b - a); return [tuple((a + e * (at + k * (clear + .40) / 2)).round(4)) for k in (-1, 1)]
@@ -180,6 +183,7 @@ RUNS = [([LANE(-20.85), *NORTH, LANE(-12.4), LANE(-9.9), *SOUTH, LANE(-2.85)], [
         ([(8.55, 5.92), *GARDEN, (8.55, 10.8), *RAIL, (19.45, 9.95), (19.45, 5.27)], [L, (1.0, GREEN, 30, False), L, L, (.62, GREEN), L, L]),                    # the garden south of the house
         ([(24.62, -13.45), *MOUTH, (24.62, -2.75), (26.74, -2.75)], [M, (1.5, BLACK, 102, True), M, M])]                                                         # the mouth of the eastern court
 BARE = {(2.80, -20.85), (3.00, -12.4), (3.20, -2.85)}                            # here the ground has fallen and the wall goes on a little lower: two stretches, one in the other
+
 
 def courts(s, m):
     d = np.random.default_rng(41); highest, held, walls, gates = {}, {}, [], []
@@ -214,7 +218,7 @@ def doorway(s, m):
         if not inside.any(): continue
         who = joined(v['p'][i[near]].astype(float)); whole = np.bincount(who, inside[near]) == np.bincount(who); gone = np.zeros(len(i), bool); gone[near] = whole[who]; m.drop(name, gone)
     put = lambda part, color, dark=.45, foot=F: s.stone(part, tint(color, d, foot, dark), d, at, turned); FILL, FRAME = np.array([.72, .69, .60]), np.array([.93, .88, .70])
-    put(Part([[(-.70, F - .3, -.052), (.70, F - .3, -.052), (.70, 2.3, -.052)], [(-.70, F - .3, -.052), (.70, 2.3, -.052), (-.70, 2.3, -.052)]], np.tile([0, 0, 1.], (2, 3, 1))), MORTAR * 1.25)
+    put(Part([[(-.70, F - .3, -.042), (.70, F - .3, -.042), (.70, 2.3, -.042)], [(-.70, F - .3, -.042), (.70, 2.3, -.042), (-.70, 2.3, -.042)]], np.tile([0, 0, 1.], (2, 3, 1))), np.array([.66, .63, .56]))
     y = F - .02
     while y < SPRING + RISE - .06:                                                                              # smaller stones, some of them from an older wall, in wide joints
         h, x = d.uniform(.15, .23), -.54 + d.uniform(-.12, 0)
@@ -297,6 +301,10 @@ if __name__ == '__main__':
     px[q[:, 0], q[:, 1], :2] = np.round(255 * np.sqrt(np.clip(m.trace('light', m.soup('leaf', 'hill', 'grass')[0], a, '<f4').reshape(-1, 2), 0, 1))); print(len(q), 'dots of shade on the ground')
     data = json.loads(was[2]); data['doors'] = [w for w in data['doors'] if np.hypot(*(np.array(w[:2]) - DOOR)) > .5]
     if not check: Image.fromarray(px).save(shade, optimize=True); json.dump(data, open(rules, 'w'), separators=(',', ':')); sys.exit()
-    good = {'the mesh is what this tool makes': open(m.path, 'rb').read() == was[0], 'the shade is that of these walls': np.array_equal(px, np.array(Image.open(shade))), 'every stone keeps its own place in the picture': bool((own < 0).all()), 'nobody comes out of the closed doorway': len(data['doors']) == len(json.loads(was[2])['doors'])}; os.remove(m.path)
+    def mine(path): return {k: v[i[v['b'][i[:, 0], 3] == MARK]] for k, (v, i) in Mesh(path).parts.items() if (v['b'][i[:, 0], 3] == MARK).any()}
+    a, b = mine(path), mine(m.path); os.remove(m.path); same = a.keys() == b.keys() and all(a[k].shape == b[k].shape for k in a); off = lambda f, k: max(np.abs(a[q][f][..., k].astype(float) - b[q][f][..., k]).max() for q in a) if same and a else 999   # what comes later may add to a piece, and throws a little other light
+    good = {'the walls are what this tool makes, to the last point': same and len(a) > 0 and all(np.array_equal(a[k][f], b[k][f]) for k in a for f in ('p', 'n', 't', 'b', 'uv')) and off('c', slice(3)) == 0 and off('e', 1) == 0,
+            'their light is their own, within a twentieth': off('e', 0) < .05 and off('c', 3) < .1 * 255, 'so is their shade on the ground': np.abs(px.astype(int) - np.array(Image.open(shade))).max() < .05 * 255,
+            'every stone keeps its own place in the picture': bool((own < 0).all()), 'nobody comes out of the closed doorway': len(data['doors']) == len(json.loads(was[2])['doors'])}
     for what, ok in good.items(): print('PASS' if ok else 'FAIL', what)
     sys.exit(not all(good.values()))
