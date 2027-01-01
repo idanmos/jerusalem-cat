@@ -224,8 +224,8 @@ final class World {
     private func makeMaterials(_ look: Look) async {
         struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", shade = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
-            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
-            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", custom: "clouds")),
+            ("wall", "wallSurface", Pictures(base: "block", normal: "block_n", roughness: "walls", metallic: "walls_n", emissive: "plaster", shade: "plaster_n", custom: "clouds")),
+            ("facade", "facadeSurface", Pictures(base: "block", normal: "block_n", roughness: "walls", metallic: "walls_n", emissive: "plaster", shade: "plaster_n", custom: "clouds")),
             ("ashlar", "wallSurface", Pictures(base: "ashlar", normal: "block_n", custom: "clouds")),
             ("roof", "roofSurface", Pictures(base: "roof", normal: "roof_n", custom: "clouds")),
             ("plaster", "roofSurface", Pictures(base: "plaster", normal: "plaster_n", custom: "clouds")),
