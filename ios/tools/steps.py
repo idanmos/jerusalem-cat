@@ -136,9 +136,36 @@ def trellis(t):
     enamel = worn(paint(.035, .39, .41), grain=.18, edge=[.15, .14, .06], edges_=.35, seed=23)
     center = np.array([-1.509, 1.60, .033])
 
+    # A fixed, shuttered niche with a fanlight. The sill ends above the bench.
+    # This is original courtyard set dressing, not a surveyed historic door.
+    timber = paint(.045, .315, .34)
+    patina = paint(.29, .54, .51)
+    brass = worn(paint(.73, .51, .23), dirt=.23, grain=.25, seed=13)
+    for i in range(10):
+        x = (i - 4.5) * .076
+        wood = worn(timber * (.78 + .28 * np.sin(i * 3.8)), grain=.44, size=18,
+                    grime=(.016, .029, .031), edge=patina, edges_=.52, streak=.35, seed=62 + i)
+        t.add('plain', block((center[0] + x, 1.083, .008), (.074, .988, .028), .004, .049), wood)
+    rail = worn(timber * .72, grain=.3, grime=(.02, .04, .04), edge=patina, edges_=.52, seed=52)
+    for x in (-.37, 0, .37):
+        t.add('plain', block((center[0] + x, 1.077, .035), (.051, 1.053, .023), .004, .052), rail)
+    for y in (.57, .71, 1.395):
+        t.add('plain', block((center[0], y, .048), (.795, .053, .023), .006, .05), rail)
+        for x in (-.365, -.18, 0, .18, .365):
+            pin = np.array([center[0] + x, y, .057])
+            t.add('metal', pipe([pin, pin + [0, 0, .009]], .008, 7), brass)
+    for x in (-.19, .19):
+        for side in (-1, 1):
+            t.add('plain', block((center[0] + x + side * .132, 1.05, .024), (.016, .57, .016), .004, .06), rail)
+            t.add('plain', block((center[0] + x, 1.05 + side * .285, .024), (.28, .016, .016), .004, .06), rail)
+
     def arc(angle, scale):
         return center + scale * np.array([.39 * np.cos(angle), .395 * np.sin(angle), 0])
 
+    # Recessed, nearly black glass lets the fan read against sunlit limestone.
+    fan = [[center - [0, 0, .028], arc(a, 1) - [0, 0, .028], arc(b, 1) - [0, 0, .028]]
+           for a, b in zip(np.linspace(0, np.pi, 25)[:-1], np.linspace(0, np.pi, 25)[1:])]
+    t.add('plain', Part(fan, np.tile([0., 0., 1.], (24, 3, 1))), paint(.045, .115, .136))
     for scale in (1, .45):
         t.add('metal', pipe([arc(a, scale) for a in np.linspace(0, np.pi, 25)], .015, 7), enamel)
     for a in np.linspace(0, np.pi, 9):
@@ -168,6 +195,18 @@ def trellis(t):
     t.add('plain', turned([(0, 0), (.093, 0), (.093, .002), (0, .002)], 20),
           paint(.18, .12, .07), at=foot + [0, .149, 0])
     stem = paint(.27, .30, .10)
+    # Shorter stems spill out of the same planter, away from the jumping line.
+    for a in np.linspace(-.85, 2.9, 12):
+        top = foot + [.18 * np.cos(a), .25 + .15 * np.sin(a), .068]
+        t.add('plain', pipe([foot + [0, .15, 0], top], .003, 4), stem)
+        for _ in range(6):
+            blade(top, a + rng.uniform(-1.8, 1.8), rng.uniform(.052, .129), .038,
+                  paint(.32, .42, .14) * rng.uniform(.45, 1.25))
+        if 0 < a < 2.7:
+            for _ in range(7):
+                bud = top + rng.uniform(-.039, .039, 3) + [0, .02, .04]
+                for angle in np.arange(5) * np.pi * .4:
+                    blade(bud, angle, .027, .015, paint(.87, .16, .11) * rng.uniform(.54, 1.12))
     for start, stop, offset in ((0, 1, 0), (.25, .61, -.16), (.47, .93, .15)):
         points = []
         for i, s in enumerate(np.linspace(start, stop, int(43 * (stop - start)))):

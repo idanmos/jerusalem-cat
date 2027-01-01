@@ -20,6 +20,8 @@ Codex, January 2. Simulator portrait reviewed and rebuilt with softer flank stri
 
 Codex, January 2. Contact shadows reviewed in simulator at eye level and from behind. Up to four extra small planes on the roaming hero only. Next compare the courtyard and check performance on hardware.
 
+Codex, January 2. Regenerated and inspected the sealed niche from the approach in simulator. Brass pins, original shutters and flowers are artistic choices from the owner-selected courtyard concept. Next test damp paving.
+
 ## Next
 
 1. Owner and QA. Validate preview 19 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
