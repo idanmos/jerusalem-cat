@@ -344,6 +344,7 @@ final class Place {
     /// How far its middle keeps from a wall. On a sill that is as wide as it is drawn: 7 cm at the thighs, 9 at a run.
     func girth(_ p: V2, at y: Float) -> Float { block(p, at: y) == nil ? Walker.radius : 0.09 }
     /// On a pot or a gas bottle there is no place to stand: the way off, to the nearest side with room for the whole cat.
+    /// Nil in a groove, such as the one between a flower box and the window behind it: there it may stand.
     func slip(_ p: V2, at y: Float, facing: V2) -> V2? {
         guard let b = block(p, at: y), !b.carries else { return nil }
         let ways = b.p.indices.map { i -> (way: V2, far: Float) in
@@ -355,6 +356,7 @@ final class Place {
             push(&to, radius: 0.1, step: 0.05)
             return simd_length(to - from) < 0.02
         }
+        if ways.prefix(2).allSatisfy({ $0.far < 0.15 && !room($0, 0) }) { return nil }
         return (ways.first { side in [Float(0), 0.21, -0.2].allSatisfy { room(side, $0) } } ?? ways.first { room($0, 0) } ?? ways.first)?.way
     }
     /// The underside of what is over a point: a cat that jumps beneath a shelf meets it with its head.

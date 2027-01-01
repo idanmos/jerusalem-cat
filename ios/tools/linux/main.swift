@@ -687,7 +687,22 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
     }
     print(runs, "walks,", stuck, "could not walk straight away again,", shut.count, "on no side at all", shut)
     for (name, w) in worst.sorted(by: { $0.key < $1.key }) { print(name, "deepest", w.deep, "m at", w.middle, "m along the body, near", w.at, "| pictures with the nose over 5 cm in:", over[name] ?? 0) }
-    exit(shut.isEmpty ? 0 : 1)
+    // the same ways straight on for three seconds: between two things it comes to rest. Pushed to and fro in the last second is a tremble
+    var ways = 0, trembles: [String] = []
+    for (at, name) in place.bumps where simd_length(at) < 40 { for side in 0..<16 {
+        let a = Float(side) * .pi / 8, out = V2(sin(a), cos(a)), from = at + out * 1.6
+        guard place.open(from, wide: 0.35) else { continue }
+        ways += 1; var cat = Walker(place: place, at: from, yaw: a), last = V3.zero, back = 0, far: Float = 0, wide: Float = 0
+        for i in 0..<180 {
+            let was = cat.position, yaw = cat.yaw, thumb = -out * (side % 3 == 0 ? 0.6 : 1); cat.move(1 / 60, wish: thumb, press: false, held: false, playerStick: thumb)
+            let d = V3(cat.position.x - was.x, turn(from: yaw, to: cat.yaw), cat.position.z - was.z), l = simd_length(V2(d.x, d.z))
+            if i > 120, cat.state == .ground, (d.x * last.x + d.z * last.z < 0 && l > 0.001) || (d.y * last.y < 0 && min(abs(d.y), abs(last.y)) > 0.008) { back += 1; far = max(far, l); wide = max(wide, abs(d.y)) }
+            last = d
+        }
+        if back > 5, far > 0.002 || wide > 0.02 { trembles.append(String(format: "%@ %.1f, %.1f (%.0f mm, %.0f degrees)", name, at.x, at.y, far * 1000, wide * 57.3)) }
+    } }
+    print("\(trembles.count) of \(ways) tremble between two things:", trembles.prefix(8).joined(separator: "; "))
+    exit(shut.isEmpty && trembles.count < ways / 100 ? 0 : 1)
 }
 if CommandLine.arguments[2] == "bench" {
     struct Map: Decodable { let solids: [[Float]] }

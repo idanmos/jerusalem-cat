@@ -68,6 +68,7 @@ struct Walker: Mover {
     private var landingBrake: Float = 0
     private var girth = Walker.radius      // on a sill it keeps closer to the wall, and between a pot and a wall it makes itself thin
     private var jammed = false             // it asks to go and hardly moves
+    private var calm = V2(1, 1), last = V3.zero, asks = V2.zero // how much of a step and of a turn it makes, the step and the turn before, and the way it was asked to go
     private var whirl: (from: Float, most: Float)? // what it brushes against turns it no further in one picture, and moves it instead
     private var rest: (at: V2, facing: V2)?, looked = false // where it gathers itself after it stopped
     var mounting: Bool { activeHop != nil }
@@ -298,6 +299,13 @@ struct Walker: Mover {
             if !drop(along), simd_length(V2(free.x, free.z) - along) < 0.005 { let go = way * max(0, simd_dot(V2(velocity.x, velocity.z), way)); position.x = along.x; position.z = along.y; velocity.x = go.x; velocity.z = go.y }
             else { position.x = here.x; position.z = here.y; yaw = facing }
         }
+        // pushed to and fro between two things it comes to rest there, it does not tremble
+        let step = V3(position.x - here.x, turn(from: facing, to: yaw), position.z - here.y)
+        if pushed < 0.0005 || simd_length(way - asks) > 0.4 || !place.carries(here, at: previousY) { calm = V2(1, 1); asks = way } // a new wish, or on its way off a pot
+        calm.x = step.x * last.x + step.z * last.z < 0 ? max(0.05, calm.x * 0.6) : min(1, calm.x + 3 * dt)
+        calm.y = step.y * last.y < 0 ? max(0.05, calm.y * 0.6) : min(1, calm.y + 3 * dt)
+        if grounded { position.x = here.x + step.x * calm.x; position.z = here.y + step.z * calm.x; yaw = facing + step.y * calm.y }
+        last = step
         let slower = simd_length(V2(position.x, position.z) - here) / max(speed * dt, 1e-6)
         if grounded, slower < 1 { velocity.x *= slower; velocity.z *= slower } // in a corner its legs stand still, they do not run on the spot
         jammed = grounded && amount > 0.3 && simd_length(V2(position.x, position.z) - here) < 0.15 * pace * dt
@@ -335,7 +343,7 @@ struct Walker: Mover {
                 return
             }
             events.append(.land(-velocity.y))
-            position.y = min(floor, max(position.y, previousY + max(0.05, far * 1.2 + 0.9 * dt))) // paws on an edge above it: it pulls itself up
+            position.y = min(floor, max(position.y, previousY + max(0.05, min(6 * dt, far * 1.2 + 0.9 * dt)))) // paws on an edge above it: it pulls itself up
             velocity.y = 0; state = .ground; gliding = false; soar = false
         }
     }
@@ -455,11 +463,15 @@ struct Walker: Mover {
                 var along = part, end = position + V3(ahead.x, 0, ahead.y) * along, free = end
                 if let wall = place.push(&free, radius: wide, step: Walker.step, cat: true), along > 0 { hit = wall }
                 guard simd_length(free - end) > 1e-5 else { continue }
-                if part != 0 { for share in [Float(0.35), 0.7] { // round a corner or beyond a railing the nose would be pushed to the wrong side: then what is nearer to the middle counts
-                    let q = position + V3(ahead.x, 0, ahead.y) * (part * share); var r = q
-                    place.push(&r, radius: wide, step: Walker.step, cat: true)
-                    if simd_length(r - q) > 1e-5, simd_dot(r - q, free - end) < 0.5 * simd_length(r - q) * simd_length(free - end) { along = part * share; end = q; free = r; break }
-                } }
+                // Round a corner or beyond a railing the nose would be pushed to the wrong side: then what is nearer to the middle counts.
+                func out(_ q: V3) -> V3 { var r = q; place.push(&r, radius: wide, step: Walker.step, cat: true); return r }
+                let to = free - position
+                if part != 0, [Float(0.35), 0.7].contains(where: { let q = position + to * $0; return simd_length(out(q) - q) > 0.03 }) {
+                    for share in [Float(0.35), 0.7] {
+                        let q = position + V3(ahead.x, 0, ahead.y) * (part * share), r = out(q)
+                        if simd_length(r - q) > 1e-5 { along = part * share; end = q; free = r; break }
+                    }
+                }
                 let d = V2(free.x - end.x, free.z - end.z)
                 moved = max(moved, simd_length(d)); shove += d
                 if along != 0 {
