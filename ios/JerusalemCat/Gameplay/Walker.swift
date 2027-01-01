@@ -532,9 +532,8 @@ struct Walker: Mover {
         }
         velocity = [0, Walker.climbing, 0]
         if position.y < wall.top - 0.4 { // upright it is closer to the wall than on four legs
-            let move = place.berth(position, n, radius: Walker.radius, tall: 0.8).map { $0 > 0 ? $0 * ease(14, dt) : max($0, -dt * 2) } ?? -dt * 2 // round a sill, and back to the wall
+            let here = V2(position.x, position.z), move = place.berth(position, n, radius: Walker.radius, tall: 0.8).map { $0 > 0 ? $0 * ease(14, dt) : max($0, -dt * 2) } ?? -dt * 2 // round a sill, and back to the wall
             position.x += n.x * move; position.z += n.y * move
-            let here = V2(position.x, position.z)
             _ = place.push(&position, radius: Walker.radius, step: Walker.step, cat: true); gently(from: here, most: 3 * dt)
         }
         position.y += Walker.climbing * dt
