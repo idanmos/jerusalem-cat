@@ -29,10 +29,10 @@ final class Roaming: Stage {
     private var tour: [[Float]] = [], hours: [Float] = [], stop = 0, stay: Float = 0 // pictures of many spots and hours in one visit, in the simulator only
     private var lens: Eye? // a stop with six numbers is a camera without a cat
 
-    init(_ tools: Tools, view: FollowCamera.View, known: [Int], returnedBefore: Bool = false, aspect: Float) throws {
+    init(_ tools: Tools, view: FollowCamera.View, known: [Int], found: Set<String> = [], returnedBefore: Bool = false, aspect: Float) throws {
         returned = returnedBefore
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
-        let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known)
+        let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known, secrets: found)
         let ledges = CourtyardLedges()
         place.ledges = ledges
         let facade = try LedgeModels.make(tools.world)

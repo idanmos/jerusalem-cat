@@ -166,7 +166,7 @@ final class Game {
     }
 
     private func roaming(_ tools: Tools) throws -> Roaming {
-        let new = try Roaming(tools, view: view, known: save.known ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
+        let new = try Roaming(tools, view: view, known: save.known ?? [], found: save.album?.secrets ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
         new.marks = controls.marks
         return new
     }

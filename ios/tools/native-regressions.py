@@ -32,6 +32,10 @@ class Contracts(unittest.TestCase):
         self.assertNotIn("Album.pages(", source("Features/Album/AlbumView.swift"))
         self.assertIn("MapCredit(links: true)", source("Features/Map/MapScreen.swift"))
 
+    def test_a_visit_knows_what_was_found(self):
+        self.assertIn("found: save.album?.secrets ?? []", source("App/Game.swift"))
+        self.assertIn("known: known, secrets: found)", source("App/Roaming.swift"))
+
     def test_roaming_models(self):
         import zlib
         raw = zlib.decompress((APP.parent / "Data/Places/loose.things").read_bytes(), -15)
