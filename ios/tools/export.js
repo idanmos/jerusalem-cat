@@ -2,6 +2,7 @@
 // and what moves or can be touched there, each around its own zero: things.bin + life.json.
 // The houses close by get real windows, doors and sills here; in the web game those are painted by a shader.
 //   NODE_PATH=tools/bench:node_modules node ios/tools/export.js <folder> [number of the course; without it, the free roaming in Nahlaot]
+//   ALONE=1 leaves the market out of the free roaming: Nahlaot by itself, as it is in the app today
 //   PORT=<port> serves the web game on another port than 8123, when several places are made side by side
 const {chromium} = require('playwright'), fs = require('fs'), path = require('path');
 const out = process.argv[2] || 'ios/build', COURSE = process.argv[3] ? +process.argv[3] : null;
@@ -280,9 +281,12 @@ async function gather({cx, cz, joined, path, bounds}) {
     green(V, 26, r, (r) => { const a = r() * 6.28, w = Math.sqrt(r()) * .16 * size; return [u + Math.cos(a) * w, y + r() * .34 * size * tall, d + Math.sin(a) * w * .7, .9]; }, .26 * size, kind, BLOOM[floor(r() * 5)]);
     stands.push([p[0], p[1], p[2], .2 * size]);
   };
+  // The climb of the courtyard (World/CourtyardLedges.swift) goes up this wall: nothing else is put there.
+  const climb = (V, u) => { if (course) return false; const p = V(u, 0, 0), x = p[0] - cx - 8.1, z = p[2] - cz - 6, l = hypot(1.7, 27.1), along = (x * -1.7 + z * -27.1) / l, out = (x * -27.1 + z * 1.7) / l; return along > -1 && along < 11.2 && Math.abs(out) < 1; };
   // what people of Nahlaot add to a door and to a window
   const dress = ({door, l, R, b, t, g, f, mid, wx, cw, u0, y0, bow, pale, box, V, covered}) => {
     const r = q2, land = (u) => { const q = V(u, 0, .3); return G.at(q[0], q[2]); };
+    if (climb(V, mid)) return;
     if (door) {
       box('metal', R + .045, R + .068, b + 1.38, b + 1.50, .03, .045, [.62, .60, .54]);                                                                   // a mezuza, on the right as one comes in
       box('plain', R + .24, R + .42, b + 1.55, b + 1.67, 0, .012, [.80, .80, .78]); box('plain', R + .252, R + .408, b + 1.562, b + 1.658, .012, .015, [.03, .12, .42]);  // the blue plate of the number
@@ -317,7 +321,7 @@ async function gather({cx, cz, joined, path, bounds}) {
   const corners = ({len, cols, cw, box, V, covered, land, fh, lo, floors, tone}) => {
     const r = q2; if (len < 3.4) return;
     const u = cols > 1 ? cw * (1 + floor(r() * (cols - 1))) : .55, g = land(u), free = g - lo < .75 && !covered(u, g + .6) && !covered(u - .6, g + .6) && !covered(u + .6, g + .6), what = r();
-    if (!free) return;
+    if (!free || climb(V, u)) return;
     if (what < .20) {
       const high = min(fh * floors - .4, 2.6 + r() * 2.4), wide = .45 + .35 * r(), bloom = r() < .6 ? BLOOM[0] : BLOOM[2], bend = (r() - .5) * .8; roll.climbers++;
       for (let i = 0; i < 9; i++) { const y = g + high * .8 * i / 9, w = .028 - .0022 * i, x = u + bend * (i / 9) ** 2 + .04 * Math.sin(i * 1.9), x2 = u + bend * ((i + 1) / 9) ** 2 + .04 * Math.sin(i * 1.9 + 1.9); box('bark', min(x, x2) - w, max(x, x2) + w, y - .02, y + high * .8 / 9 + .02, .0, .05, [.5, .5, .5]); }
@@ -557,9 +561,9 @@ function join(nahlaot, market) {
   await p.evaluate(plant, JSON.parse(fs.readFileSync(file, 'utf8')));
   await p.evaluate(() => { window.__game.begin(window.__place); }); await p.waitForFunction(() => window.__game.state === 'play' && __game.lev === window.__place, null, {timeout: 60000});
   let r = await p.evaluate(gather, COURSE === null
-    ? {cx: 100, cz: 232, path: SEAM, bounds: BOUNDS}   // Nahlaot, and the streets north to the market
+    ? process.env.ALONE ? {cx: 100, cz: 232} : {cx: 100, cz: 232, path: SEAM, bounds: BOUNDS}   // Nahlaot, and the streets north to the market
     : {cx: 100, cz: 232});
-  if (COURSE === null) {
+  if (COURSE === null && !process.env.ALONE) {
     // The market itself, gathered from its own place and joined in the same frame of numbers:
     // both places stand in the real city's metres, Agrippas Street between them at z of about 100.
     // Inside the market's rectangle its own shapes stand (stalls, halls, signs); outside it, Nahlaot's.

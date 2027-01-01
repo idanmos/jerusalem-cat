@@ -49,7 +49,7 @@ struct Person {
         switch state {
         case .home:                                              // behind the door, for a while
             speed = 0; wave = 0
-            if out, clock > wait, near > 12, let door { let d = lanes.doors[door]; position = [d.at.x, place.ground(d.at), d.at.y]; yaw = d.yaw; self.door = nil; enter(.stand, for: 1.2) }
+            if out, clock > wait, near > 12, let door, !others.contains(where: { simd_length(V2($0.x, $0.z) - lanes.doors[door].at) < 1.2 }) { let d = lanes.doors[door]; position = [d.at.x, place.ground(d.at), d.at.y]; yaw = d.yaw; self.door = nil; enter(.stand, for: 1.2) }
             return
         case .stand:
             if clock > wait { choose(lanes, from: here); enter(.walk) }
@@ -89,7 +89,9 @@ struct Person {
         }
         speed += (top - speed) * ease(7, dt)
         let next = V2(position.x - sin(yaw) * speed * dt, position.z - cos(yaw) * speed * dt)
-        if speed > 0.02 { if place.open(next, wide: 0.27) { position = [next.x, lerp(position.y, place.ground(next), ease(14, dt)), next.y] } else { speed *= 0.5; yaw += dt * 2 } }
+        // nobody walks into another: a step that brings them closer than two shoulders is not taken
+        let free = !others.contains { let o = V2($0.x, $0.z), l = simd_length(next - o); return l < 0.6 && l < simd_length(here - o) }
+        if speed > 0.02 { if free && place.open(next, wide: 0.27) { position = [next.x, lerp(position.y, place.ground(next), ease(14, dt)), next.y] } else { speed *= 0.5; yaw += dt * 2 } }
         let before = (stride / .pi).rounded(.down)
         stride += speed * dt * 4.1 / size
         stepped = speed > 0.4 && (stride / .pi).rounded(.down) > before
