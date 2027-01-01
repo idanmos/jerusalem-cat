@@ -35,6 +35,8 @@ final class Place {
         }
         func height(_ q: V2) -> Float { top + simd_dot(tilt, q - middle) }
         func near(_ q: V2, _ r: Float) -> Bool { q.x > low.x - r && q.x < high.x + r && q.y > low.y - r && q.y < high.y + r }
+        /// Whether a point is over it. What carries nobody reaches 2 cm farther: a cat does not fall through the slit between two pots.
+        func under(_ q: V2) -> Bool { near(q, 0.02) && (Place.inside(p, q) || !carries && Place.nearest(p, q).distance < 0.02) }
         /// The outline of what of it stands between two heights: all, or the part of a slope.
         func part(over y: Float, under head: Float) -> [V2] {
             if tilt == .zero { return top > y && top - thick < head ? p : [] }
@@ -330,13 +332,13 @@ final class Place {
             if roof > best, roof <= y || (!houses[i].tris.isEmpty && houses[i].top < y) { best = roof }
         }
         for i in things(p) where !seatSamples.contains(i) { let s = solids[i]; if s.count > 4, s[3] > 0.12 /* a post at the edge ends there, it carries nobody */, s[1] + s[4] <= y, s[1] + s[4] > best, simd_length(V2(s[0], s[2]) - p) < s[3] + 0.07 { best = s[1] + s[4] } } // a bench, a crate, a sill
-        for i in bodies(p) where blocks[i].near(p, 0) && !(eye && blocks[i].sheer) { let top = blocks[i].height(p); if top > best, top <= y, Place.inside(blocks[i].p, p) { best = top } }
+        for i in bodies(p) where !(eye && blocks[i].sheer) { let top = blocks[i].height(p); if top > best, top <= y, blocks[i].under(p) { best = top } }
         for t in trees where t.base + t.fork <= y && t.base + t.fork > best && simd_length(t.at - p) < t.seat { best = t.base + t.fork } // the fork of a tree
         return best
     }
     /// The block whose top is under a point, at that height.
     private func block(_ p: V2, at y: Float) -> Block? {
-        bodies(p).lazy.map { self.blocks[$0] }.filter { $0.near(p, 0) && abs($0.height(p) - y) < 0.03 && Place.inside($0.p, p) }.max { $0.height(p) < $1.height(p) }
+        bodies(p).lazy.map { self.blocks[$0] }.filter { abs($0.height(p) - y) < 0.03 && $0.under(p) }.max { $0.height(p) < $1.height(p) }
     }
     /// How steep it is there, up to the east and up to the south. Only of what is drawn as a block.
     func tilt(_ p: V2, at y: Float) -> V2 { block(p, at: y)?.tilt ?? .zero }
