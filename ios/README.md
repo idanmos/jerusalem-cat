@@ -13,7 +13,7 @@ git clone -b claude/native-ios-game https://github.com/idanmos/jerusalem-cat.git
 open jerusalem-cat-ios/ios/JerusalemCat.xcodeproj
 ```
 
-1. Write your team once in `ios/Team.xcconfig` (git leaves it alone): `DEVELOPMENT_TEAM = ABCDE12345`. Don't pick it under Signing & Capabilities: that writes it into the project file, and the next pull stops on it. The bundle identifier is `com.idanmoshe.jerusalemcat`.
+1. Write your team once in `ios/Team.xcconfig` (git leaves it alone): `DEVELOPMENT_TEAM = <your team ID>`. Don't pick it under Signing & Capabilities: that writes it into the project file, and the next pull stops on it. The bundle identifier is `com.idanmoshe.jerusalemcat`.
 2. Pick the iPhone, My Mac or an Apple TV, and run. The scheme is already on Release: in Debug the numbers mean nothing. The simulator shows that everything opens, but its speed, heat and haptics say nothing about a phone.
 
 The newest state is the owner's own folder: it is ahead of the server until they allow a push. From the command line:
