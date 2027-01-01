@@ -359,12 +359,19 @@ final class Place {
         if ways.prefix(2).allSatisfy({ $0.far < 0.15 && !room($0, 0) }) { return nil }
         return (ways.first { side in [Float(0), 0.21, -0.2].allSatisfy { room(side, $0) } } ?? ways.first { room($0, 0) } ?? ways.first)?.way
     }
-    /// The underside of what is over a point: a cat that jumps beneath a shelf meets it with its head.
-    func lid(_ p: V2, over y: Float, eye: Bool = false) -> Float {
+    /// Whether the whole cat finds room there, whichever way it then faces.
+    func room(_ p: V3) -> Bool {
+        func moved(_ q: inout V3, _ radius: Float) -> Float { let was = q; push(&q, radius: radius, step: Walker.step, cat: true); return simd_length(q - was) }
+        var stand = p
+        guard moved(&stand, Walker.radius) < 0.17, moved(&stand, Walker.radius) < 0.02 else { return false } // pushed far away, or to and fro
+        return (0..<8).contains { k in [Float(-0.2), 0.21].allSatisfy { var end = stand + V3(sin(Float(k) * .pi / 8), 0, cos(Float(k) * .pi / 8)) * $0; return moved(&end, 0.09) < 0.02 } }
+    }
+    /// The underside of what is over a point, `within` its rim: a cat that jumps beneath a shelf meets it with its head.
+    func lid(_ p: V2, over y: Float, within: Float = 0, eye: Bool = false) -> Float {
         bodies(p).reduce(.infinity) { low, i in
             let b = blocks[i]; guard b.thick > 0, b.near(p, 0), !(eye && b.sheer) else { return low }
             let under = b.height(p) - b.thick
-            return under > y && under < low && Place.inside(b.p, p) ? under : low
+            return under > y && under < low && Place.inside(b.p, p) && (within == 0 || Place.nearest(b.p, p).distance > within) ? under : low
         }
     }
 

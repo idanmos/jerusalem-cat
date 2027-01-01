@@ -59,6 +59,26 @@ struct Walker: Mover {
         var crest: Float? = nil
         let duration: Float, initialYaw: Float, yawChange: Float
         var elapsed: Float = 0
+        var settling: Bool { crest == nil && abs(start.y - goal.y) < 0.02 }
+
+        /// Where the feet are, `t` of the way through.
+        func at(_ t: Float) -> V3 {
+            let travel: Float = settling ? 0 : (compact ? 0.46 : 0.28)
+            let horizontal = crest == nil ? smooth(travel, 1, t) : smooth(0.24, 0.87, t)
+            let p = start + (goal - start) * horizontal
+            let lift = smooth(0, compact ? 0.50 : 0.72, t)
+            let extra = clearance * lift * (1 - smooth(0.80, 1, t))
+            let y: Float
+            if let crest {
+                // Lift before crossing the lip, clear the parapet in either direction,
+                // then lower the paws only after they are above the destination.
+                let up = lerp(start.y, crest, smooth(0, 0.43, t))
+                y = lerp(up, goal.y, smooth(0.73, 1, t))
+            } else {
+                y = lerp(start.y, goal.y, lift) + extra + (settling ? 0 : 0.075 * sin(Float.pi * t))
+            }
+            return V3(p.x, y, p.z)
+        }
     }
     private var activeHop: Hop?
     private var approach = V2.zero
@@ -174,22 +194,22 @@ struct Walker: Mover {
         if state == .ground, tree == nil, amount > 0.12 || asked > 0, crouch == nil, landingBrake == 0,
            let target = landing(aim, deliberate: asked > 0, standing: amount <= 0.12, player: playerStick != nil) {
             let rise = target.goal.y - position.y
-            approach = aim
-            if target.compact, let stick = playerStick, simd_length(stick) > 0.12 {
-                mountInput = stick / simd_length(stick)
-            } else { mountInput = nil }
             let direction = atan2(-target.facing.x, -target.facing.y)
             let duration: Float = target.crest == nil
                 ? 0.14 + 0.17 * (rise + target.clearance) + lerp(0.15, 0.08, clamp(speed / 4)) * simd_length(target.goal - position) // no run-up, a slower leap
-                : 0.35 + 0.14 * abs(rise) + 0.06 * simd_length(target.goal - position)
-            activeHop = Hop(start: position, goal: target.goal, compact: target.compact, clearance: target.clearance,
-                            crest: target.crest, duration: duration,
-                            initialYaw: yaw, yawChange: turn(from: yaw, to: direction))
-            girth = min(girth, place.girth([target.goal.x, target.goal.z], at: target.goal.y))
-            state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
-            events.append(.jump)
-            advanceHop(dt)
-            return
+                : 0.35 + 0.14 * abs(rise) + 0.06 * simd_length(target.goal - position) + (target.compact ? 0 : 0.55 * max(0, target.crest! - max(position.y, target.goal.y) - 0.2))
+            let hop = Hop(start: position, goal: target.goal, compact: target.compact, clearance: target.clearance,
+                          crest: target.crest, duration: duration,
+                          initialYaw: yaw, yawChange: turn(from: yaw, to: direction))
+            // Out of a narrow gap it goes thin. What stands in the way, like the back of a bench, asks for a real jump.
+            if let thin = [min(girth, place.girth([target.goal.x, target.goal.z], at: target.goal.y)), 0.09, 0.06].first(where: { flies(hop, $0) }) {
+                girth = thin; activeHop = hop; approach = aim; mountInput = nil
+                if target.compact, let stick = playerStick, simd_length(stick) > 0.12 { mountInput = stick / simd_length(stick) }
+                state = .air; asked = 0; grace = 0; wall = nil; gliding = false; soar = false
+                events.append(.jump)
+                advanceHop(dt)
+                return
+            }
         }
         let grounded = state == .ground
         let pace = Walker.run * (landingBrake > 0 ? 0 : amount) * (gliding ? 1.15 : 1) // the stick curve already shaped amount once (Stick.shaped); a second curve here made half a push crawl
@@ -260,7 +280,7 @@ struct Walker: Mover {
         if leaving > 0, !raised { let hold = leaving * clamp(1 - room / 3); velocity.x -= out.x * hold; velocity.z -= out.y * hold }
 
         if velocity.y > 0 { // its head meets a shelf, and its nose or its rump does
-            let ahead = V2(-sin(yaw), -cos(yaw)), lid = min(place.lid(here, over: position.y + 0.1), place.lid(here + ahead * 0.25, over: position.y + 0.23), place.lid(here - ahead * 0.2, over: position.y + 0.23))
+            let ahead = V2(-sin(yaw), -cos(yaw)), lid = min(place.lid(here, over: position.y + 0.1), place.lid(here + ahead * 0.25, over: position.y + 0.23, within: 0.05), place.lid(here - ahead * 0.2, over: position.y + 0.23, within: 0.05)) // round the rim of a pot they find their way
             velocity.y = min(velocity.y, max(0, lid - Place.tall - position.y) / dt)
         }
 
@@ -385,7 +405,18 @@ struct Walker: Mover {
             if flat(p - inset, 0.05), flat(p + inset, 0.05),
                place.supportsPaws(at: p, top: top, facing: way) { return Place.Landing(goal: goal, facing: way, compact: false) }
         }
-        return deliberate ? place.furnitureLanding(from: position, approach: way, deliberate: true, speed: speed, narrow: true) : nil
+        if deliberate, let target = place.furnitureLanding(from: position, approach: way, deliberate: true, speed: speed, narrow: true) { return target }
+        // In a gap between two things, with no room for the whole cat, it hops out over what stands around it.
+        guard jammed || deliberate, !place.room(position) else { return nil }
+        var crest = position.y
+        for i in 1...12 {
+            let p = here + way * (Float(i) * 0.1), top = floor(p, below: ceiling)
+            crest = max(crest, top, floor(p + side, below: ceiling), floor(p - side, below: ceiling))
+            if i > 2, top > position.y - 0.5, place.carries(p, at: top), place.room([p.x, top, p.y]) {
+                return Place.Landing(goal: [p.x, top, p.y], facing: way, compact: false, crest: crest + 0.06)
+            }
+        }
+        return nil
     }
 
     /// Whether a jump now, this way, would land on something higher or across: the jump button glows. Cheap enough for ten times a second.
@@ -405,27 +436,17 @@ struct Walker: Mover {
         return false
     }
 
+    /// Whether nothing stands in the way of a hop.
+    private func flies(_ h: Hop, _ girth: Float) -> Bool {
+        stride(from: Float(0), through: 1, by: 0.05).allSatisfy { let p = h.at($0); var q = p; place.push(&q, radius: girth, step: Walker.step, cat: true); return simd_length(q - p) <= 0.02 }
+    }
+
     /// Rise before advancing the chest. Recheck the support in case it moved.
     private mutating func advanceHop(_ dt: Float) {
         guard var h = activeHop else { return }
         h.elapsed += dt
         let t = clamp(h.elapsed / h.duration)
-        let settling = abs(h.start.y - h.goal.y) < 0.02
-        let travel: Float = settling ? 0 : (h.compact ? 0.46 : 0.28)
-        let horizontal = h.crest == nil ? smooth(travel, 1, t) : smooth(0.24, 0.87, t)
-        let p = h.start + (h.goal - h.start) * horizontal
-        let lift = smooth(0, h.compact ? 0.50 : 0.72, t)
-        let extra = h.clearance * lift * (1 - smooth(0.80, 1, t))
-        let y: Float
-        if let crest = h.crest {
-            // Lift before crossing the lip, clear the parapet in either direction,
-            // then lower the paws only after they are above the destination.
-            let up = lerp(h.start.y, crest, smooth(0, 0.43, t))
-            y = lerp(up, h.goal.y, smooth(0.73, 1, t))
-        } else {
-            y = lerp(h.start.y, h.goal.y, lift) + extra + (settling ? 0 : 0.075 * sin(Float.pi * t))
-        }
-        var next = V3(p.x, y, p.z)
+        let p = h.at(t); var next = p
         let goal = V2(h.goal.x, h.goal.z)
         let support = floor(goal, below: h.goal.y + 0.04)
         _ = place.push(&next, radius: girth, step: Walker.step, cat: true)
@@ -446,7 +467,7 @@ struct Walker: Mover {
             holdingSeat = h.compact && mountInput != nil
             looked = h.compact // it was set in the middle
             landingBrake = h.compact ? 0 : 0.18
-            if !settling { events.append(.land(0.8)) }
+            if !h.settling { events.append(.land(0.8)) }
         }
     }
 

@@ -858,7 +858,7 @@ if CommandLine.arguments[2] == "bench" {
             for i in 0..<300 { d.step(.zero); pose.update(1 / 60, d.cat, act: .init(loaf: i > 60)) }
             if on, abs(d.cat.position.y - top) < 0.05 { up += 1; if up == 1 { try scene(d.cat.position + V3(n.x * 1.5, 0.35, n.y * 1.5), d.cat.position + [0, 0.05, 0], [(0, pose)]).write(toFile: CommandLine.arguments[3] + "/bench.pose", atomically: true, encoding: .utf8) } }
             else { print("not lying on", c, "top", top, "from", c + n * 1.3, on ? "came up" : "never up", "now at", d.cat.position) }
-            for _ in 0..<90 { d.step(n) }; if d.cat.position.y < top - 0.15 { down += 1 }
+            for _ in 0..<90 { d.step(n) }; if d.cat.position.y < top - 0.15 { down += 1 } else { print("not down from", c, "towards", n, "now at", d.cat.position) }
             break // one open side per disc is the proof; the solid test walks every side
         }
     }
