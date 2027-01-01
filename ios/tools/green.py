@@ -87,6 +87,16 @@ def old(m, place):
     return gone, pots, stems, boxes
 
 
+CREAM = stored(np.array((1, .97, .84)))                                            # four trees of the exporter behind the lane by the park had trunks of cream plaster
+def trunks(m):
+    """They are of bark. Gives how many faces were not, and their maps are those of its other trunks already."""
+    n = 0
+    for name in [k for k in m.parts if k.startswith('plaster.far')]:
+        v, i = m.parts[name]; on = (np.abs(v['c'][i][..., :3].astype(int) - CREAM) <= 1).all((1, 2))
+        if on.any(): n += int(on.sum()); merge(m, 'bark', v.copy(), i[on], v['b'][0, 3]); m.drop(name, on, False)
+    return n
+
+
 class Lanes:
     """All that is drawn there without this tool, to be asked what is free."""
     def __init__(s, m, place, things):
@@ -174,8 +184,8 @@ def tidy(m):                                                                    
     for name, (v, i) in list(m.parts.items()):
         used, ix = np.unique(i, return_inverse=True); m.parts[name] = [v[used], ix.reshape(-1, 3).astype('<u4')]
         if not len(i): del m.parts[name]
-def merge(m, kind, v, f):                                                        # into the pieces of their kind and quarter, so that nothing more is drawn at once; the two faces of a leaf stay together
-    v['b'][:, 3] = MARK; mid = v['p'][f].mean(1); mid = np.repeat(mid.reshape(-1, 2, 3).mean(1), 2, 0) if kind == 'leaf' else mid; home = np.array([f"{kind}.{'far' if far(q) > 60 else 'near'}.{int(q[0] > 0) + 2 * int(q[2] > 0)}" for q in mid])
+def merge(m, kind, v, f, mark=MARK):                                                        # into the pieces of their kind and quarter, so that nothing more is drawn at once; the two faces of a leaf stay together
+    v['b'][:, 3] = mark; mid = v['p'][f].mean(1); mid = np.repeat(mid.reshape(-1, 2, 3).mean(1), 2, 0) if kind == 'leaf' else mid; home = np.array([f"{kind}.{'far' if far(q) > 60 else 'near'}.{int(q[0] > 0) + 2 * int(q[2] > 0)}" for q in mid])
     for piece in np.unique(home):
         used, ix = np.unique(f[home == piece], return_inverse=True); was, faces = m.parts.get(piece, [np.zeros(0, POINT), np.zeros((0, 3), '<u4')]); w = np.zeros(len(used), POINT)
         for k in POINT.names: w[k] = v[k][used]
@@ -310,7 +320,9 @@ def plant_all(m, place, data):
     if n: print(f'{len(red)} red pots and {len(stems)} flat climbers go, and the twigs of {len(boxes)} boxes: {n} triangles')
     for name, g in gone.items():
         if g.any(): m.drop(name, g)
-    tidy(m); s = Garden(Lanes(m, place, Mesh(os.path.join(data, 'Places/steps.things'))), boxes, kept(data, place))
+    cream = trunks(m)
+    if cream: print(f'{cream} faces of cream trunks are bark')
+    n += cream; tidy(m); s = Garden(Lanes(m, place, Mesh(os.path.join(data, 'Places/steps.things'))), boxes, kept(data, place))
     for make in MAKE: make(s)
     print('\n'.join(s.said)); print(', '.join(f'{k} {n}' for k, n in s.count.items()), '=', sum(s.count.values()), 'triangles,', len(s.bodies), 'pots'); assert sum(s.count.values()) <= LIMIT, 'too many triangles'
     for name, v, f in s.pieces: merge(m, name.split('.')[0], v, f)
@@ -367,6 +379,6 @@ if __name__ == '__main__':
         Image.fromarray(px).save(shade, optimize=True)
         if not painted: leaves[FREE:, FREE:] = cell; Image.fromarray(leaves, 'RGBA').save(sheet_, optimize=True)
         sys.exit()
-    good |= {f'no red pot, flat climber or petal of the exporter is left: {left} faces': left == 0, 'the mesh is what this tool makes': open(m.path, 'rb').read() == open(path, 'rb').read(), 'the shade on the ground is that of these things': np.array_equal(px, np.array(Image.open(shade))), 'the leaves are on their sheet': painted}; os.remove(m.path)
+    good |= {f'no red pot, flat climber, petal or cream trunk of the exporter is left: {left} faces': left == 0, 'the mesh is what this tool makes': open(m.path, 'rb').read() == open(path, 'rb').read(), 'the shade on the ground is that of these things': np.array_equal(px, np.array(Image.open(shade))), 'the leaves are on their sheet': painted}; os.remove(m.path)
     for what, ok in good.items(): print('PASS' if ok else 'FAIL', what)
     sys.exit(not all(good.values()))
