@@ -468,12 +468,12 @@ struct Walker: Mover {
             activeHop = nil; mountInput = nil; velocity = .zero
             return
         }
-        let was = position, far = simd_length(V2(next.x - was.x, next.z - was.z))
+        let was = position, line = h.at(clamp((h.elapsed - dt) / h.duration))
         yaw = h.initialYaw + h.yawChange * smooth(0, 0.8, t)
         position = next
-        whirl = (yaw, 0); _ = keepOut(); whirl = nil // it turns beside a wall, not through it, and lands where it meant to
-        position = next + (position - next) * (1 - smooth(0.7, 1, t))
-        gently(from: [was.x, was.z], most: far + 3 * dt)
+        whirl = (yaw, 0); _ = keepOut(); whirl = nil // it turns beside a wall, not through it
+        gently(from: [next.x + was.x - line.x, next.z + was.z - line.z], most: 3 * dt) // it sways out and back at three metres a second
+        gently(from: [next.x, next.z], most: 3 * max(0, h.duration - h.elapsed))       // and lands where it meant to
         velocity = (position - was) / max(dt, 0.0001)
         activeHop = h
         if t >= 1 {
