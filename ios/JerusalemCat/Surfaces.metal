@@ -196,7 +196,29 @@ static Skin stone(realitykit::surface_parameters p, float bump, float upright, f
     return s;
 }
 [[visible]] void wallSurface(realitykit::surface_parameters p) { finish(p, stone(p, 1.0, 1.0, 1.0)); }
-[[visible]] void roofSurface(realitykit::surface_parameters p) { finish(p, stone(p, 0.8, 0.0, 1.0)); }
+// A flat roof here is sealed with sheets of bitumen a metre wide, each lapped over the one before, and painted white against the sun. The paint goes where feet
+// and brooms go and where water stood. https://commons.wikimedia.org/wiki/File:איטום_הגג.jpg. uv0 runs along and across the sheets, `roof` is its own number: tools/roofs.py
+static Skin sealed(realitykit::surface_parameters p, float roof) {
+    Skin s = stone(p, 0.35, 0.0, 1.0);
+    auto cloud = [&](float2 q) { return float2(p.textures().custom().sample(soft, q / 64.0).rg); };
+    float2 m = p.geometry().uv0() * 3.4, own = float2(chance(float2(roof, 1.7)), chance(float2(roof, 5.1))) * 40.0;
+    float fine = max(length((p.uniforms().world_to_view() * float4(p.geometry().world_position(), 1.0)).xyz) * 0.0007, 0.002);
+    float row = floor(m.y), across = m.y - row, end = m.x + chance(float2(row, roof)) * 10.0, roll = floor(end / 10.0);
+    float tone = chance(float2(row + 0.5, roll * 3.1 + roof)), lap = min(across, end - roll * 10.0);   // from the edge of the sheet above; a roll is ten metres long
+    float2 large = cloud(m * 0.35 + own), middle = cloud(m * 1.7 + own), small = cloud(m * 7.0);
+    float worn = smoothstep(0.50, 0.66, large.y * 0.55 + middle.y * 0.30 + small.y * 0.15 + (tone - 0.5) * 0.10 + (chance(float2(roof, 9.3)) - 0.5) * 0.16 + 0.10 * fall(0.0, 0.16, across));
+    float water = large.x + (middle.y - 0.5) * 0.16 + (small.y - 0.5) * 0.05, pool = smoothstep(0.62, 0.635, water), rim = pool * fall(0.635, 0.665, water); // rain stood here, and left its dust along the edge
+    float3 paint = float3(0.60, 0.595, 0.57) * (0.93 + 0.10 * tone), sheet = float3(0.265, 0.262, 0.255) * (0.85 + 0.3 * small.x);
+    float3 c = mix(paint, sheet, worn * 0.8);
+    c *= mix(1.0, 0.91, pool) * mix(float3(1.0), float3(0.78, 0.73, 0.66), rim * (0.3 + 0.7 * small.x));
+    c *= 0.90 + 0.20 * middle.x;
+    c *= 1.0 - 0.72 * fall(0.0, 0.010 + fine, lap) * min(1.0, 0.010 / fine);                            // bitumen that came out of the seam
+    s.color = mix(c, c * s.color / 0.5, 0.35);
+    s.bump.y += 0.35 * fall(0.0, 0.05, lap) * fall(0.01, 0.03, fine);
+    s.rough = 0.82;
+    return s;
+}
+[[visible]] void roofSurface(realitykit::surface_parameters p) { float roof = p.geometry().uv1().y; finish(p, roof > 1.5 ? sealed(p, roof) : stone(p, 0.8, 0.0, 1.0)); }
 [[visible]] void tileSurface(realitykit::surface_parameters p) { Skin s = stone(p, 1.3, 0.0, 0.5); s.rough = 0.78; finish(p, s); }
 
 // The tower over the roofs in the north is the Clal Center of 1972: pale concrete, one dark band of windows on every floor, blank posts at

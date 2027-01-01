@@ -121,6 +121,11 @@ extension Loose {
         if let p = ground([-5.6, 7.4]) { things.append(.init(.chair, p, yaw: -0.6)) }
         if let p = ground([-4.74, -14.32]) { things.append(.init(.chair, p, yaw: 1.57)) }
         if let p = ground([3.8, -6.2]) { things.append(.init(.tank, p)) }
+        // on the flat roofs: two chairs at the table of tools/roofs.py, and what was left up there
+        for (kind, p, yaw) in [(Thing.Kind.chair, V3(16.0, 7.8, 3.3), Float(-1.1)), (.chair, V3(17.5, 7.8, 4.5), 2.6), (.bucket, V3(-25.9, 10.8, 10.2), 0), (.crate, V3(-20.1, 6, -33.6), 0.4)] {
+            let y = place.floor([p.x, p.z], below: p.y + 0.3)
+            if abs(y - p.y) < 0.1 { things.append(.init(kind, [p.x, y, p.z], yaw: yaw)) }
+        }
         for (kind, by, up, length) in [(Hanging.Kind.jug, V2(-5, -10), Float(1.35), Float(0.55)), (.lamp, V2(-4.7, -11.4), 2.3, 0.45)] {
             guard let wall = place.wall(near: by), let p = ground(wall + simd_normalize(by - wall) * 0.42, up) else { continue }
             var hung = Hanging(kind, anchor: p, length: length)
