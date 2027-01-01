@@ -1,5 +1,9 @@
 # Nahlaot | Roaming, movement and interface
 
+> **January 2, 2027, current direction.** Exploration first, with a separate optional Races tab in the map. Automatic orbit and vibration default off, including legacy saves. Keep manual orbit, collision correction, readable takeoff and an always-visible folded cape. The owner is reviewing a courtyard-inspired interface, icon and title. Prior instructions to retire all races or freeze the menus are historical. Read [studio decisions](ART_DIRECTION.md), [feline evidence](FELINE_MOVEMENT.md), [street references](NAHLAOT.md), [comparative research](STUDIO_RESEARCH.md) and [device gates](TESTING.md).
+
+## Earlier design record
+
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).
 
 > **State on 1 January 2027.** The gate below still holds: no second district before the owner confirms Nahlaot on a phone. What changed since this page was written: the cat gets on, along and off every drawn thing up to 3.2 m high (`tools/solids.py`, `Place`, `Walker`), leaps 1.8 m, and a stone shelf replaced the first bench of the climb. All screens were made anew, so the table under "Interface concept" is history: the look is decided and described in [AGENTS](../AGENTS.md), the parts are in `DesignSystem/Street.swift`. What passes and what is open: [CONTINUE](CONTINUE.md) and [TASKS](../TASKS.md).

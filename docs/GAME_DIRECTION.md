@@ -1,5 +1,9 @@
 # Jerusalem Cat | Game direction and playtest guide
 
+> **January 2, 2027, current direction.** Exploration first, with a separate optional Races tab in the map. Automatic orbit and vibration default off, including legacy saves. Keep manual orbit, collision correction, readable takeoff and an always-visible folded cape. The owner is reviewing a courtyard-inspired interface, icon and title. Prior instructions to retire all races or freeze the menus are historical. Read [studio decisions](ART_DIRECTION.md), [feline evidence](FELINE_MOVEMENT.md), [street references](NAHLAOT.md), [comparative research](STUDIO_RESEARCH.md) and [device gates](TESTING.md).
+
+## Earlier design record
+
 > **Update** - [Roaming, movement and interface](ROAMING.md) supersedes all proposals for player-facing courses and prior UI direction. The following is the original research record. Read the update and TASKS first.
 
 31 December 2026 • Native Apple game • Design review at `2ce5d6b` • Courtyard prototype at `35ea2d4`

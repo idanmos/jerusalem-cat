@@ -2,7 +2,7 @@
 
 > **Start every session with [CONTINUE.md](docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](TASKS.md) is the only live queue.
 
-> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
+> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the default. The separate Races tab on the map is optional as of January 2. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
@@ -14,7 +14,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 | how it stands right now, commands, what fails, traps | [docs/CONTINUE.md](docs/CONTINUE.md) |
 | what the long session of 31 December and 1 January did, in short | [docs/SUMMARY-2027-01-01.md](docs/SUMMARY-2027-01-01.md) |
 | what was done until 1 January 2027, how it was tested, every source, the plan of the retired courses | [docs/HISTORY.md](docs/HISTORY.md) |
-| work that is begun or finished but not in the game yet | [docs/lanes](docs/lanes) |
+| recovered lanes and historical experiments | [docs/lanes](docs/lanes) |
 | why it is built this way, the platforms, the risks, the store | [docs/native-plan.md](docs/native-plan.md) |
 | the free roaming and the market, step by step | [docs/free-roaming.md](docs/free-roaming.md) |
 | people, animals, trains and cars: what each wants and how it answers | [docs/living-things.md](docs/living-things.md) |
@@ -23,7 +23,7 @@ Read this first, whoever you are: an AI agent or a person. **This branch, `claud
 
 ## Permanent handoff requirement
 
-Keep the project resumable without any chat history. Every agent updates the Markdown in the same branch as the work. Claim the work in TASKS before editing. For each delivery record the agent, decisions, affected files, commands, observed results, missing evidence and next reproducible action. Keep the current snapshot and milestone ledger in [CONTINUE](docs/CONTINUE.md) in sync at handoff. Use a preceding verified source SHA or git history, never guess the hash of a pending commit. Link research and record how it influenced a decision, with uncertainty. Mark obsolete material as historical and preserve it. Never paste private logs, tokens, device identifiers or private share links into this public repository. Since 31 December 2026 the owner wants **local commits only**: nobody pushes until the owner says so, and then verify the remote head and the changed files.
+Keep the project resumable without any chat history. Every agent updates the Markdown in the same branch as the work. Claim the work in TASKS before editing. For each delivery record the agent, decisions, affected files, commands, observed results, missing evidence and next reproducible action. Keep the current snapshot and milestone ledger in [CONTINUE](docs/CONTINUE.md) in sync at handoff. Use a preceding verified source SHA or git history, never guess the hash of a pending commit. Link research and record how it influenced a decision, with uncertainty. Mark obsolete material as historical and preserve it. Never paste private logs, tokens, device identifiers or private share links into this public repository. The owner authorized frequent small English commits and ordinary pushes for this recovery. Fetch before pushing and check the remote SHA afterwards. Keep future pushes within owner authorization.
 
 ## The first principle
 
@@ -50,7 +50,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 ## 2. Before you start
 
-1. `git status` and `git log -5`. The newest state is this folder on the owner's Mac, and the server is behind it (`3ebadb7`) until the owner allows a push. So do not pull over it. In a clone elsewhere: `git fetch`, then `git pull --rebase`.
+1. `git status -sb`, `git log -5`, `git fetch origin`. Compare the native heads. Fast-forward only when safe. Preserve any other work.
 2. Read **Working now** at the top of [TASKS.md](TASKS.md).
    - "nobody": write your agent's name, the task and the hour there **before** you work.
    - Somebody else: leave their files alone. After 12 hours without a commit, ask Idan.
@@ -58,7 +58,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 ## 3. While you work, and when you stop
 
-1. One small step, a test, a local commit. Then the next one, so that work can stop at any moment. **No push and no pull request until the owner says so.**
+1. One small step, a test, a local commit. Then the next one, so that work can stop at any moment. Inspect `git diff --staged` before each commit. Push tested checkpoints when authorized.
 2. The branch always builds. Work that does not build stays with you.
 3. Every commit is in English and names the agent that made it.
 4. With every step, **also when you stop half way**, update TASKS.md and the state in CONTINUE.md: what was done, how it was tested, what was *not* tested, and what is next. When you leave, set **Working now** to "nobody".
@@ -69,7 +69,7 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 
 - Documents, tasks, plans, comments, commit messages: **English**.
 - The game itself: **Hebrew and English**. Every text a player sees exists in both.
-- Answers to Idan: English, short and plain, the answer first, and honest about what was tested and what was not (until 31 December it was Hebrew).
+- Answer the owner in Hebrew. Distinguish simulator checks, installations and actual device play.
 
 ## 5. Idan's rules
 
@@ -81,8 +81,8 @@ Keep the project resumable without any chat history. Every agent updates the Mar
 - Movements are gentle, always: the run, the air, the glide and the camera. The game answers the player at once.
 - **Every object is like in real life** (31 December): the cat jumps on it, walks on it and gets off again. No invisible floors and no invisible walls.
 - **Free roaming in Nahlaot is to be the perfect example**, true to the real neighborhood in every respect, with a few minutes of play in which one always knows what to do.
-- **The look of the menus is chosen and final** (1 January): loading and pause are a painted iron shutter, buttons are enamel plates, the settings an electricity box, the album a wall of tiles. Buttons are opaque. The parts are in `DesignSystem/Street.swift`, drawn by `tools/street-art.py`.
-- Installs on the owner's phone come at finished steps and **never open the game**. Each report says what is new and how much is done overall in per cent.
+- **The January 1 design is under review** ([art direction](docs/ART_DIRECTION.md)): loading and pause are a painted iron shutter, buttons are enamel plates, the settings an electricity box, the album a wall of tiles. Buttons are opaque. The parts are in `DesignSystem/Street.swift`, drawn by `tools/street-art.py`.
+- Installs on the owner's phone come at finished steps and **never open the game**. Report the delta from the previous install and measured results. Keep untested items explicit.
 - The owner's own uncommitted files are never committed, reset or stashed: `project.pbxproj` (the signing team), `InfoPlist.xcstrings`, `project.xcworkspace/`.
 - **The repository is public:** no personal details, passwords, keys, or pictures and videos from Idan's devices.
 - The map credit (OpenStreetMap contributors, Overture Maps Foundation) shows on the loading screen, and with its links on the city map. Not on the play screen (Idan, Dec 30). OpenStreetMap allows a game to show it on a screen at the start, if it is easy to read and the details can be found later. Never take it out.

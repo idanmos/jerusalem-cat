@@ -2,11 +2,11 @@
 
 > **Start every session with [CONTINUE.md](../docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](../TASKS.md) is the only live queue.
 
-Swift and RealityKit, no browser and no outside libraries. Free exploration of Nahlaot: the game opens in a doorway of the lane. Course code remains for regression tests and reuse. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
+Swift and RealityKit, no browser and no outside libraries. Free exploration of Nahlaot: the game opens in a doorway of the lane. The map also offers 12 offline races. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
 
 ## Run it
 
-Xcode 16 or later. iOS 18 or later: the virtual camera, `LowLevelMesh` and per-entity shadows need it.
+Use Xcode with Swift 6 and the Metal toolchain. Tested with Xcode 27.3. iOS 18 or later: the virtual camera, `LowLevelMesh` and per-entity shadows need it.
 
 ```sh
 git clone -b claude/native-ios-game https://github.com/idanmos/jerusalem-cat.git jerusalem-cat-ios
@@ -57,7 +57,7 @@ A simulator build reads these from the environment (`Machine.asked`), any other 
 
 ## How it is laid out
 
-The retired courses (`Data/Places/0` to `11`, `Data/Courses`) stay here for the tests, and `Retired.xcconfig` leaves them out of the app: 72 MB instead of 467 in the simulator.
+The 12 courses ship offline. Retired.xcconfig excludes only the old Loading artwork. See [testing](../docs/TESTING.md).
 
 | Folder | What | Files |
 |---|---|---|

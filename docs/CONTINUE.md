@@ -1,4 +1,25 @@
-# Jerusalem Cat | Current handoff
+# Jerusalem Cat | Native handoff
+
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. The verified source is `be22426`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+
+Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) concerns proposals, not a shipped redesign. The owner launches physical installs personally.
+
+## January 2 ledger
+
+| Source | Codex delivery | Evidence |
+|---|---|---|
+| 8892d2a, 7640271 | Recovered street, app, lanes, recordings and compatible remote work | [Tree map](RECOVERED_COMMITS.csv) |
+| 6eb8823, c9e18d5, 7dad2d1 | Controls, legacy saves, well collision, street regeneration, folded roaming cape | Preview 17 installed, simulator images |
+| 3c28135, faa9860, c882902 | Races, controller focus, scaled counters, comfort settings | All 12 stages loaded in simulator, exploration album preserved |
+| 77cebb6 | Follower support and bounded navigation retry | Portable and native kitten cases passed |
+| 08e448c, be22426 | Swift 6 app, AppKit isolation, single explicit plist | Four Debug destinations, signed Release, full native verification, preview 18 installed without launch |
+
+Next action is device acceptance. Read [known residuals](INTEGRATION_REPORT.md) before reporting quality. No FPS claim for preview 18. All references below to local-only work, old versions, retired courses, unmerged lanes and assignments belong to the earlier handoff.
+
+---
+
+## Historical handoff, superseded in full
+
 
 Written 1 January 2027, 08:40, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
 

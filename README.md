@@ -2,7 +2,7 @@
 
 > **Start every session with [CONTINUE.md](docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](TASKS.md) is the only live queue.
 
-> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the only player-facing activity. Historical course instructions are superseded. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
+> **Current direction for all agents** - Read [Roaming, movement and interface](docs/ROAMING.md) before changing anything. Free exploration is the default. The separate Races tab on the map is optional as of January 2. Keep saved records, reusable mechanics and tests. Follow [TASKS.md](TASKS.md) for the active queue.
 
 # Jerusalem Cat, native
 
@@ -10,7 +10,7 @@ An orange cat runs, leaps and glides over the roofs, streets and gardens of toda
 
 ![A run over the roofs of Nahlaot, the city map, and the loading screen, on a phone that lies on its side](ios/pictures/landscape.jpg)
 
-*Historical development renders. The course menu has been retired.*
+*Historical development renders. The map now offers optional races.*
 
 - Run it: [ios/README.md](ios/README.md)
 - Tasks: [TASKS.md](TASKS.md)
