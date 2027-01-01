@@ -29,7 +29,8 @@ struct SettingsView: View {
         }
         .fontDesign(nil).padding(6).background { Cupboard() }
         #if !os(tvOS)
-        .sensoryFeedback(.selection, trigger: game.controls).sensoryFeedback(.selection, trigger: game.view)
+        .sensoryFeedback(.selection, trigger: game.controls) { _, now in now.vibration }
+        .sensoryFeedback(.selection, trigger: game.view) { _, _ in game.controls.vibration }
         #endif
     }
 
@@ -76,6 +77,8 @@ struct SettingsView: View {
                 row("Quiet screen", "Buttons fade until you touch", \.quiet).reached(.quiet, game)
             }
             row("Paw marks", "Show the next step", \.marks).reached(.marks, game)
+            row("Vibration", "Feel taps and purring", \.vibration).reached(.vibration, game)
+            row("Auto-rotate camera", "Turn behind the cat while moving", \.autoTurn).reached(.autoTurn, game)
             row("Numbers for testing", "Pictures a second, in the corner", \.numbers).reached(.numbers, game)
         }
         .toggleStyle(Switch())

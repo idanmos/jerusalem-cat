@@ -95,6 +95,7 @@ final class Game {
             progress = 0.2
             let (light, dark) = await sky, feel = await sounds
             if let light { content.environment = .skybox(light); skies.day = light }
+            feel.vibration = controls.vibration
             feel.controller = { [input] in input.rumble }
             tools = Tools(world: world, fur: try CatFur(device: device, library: library), feel: feel)
             sharedProblems = dark + feel.problems + world.takeProblems()
@@ -167,6 +168,7 @@ final class Game {
 
     private func roaming(_ tools: Tools) throws -> Roaming {
         let new = try Roaming(tools, view: view, known: save.known ?? [], found: save.album?.secrets ?? [], returnedBefore: save.has(Courtyard.secret), aspect: aspect)
+        new.autoTurn = controls.autoTurn
         new.marks = controls.marks
         return new
     }
@@ -274,6 +276,8 @@ final class Game {
         set {
             guard newValue != controls else { return }
             save.controls = newValue; keep(); hands.letGo()
+            tools?.feel.vibration = newValue.vibration
+            (stage as? Roaming)?.autoTurn = newValue.autoTurn
             (stage as? Roaming)?.marks = newValue.marks
             if site == .roaming, screen != .opening { newValue.way == .tilt ? tilt.start() : tilt.stop(); tilting = tilt.isOn }
         }
@@ -331,12 +335,12 @@ final class Game {
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
     enum Choice: Hashable { case resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
     /// The settings for a hand that cannot point: a step goes to the next row, a choice turns it to its next value.
-    enum Row: CaseIterable { case way, size, view, left, quiet, marks, numbers }
+    enum Row: CaseIterable { case way, size, view, left, quiet, marks, vibration, autoTurn, numbers }
     private(set) var picked = 0
     var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
     private var choices: [Choice] {
         let ways = site == .roaming ? [] : steerings
-        if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.view, .marks, .numbers]).map(Choice.turn) }
+        if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.view, .marks, .vibration, .autoTurn, .numbers]).map(Choice.turn) }
         if sheet != nil { return [] }
         return switch screen {
         case .opening: [.enter, .map, .album, .settings]
@@ -378,6 +382,8 @@ final class Game {
         case .left: controls.left.toggle()
         case .quiet: controls.quiet.toggle()
         case .marks: controls.marks.toggle()
+        case .vibration: controls.vibration.toggle()
+        case .autoTurn: controls.autoTurn.toggle()
         case .numbers: controls.numbers.toggle()
         }
     }

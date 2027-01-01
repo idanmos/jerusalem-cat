@@ -58,10 +58,30 @@ extension View {
         #if os(tvOS)
         self
         #else
-        sensoryFeedback(.impact(flexibility: .rigid, intensity: hard), trigger: number) { old, new in new != 0 && old != new }
+        modifier(StreetTick(number: number, hard: hard))
         #endif
     }
 }
+
+extension EnvironmentValues {
+    /// Shared by shutter and menu feedback, including controls without direct game access.
+    @Entry var gameVibration = false
+}
+
+#if !os(tvOS)
+private struct StreetTick: ViewModifier {
+    @Environment(\.gameVibration) private var enabled
+    let number: Int
+    let hard: Double
+
+    /// Plays a single tick for an enabled, nonzero transition.
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(.impact(flexibility: .rigid, intensity: hard), trigger: number) { old, new in
+            enabled && new != 0 && old != new
+        }
+    }
+}
+#endif
 
 private struct Plate: ViewModifier {
     let colour: Enamel, down: Bool, ready: Bool

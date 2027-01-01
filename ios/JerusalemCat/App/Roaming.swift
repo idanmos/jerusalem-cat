@@ -111,6 +111,7 @@ final class Roaming: Stage {
             tools.feel.hear(.kitten(scene?.guests.first?.cat.head ?? walker.position))
         }
         scene?.update(dt, &walker, life.kittens)
+        camera.autoTurn = autoTurn
         camera.drag(hands.takeDrag(dt))
         camera.update(dt, walker)
         let next = showNext()
@@ -224,6 +225,8 @@ final class Roaming: Stage {
 
     /// how often each neighbour has met the cat, to be kept for the next visit
     var known: [Int] { life.people.map(\.met) }
+    /// Preserve the chosen orbit across a new shot.
+    var autoTurn = false
     var view: FollowCamera.View { get { camera.view } set { camera.view = newValue } }
 
     /// The button: a meow, or what the thing beside the cat is good for.

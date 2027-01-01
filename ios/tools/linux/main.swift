@@ -458,7 +458,7 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     place.ledges = facade
     let landings = facade.tops.map { CourtyardLedges.center($0) }
     let street = landings[0] + V3(CourtyardLedges.out.x,0,CourtyardLedges.out.y) * 0.73
-    for hz in [20, 30, 60, 120] {
+    for hz in [20, 30, 60, 90, 120] {
         let dt = 1 / Float(hz)
         var cat = Walker(place: place, at: V2(street.x,street.z), yaw: 0)
         var camera = FollowCamera(behind: cat)
@@ -732,7 +732,7 @@ if CommandLine.arguments[2] == "bench" {
         let outward = shut(side) > shut(-side) ? -side : side // its own back, a wall or a planter stands behind it
         for offset in axis {
             let gap = center + offset * 0.5
-            for hz in [30, 60, 120] {
+            for hz in [20, 30, 60, 90, 120] {
                 let dt = 1 / Float(hz)
                 var walker = Walker(place: place, at: gap + outward * 0.55, yaw: atan2(outward.x, outward.y))
                 var started = false
@@ -761,15 +761,15 @@ if CommandLine.arguments[2] == "bench" {
             }
         }
     }
-    precondition(crossings == benches * 6)
+    precondition(crossings == benches * 10)
     // Exercise actual input through landing, including a tap after releasing the stick.
     let flat = try Place(Data(#"{"ground":{"x":-2,"z":-2,"step":4,"n":2,"h":[0,0,0,0]},"houses":[],"streets":[],"solids":[]}"#.utf8))
     for kind in [Loose.Thing.Kind.chair, .crate, .tank] {
         let object = Loose.Thing(kind, V3.zero, yaw: -0.6)
         flat.setSupports([object])
-        for hz in [30, 60, 120] {
-            for i in 0..<8 {
-                let angle = Float(i) * .pi / 4
+        for hz in [20, 30, 60, 90, 120] {
+            for i in 0..<16 {
+                let angle = Float(i) * .pi / 8
                 let outward = V2(sin(angle), cos(angle))
                 for tap in [true, false] {
                     let distance: Float = !tap ? 0.60 : kind.fixed ? object.reach + Walker.radius : 0.36 // a tank is solid: the nearest that one stands to it
@@ -793,6 +793,7 @@ if CommandLine.arguments[2] == "bench" {
                         cat.move(dt, wish: tap ? .zero : -outward, press: false, held: false, playerStick: stick)
                         loose.update(dt, flat, hero: cat, mounting: cat.mounting)
                         precondition(simd_length(V2(cat.position.x, cat.position.z)) < 0.01)
+                        precondition(flat.supportsPaws(at: V2(cat.position.x, cat.position.z), top: cat.position.y, facing: [-sin(cat.yaw), -cos(cat.yaw)]))
                         precondition(loose.things[0].at == object.at)
                     }
                     precondition(abs(cat.position.y - object.supportHeight!) < 0.01)
@@ -802,8 +803,49 @@ if CommandLine.arguments[2] == "bench" {
             }
         }
     }
+    // A stationary landing is a real breadcrumb. Replay two jumps across frame drops.
+    flat.setSupports([])
+    let original = try JSONDecoder().decode(Save.Controls.self, from: Data("{}".utf8))
+    precondition(!original.autoTurn && !original.vibration)
+    var changed = original
+    changed.autoTurn = true
+    changed.vibration = true
+    let restored = try JSONDecoder().decode(Save.Controls.self, from: JSONEncoder().encode(changed))
+    precondition(restored == changed)
+    for hz in [20, 30, 60, 90, 120, 0] {
+        var still = Walker(place: flat, at: .zero, yaw: 0)
+        var camera = FollowCamera(behind: still)
+        camera.drag([90, 16])
+        let heading = camera.yaw
+        var trail = Trail()
+        var time: Float = 0
+        var frame = 0, launches = 0
+        var anchor: V3?
+        while time < 9 {
+            let delta: Float = hz == 0 ? [0.008, 0.016, 0.025, 0.1, 0.012][frame % 5] : 1 / Float(hz)
+            let dt = min(delta, 0.05)
+            let jump = launches < 2 && time > Float(launches * 2 + 1)
+            if jump { launches += 1 }
+            still.move(dt, wish: .zero, press: jump, held: false, playerStick: .zero)
+            trail.add(dt, still)
+            camera.update(dt, still)
+            precondition(abs(camera.yaw - heading) < 0.001 && simd_length(camera.position).isFinite)
+            if time > 7 {
+                if let anchor { precondition(simd_length(camera.position - anchor) < 0.003) }
+                anchor = camera.position
+            }
+            time += dt
+            frame += 1
+        }
+        let landings = (1...trail.last).filter { trail[$0].cat.state == .ground && trail[$0 - 1].cat.state != .ground }
+        precondition(landings.count == 2)
+        for landing in landings {
+            precondition(trail.landing(after: landing - 1) == landing)
+        }
+    }
+    print("PASS saved controls, manual orbit and stationary landings across five rates and drops")
     // Free jump, no assist on takeoff. Add a crate under the descending cat.
-    for hz in [20, 30, 60, 120] {
+    for hz in [20, 30, 60, 90, 120] {
         flat.setSupports([])
         var jumper = Walker(place: flat, at: .zero, yaw: 0)
         var contacts = 0, caught = false

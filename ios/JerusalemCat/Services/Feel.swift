@@ -11,6 +11,12 @@ final class Feel {
     private var playing: [AudioPlaybackController] = []   // retained while they sound; a dropped controller kills its asset mid-load
     private static var loaded: [String: AudioFileResource]?   // loaded once ever: registering the same name twice invalidates the first
     private var engine: CHHapticEngine?
+    /// Stop tactile feedback immediately without interrupting the audio loop.
+    var vibration = false {
+        didSet {
+            if !vibration { try? purr?.stop(atTime: CHHapticTimeImmediate); purr = nil }
+        }
+    }
     private var purr: CHHapticAdvancedPatternPlayer?
     var controller: () -> CHHapticEngine? = { nil }             // felt in what the player holds
     private var hum: AudioPlaybackController?
@@ -205,7 +211,7 @@ final class Feel {
     }
 
     private func tap(_ strength: Float, _ sharp: Float) {
-        guard let engine = controller() ?? engine, let pattern = try? CHHapticPattern(events: [beat(strength, sharp, at: 0)], parameters: []) else { return }
+        guard vibration, let engine = controller() ?? engine, let pattern = try? CHHapticPattern(events: [beat(strength, sharp, at: 0)], parameters: []) else { return }
         try? engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
     }
 
@@ -219,7 +225,7 @@ final class Feel {
         guard begun, ready else { return }
         purring = true
         if let sound = sounds["purr"] { hum = source.playAudio(sound); hum?.gain = -10 }
-        guard let engine else { return }
+        guard vibration, let engine else { return }
         let beats = (0..<75).map { i -> CHHapticEvent in
             let breath: Float = abs(sin(Float(i) / 75 * 2 * .pi))
             return beat(0.16 + 0.12 * breath, 0.1, at: Double(i) / 25)

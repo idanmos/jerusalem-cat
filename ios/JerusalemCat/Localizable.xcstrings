@@ -471,6 +471,17 @@
         }
       }
     },
+    "Auto-rotate camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סיבוב מצלמה אוטומטי"
+          }
+        }
+      }
+    },
     "Back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -742,6 +753,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "גלו את החצרות והגגות בקצב שלכם"
+          }
+        }
+      }
+    },
+    "Feel taps and purring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רטט במגע ובגרגור"
           }
         }
       }
@@ -2033,6 +2055,17 @@
         }
       }
     },
+    "Turn behind the cat while moving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סיבוב מאחורי החתול בזמן תנועה"
+          }
+        }
+      }
+    },
     "Two for Montefiore" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2084,6 +2117,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "חץ למעלה כדי לרוץ"
+          }
+        }
+      }
+    },
+    "Vibration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רטט"
           }
         }
       }

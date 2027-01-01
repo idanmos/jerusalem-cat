@@ -4,7 +4,7 @@
 # The last lines of each are printed, the whole of it lies in <work folder>/<scenario>.txt. Ends with 1 if one of them failed.
 set -u
 here=${0:A:h}; root=${here:h:h}; out=${1:?a work folder}; shift; mkdir -p $out; app=$root/ios/JerusalemCat; data=$root/ios/Data/Nahlaot.json
-all=(keys cape tree bench solid roofs courtyard loose objects kitten camera guide models layout home courts cars feel)
+all=(keys cape tree bench solid roofs courtyard loose objects kitten camera guide models layout home courts cars balconies feel)
 what=($@); [ $# = 0 ] && what=($all)
 xcrun --sdk macosx swiftc -swift-version 5 -O $app/Core/*.swift $app/Gameplay/*.swift $app/World/*.swift $app/Services/Save.swift $(ls $here/linux/*.swift | grep -v /simd.swift) -o $out/play 2> $out/build.txt || { grep error: $out/build.txt; exit 1 }
 one() { mkdir -p $out/$1; nice $out/play $data $1 $out/$1 > $out/$1.txt 2>&1; echo $? > $out/$1.exit }

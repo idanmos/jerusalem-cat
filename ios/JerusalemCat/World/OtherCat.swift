@@ -92,6 +92,7 @@ struct Kitten {
     mutating func follow(_ dt: Float, _ trail: Trail, hero: Walker, cats: [V3], bodies: [(V3, Float)], until: Int) {
         calls = false; clings = false; clock += dt
         at = max(at, trail.first); folk = bodies.map(\.0)
+        if case .leap(let end) = way, end < trail.first { way = .own }
         var moving = true
         switch way {
         case .own: moving = walk(dt, trail, hero, cats, until: until)
@@ -688,7 +689,9 @@ struct Trail {
     /// If he went up a wall or a trunk to get there: where he took hold of it, and which way it is.
     func climbed(_ i: Int, _ end: Int) -> (foot: V2, way: V2)? {
         guard let top = (i..<end).last(where: { self[$0].cat.state == .climb }), self[end].cat.position.y > self[i].cat.position.y + 1, abs(self[top].cat.position.y - self[end].cat.position.y) < 1.5 else { return nil }
-        let foot = self[(i...top).last { self[$0].cat.state != .climb }! + 1].cat.position, yaw = self[top].cat.yaw
+        // A kitten can join mid-climb, or the circular buffer can evict the takeoff.
+        guard let start = (i...top).last(where: { self[$0].cat.state != .climb }) else { return nil }
+        let foot = self[start + 1].cat.position, yaw = self[top].cat.yaw
         return (V2(foot.x, foot.z), V2(-sin(yaw), -cos(yaw)))
     }
     /// His last way up from a roof as high as this.

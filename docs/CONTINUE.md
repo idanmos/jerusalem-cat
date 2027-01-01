@@ -2,6 +2,8 @@
 
 Written 1 January 2027, 08:40, by Claude (Opus 5.6), for the next agent. Nobody works on it now. Branch `claude/native-ios-game`, **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This page is the state of things. [TASKS](../TASKS.md) is the only list of work.
 
+> Codex preview, January 2. Manual orbit and opt-in vibration, legacy save decoding and safer kitten trail. Simulator and unsigned iOS Debug builds passed. Camera stress checks and refreshed street pending. Optional race tab authorized.
+
 ## Recovery in progress by Codex
 
 See [integration](INTEGRATION_REPORT.md). The following is the January 1 snapshot.

@@ -74,7 +74,7 @@ struct PauseView: View {
             }
             .foregroundStyle(Color.glazed).padding(.horizontal, 10 * k).frame(maxHeight: .infinity).contentShape(.rect)
         }
-        .buttonStyle(Bare()).ring(game.isPicked(.hour), 12).sensoryFeedback(.impact(weight: .heavy), trigger: game.hourHeld)
+        .buttonStyle(Bare()).ring(game.isPicked(.hour), 12).sensoryFeedback(.impact(weight: .heavy), trigger: game.hourHeld) { _, _ in game.controls.vibration }
         .accessibilityRepresentation { Toggle("Stay in this hour", isOn: Binding(get: { game.hourHeld }, set: { _ in game.take(.hour) })) }
     }
 
@@ -156,8 +156,8 @@ private struct DayArc: View {
         #endif
         .onChange(of: held) { stir(held) }
         .onChange(of: hour) { stir(held) } // by a finger, a key, a controller or VoiceOver
-        .sensoryFeedback(trigger: Int(hour)) { _, _ in aim == nil ? nil : .selection }
-        .sensoryFeedback(trigger: look.sunHeight > 0) { _, _ in aim == nil ? nil : .impact(weight: .medium) } // over the horizon
+        .sensoryFeedback(trigger: Int(hour)) { _, _ in aim == nil || !game.controls.vibration ? nil : .selection }
+        .sensoryFeedback(trigger: look.sunHeight > 0) { _, _ in aim == nil || !game.controls.vibration ? nil : .impact(weight: .medium) } // over the horizon
         .accessibilityElement(children: .ignore).accessibilityLabel("Hour of the day").accessibilityValue(hour.clock)
         .accessibilityAdjustableAction { game.turnDay(to: min(Way.last, max(0, game.hour + ($0 == .increment ? 0.5 : -0.5))), done: true) }
         .onAppear { if !calm { withAnimation(.easeOut(duration: 1.5).delay(0.8).repeatCount(3, autoreverses: false)) { called = true } } }

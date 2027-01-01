@@ -45,6 +45,7 @@ struct GameView: View {
             .animation(calm ? .easeInOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.28), value: game.screen)
             .animation(calm ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.12), value: game.sheet)
             .animation(.easeInOut(duration: 0.3), value: game.veiled)
+            .environment(\.gameVibration, game.controls.vibration)
             .environment(\.room, room).dynamicTypeSize(room.letters)
         }
         .font(.of(.body)).fontDesign(.rounded).foregroundStyle(Color.stone)

@@ -11,6 +11,9 @@ struct FollowCamera {
         /// how steeply it looks down
         var pitch: Float { switch self { case .close: 0.2; case .middle: 0.25; case .far: 0.33 } }
     }
+    /// Manual orbit is the default. Obstacle clearance stays active in either mode.
+    var autoTurn = false
+    /// Changing the distance explicitly also resets the pitch.
     var view: View { didSet { held = 0; settling = 1.2 } }
     private(set) var position = V3.zero
     private(set) var target = V3.zero
@@ -38,6 +41,8 @@ struct FollowCamera {
 
     mutating func drag(_ d: V2) {
         guard d != .zero else { return }
+        turning = 0
+        settling = 0
         yaw -= d.x * 0.006
         pitch = clamp(pitch + d.y * 0.004, -0.12, 0.9)
         held = 1.6 // seconds that the view stays where the finger left it
@@ -45,7 +50,7 @@ struct FollowCamera {
 
     mutating func update(_ dt: Float, _ cat: Walker) {
         // It does not find back: it stands behind the cat anew, on the side with the most room
-        if lost > 0.5 { self = ([0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3, 3.1] as [Float]).map { FollowCamera(behind: cat, view, turned: $0) }.max { $0.distance < $1.distance }!; return }
+        if lost > 0.5 { let automatic = autoTurn; self = ([0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3, 3.1] as [Float]).map { FollowCamera(behind: cat, view, turned: $0) }.max { $0.distance < $1.distance }!; autoTurn = automatic; return }
         let place = cat.place, fresh = distance == 0
         let ledge = place.ledges?.surface(V2(cat.position.x, cat.position.z))
         let onFacade = ledge.map { abs($0.height - cat.position.y) < 0.10 } ?? false
@@ -54,7 +59,7 @@ struct FollowCamera {
         let onSteps = steps > 0
         let next = onFacade ? place.ledges?.next(from: cat.position, down: down).map { CourtyardLedges.center($0) - cat.position } : nil
         if onFacade || !onSteps { ahead += ((next ?? .zero) * 0.45 - ahead) * ease(2.5, dt) }
-        let p = cat.position + ahead, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : onSteps ? max(3.7, view.back.stands) : lerp(view.back.stands, view.back.runs, clamp(cat.speed / Walker.run)) + (cat.gliding ? 0.6 : 0)
+        let p = cat.position + ahead, wide: Float = cat.state == .climb ? max(2.2, view.back.stands) : onSteps ? max(3.7, view.back.stands) : lerp(view.back.stands, view.back.runs, autoTurn ? clamp(cat.speed / Walker.run) : 0.5) + (cat.gliding ? 0.6 : 0)
         // from the cat itself to where the eye would be, so that the edge of a roof is seen coming in a fall
         let low = p.y + 0.34, high = max(height, cat.position.y) + ahead.y + 0.34, foot = cat.position.y + Place.tall
         // what the look meets; a fence is nothing, one sees through it.
@@ -79,20 +84,24 @@ struct FollowCamera {
         if !onSteps, simd_length(soon) > 0.2, !blocked([p.x + soon.x, low, p.z + soon.z]) { free = min(free, max(room(yaw - 0.12, soon: soon), room(yaw + 0.12, soon: soon)) + 0.3) }
         held = max(0, held - dt); settling = max(0, settling - dt)
         var want: Float = 0
-        if held <= 0 && onSteps {
+        let needsRoom = free < min(1.2, wide * 0.6) || covered
+        if !onSteps && !needsRoom && (!autoTurn || (cat.state == .ground && cat.speed < 0.03)) {
+            turning = 0
+            if settling > 0 { pitch += (view.pitch - pitch) * ease(5, dt) }
+        } else if held <= 0 && onSteps {
             // From the alley, the upper and lower neighbors stay in view.
             // A manual drag always takes priority.
             let out = CourtyardLedges.out
             want = clamp(turn(from: yaw, to: atan2(out.x, out.y)) * 2.6, -1.65, 1.65)
             pitch += (0.13 - pitch) * ease(4, dt)
         } else if held <= 0 {
-            let d = turn(from: yaw, to: cat.yaw), moves = clamp(cat.speed / 3)
+            let d = turn(from: yaw, to: cat.yaw), moves = autoTurn ? clamp(cat.speed / 3) : 0
             // more air on one side: that way, a little while the cat runs, and more the less there is behind it
             let more = zip([0.15, 0.2, 0.25, 0.2, 0.12, 0.08] as [Float], 1...6).reduce(Float(0)) { $0 + $1.0 * (rooms[mid + $1.1] - rooms[mid - $1.1]) / wide }
             let tight = max(smooth(0.8, 0.35, free / wide), seen[mid] < distance ? 0.35 : 0, covered ? 0.8 : 0)
             if tight == 0 { side = 0 } else if side == 0 || more * side < -0.2 { side = more < 0 ? -1 : 1 }
             want = sin(d) * (abs(d) > 2.7 ? 0.2 : 1) * moves * 1.7 * (1 - tight * 0.6) + more * moves * 1.2 + side * tight * 2
-            pitch += ((cat.state == .climb ? -0.1 : view.pitch) - pitch) * (settling > 0 ? ease(5, dt) : ease(0.8, dt) * clamp(cat.speed + (cat.state == .climb ? 3 : 0)))
+            if autoTurn { pitch += ((cat.state == .climb ? -0.1 : view.pitch) - pitch) * (settling > 0 ? ease(5, dt) : ease(0.8, dt) * clamp(cat.speed + (cat.state == .climb ? 3 : 0))) }
         }
         turning += (want - turning) * ease(5, dt)
         yaw += turning * dt
@@ -100,7 +109,7 @@ struct FollowCamera {
         if fresh { distance = max(0.05, free) }
         let before = distance
         glide(&distance, &closing, to: free, free < distance ? 0.2 : settling > 0 ? 0.45 : 0.75, dt)
-        lead += (V2(cat.velocity.x, cat.velocity.z) * 0.09 - lead) * ease(3, dt)
+        lead += (V2(cat.velocity.x, cat.velocity.z) * (autoTurn ? 0.09 : 0.035) - lead) * ease(3, dt)
         aim += ((cat.position.y - height) * 0.6 - aim) * ease(10, dt)
         // without room behind the cat it rises and looks down at it
         var air: Float = 0.2

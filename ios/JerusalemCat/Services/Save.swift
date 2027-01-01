@@ -26,6 +26,10 @@ struct Save: Codable, Equatable {
         var left = false                         // the stick under the right thumb
         var quiet = false                        // the buttons fade until a touch
         var marks = true                         // paws on the steps, and the arrow to what comes next
+        /// Feel taps and purring. Off for new and existing saves.
+        var vibration = false
+        /// Turn behind the cat while moving. Off for new and existing saves.
+        var autoTurn = false
         var numbers = false                      // pictures a second, for tests
         init() {}
         init(from decoder: Decoder) throws {
@@ -35,6 +39,8 @@ struct Save: Codable, Equatable {
             left = try box.decodeIfPresent(Bool.self, forKey: .left) ?? false
             quiet = try box.decodeIfPresent(Bool.self, forKey: .quiet) ?? false
             marks = try box.decodeIfPresent(Bool.self, forKey: .marks) ?? true
+            vibration = try box.decodeIfPresent(Bool.self, forKey: .vibration) ?? false
+            autoTurn = try box.decodeIfPresent(Bool.self, forKey: .autoTurn) ?? false
             numbers = try box.decodeIfPresent(Bool.self, forKey: .numbers) ?? false
         }
     }

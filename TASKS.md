@@ -8,6 +8,8 @@
 
 What was made until then, with every source: [history](docs/HISTORY.md#the-night-of-31-december-2026-to-1-january-2027-claude-opus-56).
 
+> Codex preview, January 2. Manual orbit and opt-in vibration, legacy save decoding and safer kitten trail. Simulator and unsigned iOS Debug builds passed. Camera stress checks and refreshed street pending. Optional race tab authorized.
+
 ## The plan that the owner approved on 31 December
 
 | Step | Who | State |

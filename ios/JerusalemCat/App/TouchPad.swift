@@ -154,7 +154,7 @@ struct TouchPad: UIViewRepresentable {
                 } else { jobs[t] = .look }
             }
         }
-        private func take(_ t: UITouch, _ p: CGPoint) { jobs[t] = .stick; (home, pull, full) = (p, .zero, false); tick.prepare() }
+        private func take(_ t: UITouch, _ p: CGPoint) { jobs[t] = .stick; (home, pull, full) = (p, .zero, false); if controls.vibration { tick.prepare() } }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
             if let finger { if mode == .swipe, touches.contains(finger) { slide(finger.location(in: self)) }; return }
@@ -168,7 +168,7 @@ struct TouchPad: UIViewRepresentable {
                     let now = Stick.shaped(V2(Float(pull.x / reach), Float(pull.y / reach)))
                     if now != .zero { keeping = false }
                     if !keeping { hands.finger.stick = now }
-                    if (l >= reach) != full { full = l >= reach; if full { tick.impactOccurred(intensity: 0.4) } }
+                    if (l >= reach) != full { full = l >= reach; if full && controls.vibration { tick.impactOccurred(intensity: 0.4) } }
                     if hypot(pull.x, pull.y) > Pad.still { show() }
                     if shown { lay() }
                 case .look:
@@ -265,7 +265,7 @@ struct TouchPad: UIViewRepresentable {
             switch way {
             case .up: hop()
             case .down: hands.finger.jump = false; hands.finger.down = true
-            default: hands.stroke([way == .left ? -1 : 1, 0]); tick.impactOccurred(intensity: 0.4)
+            default: hands.stroke([way == .left ? -1 : 1, 0]); if controls.vibration { tick.impactOccurred(intensity: 0.4) }
             }
         }
         private func lift() { touch(); finger = nil; hands.finger.down = false; letGo() }
