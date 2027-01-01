@@ -4,7 +4,7 @@
 
 > **Required reading for every agent before planning, editing or reviewing:** [Jerusalem Cat - game direction, research, courtyard playtest and 60 review checks](docs/GAME_DIRECTION.md). Proposals require approval. AGENTS governs the branch and TASKS remains the only work queue.
 
-**Working now:** Claude (Anthropic), since Jan 1 at 02:00: a review of everything since 3fffb5c, first with a real Swift compiler on Linux, then bugs, lost code and performance, then what could not be pushed as text. Please keep off `ios/` until this line says nobody. (Rules: [AGENTS.md](AGENTS.md))
+**Working now:** nobody. Claude stopped on Jan 1 at 04:00 with everything pushed. Next: Idan builds in Xcode and plays. (Rules: [AGENTS.md](AGENTS.md))
 
 This is the only task list. The first open item under **Next** is the next step. Updated with every pushed step.
 
@@ -76,6 +76,11 @@ Review of everything since 3fffb5c, asked for by Idan on Dec 31 ("תבצע לו 
 - [x] The map at rest asks for 15 pictures a second (Pixel wrote it, read and found right). **Measure it on the phone.**
 - [ ] Idan builds in Xcode and plays. Build errors and remarks come before anything below.
 - [ ] For Idan to decide, left as the other agents made them: only Nahlaot can be played and the other eleven places are hidden; the map and the place panel are in the dark look, not the ceramic he chose; the word under the meow button is back, though he asked for a picture instead; the ledges and canopies on the kitten's house are invented.
+- [ ] **The market joined to Nahlaot**: the joined export was run for the first time (`node tools/export.js <folder>` without `ALONE`, then `pack.py` with `QUICK=1`; 2 minutes). It works: one frame, 251 houses, stalls with awnings and fruit, 34 MB packed, 1.6 million triangles in walls alone before culling. Nothing of it is in the app. Before it can be:
+  1. the ground inside the market is drawn flat and bare: find out why the painted map does not show there, and pave it as it is in life;
+  2. `solids.py` is far too slow on it (17,436 spots, a filter over the whole net for each): cut the net into parts;
+  3. the dressing was made for courtyards: no garden beds (236 came out) or street weeds in a market street;
+  4. pieces loaded around the cat, and the memory and frame rate of Nahlaot alone measured on the phone first.
 - [ ] Android: the next merge into `claude/android` has to take `Place.slabs`, `Place.lamps`, uv1.y as lantern light on stone, metal, wood, prop and bark, and the blue channel of `ground_light.png`.
 
 ## Next, in this order
