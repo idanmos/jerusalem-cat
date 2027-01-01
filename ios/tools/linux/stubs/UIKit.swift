@@ -28,6 +28,6 @@ public final class UIColor: @unchecked Sendable { public init(red: CGFloat, gree
 @MainActor public final class UIWindowScene: UIScene { public var interfaceOrientation = UIInterfaceOrientation.portrait }
 public enum UIInterfaceOrientation: Int { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight }
 extension ProcessInfo { public enum ThermalState: Int { case nominal, fair, serious, critical }; public var thermalState: ThermalState { .nominal } }
-extension String { public struct LocalizationValue: ExpressibleByStringInterpolation { public init(stringLiteral: String) {} }; public init(localized: LocalizationValue) { self = "" } }
+extension String { public struct LocalizationValue: ExpressibleByStringInterpolation { public init(stringLiteral: String) {}; public init(_ value: String) {} }; public init(localized: LocalizationValue) { self = "" } }
 public enum UIUserInterfaceIdiom { case phone, pad }
 extension UIColor { public var cgColor: Any { 0 } } // no Mac

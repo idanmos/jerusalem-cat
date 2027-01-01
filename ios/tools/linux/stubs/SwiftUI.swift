@@ -150,3 +150,6 @@ public struct Canvas: View {
   public typealias Body = Never; public var body: Never { return fatalError() }
 }
 extension Path { public init(_ rect: CGRect) {} }
+public struct AccessibilityChildBehavior { public static let ignore = AccessibilityChildBehavior(), contain = AccessibilityChildBehavior(), combine = AccessibilityChildBehavior() }
+extension View { public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { self } }
+extension View { public func accessibilityValue(_ t: Text) -> some View { self } }

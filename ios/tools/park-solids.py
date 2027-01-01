@@ -4,8 +4,9 @@ Their browser levels carry almost no `solid` fx, so the cat ran through trunks,
 logs and lamp posts. This reads the packed mesh of the place, takes bark, metal
 and wood triangles at a cat's body height near the way, clusters them into round
 solids, and writes them as `solid` zones into the course data. Solids whose
-centre is within 2.2 m of the way are skipped, so the recorded runs (which
-follow the way) are unchanged; off the way, a trunk is a trunk.
+centre is within 2.2 m of the way are skipped, and so is every solid that one of
+the recorded runs comes near (they leave the way too), so the recordings stay as
+they are; anywhere else a trunk is a trunk.
 
     python3 ios/tools/park-solids.py        (from the repository root, idempotent)
 """
@@ -86,6 +87,9 @@ for n in COURSES:
     lab, count = ndimage.label(net, np.ones((3, 3)))
     cell_lab = lab[ij[:, 0] - origin[0], ij[:, 1] - origin[1]]
 
+    runs = [json.load(open(f'ios/tools/linux/runs/{n}-{how}.json'))['places'] for how in ('stick', 'swipe', 'tilt')]
+    ran = np.concatenate([np.array(r).reshape(-1, 3) for r in runs])
+
     solids = []
     for k in range(1, count + 1):
         sel = centres[cell_lab == k]
@@ -99,6 +103,8 @@ for n in COURSES:
             continue                      # on the way: the recordings keep their line
         y = float(np.median(sel[:, 1]))
         r = float(np.clip(wide / 2 + 0.18, 0.32, 1.1))
+        if np.min(np.hypot(ran[:, 0] - x, ran[:, 2] - z)) < r + 1.6:
+            continue                      # a recorded run passes here
         solids.append({'kind': 'solid', 'at': [round(float(x), 3), round(y, 3), round(float(z), 3)],
                        'radius': round(r, 3)})
     # one solid where two overlap

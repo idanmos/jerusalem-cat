@@ -86,18 +86,8 @@ final class Course {
             plats.append(o)
         }
         (goal, self.trains) = (plats[f.goal], trains)
-        // the benches of a picnic table stand either side of its top (park.js draws them,
-        // only the top was a plat): thin, so they are landed on, never walled into
-        var benches: [Plat] = []
-        for q in plats where q.kind == .roof && abs(q.halfX - 0.85) < 0.01 && (abs(q.halfZ - 3) < 0.01 || abs(q.halfZ - 3.5) < 0.01) {
-            for side in [-1.0, 1.0] {
-                let at = q.world(side * 1.37, 0)
-                let bench = Plat(.roof, x: at.x, y: q.y - 0.43, z: at.z, halfX: 0.19, halfZ: q.halfZ - 0.1, bottom: q.y - 0.43)
-                bench.turn(q.yaw); bench.thin = true; bench.side = true
-                benches.append(bench)
-            }
-        }
-        self.plats = plats + benches + trains.flatMap(\.cars)
+        // what stands here are the rules of the recorded runs: nothing is added to it in code
+        self.plats = plats + trains.flatMap(\.cars)
         var s = 0.0
         way = f.way.enumerated().map { i, p in
             if i > 0 { let a = f.way[i - 1]; s += hypot(p[0] - a[0], p[2] - a[2]) }

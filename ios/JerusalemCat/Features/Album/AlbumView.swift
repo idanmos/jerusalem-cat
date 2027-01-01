@@ -43,7 +43,7 @@ struct AlbumView: View {
             Text(verbatim: "\(found)/\(all)")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(LocalizedStringKey(name)).accessibilityValue("\(found)/\(all)")
+        .accessibilityLabel(LocalizedStringKey(name)).accessibilityValue(Text(verbatim: "\(found)/\(all)"))
     }
 
     // MARK: the small secrets

@@ -7,7 +7,7 @@ public protocol Component {}
 public protocol Material {}
 public protocol Resource {}
 public struct BoundingBox { public init(min: SIMD3<Float>, max: SIMD3<Float>) {} }
-@MainActor @preconcurrency open class Entity { public var transform = Transform(); public init() {}; public var name = ""; public var children: [Entity] = []; public var isEnabled = true; public var position = SIMD3<Float>.zero, scale = SIMD3<Float>.one; public var orientation = simd_quatf(angle: 0, axis: [0, 1, 0]); public var components = ComponentSet(); public func addChild(_ e: Entity, preservingWorldTransform: Bool = false) {}; public func removeChild(_ e: Entity, preservingWorldTransform: Bool = false) {}
+@MainActor @preconcurrency open class Entity { public var isActive: Bool { true }; public var scene: RealityKit.Scene? { nil }; public var transform = Transform(); public init() {}; public var name = ""; public var children: [Entity] = []; public var isEnabled = true; public var position = SIMD3<Float>.zero, scale = SIMD3<Float>.one; public var orientation = simd_quatf(angle: 0, axis: [0, 1, 0]); public var components = ComponentSet(); public func addChild(_ e: Entity, preservingWorldTransform: Bool = false) {}; public func removeChild(_ e: Entity, preservingWorldTransform: Bool = false) {}
   public func look(at: SIMD3<Float>, from: SIMD3<Float>, upVector: SIMD3<Float> = [0, 1, 0], relativeTo: Entity?) {}; @discardableResult public func playAudio(_ r: AudioResource) -> AudioPlaybackController { fatalError() }; public func stopAllAudio() {}
   @MainActor public struct ComponentSet { public mutating func set<C: Component>(_ c: C) {}; public subscript<C: Component>(_ t: C.Type) -> C? { get { nil } set {} } } }
 public struct ModelComponent: Component { public var materials: [any Material]; public init(mesh: MeshResource, materials: [any Material]) { self.materials = materials } }
@@ -36,7 +36,7 @@ public struct CustomMaterial: Material { public struct CustomMaterialTexture { p
 @MainActor @preconcurrency public final class AudioFileResource: AudioResource { public struct Configuration { public init(shouldLoop: Bool = false) {} }; public init(contentsOf: URL, withName: String? = nil, configuration: Configuration) async throws {} }
 @MainActor @preconcurrency public final class AudioPlaybackController { public typealias Decibel = Double; public var gain: Decibel = 0; public var isPlaying = false; public func stop() {}; public func seek(to: Duration) {} }
 public enum Audio { public typealias Decibel = Double }
-public struct SpatialAudioComponent: Component { public init(gain: Audio.Decibel = 0, directLevel: Audio.Decibel = 0, reverbLevel: Audio.Decibel = 0) {} }
+public struct SpatialAudioComponent: Component { public var gain: Double = 0; public init(gain: Audio.Decibel = 0, directLevel: Audio.Decibel = 0, reverbLevel: Audio.Decibel = 0) {} }
 public struct ChannelAudioComponent: Component { public init(gain: Audio.Decibel = 0) {} }
 public protocol Event {}; public protocol EventSource {}
 public enum SceneEvents { public struct Update: Event { public let deltaTime: TimeInterval } }
@@ -50,3 +50,5 @@ public struct SimpleMaterial: Material { public init(color: UIColor, roughness: 
 extension NSData { public enum CompressionAlgorithm { case lzfse, lz4, lzma, zlib }; public func decompressed(using: CompressionAlgorithm) throws -> NSData { self } }
 
 public struct Transform { public var matrix = matrix_identity_float4x4; public init() {} }
+
+public final class Scene { public let id: UInt64 = 0 }

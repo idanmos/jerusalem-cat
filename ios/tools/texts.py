@@ -3,7 +3,8 @@
 import glob, json, os, re, sys
 app = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); bad = []
 path = f'{app}/JerusalemCat/Localizable.xcstrings'; whole = json.load(open(path)); whole['strings'] = catalog = dict(sorted(whole['strings'].items(), key=lambda k: k[0].casefold()))
-if '--check' not in sys.argv: open(path, 'w').write(json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : ')))   # --check only reads, for a gate that must not dirty the tree
+if '--check' not in sys.argv: text = json.dumps(whole, ensure_ascii=False, indent=2, separators=(',', ' : '))
+if text != open(path).read(): open(path, 'w').write(text)   # only when it changed: three checks may run side by side   # --check only reads, for a gate that must not dirty the tree
 code = {f: open(f).read() for f in glob.glob(f'{app}/JerusalemCat/**/*.swift', recursive=True)}
 hebrew = re.compile('[\u0590-\u05ff]')
 for f, s in code.items(): bad += [f'Hebrew in the code: {os.path.basename(f)}: {line.strip()[:90]}' for line in s.splitlines() if hebrew.search(line)]

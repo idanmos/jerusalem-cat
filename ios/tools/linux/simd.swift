@@ -45,3 +45,4 @@ public struct float4x4 {
 public let matrix_identity_float4x4 = float4x4(diagonal: [1, 1, 1, 1])
 
 public func simd_normalize(_ q: simd_quatf) -> simd_quatf { var a = q; a.vector /= (q.vector * q.vector).sum().squareRoot(); return a }
+public func simd_normalize(_ a: F2) -> F2 { a / simd_length(a) }
