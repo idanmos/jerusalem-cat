@@ -292,8 +292,7 @@ for name, t, n in pieces():
     if name == 'bark': k = t[:, :, 1].min(1) < base + 1.2; t, n = t[k], n[k]; q = t.reshape(-1, 3)   # the trunk; the crown is out of the way
     c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); size = np.linalg.norm(c, axis=1) / 2; ok = size > 1e-8; t, n, c, size = t[ok], n[ok], c[ok], size[ok]
     up = c / (2 * size[:, None]); up[(up * n).sum(1) < 0] *= -1                    # the side that is drawn
-    flat = [] if name == 'bark' else tops(t, up, size); heap = next((f for f in flat if f[3]), None); slant = next((f for f in flat if np.hypot(*f[2]) > .03 and area(f[0]) > .6 * area(whole)), None)
-    if slant and thick(t, slant[0]) < .01 and lo[1] < slant[1] - .15: slant = None  # a pot on a slope: its earth leans, its sides go down, and it has no underside
+    flat = [] if name == 'bark' else tops(t, up, size); heap = next((f for f in flat if f[3]), None); slant = next((f for f in flat if np.hypot(*f[2]) > .03 and area(f[0]) > .6 * area(whole) and all(area(g[0]) <= area(f[0]) for g in flat)), None)   # a leaning board, not the earth in a pot on a slope: that has its rim over it
     if w and ((whole - w[2]) @ w[3]).max() < .085: solid = []                      # a frame, a pane, a pipe: its body is the house
     elif slant: p, y, slope, _ = slant; flat = []; solid = [[p, y, slope, thick(t, p) or .02, 1]]
     elif heap: p, y, slope, _ = heap; flat = []; solid = [[whole if area(whole) < 1.3 * area(p) else p, y, slope, y - lo[1], 1]]
