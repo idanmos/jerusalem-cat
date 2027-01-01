@@ -62,7 +62,7 @@ struct GameView: View {
 
 // MARK: - over the game
 
-/// The numbers and the few buttons over one of the retired runs.
+/// Race counters keep their intrinsic widths, shrinking together on narrow screens.
 struct RunView: View {
     let game: Game
     @Environment(\.layoutDirection) private var words
@@ -71,16 +71,20 @@ struct RunView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                numbers
+                GeometryReader { bounds in
+                    numbers.fixedSize().scaleEffect(min(1, bounds.size.width / (410 * Machine.scale)), anchor: words == .rightToLeft ? .trailing : .leading)
+                        .frame(width: bounds.size.width, height: bounds.size.height, alignment: .leading)
+                }
+                .frame(maxWidth: 410 * Machine.scale, maxHeight: 48 * Machine.scale)
                 if room.low, let run = game.hud.run { way(run) }
                 Spacer()
                 if !Machine.isTV {
-                    Button { game.pause() } label: { Image(systemName: "pawprint.fill") }.buttonStyle(Round()).accessibilityLabel("Pause")
+                    Button { game.pause() } label: { Image(systemName: "pause.fill") }.buttonStyle(Round()).accessibilityLabel("Pause")
                 }
             }
             .besideWindowButtons()
             if !room.low, let run = game.hud.run { way(run) }
-            SpeedLine(game: game)
+            if game.controls.numbers { SpeedLine(game: game) }
             Spacer()
             Button { game.act() } label: {
                 ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
@@ -132,7 +136,7 @@ struct RunView: View {
     private func count(_ number: String, _ sign: String, _ color: Color, _ word: LocalizedStringKey) -> some View {
         HStack(spacing: 6) {
             Image(systemName: sign).font(.system(size: 20 * Machine.scale, weight: .heavy)).foregroundStyle(color)
-            Text(number).font(.system(size: 20 * Machine.scale, weight: .heavy))
+            Text(verbatim: number).font(.system(size: 18 * Machine.scale, weight: .heavy)).lineLimit(1)
         }.plate()
         .accessibilityElement(children: .ignore).accessibilityLabel(word).accessibilityValue(number)
     }

@@ -3,6 +3,10 @@ import Foundation
 public typealias F2 = SIMD2<Float>; public typealias F3 = SIMD3<Float>; public typealias F4 = SIMD4<Float>
 public func simd_dot(_ a: F2, _ b: F2) -> Float { (a * b).sum() }
 public func simd_dot(_ a: F3, _ b: F3) -> Float { (a * b).sum() }
+/// Returns squared length without taking a square root.
+public func simd_length_squared(_ a: F2) -> Float { simd_dot(a, a) }
+/// Returns squared length for world coordinates and mesh normals.
+public func simd_length_squared(_ a: F3) -> Float { simd_dot(a, a) }
 public func simd_length(_ a: F2) -> Float { simd_dot(a, a).squareRoot() }
 public func simd_length(_ a: F3) -> Float { simd_dot(a, a).squareRoot() }
 public func simd_normalize(_ a: F3) -> F3 { a / simd_length(a) }
@@ -36,6 +40,12 @@ public struct float4x4 {
     }
     public static func * (m: float4x4, v: F4) -> F4 { let a = m.columns.0 * v.x, b = m.columns.1 * v.y, c = m.columns.2 * v.z; return a + b + c + m.columns.3 * v.w }
     public static func * (a: float4x4, b: float4x4) -> float4x4 { float4x4(columns: (a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3)) }
+    /// The transposed matrix converts world directions to the body's local axes.
+    public var transpose: float4x4 {
+        let (a, b, c, d) = columns
+        return float4x4(columns: ([a.x, b.x, c.x, d.x], [a.y, b.y, c.y, d.y],
+                                  [a.z, b.z, c.z, d.z], [a.w, b.w, c.w, d.w]))
+    }
     public var inverse: float4x4 { // of a turn, a scale and a move
         let a = F3(columns.0.x, columns.0.y, columns.0.z), b = F3(columns.1.x, columns.1.y, columns.1.z), c = F3(columns.2.x, columns.2.y, columns.2.z), t = F3(columns.3.x, columns.3.y, columns.3.z)
         let d = simd_dot(a, simd_cross(b, c)), r0 = simd_cross(b, c) / d, r1 = simd_cross(c, a) / d, r2 = simd_cross(a, b) / d
@@ -46,3 +56,19 @@ public let matrix_identity_float4x4 = float4x4(diagonal: [1, 1, 1, 1])
 
 public func simd_normalize(_ q: simd_quatf) -> simd_quatf { var a = q; a.vector /= (q.vector * q.vector).sum().squareRoot(); return a }
 public func simd_normalize(_ a: F2) -> F2 { a / simd_length(a) }
+
+/// Interpolates a scalar cloth coordinate with the same convention as Apple SIMD.
+public func simd_mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
+
+/// Componentwise lower bound of two points in the camera mesh.
+public func simd_min(_ a: F3, _ b: F3) -> F3 { [min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)] }
+/// Componentwise upper bound of two points in the camera mesh.
+public func simd_max(_ a: F3, _ b: F3) -> F3 { [max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)] }
+
+extension simd_quatf {
+    /// Rotates a direction using the same unit quaternion matrix as the model.
+    public func act(_ direction: F3) -> F3 {
+        let rotated = float4x4(self) * F4(direction, 0)
+        return F3(rotated.x, rotated.y, rotated.z)
+    }
+}

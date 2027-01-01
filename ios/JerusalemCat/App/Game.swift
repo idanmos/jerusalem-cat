@@ -129,6 +129,7 @@ final class Game {
         case "home": Task { try? await Task.sleep(for: .seconds(2)); welcome(Machine.asked("CATKITTENS").flatMap(Int.init) ?? 1, tile: save.has(Courtyard.secret) ? nil : Courtyard.secret) }
         case "map": toMap()
         #if targetEnvironment(simulator)
+        case "tourRaces": Task { await checkRaces() }
         case "races", "race":
             chosen = .course(save.next)
             toMap()
@@ -138,6 +139,38 @@ final class Game {
         default: break
         }
     }
+
+    #if targetEnvironment(simulator)
+    /// Exercises the same map actions as the player, including the return to exploration.
+    private func checkRaces() async {
+        let discoveries = save.album
+        func waitFor(_ expected: Screen) async -> Bool {
+            for _ in 0..<600 {
+                if screen == expected { return true }
+                if case .failed = screen { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            print("Race check failed", screen, expected)
+            return false
+        }
+        toMap()
+        for number in Save.order {
+            guard await waitFor(.map) else { return }
+            choose(.course(number))
+            take(.enter)
+            guard await waitFor(.playing), site == .course(number), stage is Run else { return }
+            try? await Task.sleep(for: .seconds(1))
+            print("Race loaded", number, "issues", problems.count)
+            pause()
+            toMap()
+        }
+        guard await waitFor(.map) else { return }
+        take(.explore)
+        take(.enter)
+        guard await waitFor(.playing), site == .roaming, stage is Roaming, save.album == discoveries else { return }
+        print("Race tour returned to Nahlaot")
+    }
+    #endif
 
     /// `waiting`: the opening lies over it, and the cat sits on its roof.
     private func open(_ site: World.Site, waiting: Bool = false) async throws {
@@ -355,12 +388,12 @@ final class Game {
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
     enum Choice: Hashable { case explore, races, previousRace, nextRace, resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
     /// The settings for a hand that cannot point: a step goes to the next row, a choice turns it to its next value.
-    enum Row: CaseIterable { case way, size, view, left, quiet, marks, vibration, autoTurn, numbers }
+    enum Row: CaseIterable { case autoTurn, vibration, way, size, view, left, quiet, marks, numbers }
     private(set) var picked = 0
     var steerings: [Choice] { tilt.isThere ? [.stick, .swipe, .tilt] : [.stick, .swipe] }
     private var choices: [Choice] {
         let ways = site == .roaming ? [] : steerings
-        if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.view, .marks, .vibration, .autoTurn, .numbers]).map(Choice.turn) }
+        if sheet == .settings { return (Machine.bare == nil ? Row.allCases : [.autoTurn, .vibration, .view, .marks, .numbers]).map(Choice.turn) }
         if sheet != nil { return [] }
         return switch screen {
         case .opening: [.enter, .map, .album, .settings]

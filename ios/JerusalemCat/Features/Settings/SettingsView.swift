@@ -16,13 +16,18 @@ struct SettingsView: View {
             }
             .besideWindowButtons().padding(.horizontal, 20).padding(.top, room.low ? 12 : 8).padding(.bottom, room.low ? 6 : 14).frame(maxWidth: line)
             ScrollViewReader { page in ScrollView {
-                Group {
+                VStack(spacing: 18) {
+                    VStack(spacing: 2) {
+                        row("Auto-rotate camera", "Turn behind the cat while moving", \.autoTurn).reached(.autoTurn, game)
+                        row("Vibration", "Feel taps and purring", \.vibration).reached(.vibration, game)
+                    }
+                    .toggleStyle(Switch())
                     if room.wide && hands { HStack(alignment: .top, spacing: 28) { VStack(spacing: 14) { holding }.frame(maxWidth: .infinity); VStack(spacing: 14) { size; view; switches }.frame(maxWidth: .infinity) } }
                     else { VStack(spacing: 18) { if hands { holding; size }; view; switches } }
                 }
                 .padding(.horizontal, 22).frame(maxWidth: line).padding(.vertical, 8).frame(maxWidth: .infinity)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.visible)
             .onChange(of: game.picked) { if case .turn(let row)? = game.pick { withAnimation(.smooth(duration: 0.25)) { page.scrollTo(row) } } }
             .overlay(alignment: .top) { LinearGradient(colors: [Color.cupboard, Color.cupboard.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) } // what scrolls away fades
             }
@@ -77,8 +82,6 @@ struct SettingsView: View {
                 row("Quiet screen", "Buttons fade until you touch", \.quiet).reached(.quiet, game)
             }
             row("Paw marks", "Show the next step", \.marks).reached(.marks, game)
-            row("Vibration", "Feel taps and purring", \.vibration).reached(.vibration, game)
-            row("Auto-rotate camera", "Turn behind the cat while moving", \.autoTurn).reached(.autoTurn, game)
             row("Numbers for testing", "Pictures a second, in the corner", \.numbers).reached(.numbers, game)
         }
         .toggleStyle(Switch())
