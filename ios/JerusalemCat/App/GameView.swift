@@ -134,7 +134,7 @@ struct PlayView: View {
             if game.hud.poms > 0 || game.hud.run != nil { count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates") }
             if game.hud.kittens != 0 || game.hud.run != nil {
                 Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
-                .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue("\(game.hud.kittens.nonzeroBitCount)")
+                .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue(Text(verbatim: "\(game.hud.kittens.nonzeroBitCount)"))
             }
             if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
         }

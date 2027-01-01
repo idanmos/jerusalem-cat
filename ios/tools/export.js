@@ -130,31 +130,29 @@ async function gather({cx, cz, joined, path, bounds}) {
   if (course && W.evening) { // the bulbs of the evening, as small balls that shine by themselves
     const ball = new T.SphereGeometry(.075, 6, 4), m = new T.Matrix4, c = new T.Color;
     W.g.traverse((o) => { if (o.isInstancedMesh && o.geometry.parameters?.radius === .055) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); o.getColorAt(i, c); add('plain', ball, m, {tint: [c.r / 3.2, c.g / 3.2, c.b / 3.2], shine: 1}); } });
-    // puddles under the lamps: the market after rain. A still mirror cannot be baked for every eye, so each
-    // puddle is a dark ellipse on the stones with the lamp's warm light lying in it, longer than it is wide,
-    // as a reflection stretches towards whoever looks. It shines only at night (plainSurface), so the day
-    // course, which shares this geometry's making, never sees it: it is only made for the evening.
-    const disc = new T.CircleGeometry(1, 18).rotateX(-PI / 2); let seed = 11; const r = () => { seed = seed * 1664525 + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
-    for (const lamp of W.evening.lamps) {
-      if (off(lamp.x, lamp.z) > 40 || r() < .35) continue;
-      const y = lamp.flat ?? G.at(lamp.x, lamp.z), wide = .8 + r() * 1.1, turn = r() * PI;   // a roof or hall lamp puddles on its own floor, not the street below
-      const at = new T.Matrix4().compose(new T.Vector3(lamp.x + (r() - .5) * 1.6, y + .02, lamp.z + (r() - .5) * 1.6),
-        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn), new T.Vector3(wide * 1.9, 1, wide));
-      add('plain', disc, at, {tint: [.30, .20, .10], shine: .20});
-      const core = new T.Matrix4().compose(new T.Vector3(lamp.x, y + .025, lamp.z),
-        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn), new T.Vector3(wide * .8, 1, wide * .42));
-      add('plain', disc, core, {tint: [.55, .36, .16], shine: .34});
-    }
   }
   told.push(['small things', count()]);
   // A grove is trees by the hundred, and most of them are never close to the cat: the whole tree near the way,
   // a lighter copy further off, and the least of it at the edge. In Mount Scopus and the zoo the trees were
   // more than half of what the place weighed open (132 and 127 MB); this is what brings them down.
-  const copies = new Map(), copyOf = (g, parts) => { if (!g.index) return g; const k = parts + ':' + g.uuid; return copies.get(k) || copies.set(k, lighter(g, parts)).get(k); };
+  // Leaves are cards: one that is pulled together is no leaf any more, so some of them go and the rest grow by as much.
+  const thinned = (g, k) => {
+    const I = g.index.array, P = g.attributes.position, n = I.length / 6; if (n % 1) return g;
+    const soup = {}, names = Object.keys(g.attributes), index = []; for (const a of names) soup[a] = [];
+    for (let q = 0, c = 0; q < n; q++) {
+      const ids = [...new Set(I.subarray(q * 6, q * 6 + 6))]; if (ids.length !== 4) return g;
+      if (Math.imul(q + 1, 2654435761) >>> 0 >= 4294967296 / k) continue;
+      const mid = [0, 1, 2].map((e) => ids.reduce((t, v) => t + P.array[v * 3 + e], 0) / 4), grow = Math.sqrt(k) * .96;
+      for (const v of ids) for (const a of names) { const A = g.attributes[a]; for (let e = 0; e < A.itemSize; e++) { const x = A.array[v * A.itemSize + e]; soup[a].push(a === 'position' ? mid[e] + (x - mid[e]) * grow : x); } }
+      for (let t = 0; t < 6; t++) index.push(c + ids.indexOf(I[q * 6 + t])); c += 4;
+    }
+    const h = new T.BufferGeometry(); for (const a of names) h.setAttribute(a, new T.Float32BufferAttribute(soup[a], g.attributes[a].itemSize)); h.setIndex(index); return h;
+  };
+  const copies = new Map(), copyOf = (g, leaf, far) => { if (!g.index) return g; const k = (far ? 'far:' : 'mid:') + g.uuid; return copies.get(k) || copies.set(k, leaf ? thinned(g, far ? 3.5 : 1.8) : lighter(g, far ? 9 : 16)).get(k); };
   for (const o of S.groves) o.at.forEach((e, i) => {
     const d = off(e[12], e[14], e[13]);
     if (d > (o.colors ? WOODS - 30 : o.meshes.some((m) => kindOf(m.material) === 'leaf') ? MID : WOODS)) return;
-    for (const m of o.meshes) add(kindOf(m.material), d < FULL ? m.geometry : copyOf(m.geometry, d < LIGHT ? 10 : 5), at.fromArray(e), {tint: o.colors ? o.colors[i] : [1, 1, 1]});
+    for (const m of o.meshes) add(kindOf(m.material), d < FULL ? m.geometry : copyOf(m.geometry, kindOf(m.material) === 'leaf', d >= LIGHT), at.fromArray(e), {tint: o.colors ? o.colors[i] : [1, 1, 1]});
   });
 
   told.push(['trees and cars', count()]);
