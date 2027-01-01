@@ -9,7 +9,32 @@ struct LoadingScreen: View {
     @State private var there = true
     @Environment(\.accessibilityReduceMotion) private var calm
 
+    /// Match the printed entrance on touch screens while the world loads.
     var body: some View {
+        if Machine.bare == nil {
+            if closed {
+                ZStack {
+                    CourtyardPrint.ink.ignoresSafeArea()
+                    VStack(spacing: 18) {
+                        Text("Jerusalem Cat").titled(38)
+                        ProgressView(value: min(max(progress, 0), 1))
+                            .tint(CourtyardPrint.paper).frame(maxWidth: 205)
+                            .accessibilityLabel("Jerusalem is waking up")
+                    }
+                    .foregroundStyle(CourtyardPrint.paper)
+                    VStack {
+                        Spacer()
+                        MapCredit().foregroundStyle(Color.stone).padding(.bottom, 10)
+                    }
+                }.transition(.opacity)
+            }
+        } else {
+            shutter
+        }
+    }
+
+    /// Preserve the original animated shutter on desktop and television.
+    private var shutter: some View {
         GeometryReader { space in
             if there {
                 let box = max(space.safeAreaInsets.top, 26 * Machine.scale)

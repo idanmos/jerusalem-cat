@@ -2,15 +2,89 @@ import ImageIO
 import simd
 import SwiftUI
 
-/// The first screen: a doorway in the lanes, alive, and the few ways on are the things that hang there. The board on the door leads in, and so do the door, the cat and the free street.
+/// A still printed entrance that preserves the controller order and live save hints.
 struct OpeningView: View {
     let game: Game
-    @FocusState private var focus: Game.Choice?     // a television moves it by itself
+    @FocusState private var focus: Game.Choice?
     @Environment(\.layoutDirection) private var words
     @Environment(\.dynamicTypeSize) private var letters
     @Environment(\.room) private var room
 
+    /// Use the physical doorway on TV and desktop. Touch screens use the courtyard print.
     var body: some View {
+        Group {
+            if Machine.bare == nil {
+                GeometryReader { space in
+                    let size = space.size
+                    let split = size.width > size.height * 0.72
+                    let width = split ? min(size.width * 0.5, 430) : size.width
+                    ZStack {
+                        CourtyardPrint.paper.ignoresSafeArea()
+                        if split {
+                            HStack(spacing: 0) {
+                                menu.frame(width: width)
+                                CourtyardPrint().ignoresSafeArea()
+                            }
+                        } else {
+                            CourtyardPrint().ignoresSafeArea()
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                menu.background {
+                                    CourtyardPrint.paper.ignoresSafeArea(edges: .bottom)
+                                        .overlay(alignment: .top) {
+                                            LinearGradient(colors: [CourtyardPrint.paper.opacity(0), CourtyardPrint.paper], startPoint: .top, endPoint: .bottom)
+                                                .frame(height: 60).offset(y: -60)
+                                        }
+                                }
+                            }
+                        }
+                    }
+                }
+                .defaultFocus($focus, .enter)
+            } else {
+                doorway
+            }
+        }
+        .allowsHitTesting(!game.veiled)
+        .opacity(game.veiled ? 0 : 1)
+    }
+
+    /// One clear way into the neighborhood, with direct access to all three secondary actions.
+    private var menu: some View {
+        VStack(spacing: 8) {
+            waits.font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center).padding(.bottom, 3)
+            sign(.enter) {
+                Text(game.save.album == nil ? "Into the lanes" : "Back to the lanes")
+                    .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+            }
+            .buttonStyle(CourtyardAction(picked: picked(.enter)))
+            HStack(spacing: 4) {
+                shortcut(.map, "City map", "map")
+                shortcut(.album, "Album", "book.closed")
+                shortcut(.settings, "Settings", "slider.horizontal.3")
+            }
+            MapCredit(links: true).foregroundStyle(.white).background(Color.night, in: Capsule())
+        }
+        .foregroundStyle(CourtyardPrint.ink)
+        .padding(.horizontal, 22).padding(.bottom, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// A labeled shortcut with a full-width touch target and visible controller focus.
+    private func shortcut(_ choice: Game.Choice, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        sign(choice) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 21, weight: .medium))
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 60).contentShape(.rect)
+        }.buttonStyle(.plain).ring(picked(choice), 8)
+    }
+
+    /// The original spatial menu remains available to non-touch platforms.
+    private var doorway: some View {
         GeometryReader { space in
             let size = space.full, shot = OpeningShot(aspect: Float(size.width / max(1, size.height)))
             TimelineView(.periodic(from: .now, by: 1)) { _ in wall(Lit(shot, size, game.light(at: game.hour)), low: space.safeAreaInsets.bottom) } // a minute there is a second here
@@ -231,5 +305,45 @@ private struct Sinks: ButtonStyle {
         let down = configuration.isPressed
         configuration.label.contentShape(.rect).ring(picked, 6).brightness(down ? -0.07 : 0).offset(y: down ? 3 : 0).ticks(down ? 1 : 0)
             .animation(down ? .easeOut(duration: 0.05) : .spring(duration: 0.3, bounce: 0.5), value: down)
+    }
+}
+
+/// The central screen-print panel is framed independently of system reading direction.
+struct CourtyardPrint: View {
+    @Environment(\.layoutDirection) private var reading
+    static let ink = Color(red: 0, green: 0.26, blue: 0.31)
+    static let paper = Color(red: 1, green: 0.92, blue: 0.78)
+
+    var body: some View {
+        GeometryReader { space in
+            let w = space.size.width, h = space.size.height
+            let height = max(h, w * 1.65)
+            ZStack {
+                Image(decorative: "CourtyardPoster").resizable()
+                    .frame(width: max(3.025 * w, 1.51 * height), height: height)
+                Text("Jerusalem Cat")
+                    .font(.system(size: min(w * 0.122, height * 0.061), weight: .black, design: .rounded))
+                    .fontDesign(nil).multilineTextAlignment(.center)
+                    .foregroundStyle(Self.paper).shadow(color: Self.ink, radius: 2, y: 3)
+                    .frame(width: min(w * 0.55, height * 0.265))
+                    .offset(x: w * (reading == .rightToLeft ? -0.14 : 0.14), y: -height * 0.26)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(width: w, height: height)
+            .frame(width: w, height: h, alignment: .top)
+            .clipped()
+        }
+    }
+}
+
+/// A glazed teal sign with an inset line, a strong pressed state and no ambient animation.
+struct CourtyardAction: ButtonStyle {
+    let picked: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(CourtyardPrint.paper)
+            .background(CourtyardPrint.ink, in: RoundedRectangle(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(CourtyardPrint.paper.opacity(0.8)).padding(4) }
+            .brightness(configuration.isPressed ? 0.15 : 0)
+            .ring(picked, 10)
     }
 }
