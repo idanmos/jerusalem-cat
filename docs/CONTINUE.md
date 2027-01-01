@@ -58,7 +58,7 @@ What fails or was not run, so nobody takes it for green:
 - `verify-native.sh` has not been run since `3ebadb7`. There it already ended with exit 1: 29 of 36 recordings matched (course 3 tilt, and courses 9 and 10 in all three ways, did not), and the scenarios `keys` and `bench` failed.
 - The 36 recordings were replayed alone with the source of `3ebadb7` and of `6750c26`: the same result to the last digit, with the same seven that do not match. So this day's work did not touch the runs.
 - `keys` passes since 1 January: its stick stood outside the dead middle. `bench` passes too: 18 places of 18.
-- On the street of 06:50 on 1 January 15 of the 17 scenarios pass. `camera` fails by one centimetre (the eye comes as near as 0.44 m once, the limit is 0.45), `objects` by one place where the nose is 10 cm inside something (32.56, 11.13).
+- Measured again after every drawn top became a body (the street of 1 January, 07:40): of the scenarios `objects` fails by one place where the nose is 10 cm inside something (32.56, 11.13), and `kitten` by one picture in which a kitten moves too far, at (-25.5, -6.6); all trips come home. `roofs` climbs 55 of 56 walls. `camera` passes again, but it stands on a knife's edge: on the street before, the eye came as near as 0.44 m once (the limit is 0.45).
 - The pace is not steady: on an iPhone 18 Pro Max 57 to 59 pictures a second at rest, 46 to 53 in motion, the slowest 33 to 42 ms, on the streets of installs 12 and 13 alike (`tools/pace.sh`). The game's own work is 0.4 to 1.6 ms of that. In the simulator the main thread needs 2.5 ms a picture whether the cat moves or not, so the drawing is the suspect, **a hypothesis** until the next log from the phone.
 
 ## Running log, 31 December (Claude, Opus 5.6)
@@ -119,6 +119,7 @@ What fails or was not run, so nobody takes it for green:
 | 07:30, 1 January | The four commits after `82fb0d5` | A kitten finds its own way down from any roof, tiled ones too. A cat that swings round a wall in the middle of a hop swings back at three metres a second instead of all at once | Scenario `kitten` passes without a fault for the first time: 60 of 60 trips, 999 of 1,000 kittens set down alone. `courtyard`, `home`, `guide`, `bench`, `tree`, `keys`, `cape`, `loose`, `courts`, `cars` pass, `roofs` 55 of 56 walls. The 36 recordings are the same as before the change |
 | 07:30, 1 January | The same | The next visit knows which secrets were found, and the voice no longer leads to them again. They were kept in the save all along, but not handed on | `native-regressions.py` holds the two lines. Not played over two visits |
 | 07:30, 1 January | The same | The paint and glass of the parked cars mirror sky, houses and road | Five places in the simulator before and after. What it costs is not measured |
+| 07:45, 1 January | The commits after `7aa75f8` | Every drawn top is a body now: 11 pots on a slope, planks on legs, a table, beds of earth. 19 of 1,899 tops lay on nothing, now none, and `solids.py` ends with an error if there is one | `solids.py --check`, scenarios `objects`, `solid`, `bench`, `courtyard`, `roofs`, `tree`, `courts`, `cars`, `loose`, `camera`, `guide`, `home`. `objects` and `kitten` fail by one place each, see above |
 
 ### The owner's decisions of this day
 

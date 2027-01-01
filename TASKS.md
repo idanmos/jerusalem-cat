@@ -48,7 +48,7 @@ What changed when, and what the owner said, is in the [running log](docs/CONTINU
 - [ ] People: skirts have no inner side.
 - [x] No text is left over that no screen shows (`python3 ios/tools/texts.py --check`).
 - [x] Every object, first round: every drawn piece is a body with a flat, sloping or round top (`tools/solids.py --mesh`), 418 of 908 carry a cat, and the cat gets on and off 196 of the 197 in its reach. The leap of 1.8 m is the top of what pet-care sites give for a grown cat from standing, [1.5 to 1.8 m](https://strangeanimals.info/pets/cats/how-high-can-cats-jump), five to six times its height; no study was found, so it is not known better.
-- [ ] Every object, second round: the four that the scenario `objects` names, `bench` 11 of 12, under a bench and under a parked car, the tail in the shoulder of a tank, a paw over a narrow edge.
+- [ ] Every object, second round: the one nose that the scenario `objects` names, `bench` 11 of 12, under a bench and under a parked car, the tail in the shoulder of a tank, a paw over a narrow edge.
 - [x] The things on the roofs are whole, second round of `mend.py`. Solar collectors here [look south](https://www.energy.gov/node/1265711), dishes to [4 degrees west](https://satbeams.com/satellites/2368-amos-3), bearing 237 by our own sum.
 - [x] The kitten's whole trip in a test (scenario `kitten`): 60 of 60 trips and 8 of 8 whole visits end at home, and a kitten set down alone on 1,000 roofs, rims, tanks and garden walls comes to the cat 999 times. The scenario passes without a fault since 1 January. *Not tried:* a phone.
 - [ ] Always something to do next: in the first ten minutes the longest stretch with nothing new is 302 s at worst and 146 s in the middle.
