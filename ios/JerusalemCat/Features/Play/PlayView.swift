@@ -26,7 +26,7 @@ struct PlayView: View {
                 HStack(spacing: 8) {
                     Counters(game: game).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in withAnimation(.smooth(duration: 0.3)) { counted = width > 0 ? width + 18 + thumbs.edges.left : 0 } }
                     Spacer(minLength: 0)
-                    if !Machine.isTV { Button { game.pause() } label: { Image(systemName: "pawprint.fill") }.buttonStyle(Round(size: Thumbs.pause, away: rests)).accessibilityLabel("Pause") }
+                    if !Machine.isTV { Button { game.pause() } label: { Image(systemName: "pause.fill") }.buttonStyle(CourtyardControl(size: Thumbs.pause, away: rests)).accessibilityLabel("Pause") }
                 }
                 .frame(height: Thumbs.pause * Machine.scale).overlay { Way(game: game) }.besideWindowButtons()
                 if game.controls.numbers { SpeedLine(game: game) }
@@ -67,7 +67,7 @@ private struct ActButton: View {
                 .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                 .animation(.spring(duration: 0.35, bounce: 0.5), value: doing.sign)
         }
-        .buttonStyle(Round(size: Thumbs.meow, away: away, colour: .turquoise)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+        .buttonStyle(CourtyardControl(size: Thumbs.meow, away: away)).disabled(Machine.isTV).accessibilityLabel(doing.name)
         .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
     }
     private var doing: (name: LocalizedStringKey, sign: Drawing) {

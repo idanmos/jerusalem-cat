@@ -216,18 +216,52 @@ extension View {
 /// The one big button. Its rim and bolts are lit while a jump would land on something.
 struct JumpFace: View {
     var size = Thumbs.jump, down = false, near = false
+    /// Leave room for the landing surface around the touch target.
     var body: some View {
-        Drawing.leap.fill(style: FillStyle(eoFill: true)).frame(width: size * 0.76, height: size * 0.76).frame(width: size, height: size)
-            .enamel(.amber, down: down).overlay { if near && !down { Glow(breathes: true).transition(.opacity) } }.animation(.easeOut(duration: 0.2), value: near)
-            .environment(\.layoutDirection, .leftToRight) // a picture, not a word
+        Drawing.leap.fill(CourtyardPrint.ink, style: FillStyle(eoFill: true))
+            .frame(width: size * 0.59, height: size * 0.59)
+            .frame(width: size, height: size)
+            .background(down ? Color.lamp : CourtyardPrint.paper, in: Circle())
+            .overlay { Circle().strokeBorder(CourtyardPrint.ink.opacity(0.65), lineWidth: 1.5).padding(4) }
+            .overlay { if near && !down { Circle().strokeBorder(Color.lamp, lineWidth: 4) } }
+            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+            .scaleEffect(down ? 0.93 : 1)
+            .environment(\.layoutDirection, .leftToRight)
     }
 }
-/// The stick: an enamel hoop where a thumb may come down, and its knob while one holds it. Each fills the room it is given, and its shadow goes beyond.
+
+/// Translucent movement boundary with a visible center when the stick is idle.
 struct StickRing: View {
     var held = false
-    var body: some View { Image(decorative: "StickRing").resizable().scaledToFit().scaleEffect(140 / 128).brightness(held ? 0.08 : 0) }
+    var body: some View {
+        Circle().fill(CourtyardPrint.ink.opacity(held ? 0.34 : 0.2))
+            .overlay { Circle().strokeBorder(.white.opacity(0.78), lineWidth: 2) }
+            .overlay { if !held { Circle().fill(.white.opacity(0.48)).scaleEffect(0.37) } }
+            .shadow(color: .black.opacity(0.28), radius: 2)
+    }
 }
-struct StickKnob: View { var body: some View { Image(decorative: "StickKnob").resizable().scaledToFit().scaleEffect(72 / 56) } }
+
+/// The knob tracks the same thumb displacement as the movement calculation.
+struct StickKnob: View {
+    var body: some View { Circle().fill(CourtyardPrint.paper).shadow(radius: 3) }
+}
+
+/// Compact action surface with the same hit area as the original controls.
+struct CourtyardControl: ButtonStyle {
+    let size: CGFloat
+    let away: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(CourtyardPrint.paper)
+            .frame(width: size, height: size)
+            .background(CourtyardPrint.ink.opacity(configuration.isPressed ? 1 : 0.84), in: Circle())
+            .overlay { Circle().strokeBorder(CourtyardPrint.paper.opacity(0.8), lineWidth: 1.5) }
+            .scaleEffect(configuration.isPressed ? 0.93 : 1)
+            .ticks(configuration.isPressed ? 1 : 0)
+            .opacity(away ? 0 : 1).padding(5).contentShape(.rect).padding(-5)
+    }
+}
+
 /// The answer to a short touch, where it was. It grows and goes.
 struct TapRing: View { var body: some View { Circle().strokeBorder(Color.night.opacity(0.85), lineWidth: 8).overlay { Circle().inset(by: 2).strokeBorder(Color.whiteTin, lineWidth: 4) } } } // white with a dark rim: it is seen on sunlit stone and on asphalt
 
