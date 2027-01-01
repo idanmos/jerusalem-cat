@@ -1,12 +1,14 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex 01:51 local. Cat and courtyard realism, matched comparison and device preview.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
 Completed by Codex, January 2. Recovered 68 local and 12 lane commits, joined the native branch, regenerated Nahlaot, restored 36 recordings, made vibration and auto turn optional, repaired cape visibility and follower support, added 12 optional offline races, moved the app to Swift 6 and installed preview 18. Device gameplay is unverified.
 
 Preview 19, January 2. Codex installed the signed courtyard prototype without launching it. The iron fan, plant and pot are original art inspired by the courtyard study. Their dimensions are artistic estimates. The sealed arch and landing dimensions follow court.py and CourtyardLedges.swift. See [art direction](docs/ART_DIRECTION.md).
+
+Codex, January 2. Simulator build passed. Captured a controlled baseline with CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 (cat xyz and yaw, eye xyz, target xyz, field). Next compare coat and ground contact. No device changes in this step.
 
 ## Next
 

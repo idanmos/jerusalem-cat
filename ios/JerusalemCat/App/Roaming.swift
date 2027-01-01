@@ -41,7 +41,7 @@ final class Roaming: Stage {
         kittens = try life.kittens.indices.map { try CatBody(.other(coat: [2, 4, 3][$0 % 3]), fur: tools.fur, world: tools.world) }
         cats = try life.cats.indices.map { try CatBody(.other(coat: $0 % 4 + 1), fur: tools.fur, world: tools.world) }
         self.life = life
-        tour = Machine.asked("CATPOS")?.split(separator: ";").map { $0.split(separator: ",").compactMap { Float($0) } }.filter { $0.count == 4 || $0.count == 6 } ?? []
+        tour = Machine.asked("CATPOS")?.split(separator: ";").map { $0.split(separator: ",").compactMap { Float($0) } }.filter { $0.count == 4 || $0.count == 6 || $0.count == 11 } ?? []
         walker = tour.first.map { Walker(place: place, on: [$0[0], $0[1], $0[2]], yaw: $0[3]) } ?? Walker(place: place, on: life.start, yaw: 0)
         hours = Machine.asked("CATHOUR")?.split(separator: ";").compactMap { Float($0) } ?? []
         if let hour = hours.first { tools.world.stay(atHour: hour) }
@@ -124,6 +124,10 @@ final class Roaming: Stage {
         var rest = leisure.update(dt, walker)
         if shot == .opening { rest = .init(wash: rest.wash && !rising, stretch: rising) } // before a guest it does not lie down
         if let scene, !scene.parting { pose.update(dt, scene.host(walker), act: scene.act, gaze: scene.gaze) }
+        else if lens != nil && body.root.isEnabled {
+            let ahead = V3(-sin(walker.yaw), 0.33, -cos(walker.yaw))
+            pose.update(dt, walker, act: .init(), gaze: walker.position + ahead)
+        }
         else { pose.update(dt, walker, act: life.antics.busy ? life.antics.act : rest, gaze: shot == .opening && sin(time * 0.4) > -0.2 ? eye.position : life.gaze(from: walker.position)) } // it looks up at whoever stands there, and away again
         cape.update(dt, pose, gliding: walker.gliding && walker.state == .air,
                     floor: { walker.floor([$0.x, $0.z], below: $0.y + 0.3) },
@@ -166,12 +170,18 @@ final class Roaming: Stage {
         pointer = shot == .follow ? guide.goal : nil
     }
 
+    /// Advances the simulator tour. Eleven values specify cat pose, eye, target and vertical field of view.
+    /// - Parameter dt: Elapsed simulation time in seconds.
     private func travel(_ dt: Float) {
         stay -= dt
         guard stay <= 0, stop < tour.count else { return }
         let s = tour[stop]; stay = 3
         lens = s.count == 6 ? Eye(position: [s[0], s[1], s[2]], target: [s[0] - sin(s[3]) * cos(s[4]), s[1] + sin(s[4]), s[2] - cos(s[3]) * cos(s[4])], field: s[5]) : nil
-        body.root.isEnabled = lens == nil
+        if s.count == 11 {
+            (pose, cape, leisure) = (CatPose(), Cape(cut: .shoulder), Leisure())
+            lens = Eye(position: [s[4], s[5], s[6]], target: [s[7], s[8], s[9]], field: s[10])
+        }
+        body.root.isEnabled = s.count != 6
         walker = Walker(place: walker.place, on: [s[0], s[1], s[2]], yaw: s[3]); camera = FollowCamera(behind: walker, view)
         if hours.count > 1 { tools.world.stay(atHour: hours[stop % hours.count]) }
         print("TOUR", stop); fflush(stdout); stop += 1

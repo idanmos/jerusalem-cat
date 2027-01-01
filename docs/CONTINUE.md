@@ -4,6 +4,8 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
+Codex, January 2. Simulator build passed. Captured a controlled baseline with CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 (cat xyz and yaw, eye xyz, target xyz, field). Next compare coat and ground contact. No device changes in this step.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |
