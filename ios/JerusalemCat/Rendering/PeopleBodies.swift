@@ -11,6 +11,7 @@ final class PeopleBodies {
     private var all: [(entity: Entity, models: [Entity], material: CustomMaterial, lids: [Entity], body: Int, faded: Float)] = []
     private var last = 0.0
     private let lidMesh = MeshResource.generateSphere(radius: 1)
+    private let world: World
 
     // Where each body's eyes sit and the tone of its skin, measured on the bodies tools/people.py makes
     // (the eye pieces of people.things; the tones are the ones named there). x is half the distance between
@@ -27,6 +28,7 @@ final class PeopleBodies {
     static func winter(_ day: Int) -> Bool { day >= 319 || day <= 74 }
 
     init(_ world: World, count: Int) throws {
+        self.world = world
         let look = world.roamingLook, worn = look.live && PeopleBodies.winter(look.dayOfYear) ? "winter" : "summer"
         let bodies = try Shapes(world, file: "Places/people", "things") { $0.contains("body") || $0.contains(worn) }   // the other clothes stay in the file
         for i in 0..<count {
@@ -54,7 +56,7 @@ final class PeopleBodies {
 
     /// `past`: the eye that looks past them at the cat, which is `from`. Whoever stands between the two fades away
     func show(_ figures: [Figure], from eye: V3, past: V3? = nil, reach: Float = 60, may: (V3) -> Bool = { _ in true }) {
-        let now = Date().timeIntervalSinceReferenceDate, dt = Float(min(0.1, now - last)); last = now
+        let now = Date().timeIntervalSinceReferenceDate, dt = Float(min(0.1, now - last)), look = world.roamingLook; last = now
         for (i, p) in figures.enumerated() where i < all.count {
             let away = simd_length(p.position - eye), seen = p.isOut && away < reach && may(p.position), far = away > (all[i].models[1].isEnabled ? 12 : 13) ? 1 : 0
             all[i].entity.isEnabled = seen
@@ -66,6 +68,7 @@ final class PeopleBodies {
             let step = min(1, p.speed / 1.25)
             if let past { all[i].faded += (FollowCamera.hides(p.position, tall: 1.75 * p.size, from: past, cat: eye) - all[i].faded) * ease(9, dt) }
             all[i].material.custom.value = [p.stride, step, p.wave + 2 * min(31, (all[i].faded * 33).rounded()), p.head]
+            all[i].material.specular.scale = look.live ? look.lamps : 0   // the four numbers are full of the pose: this one says how much the lamps of the lanes burn
             for part in all[i].models[far].children { part.components[ModelComponent.self]?.materials = [all[i].material] }
             blink(i, p, step: step, near: far == 0 && all[i].faded < 0.1, now: now)
         }

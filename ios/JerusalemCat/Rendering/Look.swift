@@ -14,8 +14,8 @@ import RealityKit
 /// The baked light of a place (tools/bake.cpp) is not made again for every hour. What was worked out ahead is how
 /// much of the sky a point sees and how much light the walls around give back on that one afternoon; here those two
 /// numbers are only scaled by the hour (`forShaders`), which is exact at the baked hour and near enough away from
-/// it. The lamps of the roaming have no bake of their own yet: at night the walls' number, scaled and warmed in
-/// the shader, stands in for their light in the alleys.
+/// it. The lamps of the roaming have a picture of their own (tools/lamps.py); at night a fifth of the walls' number
+/// stays beside it, for what the walls give back.
 struct Look: Equatable {
     var sun: Float = 1         // 1 is the strength in the web game
     var walls: Float = 1       // light that comes back from the walls around, worked out ahead
@@ -91,8 +91,8 @@ struct Look: Equatable {
         let strength = night ? 0.075 : live ? 1.34 * sunStrength * (1 - darkness) + 0.12 * darkness : 1
         return 1.655 * 2145.7 * sun * strength
     }
-    /// A lamp's light that goes with the cat after dark, in lumens: the lanes have no lamps of their own yet, and the player has to find the cat.
-    var beside: Float { 26000 * lamps }
+    /// The one real lamp, which stands before the cats in the scene at home after dark, in lumens. The lanes are lit by their own lamps: tools/lamps.py
+    var beside: Float { 9000 * lamps }
     /// What the shaders are told: x the walls' light, y the sky's, z the haze, each already scaled by the hour, and
     /// w the place (0 roaming, 1 a course, 2 an evening course) with the sun's bearing and height packed into its
     /// fraction, since four numbers are all a material carries. The bearing in tenths of a degree and the height
@@ -103,7 +103,7 @@ struct Look: Equatable {
         let bearing = (sunBearing.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
         let packed = (floor(bearing * 10) * 1000 + floor((clamp(sunHeight, -1, 1) + 1) / 2 * 900) + 50) / 3_600_000
         guard live, !night else { return [night ? walls * 3.4 : walls, sky, haze, place + packed] }
-        let wallsScale = (0.2 * daylight + 0.55 * sunStrength) * (1 - lamps) + 1.25 * lamps
+        let wallsScale = (0.2 * daylight + 0.55 * sunStrength) * (1 - lamps) + 0.25 * lamps
         return [walls * wallsScale, sky * min(1, skyLight.y / (made ?? 1)), haze * lerp(0.55, 1, daylight), place + packed]
     }
     /// What the surfaces make of all this. Two hours with nearly the same numbers look the same.

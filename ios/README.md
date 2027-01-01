@@ -124,6 +124,8 @@ python3 ios/tools/solids.py --mesh ios/Data/Places/roaming.mesh ios/Data        
 python3 ios/tools/panes.py                                          # one number for each window, last of all. --check only looks
 python3 ios/tools/steps.py                                          # the steps of the climb -> Data/Places/steps.things. Again when CourtyardLedges.swift or roaming.mesh changes
 python3 ios/tools/cells.py ios/Data/Places/roaming.mesh                 # the very last: cuts the street into pieces that the eye can leave out. With 0 it joins them again: do that before any tool above runs on a finished street
+python3 ios/tools/lamps.py                                          # hangs the street lamps (Places/lamps.mesh) and works out what every lamp lights after dark (ground_lamps.png). After any change of the street. --check only looks
+python3 ios/tools/mast.py                                           # the head and the mast of the Clal Center (Places/mast.mesh). --check only looks
 sh ios/tools/pace.sh <device> <bundle id>                               # what a phone really did: ten seconds of play to a line, fetched over the cable. For this Mac only, never into the repository
 python3 ios/tools/check-models.py                                   # holds both packs to what was measured and to the rules
 python3 ios/tools/trees.py /tmp/trees.json                            # olive, carob, pine and cypress, and their leaves (Data/leaves.png). export.js makes them by itself; TREES=<file> uses ready ones

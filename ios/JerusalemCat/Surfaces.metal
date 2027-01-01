@@ -36,6 +36,8 @@ struct Skin {
     float back = 0;     // light from the walls around
     float3 glow = float3(0);
     bool smooth = false; // no picture of bumps
+    bool floor = false;  // the ground of the roaming: its light from the lamps is in a picture
+    float low = 0.25;    // how much of that light comes back from the ground to what stands on it
 };
 
 // custom_parameter: x light from the walls, y sky, z haze, each already scaled by the hour, and w the place
@@ -51,16 +53,50 @@ static float sunBearingOf(float4 look) { return floor(fract(look.w) * 3600000.0 
 static float3 sunDirOf(float4 look) { float b = sunBearingOf(look) * 0.0174533, s = sunHeightOf(look), c = sqrt(max(0.0, 1.0 - s * s)); return float3(c * sin(b), s, -c * cos(b)); }
 static float daylightOf(float4 look) { return smoothstep(-0.10, 0.08, sunHeightOf(look)); }
 static float lampsOf(float4 look) { return 1.0 - smoothstep(-0.07, 0.05, sunHeightOf(look)); }
+static float lanesLit(float4 look) { return placeOf(look) < 1.0 ? lampsOf(look) : 0.0; } // the lamps of the roaming
 static float darknessOf(float4 look) { return 1.0 - smoothstep(-0.28, 0.01, sunHeightOf(look)); }
 static float day(realitykit::surface_parameters p) { return daylightOf(p.uniforms().custom_parameter()); }
 static float lamps(realitykit::surface_parameters p) { return lampsOf(p.uniforms().custom_parameter()); }
-static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
+// After dark the lanes of the roaming are lit by their own lamps. tools/lamps.py worked it out ahead in Data/ground_lamps.png, with the shadows: the light on the
+// ground in red for the warm lanterns and in green for the white street lamps, and in blue the two lamps that a place sees; its last rows say where those hang.
+// What stands on the ground is lit from there, dot by dot, so that stone shows its face to its lamp. No light of RealityKit's own is spent on it.
+constant float3 LANTERN = float3(1.0, 0.74, 0.46), STREET = float3(1.0, 0.94, 0.84);
+constant float4 LAMPS[5] = {float4(0.0), float4(LANTERN * 4.2, 13.0), float4(STREET * 11.0, 25.0), float4(LANTERN * 2.6, 10.0), float4(STREET * 8.0, 20.0)}; // how strong, and how far it reaches: KINDS in lamps.py
+static float3 oneLamp(metal::texture2d<half> map, uint2 place, float3 at, float3 n) {
+    float3 a = round(float3(map.read(place).rgb) * 255.0), b = round(float3(map.read(place + uint2(1, 0)).rgb) * 255.0);
+    float4 lamp = LAMPS[min(uint(b.z), 4u)];
+    float3 to = float3((a.x * 256.0 + a.y) / 65535.0 * 124.0 - 62.0, a.z * 0.05 - 4.0, (b.x * 256.0 + b.y) / 65535.0 * 124.0 - 62.0) - at;
+    float q = dot(to, to);
+    if (b.z < 0.5 || q > lamp.w * lamp.w) return float3(0.0);
+    to /= sqrt(q);
+    float gives = b.z == 2.0 ? smoothstep(0.06, 0.45, to.y) * (1.0 - 0.4 * smoothstep(0.5, 1.0, to.y)) : fall(0.45, 0.85, -to.y), k = q / (lamp.w * lamp.w), ends = max(1.0 - k * k, 0.0);
+    float faces = dot(n, to);
+    if (q < 0.026 && faces < 0.0 && b.z < 2.0) return lamp.rgb * gives * 1.3; // the glass of the lantern itself
+    return lamp.rgb * gives * ends * ends * max(faces, 0.0) / max(q, 0.12);
+}
+static float3 byLamps(realitykit::surface_parameters p, Skin s, float3 at) {
+    float3 flat = p.geometry().normal(), n = s.smooth ? flat : normalize(p.geometry().tangent() * s.bump.x + p.geometry().bitangent() * s.bump.y + flat * s.bump.z);
+    float2 there = (at.xz + flat.xz * 0.3) / 124.0 + 0.5; // a wall asks a little before itself
+    if (any(abs(there - 0.5) > 0.49)) return float3(0.0);
+    auto map = p.textures().specular();
+    float2 ground = float2(map.sample(framed, there, level(0.0)).rg);
+    float3 light = (LANTERN * ground.r * ground.r + STREET * ground.g * ground.g) * 1.5;
+    uint pair = uint(round(float(map.read(uint2(there * 512.0)).b) * 255.0));
+    if (pair == 0) return light * (s.floor ? 1.0 : s.low);
+    uint2 place = uint2(pair % 128 * 4, 511 - pair / 128);
+    float3 one = oneLamp(map, place, at, n) + oneLamp(map, place + uint2(2, 0), at, n);
+    if (!s.floor) return one + light * s.low;
+    float3 even = oneLamp(map, place, at, flat) + oneLamp(map, place + uint2(2, 0), at, flat);
+    return light * clamp((one.g + 0.01) / (even.g + 0.01), 0.45, 1.8); // the picture knows the shadows, this every stone
+}
+static void finish(realitykit::surface_parameters p, Skin s, float4 look, float on) { // on: how much the lamps of the roaming burn
     float3 at = p.geometry().world_position();
     float3 seen = (p.uniforms().world_to_view() * float4(at, 1.0)).xyz;
     float far = length(seen);
     float haze = (1.0 - exp(-pow(max(far - 12.0, 0.0) / 2600.0, 1.15))) * look.z;
     float toSun = fifth(max(dot(-p.geometry().view_direction(), sunDirOf(look)), 0.0)) * daylightOf(look);
     float3 light = s.color * mix(LAMPWARM, WARM, daylightOf(look)) * s.back * look.x + s.glow;
+    if (on > 0.0) light += s.color * byLamps(p, s, at) * on;
     auto out = p.surface();
     out.set_base_color(half3(saturate(s.color) * (1.0 - haze)));
     out.set_emissive_color(half3(light * (1.0 - haze) + mix(DUSK, HAZE + GLOW * toSun * 0.16, daylightOf(look)) * haze));
@@ -70,7 +106,7 @@ static void finish(realitykit::surface_parameters p, Skin s, float4 look) {
     out.set_ambient_occlusion(half(saturate(s.sky * look.y)));
     out.set_specular(half(0.5));
 }
-static void finish(realitykit::surface_parameters p, Skin s) { finish(p, s, p.uniforms().custom_parameter()); }
+static void finish(realitykit::surface_parameters p, Skin s) { float4 look = p.uniforms().custom_parameter(); finish(p, s, look, lanesLit(look)); }
 
 static float3 bumpFrom(float3 c, float strength) { float3 n = c * 2.0 - 1.0; return float3(n.xy * strength, max(n.z, 0.2)); }
 static float3 tint(realitykit::surface_parameters p) { float3 c = p.geometry().color().rgb; return c * c; } // stored as a square root
@@ -398,6 +434,7 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     skin.rough = s.rough;
     skin.sky = mix(0.85, light.r * light.r, here);
     skin.back = mix(0.08, light.g * light.g, here);
+    skin.floor = true;
     inShade(p, skin);
     return skin;
 }
@@ -480,7 +517,8 @@ static bool thingOpens(realitykit::surface_parameters p) { return opens(p, 0.24,
 [[visible]] void plainSurface(realitykit::surface_parameters p) {
     if (thingOpens(p)) discard_fragment();
     Skin s = lit(p, tint(p)); s.smooth = true; s.rough = 0.62;
-    s.glow = s.color * p.geometry().uv1().y * lamps(p) * float3(5.0, 3.6, 2.2); // a lamp, lit as the sun sets
+    float shine = p.geometry().uv1().y;
+    s.glow = s.color * lamps(p) * (shine > 1.5 ? float3(9.0, 8.6, 7.8) : shine * float3(5.0, 3.6, 2.2)); // a lamp, lit as the sun sets; 2 is a white one
     finish(p, s);
 }
 // feathers that lie on each other like tiles, for the birds that tools/sculpt.py makes. uv0: the row and the place in it; uv1: how clear they are, and how wet it shines
@@ -727,7 +765,9 @@ static float3 limb(float3 v, float place, float l, float4 pose, float t) { // pl
     else if (kind < 6.0) c *= 0.80 + 0.4 * abs(sin(q.y * 620.0 + 0.6 * sin(q.x * 1100.0)));
     s.color = c;
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    float on = p.material_constants().specular_scale();
+    s.back *= 1.0 - 0.85 * on;
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK), on); // a pose, not the hour: the baked afternoon, and the lamps after it
 }
 // ---- the mountain gazelle: one skin over twenty-two bones, two of which carry each point. Shapes and bones: tools/gazelles.py
 // custom_parameter: x where in the step the legs are, y 0...1 walking, 1...2 walk into gallop, z a leap from stretched 1 to gathered -1, w how low the head is (0...511) * 8 + its turn + 4
@@ -831,7 +871,7 @@ static float3 gazelleBone(float3 v, float place, float bone, float4 pose, float 
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK), 0.0); // a pose, not the hour: the baked afternoon
 }
 
 // ---- the big animals of the zoo: the same bones as the gazelle, with joints of their own. Shapes: tools/beasts.py
@@ -940,7 +980,7 @@ static float patches(float2 p) {
     s.back = 0.13 * (1.0 - 0.5 * s.sky);
     s.rough = mix(rough, 0.12, wet);
     s.smooth = true;
-    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK)); // a pose, not the hour: the baked afternoon
+    finish(p, s, float4(1.0, 1.0, 1.0, DAY_LOOK), 0.0); // a pose, not the hour: the baked afternoon
 }
 // ---- the sky: a photograph, brighter than the screen where the sun is. On a course it is the baked afternoon
 // as it always was; in the roaming the same clouds dim and cool through twilight, the last light stands where the
@@ -1051,7 +1091,9 @@ static Skin eye(float3 rest, float3 iris) {
     s.color = c * (0.8 + 0.4 * chance(cell)) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
-    s.back = mix(0.16, 0.05, lamps(p)); // at night a real lamp light falls on the cat; the uniform wash steps back
+    s.back = mix(0.16, 0.05, lamps(p)); // at night the lamps of the lanes fall on the cat; the uniform wash steps back
+    s.color = mix(s.color, dot(s.color, float3(0.3, 0.6, 0.1)) * float3(1.3, 0.95, 0.7), 0.35 * lanesLit(p.uniforms().custom_parameter())); // in little light an eye sees less colour: ginger, not red
+    s.low = 0.6;
     s.smooth = true;
     float edge = cube(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())));
     s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips

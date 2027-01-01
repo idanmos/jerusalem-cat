@@ -21,7 +21,7 @@ final class Roaming: Stage {
     var marks = true                   // paws on the steps, and the arrow to them
     private(set) var pointer: Guide.Goal?
     private var guide = Guide()
-    private let lampLight = Entity()   // one real light at dusk, carried with the cat like the evening course's
+    private let lampLight = Entity()   // one real light after dark, in the scene at home only
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
     private var fullField: Float { lerp(48, 62, Float(upright(Double(aspect)))) }
@@ -104,7 +104,7 @@ final class Roaming: Stage {
         let wish = V2(thumb.x * c + thumb.y * s, thumb.y * c - thumb.x * s)
         life.update(dt, hero: &walker, wish: wish, press: hands.takePress(), held: hands.jumping, hour: tools.world.roamingHour, stick: thumb)
         tools.feel.sing(hour: tools.world.roamingHour)   // dawn chorus, night silence
-        lampLight.position = shot == .opening ? OpeningShot.on(0, 2.1, out: 0.5) : walker.position + (scene?.lamp(over) ?? [0, 2.2, 0]) // there the lamp over the door
+        lampLight.position = walker.position + (scene?.lamp(over) ?? [0, 2.2, 0])
         lightLamp()
         tell()
         if shot == .home, scene == nil, walker.state == .ground, walker.speed < 0.3 {
@@ -143,7 +143,7 @@ final class Roaming: Stage {
         for event in life.events { tools.feel.hear(event) }
     }
 
-    private func lightLamp() { lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.beside }
+    private func lightLamp() { lampLight.isEnabled = scene != nil; lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.beside * over }
     /// Whether the sun reaches a point now, or a house stands before it
     func sunny(_ p: V3) -> Bool {
         let way = tools.world.roamingLook.toLight

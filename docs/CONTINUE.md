@@ -1,6 +1,6 @@
 # Jerusalem Cat | Current handoff
 
-Updated 1 January 2027, 06:00, by Claude (Opus 5.6). Branch `claude/native-ios-game`. All of this work is **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
+Updated 1 January 2027, 05:55, by Claude (Opus 5.6). Branch `claude/native-ios-game`. All of this work is **local on one Mac and not pushed**: the server still ends at `3ebadb7`. This file is the current snapshot. [TASKS](../TASKS.md) owns all open work and the single live claim.
 
 ## Start here without a chat transcript
 
@@ -17,14 +17,14 @@ A native, single-player exploration game seen from a cat's height. Climbing, jum
 
 **Work is in progress.** Lanes work side by side on what is left, each in a temporary clone on the same Mac. Only what is committed on this branch counts.
 
-| Lane | What it does | State on 1 January, 06:00 |
+| Lane | What it does | State on 1 January, 05:55 |
 |---|---|---|
 | Walls, models, stone and ground, all menus, park, clothes, plants, cars, courts | `mend.py`, `workshop.py`, `loose.py`, `court.py`, `park.py`, `people.py`, `green.py`, `cars.py`, `DesignSystem`, `Features` | Joined |
 | Camera | Comfort, people in front of the lens (`FollowCamera`) | First part joined. Now its scenario, and falls from a high roof |
 | Speed | What a picture costs | Measured on a Mac. The street is cut into pieces (`cells.py`, joined). Now the shadows |
 | Objects | Jump on, walk along and leave every object (`solids.py`, `Place`, `Walker`, scenarios `objects`, `solid`) | Second round joined. Now two gaps between pots and a wall, the back of a bench, beneath a bench |
 | Kitten | The whole trip up and home, and what to do next (`Life`, `OtherCat`, `Courtyard`, scenario `kitten`) | Last check, joins next |
-| Lamps | Light of the lamps at night, the mast on the Clal Center (`lamps.py`, `mast.py`) | Ready, joins with the next mesh |
+| Lamps | Light of the lamps at night, the mast on the Clal Center (`lamps.py`, `mast.py`) | Joined. Both are made again on the next street |
 | Street | A real door for the opening, the lamp over it, shutters (`dress.py`) | In work |
 
 The cat starts on Einayim LaMishpat street, and the open space north of it is Sharizli Park. The mesh is changed by tools that run in this order: `mend.py`, `cut.py`, `dress.py`, `park.py`, `court.py`, `cars.py`, `green.py`, `solids.py`, `panes.py` (it numbers the glass), `steps.py`, and `cells.py` last of all. A finished street is joined again with `cells.py <mesh> 0` before any of them runs on it. `mend.py --check` counts about 20,000 faces seen from behind since there are parked cars: it puts 111 of its eyes inside them. From outside it is about 270, and no open hole was found.
@@ -95,14 +95,15 @@ What fails or was not run, so nobody takes it for green:
 | 04:15, 1 January | `66b64c1` | The street is that of Nahlaot: dressed walls (shutters, cables, pipes, letter boxes, signs with the real names of the lanes), Sharizli Park, the first courts, parked cars. 834,000 triangles against 549,000, 1,662 bodies, 631 carry a cat | `solid`: 30 of 3,523 walks end where the cat cannot get away, 5 of 1,835 before. Simulator pictures by day and at 20:00. The same 29 of 36 recordings match. Frame time not measured |
 | 04:58, 1 January | `b8f2819` | The opening is a doorway in the lane: the board on the door, the cat on its step and the free street lead in, and map, album and breakers hang beside it. They take the light and shadow of the hour | iPhone, Mac and Apple TV build, sixteen screen sizes with the real Swift, contrast in three lights, simulator pictures in both languages. VoiceOver not by ear, no device |
 | 05:07, 1 January | `d938d24` | People wear coats, scarves and closed shoes from November 15 to March 15. The old flat cap is cloth and no helmet, the kippa lies on the hair | `check-people.py`, 50 checks, simulator pictures. 7.49 MB for both halves of the year, 6.61 before. Judged by eye only: how the coats look |
-| 05:08, 1 January | `bcbb720` | Garden walls and gates close the courts, the doorway behind the climb is walled up, and the first step of the climb is a stone shelf on brackets | Scenario `courts`: 105 climbs, 96 walks over pillars, 5 gates, 1,122 ways between doors, nobody through a wall. The walls are chosen, not surveyed |
-| 05:12, 1 January | `f50e815` | No walk ends where the cat cannot get away. It walks on along a bench, keeps its way on a sill and climbs into a fork without a leap in one picture | `solid`: 0 of 3,522 caught on every side. `bench` 18 of 18. `roofs` 55 of 56 walls, 28 of 28 houses. Still failing: `objects` (named faults), `camera` (three lines). The nose is over 5 cm inside something in 544 pictures: things 267, corners 132, benches 79, walls 63, trees 3 |
+| 05:06, 1 January | `bcbb720` | Garden walls and gates close the courts, the doorway behind the climb is walled up, and the first step of the climb is a stone shelf on brackets | Scenario `courts`: 105 climbs, 96 walks over pillars, 5 gates, 1,122 ways between doors, nobody through a wall. The walls are chosen, not surveyed |
+| 05:10, 1 January | `f50e815` | No walk ends where the cat cannot get away. It walks on along a bench, keeps its way on a sill and climbs into a fork without a leap in one picture | `solid`: 0 of 3,522 caught on every side. `bench` 18 of 18. `roofs` 55 of 56 walls, 28 of 28 houses. Still failing: `objects` (named faults), `camera` (three lines). The nose is over 5 cm inside something in 544 pictures: things 267, corners 132, benches 79, walls 63, trees 3 |
 | 05:20, 1 January | `5c69e17` | What grows here in January: pots, tins and tubs at the doors, bougainvillea, a lemon tree, a bare vine, a real young palm. A parked car is climbed to its roof without a stop. 840,650 triangles, 1,755 bodies and 145 parts of cars | `green.py`, `court.py` and `cars.py --check`, scenarios `cars` and `courts`, simulator pictures. Failing: `solid`, 8 of 4,010 walks end in two gaps between pots and a wall, where only a jump leads out; `objects` and `camera` (named faults) |
 | 05:22, 1 January | `c5fb276` | Five texts that no screen shows any more are gone | `texts.py`, `audit.py` and `contrast.py` pass. Mac and Apple TV builds of `5c69e17` succeed, nobody looked at them |
 | 05:34, 1 January | `f3a4195` | The street is drawn in 172 smaller pieces, and the game keeps its own speed at every pause | Same triangles before and after. 0 to 0.3 ms less a picture on a Mac, no phone measured. The log was read from the simulator |
 | 05:38, 1 January | `f3a4195` on the phone | Installed on the iPhone 18 Pro Max, not launched: everything since `07ab131` | Build and install exit 0, the street in the built app is the one of the commit. The owner has not said yet |
-| 05:58, 1 January | `d4cf190` | No summer hem stretches into a spike when somebody waves: 92 cm before, 12 at the most now. Summer is held to the same limit as winter | `check-people.py`, 50 checks. Six people drawn before and after with a viewer of our own, not looked at in the game: it is winter there until March 15 |
-| 06:08, 1 January | The camera on the new street, the commit after `d4cf190` | A fence is nothing to the eye, it is never left behind a gate, it passes beneath what hangs, and a parked car opens up before the cat | Scenario `camera` passes for the first time. With it 14 of 16 scenarios pass; `solid` and `objects` fail as before. Not seen on a phone |
+| 05:41, 1 January | `d4cf190` | No summer hem stretches into a spike when somebody waves: 92 cm before, 12 at the most now. Summer is held to the same limit as winter | `check-people.py`, 50 checks. Six people drawn before and after with a viewer of our own, not looked at in the game: it is winter there until March 15 |
+| 05:47, 1 January | `e07c1e2` | A fence is nothing to the eye, it is never left behind a gate, it passes beneath what hangs, and a parked car opens up before the cat | Scenario `camera` passes for the first time. With it 14 of 16 scenarios pass; `solid` and `objects` fail as before. Not seen on a phone |
+| 06:05, 1 January | The lamps, the commit after `e07c1e2` | After dark every lane is lit by its own lanterns and street lamps, with their shadows, and the light that went with the cat is gone. The Clal Center has its head and its mast | `lamps.py`, `mast.py` and `streets.py --check`, simulator build. Night pictures were taken on the lane before it was joined; the joined tree has not been looked at, because the simulator hung |
 
 ### The owner's decisions of this day
 

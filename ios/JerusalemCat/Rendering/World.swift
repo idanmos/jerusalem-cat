@@ -81,6 +81,9 @@ final class World {
             // The screen breathes now and then. Not after every piece: while RealityKit draws, each pause can cost a whole picture, and there are hundreds
             if Date().timeIntervalSince(from) > 0.04 { progress(0.35 + 0.65 * Double(i) / Double(pack.pieces.count)); await Task.yield(); from = Date() }
         }
+        if site == .roaming { // small things that their own tools put on the finished street: lamps.py, mast.py
+            for name in ["lamps", "mast"] { if let more = try? Pack(Files.data("Places/\(name)", "mesh")) { for piece in more.pieces { try? add(more, piece) } } }
+        }
         apply(look)
         if site == .roaming { startClock() } else { clock?.cancel(); clock = nil }
     }
@@ -237,7 +240,7 @@ final class World {
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),
         ]
-        await fetch(Set(list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
+        await fetch(Set(["ground_lamps"] + list.flatMap { [$0.pictures.base, $0.pictures.normal, $0.pictures.roughness, $0.pictures.metallic, $0.pictures.emissive, $0.pictures.shade, $0.pictures.custom] }))
         for (name, shader, pictures) in list {
             let moves = ["leaf": "leafWind", "person": "personLimbs", "gazelle": "gazelleLimbs", "beast": "beastLimbs", "cloth": "clothWind", "grass": "grassWind"][name].map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var m: CustomMaterial
@@ -250,6 +253,7 @@ final class World {
             if let t = loaded[pictures.emissive] { m.emissiveColor = .init(color: .white, texture: t) }
             if let t = loaded[pictures.shade] { m.ambientOcclusion = .init(texture: t) } // the slot is free, and the shader reads it as it likes
             if let t = loaded[pictures.custom] { m.custom.texture = t }
+            if let t = loaded["ground_lamps"] { m.specular = .init(scale: 0, texture: t) } // not for its shine: where the lamps of the roaming hang and what they light
             m.custom.value = look.forShaders
             if name == "leaf" || name == "feather" || name == "fur" { m.opacityThreshold = 0.42 }
             if name == "leaf" || name == "feather" || name == "sky" || name == "cloth" || name == "cape" || name == "grass" { m.faceCulling = .none }
