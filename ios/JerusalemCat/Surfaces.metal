@@ -1254,7 +1254,9 @@ static float3 tabby(float3 c, float3 at, float fiber, float fur) {
 
 // the shade under the belly, which the sky's light cannot reach
 [[visible]] void shadeSurface(realitykit::surface_parameters p) {
-    float d = length(p.geometry().model_position().xz * float2(1.0, 0.62)) / 0.13;
+    // Plane UVs remain local when RealityKit batches transformed entities.
+    float2 delta = (p.geometry().uv0() - 0.5) * float2(3.4, 2.08);
+    float d = dot(delta, delta);
     p.surface().set_emissive_color(half3(0));
-    p.surface().set_opacity(half(0.55 * pow(saturate(1.0 - d), 1.6)));
+    p.surface().set_opacity(half(0.64 * exp(-3.1 * d) * fall(0.72, 1.0, d)));
 }

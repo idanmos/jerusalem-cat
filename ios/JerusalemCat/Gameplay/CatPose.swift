@@ -58,6 +58,14 @@ struct CatPose {
     private var ears = V2.zero, listen = V2.zero, listenIn: Float = 1
 
     var sitting: Bool { sit > 0.9 }
+    /// World position of a sole after the leg solver has finished.
+    /// - Parameter index: Leg in the same order as the gait cycle.
+    /// - Returns: Contact point, or nil for an invalid leg.
+    func sole(at index: Int) -> V3? {
+        guard legs.indices.contains(index), let bone = legs[index].bones.last else { return nil }
+        return body.point(skin[bone].point(Self.rest[bone] + legs[index].paw))
+    }
+
     var trail: Float { tail[2].y }                        // how far the tail swings aside
     var capeOpen: Float = 0                               // the loose end of the kerchief goes into the cape (Cape)
     mutating func meow() { call = 1.4 }

@@ -18,6 +18,8 @@ Codex, January 2. Debug build passed. Compared folded cloth from the side and re
 
 Codex, January 2. Simulator portrait reviewed and rebuilt with softer flank stripes. Hero markings follow the mesh, layer count unchanged. Next verify paw contacts and inspect device frame cost.
 
+Codex, January 2. Contact shadows reviewed in simulator at eye level and from behind. Up to four extra small planes on the roaming hero only. Next compare the courtyard and check performance on hardware.
+
 ## Next
 
 1. Owner and QA. Validate preview 19 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.

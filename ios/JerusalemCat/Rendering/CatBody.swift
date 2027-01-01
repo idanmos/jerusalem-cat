@@ -87,6 +87,8 @@ final class CatBody {
     fileprivate struct Coat { let entity: Entity, mesh: LowLevelMesh, part: CatFur.Part; let first, copies: Int }
     fileprivate private(set) var coats: [Coat] = []
     private let shade = Entity()
+    /// Only the roaming hero needs individual contact shadows.
+    private var contacts: [Entity] = []
     /// Only the playable cat uses the ginger tabby shader pattern.
     fileprivate var wearsCape: Bool { cape != nil }
     private var cape: (mesh: LowLevelMesh, entity: Entity)?
@@ -109,6 +111,14 @@ final class CatBody {
         shade.components.set(ModelComponent(mesh: .generatePlane(width: 0.6, depth: 0.6), materials: [world.material("shade")]))
         shade.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(shade)
+        if case .hero = look, !far {
+            for _ in 0..<4 {
+                let contact = shade.clone(recursive: false)
+                contact.isEnabled = false
+                contacts.append(contact)
+                root.addChild(contact)
+            }
+        }
     }
 
     /// Fewer layers of fur from further off, a few at a time. Fur.metal folds up the rest: the parts of a mesh must not change while RealityKit draws it, that brings the app down
@@ -124,6 +134,27 @@ final class CatBody {
         shade.orientation = simd_quatf(angle: cat.yaw, axis: [0, 1, 0])
         shade.scale = V3(repeating: max(0.01, 1 - high * 1.6) * size * cat.size)
         shade.isEnabled = high < 0.6 && abs(cat.swing) < 0.05
+    }
+
+    /// Anchor each soft contact to the surface under that paw, shrinking it as the foot lifts.
+    /// - Parameters:
+    ///   - cat: Player in the roaming world.
+    ///   - pose: Final bone transforms for this frame.
+    func placeContacts(_ cat: Walker, pose: CatPose) {
+        for (index, contact) in contacts.enumerated() {
+            guard cat.state == .ground, let sole = pose.sole(at: index) else {
+                contact.isEnabled = false
+                continue
+            }
+            let floor = cat.floor([sole.x, sole.z], below: sole.y + 0.025)
+            let weight = 1 - smooth(0.005, 0.065, abs(sole.y - floor))
+            contact.isEnabled = weight > 0.05
+            if contact.isEnabled {
+                contact.position = [sole.x, floor + 0.004, sole.z]
+                contact.orientation = shade.orientation
+                contact.scale = V3(0.335, 1, 0.235) * weight
+            }
+        }
     }
 
     /// The cape is a small cloth, so its points are written here and not on the GPU

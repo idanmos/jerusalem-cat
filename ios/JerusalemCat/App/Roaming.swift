@@ -206,6 +206,7 @@ final class Roaming: Stage {
         frame += 1
         var moved = [(body: body, pose: pose)]
         body.place(walker)
+        body.placeContacts(walker, pose: pose)
         func other(_ body: CatBody, _ cat: some Mover, _ pose: CatPose, _ i: Int, size: Float) {
             let far = simd_length(cat.position - walker.position)
             body.root.isEnabled = far < 45
