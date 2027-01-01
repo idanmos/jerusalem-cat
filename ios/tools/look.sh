@@ -22,4 +22,4 @@ else
         [ $((i + 1)) -ge $#spots ] && { xcrun simctl terminate $SIM $id > /dev/null 2>&1; break }
     done
 fi
-c=${COLS:-4}; command -v ffmpeg > /dev/null && ffmpeg -v error -y -framerate 1 -i $out/shots/%03d.jpg -vf "scale=${SIZE:-420}:-1,tile=${c}x$(( ($# + c - 1) / c )):padding=4" -frames:v 1 -q:v 3 $out/sheet.jpg && echo $out/sheet.jpg
+c=${COLS:-$(($# < 4 ? $# : 4))}; command -v ffmpeg > /dev/null && ffmpeg -v error -y -framerate 1 -i $out/shots/%03d.jpg -vf "scale=${SIZE:-420}:-1,tile=${c}x$(( ($# + c - 1) / c )):padding=4" -frames:v 1 -q:v 3 $out/sheet.jpg && echo $out/sheet.jpg

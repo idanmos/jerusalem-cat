@@ -3,7 +3,7 @@
 #     PHONE=<device, as xcrun devicectl list devices names it> zsh ios/tools/phone.sh <work folder>
 set -u
 root=${0:A:h:h:h}; out=${1:?a work folder}; : ${PHONE:?the device}; mkdir -p $out; cd $root
-echo "source: $(git log -1 --format='%h %s')"; git status --short -- ios | sed 's/^/not in it: /'
+echo "source: $(git log -1 --format='%h %s')"; git status --short -- ios | sed 's/^/not committed, but built: /'
 xcodebuild -project ios/JerusalemCat.xcodeproj -scheme JerusalemCat -configuration Release -destination 'generic/platform=iOS' -derivedDataPath $out/phone build > $out/phone.log 2>&1; code=$?
 grep -E 'error:|BUILD (SUCC|FAIL)' $out/phone.log | tail -4; [ $code = 0 ] || exit $code
 app=$out/phone/Build/Products/Release-iphoneos/JerusalemCat.app

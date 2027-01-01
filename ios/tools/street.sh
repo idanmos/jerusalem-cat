@@ -6,7 +6,7 @@
 set -u
 root=${0:A:h:h:h}; w=${1:?a work folder}; shift; from=dress; bring=0; for a in $@; do [ $a = bring ] && bring=1 || from=$a; done; PY=${PY:-python3}
 mkdir -p $w/ios/Data/Places $w/steps; w=${w:A}; cd $w; D=ios/Data; mesh=$D/Places/roaming.mesh; rules=$D/Nahlaot.json; failed=()
-rsync -a --delete $root/ios/tools $root/ios/JerusalemCat ios/; for f in Life.json City.json ground_map.png leaves.png Places/roaming.jpg Places/loose.things; do [ -f $root/$D/$f ] && cp $root/$D/$f $D/$f; done
+rsync -a --delete $root/ios/tools $root/ios/JerusalemCat ios/; rsync -a --exclude 'Courses' --exclude 'Places/[0-9]*' $root/$D ios/ # the retired courses stay behind
 out=(Places/roaming.mesh Nahlaot.json ground_light.png Places/steps.things Places/lamps.mesh Places/mast.mesh ground_lamps.png)
 keep() { cp $mesh steps/$1.mesh; cp $rules steps/$1.json; cp $D/ground_light.png steps/$1.png }
 take() { cp $1.mesh $mesh; cp $1.json $rules; cp $1.png $D/ground_light.png }
