@@ -135,6 +135,7 @@ python3 ios/tools/gazelles.py                                         # the moun
 python3 ios/tools/beasts.py                                           # elephant, giraffe, zebra, rhino and flamingo of the zoo
 python3 ios/tools/waterbirds.py                                     # ferruginous ducks and coots of the lakes
 HUMAN=<folder> python3 ios/tools/people.py                            # eight people of Nahlaot; tools/human.py says where the human base comes from
+python3 ios/tools/check-people.py                                      # holds the eight, in summer and winter clothes, to the limbs, the lids and the ground (needs numpy)
 python3 ios/tools/picture.py /tmp/pv7 out.jpg 1600 600                # the flying cat of the README, in any size, wide or upright
 python3 ios/tools/sky.py ios/Data && python3 ios/tools/sounds.py ios/Sound
 ```

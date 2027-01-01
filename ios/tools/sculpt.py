@@ -64,13 +64,14 @@ def globe(at, size, w=16, h=10):
 def outward(p, n, f):
     q = p[f]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-12; f, g = f[keep], g[keep]; back = (g * n[f].sum(1)).sum(1) < 0; f = f.copy(); f[back] = f[back][:, ::-1]; return p, n, f
 
-def write(pieces, name):
-    """pieces: (name, p, n, uv0, uv1, color as bytes, faces) -> Data/Places/<name>.things, 44 bytes a point as in bake.cpp"""
+def write(pieces, name, bumps=True):
+    """pieces: (name, p, n, uv0, uv1, color as bytes, faces) -> Data/Places/<name>.things, 44 bytes a point as in bake.cpp. No bumps: a shader that never reads the tangents, which then point one way and pack to nothing"""
     heads, points, index, v0, i0 = [], [], [], 0, 0
     dot = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('t', 'i1', 4), ('b', 'i1', 4), ('uv', '<f4', 2), ('c', 'u1', 4), ('e', '<f4', 2)])
     for title, p, n, uv, e, c, f in pieces:
-        b = np.zeros(len(p), dot); t = unit(np.cross(np.where(np.abs(n[:, 1:2]) > .9, [[1, 0, 0]], [[0, 1, 0]]), n)); s8 = lambda v: np.clip(np.round(v * 127), -127, 127)
-        b['p'], b['uv'], b['e'], b['c'] = p, uv, e, c; b['n'][:, :3], b['t'][:, :3], b['b'][:, :3] = s8(n), s8(t), s8(np.cross(n, t)); b['n'][:, 3] = 127
+        b = np.zeros(len(p), dot); t = unit(np.cross(np.where(np.abs(n[:, 1:2]) > .9, [[1, 0, 0]], [[0, 1, 0]]), n)); s8 = lambda v: np.clip(np.round(v * 127), -127, 127); side = np.cross(n, t)
+        if not bumps: t, side = np.where(np.abs(n[:, :1]) > .9, [[0, 0, 1]], [[1, 0, 0]]), np.array([[0, 1, 0]])
+        b['p'], b['uv'], b['e'], b['c'] = p, uv, e, c; b['n'][:, :3], b['t'][:, :3], b['b'][:, :3] = s8(n), s8(t), s8(side); b['n'][:, 3] = 127
         heads.append(struct.pack('<24s4I6f', title.encode(), v0, len(p), i0, f.size, *p.min(0), *p.max(0))); points.append(b.tobytes()); index.append(f.astype('<u4').tobytes()); v0 += len(p); i0 += f.size
     z = zlib.compressobj(9, zlib.DEFLATED, -15); whole = b'CAT1' + struct.pack('<I', len(pieces)) + b''.join(heads + points + index); packed = z.compress(whole) + z.flush()
     open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../Data/Places', name + '.things'), 'wb').write(packed); return len(packed)

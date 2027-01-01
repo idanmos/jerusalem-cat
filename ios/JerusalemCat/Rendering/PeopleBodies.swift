@@ -22,11 +22,21 @@ final class PeopleBodies {
         (0.0305, 1.163, -0.105, (0.851, 0.639, 0.478)), (0.0305, 1.614, -0.135, (0.902, 0.741, 0.604)),
     ]
 
+    /// Coats from the middle of November to the middle of March, when even the warmest hour of a usual day in Jerusalem
+    /// stays under 20 degrees. A course has its one afternoon, and its people keep their clothes.
+    static func winter(_ day: Int) -> Bool { day >= 319 || day <= 74 }
+
     init(_ world: World, count: Int) throws {
-        let bodies = try Shapes(world, file: "Places/people", "things")
+        let look = world.roamingLook, worn = look.live && PeopleBodies.winter(look.dayOfYear) ? "winter" : "summer"
+        let bodies = try Shapes(world, file: "Places/people", "things") { $0.contains("body") || $0.contains(worn) }   // the other clothes stay in the file
         for i in 0..<count {
-            let e = Entity(), models = ["body", "far"].flatMap { bodies.make("\($0)\(i % 8)").children.map { $0 } }
-            models.forEach { e.addChild($0) }
+            // near: what a person shows all the year, and the clothes around it
+            let e = Entity(), models = [["body", worn], [worn + "far"]].map { names in
+                let model = Entity()
+                for name in names { for part in bodies.make("\(name)\(i % 8)").children.map({ $0 }) { model.addChild(part) } }
+                e.addChild(model)
+                return model
+            }
             let face = PeopleBodies.faces[i % 8]
             let skin = SimpleMaterial(color: .init(red: CGFloat(face.skin.0), green: CGFloat(face.skin.1), blue: CGFloat(face.skin.2), alpha: 1), roughness: 0.55, isMetallic: false)
             let lids = [-1, 1].map { _ in
@@ -36,7 +46,7 @@ final class PeopleBodies {
                 e.addChild(lid)
                 return lid
             }
-            guard models.count == 2, let material = world.material("person") as? CustomMaterial else { e.isEnabled = false; continue }
+            guard models.map(\.children.count) == [2, 1], let material = world.material("person") as? CustomMaterial else { e.isEnabled = false; continue }
             root.addChild(e)
             all.append((e, models, material, lids, i % 8, 0))
         }
@@ -56,7 +66,7 @@ final class PeopleBodies {
             let step = min(1, p.speed / 1.25)
             if let past { all[i].faded += (FollowCamera.hides(p.position, tall: 1.75 * p.size, from: past, cat: eye) - all[i].faded) * ease(9, dt) }
             all[i].material.custom.value = [p.stride, step, p.wave + 2 * min(31, (all[i].faded * 33).rounded()), p.head]
-            all[i].models[far].components[ModelComponent.self]?.materials = [all[i].material]
+            for part in all[i].models[far].children { part.components[ModelComponent.self]?.materials = [all[i].material] }
             blink(i, p, step: step, near: far == 0 && all[i].faded < 0.1, now: now)
         }
     }
