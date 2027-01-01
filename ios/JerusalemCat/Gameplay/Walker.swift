@@ -38,7 +38,7 @@ struct Walker: Mover {
     // A real cat: 25 cm at the shoulder, five metres a second at a run. The jump on the run is that of the web game (roam.js):
     // 1.3 metres high, 0.8 seconds long. From standing it is a hop of 75 cm.
     static let run: Float = 4.8, jump: Float = 5.9, hop: Float = 4.5, rise: Float = 13, fall: Float = 17, cape: Float = 2.3
-    static let radius: Float = 0.14, step: Float = 0.5, climbing: Float = 3.6, tallest: Float = 14 // step: a bench or statue base is stepped up, not blocked
+    static let radius: Float = 0.14, step: Float = 0.2, climbing: Float = 3.6, tallest: Float = 14 // step: a kerb or a stair is walked up; anything higher takes a hop, or the body would cut through its edge
 
     let place: Place
     private(set) var position: V3
