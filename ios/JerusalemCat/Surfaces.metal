@@ -72,7 +72,8 @@ static float3 oneLamp(metal::texture2d<half> map, uint2 place, float3 at, float3
     float gives = b.z == 2.0 ? smoothstep(0.06, 0.45, to.y) * (1.0 - 0.4 * smoothstep(0.5, 1.0, to.y)) : fall(0.45, 0.85, -to.y), k = q / (lamp.w * lamp.w), ends = max(1.0 - k * k, 0.0);
     float faces = dot(n, to);
     if (q < 0.026 && faces < 0.0 && b.z < 2.0) return lamp.rgb * gives * 1.3; // the glass of the lantern itself
-    return lamp.rgb * gives * ends * ends * max(faces, 0.0) / max(q, 0.12);
+    float3 light = lamp.rgb * gives * ends * ends * max(faces, 0.0) / max(q, 0.12);
+    return light / sqrt(1.0 + light.r * light.r / 9.0); // never over 3, or the stone and the door beside a lantern burn out to white
 }
 static float3 byLamps(realitykit::surface_parameters p, Skin s, float3 at) {
     float3 flat = p.geometry().normal(), n = s.smooth ? flat : normalize(p.geometry().tangent() * s.bump.x + p.geometry().bitangent() * s.bump.y + flat * s.bump.z);
@@ -1043,8 +1044,10 @@ static float4 liveSky(realitykit::surface_parameters p, float3 v, float3 sun, fl
         c += float3(0.75, 0.82, 0.95) * crescent * darkness * 1.2 * (1.0 - cloud * 0.7);
     }
     float2 q = float2(turn * 57.3, up) * 1.7;
-    float star = smoothstep(0.985, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
+    bool town = placeOf(look) == 0.0; // its lights leave about two hundred stars of a whole sky, and shine on the haze and on the clouds from below
+    float few = town ? 0.9965 : 0.985, star = smoothstep(few, 1.0, chance(floor(q))) * (1.0 - smoothstep(0.05, 0.32, length(fract(q) - 0.5))) * (0.3 + 0.7 * chance(floor(q) + 4.0));
     c += star * (1.0 - cloud) * smoothstep(6.0, 22.0, up) * 0.55 * darkness;
+    if (town) c += (float3(0.046, 0.034, 0.025) * exp(-max(up, 0.0) / 14.0) + float3(0.007, 0.006, 0.006) + float3(0.026, 0.021, 0.017) * cloud) * darkness;
     p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), (1.0 - smoothstep(0.4, 5.0, up)) * 0.75)));
 }
 
