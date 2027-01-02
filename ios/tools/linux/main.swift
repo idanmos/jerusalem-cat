@@ -622,6 +622,23 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     let street = landings[0] + V3(CourtyardLedges.out.x,0,CourtyardLedges.out.y) * 0.73
     for hz in [20, 30, 60, 90, 120] {
         let dt = 1 / Float(hz)
+        // Rest on the first landing well past the drag grace period in both orbit modes.
+        let outwardYaw = atan2(CourtyardLedges.out.x, CourtyardLedges.out.y)
+        let perched = Walker(place: place, on: landings[0], yaw: outwardYaw)
+        var manual = FollowCamera(behind: perched, .close)
+        manual.drag([60, -8])
+        let heading = manual.yaw
+        var assisted = manual
+        assisted.autoTurn = true
+        for _ in 0..<(4 * hz) {
+            manual.update(dt, perched)
+            assisted.update(dt, perched)
+        }
+        let drift = abs(turn(from: heading, to: manual.yaw))
+        let alignment = abs(turn(from: outwardYaw, to: assisted.yaw))
+        if hz == 60 { print("Bench orbit radians: manual drift", drift, "assisted alignment error", alignment) }
+        precondition(drift < 0.001 && alignment < 0.01, "Unexpected bench orbit")
+        precondition(!place.blocked(manual.position, eye: true) && !place.blocked(assisted.position, eye: true))
         var cat = Walker(place: place, at: V2(street.x,street.z), yaw: 0)
         // Hold towards the wall, then press once per landing. A held button is not a fresh press.
         // A blocked, upright pot should clear the nose even after a forward step.

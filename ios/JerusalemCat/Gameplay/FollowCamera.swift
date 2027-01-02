@@ -30,6 +30,8 @@ struct FollowCamera {
     private var over: Float = 0        // how much higher it stands to see over something low
     private var lost: Float = 0        // how long a wall has hidden the cat
     private var covered = false        // something low hides it, and to rise does not help
+    /// Finish a clearance turn started edge-on to the wall unless a drag takes over.
+    private var clearingFacade = false
     private var held: Float = 0        // after a finger has turned it, it waits a moment
     private var lead = V2.zero
     private var ahead = V3.zero, step: Float = 0, down = false, steps: Float = 0 // on the steps up the wall it also shows the next one
@@ -39,8 +41,11 @@ struct FollowCamera {
 
     init(behind walker: Walker, _ view: View = .middle, turned: Float = 0) { self.view = view; pitch = view.pitch; distance = 0; yaw = walker.yaw + turned; height = walker.position.y; update(0, walker) }
 
+    /// Takes immediate control from the follow camera.
+    /// - Parameter d: Horizontal and vertical drag displacement in points.
     mutating func drag(_ d: V2) {
         guard d != .zero else { return }
+        clearingFacade = false
         turning = 0
         settling = 0
         yaw -= d.x * 0.006
@@ -48,6 +53,10 @@ struct FollowCamera {
         held = 1.6 // seconds that the view stays where the finger left it
     }
 
+    /// Follows the cat while keeping manual orbit independent of landing direction.
+    /// - Parameters:
+    ///   - dt: Elapsed simulation time in seconds.
+    ///   - cat: Current player pose and surroundings.
     mutating func update(_ dt: Float, _ cat: Walker) {
         // It does not find back: it stands behind the cat anew, on the side with the most room
         if lost > 0.5 { let automatic = autoTurn; self = ([0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3, 3.1] as [Float]).map { FollowCamera(behind: cat, view, turned: $0) }.max { $0.distance < $1.distance }!; autoTurn = automatic; return }
@@ -85,14 +94,23 @@ struct FollowCamera {
         held = max(0, held - dt); settling = max(0, settling - dt)
         var want: Float = 0
         let needsRoom = free < min(1.2, wide * 0.6) || covered
-        if !onSteps && !needsRoom && (!autoTurn || (cat.state == .ground && cat.speed < 0.03)) {
+        // Edge-on views put the eye against the facade as the cat ascends.
+        // Keep manual headings inside the clear arc, including after a drag expires.
+        let out = CourtyardLedges.out
+        let facadeTurn = onSteps ? turn(from: yaw, to: atan2(out.x, out.y)) : 0
+        if !onSteps || autoTurn || held > 0 {
+            clearingFacade = false
+        } else if abs(facadeTurn) > 0.55 {
+            clearingFacade = true
+        }
+        let alignFacade = autoTurn || clearingFacade
+        let idle = cat.state == .ground && cat.speed < 0.03
+        let keepHeading = onSteps ? !alignFacade : !needsRoom && (!autoTurn || idle)
+        if keepHeading {
             turning = 0
             if settling > 0 { pitch += (view.pitch - pitch) * ease(5, dt) }
         } else if held <= 0 && onSteps {
-            // From the alley, the upper and lower neighbors stay in view.
-            // A manual drag always takes priority.
-            let out = CourtyardLedges.out
-            want = clamp(turn(from: yaw, to: atan2(out.x, out.y)) * 2.6, -1.65, 1.65)
+            want = clamp(facadeTurn * 2.6, -1.65, 1.65)
             pitch += (0.13 - pitch) * ease(4, dt)
         } else if held <= 0 {
             let d = turn(from: yaw, to: cat.yaw), moves = autoTurn ? clamp(cat.speed / 3) : 0
