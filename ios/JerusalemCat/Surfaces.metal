@@ -1333,7 +1333,13 @@ static Skin leather(float3 rest) {
     s.low = 0.6;
     s.smooth = true;
     float edge = cube(1.0 - saturate(dot(p.geometry().normal(), p.geometry().view_direction())));
-    s.glow = s.color * edge * smoothstep(0.02, 0.2, fur) * float3(0.5, 0.4, 0.3); // the light catches the tips
+    // Warm tips facing the sun and cool skylight above the muzzle after sunset.
+    float3 normal = p.geometry().normal();
+    float sunward = saturate(dot(normal, sunDirOf(p.uniforms().custom_parameter()))) * day(p);
+    float skyFill = lamps(p) * smoothstep(-0.72, 0.62, normal.y);
+    float tips = edge * smoothstep(0.02, 0.2, fur);
+    s.glow = s.color * (tips * (float3(0.5, 0.4, 0.3) + float3(0.63, 0.41, 0.22) * sunward)
+                      + float3(0.125, 0.165, 0.235) * skyFill);
     finish(p, s);
 }
 

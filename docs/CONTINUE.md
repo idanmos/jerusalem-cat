@@ -18,6 +18,8 @@ Codex, January 2. Compared the folded cloth twice from three sides. Reduced glos
 
 Codex, January 2. Preview 21 courtyard pass. Simulator build and check-models passed, including solid foliage and landing clearance. Next check evening fur and signed build.
 
+Codex, January 2. Evening portrait compared in simulator. Release and Debug built. Next review race controls and route readability.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

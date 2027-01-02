@@ -16,6 +16,8 @@ Codex, January 2. Compared the folded cloth twice from three sides. Reduced glos
 
 Codex, January 2. Preview 21 courtyard pass. Simulator build and check-models passed, including solid foliage and landing clearance. Next check evening fur and signed build.
 
+Codex, January 2. Evening portrait compared in simulator. Release and Debug built. Next review race controls and route readability.
+
 ## Next
 
 1. Owner and QA. Validate preview 20 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
