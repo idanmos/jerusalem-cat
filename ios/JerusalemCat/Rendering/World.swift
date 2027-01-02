@@ -242,6 +242,7 @@ final class World {
             ("plaster", "roofSurface", Pictures(base: "plaster", normal: "plaster_n", custom: "clouds")),
             ("tiles", "tileSurface", Pictures(base: "rtile", normal: "rtile_n", custom: "clouds")),
             ("wood", "woodSurface", Pictures(base: "wood", normal: "wood_n")),
+            ("shopWood", "shopWoodSurface", Pictures(base: "wood", normal: "wood_n")),
             ("bark", "barkSurface", Pictures(base: "dirt", normal: "dirt_n")), ("bark.whole", "barkWhole", Pictures(base: "dirt", normal: "dirt_n")),
             ("prop", "propSurface", Pictures(base: "props")), ("prop.whole", "propWhole", Pictures(base: "props")),
             ("leaf", "leafSurface", Pictures(base: "leaves")),
@@ -314,13 +315,19 @@ final class World {
         return try MeshResource(from: mesh)
     }
 
+    /// Use the foreground cutout only on wooden market details.
+    /// - Parameters:
+    ///   - pack: Loaded world geometry.
+    ///   - piece: Mesh group with its original export name.
+    /// - Throws: A mesh construction error.
     private func add(_ pack: Pack, _ piece: Pack.Piece) throws {
+        let key = piece.name.hasPrefix("wood.near.shop") ? "shopWood" : piece.material
         let entity = Entity()
         entity.name = piece.name
-        entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(piece.material)]))
+        entity.components.set(ModelComponent(mesh: try World.mesh(pack, piece), materials: [material(key)]))
         entity.components.set(DynamicLightShadowComponent(castsShadow: piece.close && !["ground", "grass", "water"].contains(piece.material)))
         still.addChild(entity)
-        models.append((entity, piece.material, (piece.low + piece.high) / 2, (piece.high - piece.low) / 2, !piece.close))
+        models.append((entity, key, (piece.low + piece.high) / 2, (piece.high - piece.low) / 2, !piece.close))
     }
 
     private func addSky() {

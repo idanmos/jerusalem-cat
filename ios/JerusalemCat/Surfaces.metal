@@ -757,13 +757,20 @@ static void barkDots(realitykit::surface_parameters p) {
     finish(p, s);
 }
 OPENS(bark, opens(p, 0.35, 1.2, 1.4, 100.0))
-[[visible]] void woodSurface(realitykit::surface_parameters p) {
+static void woodDots(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0().yx;
     float3 c = float3(p.textures().base_color().sample(tiled, uv).rgb);
     Skin s = lit(p, tint(p) * (0.45 + dot(c, float3(0.42)))); // old paint over wood
     s.bump = bumpFrom(float3(p.textures().normal().sample(tiled, uv).rgb), 0.8);
     s.rough = 0.72;
     finish(p, s);
+}
+
+[[visible]] void woodSurface(realitykit::surface_parameters p) { woodDots(p); }
+// Allow extra clearance below the cat for paws and tail behind a market counter.
+[[visible]] void shopWoodSurface(realitykit::surface_parameters p) {
+    if (opens(p, 0.38, 0.5, 0.0, 0.66)) discard_fragment();
+    woodDots(p);
 }
 
 // ---- leaves: they let the low sun through, and the wind moves them

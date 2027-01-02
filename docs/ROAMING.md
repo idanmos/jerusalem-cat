@@ -16,6 +16,12 @@ Rebuild in isolation with prepare-export.sh on the original cbee1b3 street. Take
 
 The shared map follows g/c0.json and the original terrain. [Market notes and references](https://github.com/idanmos/jerusalem-cat/blob/b357038/docs/market.md) explain the shop types and artistic estimates. The 750 meshes include 388 detail groups eligible for distance culling. All load at startup. Check memory, boundary joins, roof edges, lighting after dark, vendors, stall undersides and rare camera occlusion before release. This supersedes the single-district restriction below.
 
+## Market sight line, preview 44
+
+Codex repeated the obstructed view in Hebrew portrait using CATPOS=-89,0.32,-191.5115,3.14159, CATVIEW=middle and CATHOUR=14. Keep the cat stationary through the initial clearance turn. Inspect both the yellow and red produce displays. The earlier view lost the entire cat behind the wood even after the fruit opened. World.swift selects shopWood for wood.near.shop groups only. Surfaces.metal uses the existing dithered foreground opening with extra room below the body. The counter still supports the cat and the camera controls are unchanged.
+
+The portable camera check at the same spot reported no hidden frames for four headings. Its Insides mesh filter skips triangles more than 60 m from the local origin, and the collision rays miss the surface of these counters. Use rendered captures for this gate. Recheck free orbit and physical frame time when a device play session is available.
+
 ## Market return inspection, preview 42
 
 Codex inspected Hebrew portrait Simulator at 21:00 with CATPOS=-121,0.15,-189.8,-1.51 and -80,0.15,-192,-1.51. Lamps lit the paving, fruit edges and coat. The display remained clear of the paws and the corner notice yielded to the circle. The 36-target seam passed at 30, 60 and 120 Hz. Worst continuous camera occlusion was 0.10 s. There were no camera cuts, wall entries or follower rescues.
