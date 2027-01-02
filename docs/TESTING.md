@@ -26,6 +26,8 @@ sh ios/tools/linux/run.sh "$work"
 
 ## Follower contact near the park
 
+Preview 42 adds parkDescent to both kitten modes. A stationary leader at the recorded position alone allowed an immediate descent. A synthetic second cat at (−5.36, 0.58, −37.38) reproduced a switch of direction on every step as each cat blocked the other side. The original trace did not record that second position. Run the same follower from the roof at (−6, 6.319, −37.07) at 20, 30, 60 and 120 Hz. Require actual wall contact, no six-second stall, supported ground, clearance from both cats and no rescue. The pre-fix player failed all four rates. The corrected Swift 6 fixture passed twelve repeats at each rate.
+
 Run the targeted player separately from the full sweep. The first command compiles the macOS player and runs the cabinet and park checks before the focused visits.
 
 ```sh

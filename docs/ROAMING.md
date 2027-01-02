@@ -16,6 +16,14 @@ Rebuild in isolation with prepare-export.sh on the original cbee1b3 street. Take
 
 The shared map follows g/c0.json and the original terrain. [Market notes and references](https://github.com/idanmos/jerusalem-cat/blob/b357038/docs/market.md) explain the shop types and artistic estimates. The 750 meshes include 388 detail groups eligible for distance culling. All load at startup. Check memory, boundary joins, roof edges, lighting after dark, vendors, stall undersides and rare camera occlusion before release. This supersedes the single-district restriction below.
 
+## Market return inspection, preview 42
+
+Codex inspected Hebrew portrait Simulator at 21:00 with CATPOS=-121,0.15,-189.8,-1.51 and -80,0.15,-192,-1.51. Lamps lit the paving, fruit edges and coat. The display remained clear of the paws and the corner notice yielded to the circle. The 36-target seam passed at 30, 60 and 120 Hz. Worst continuous camera occlusion was 0.10 s. There were no camera cuts, wall entries or follower rescues.
+
+A temporary Swift 6 Walker probe sampled x from −121 through −80 every 0.5 m at z = −191 − (x + 98.3) × 0.055, yaw −1.51. Walk along each Z direction for one second, then reverse for up to three seconds. Across three rates 497 of 498 paths came back to within 0.5 m of the lane axis or crossed it. Maximum floor discrepancy was 0.087 m and depth at 20 cm above the paws was zero.
+
+At 120 Hz, x = −89 toward positive Z reached a 0.78 m support at (−89.246, −188.628). Straight reversal remained blocked. Either lateral input for 0.75 s followed by negative Z for 1.25 s returned to the lane without jumping. Preserve the stall contacts. At CATPOS=-89,0.32,-191.5115,3.14159 and CATHOUR=14 the opposing display and fruit hid the cat in two Simulator captures. The centreline test misses this yaw. Check stationary orbit and the imported zero-thickness supports in Place.depth before changing the lens. No inference about physical device frame pacing.
+
 ## Market after sunset
 
 The [original joined bake](https://github.com/idanmos/jerusalem-cat/blob/b357038/ios/tools/bake.cpp) stores square-root lantern irradiance divided by the square root of three in ground_light.png blue. World.swift binds that texture to the ground, fur and cape. Surfaces.metal fades in its contribution between 61 and 65 m from the centre along either axis. The local lamp atlas still supplies the courtyard. Warmth, height falloff and exposure are artistic estimates. Ground light on the coat is an approximation and can spill onto low elevated surfaces.
