@@ -202,7 +202,7 @@ final class Game {
         problems = sharedProblems + world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
         if waiting { (new as? Roaming)?.wait() }
-        if let run = new as? Run, raceFormat == .sprint { run.score.startSprint(number: run.number) }
+        if let run = new as? Run, raceFormat == .sprint { run.startSprint() }
         (new as? Run)?.marks = controls.marks
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile

@@ -117,8 +117,13 @@ final class Score {
     private(set) var sprint: Sprint?
 
     /// Select short scoring before the first step.
-    /// - Parameter number: Stable course identifier.
-    func startSprint(number: Int) { sprint = Sprint(number: number, course: course) }
+    /// - Parameters:
+    ///   - number: Stable course identifier.
+    ///   - runner: The runner sharing this sprint's physics and course.
+    func startSprint(number: Int, runner: Runner) {
+        runner.flight = .rescueOnly
+        sprint = Sprint(number: number, course: course)
+    }
 
     private(set) var poms = 0, flow = 0, hearts = 3, lanterns = 0, kittens = 0, golden = false
     private(set) var home: Double?               // the time of the run, once the cat is home

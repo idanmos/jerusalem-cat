@@ -46,6 +46,8 @@ Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Y
 
 Preview 35, January 2. Codex verified build 35 from 2f97483 on the phone without launch. Signed Release and strict signature check passed. The larger street adds 45.6 MB to the mesh. OtherCat now rotates wall probes independently of random calls. Debug and the full kitten scenario passed including 60 trips. An isolated repeat missed one tilted roof at (-10.075, 6.696, 22.578). Recheck varied headings before closing this issue.
 
+Codex, January 2. Game, Run and Score select rescue-only flight for sprints. Runner retains jump height control, the fall penalty and dove recovery. A missed long gap can land on a nearby stationary roof ahead. Full courses and roaming retain cape controls. The test player uses retimed sprint inputs for the shorter jumps. All 40 sprint scenarios and 36 unmodified full replays passed at each of four shapes, including Jaffa, the market cable and 3,390 unobstructed full-course rescue rays per shape. Lesson, audit, Debug, signed Release 36 and strict verification passed. Next verify installation without launch and repeat the tilted roof.
+
 ## Next
 
 1. Owner and QA. Validate preview 34 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.

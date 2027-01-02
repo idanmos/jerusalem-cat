@@ -201,22 +201,30 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             let tilt = r.how == "tilt"
             let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/4.json")))
             let runner = Runner(track), guide = Pilot(runner), short = Score(track)
-            short.startSprint(number: 4)
-            let jump = tilt ? 347 : 339
+            short.startSprint(number: 4, runner: runner)
+            let jump = tilt ? 347 : 344
             var cursor = 0, back: Int?
             var returned = false, signaled = false
             for frame in 0..<700 {
                 while cursor + 1 < r.presses.count && Int(r.presses[cursor + 1][0]) <= frame { cursor += 1 }
                 let row = r.presses[cursor]
                 let approach = frame < 310
-                let side = approach ? row[6] : (frame < jump + 5 ? 1.0 : 0.0)
-                let push = Pilot.Push(side: side, ahead: approach ? row[7] : 1, place: tilt)
+                let side = approach ? (tilt ? row[6] : 0) : (frame < jump + 5 ? 1.0 : 0.0)
+                let push = Pilot.Push(side: side, ahead: approach && tilt ? row[7] : 1, place: tilt)
                 var wish = guide.steer(1 / 60, brake: false, push: push)
                 let rejoining = back.map { ($0...($0 + 30)).contains(frame) } ?? false
                 wish.jump = approach ? row[1] > 0 : (jump...(jump + 26)).contains(frame) || rejoining
                 wish.press = approach && row[2] > 0
                 wish.dive = approach && row[3] > 0
+                if approach && !tilt {
+                    // Four short takeoffs along the centre before steering toward the prize.
+                    wish.jump = (79..<93).contains(frame) || (160..<174).contains(frame) ||
+                        (211..<230).contains(frame) || frame >= 281
+                    wish.press = [209, 215, 218].contains(frame)
+                    wish.dive = false
+                }
                 runner.step(1 / 60, wish)
+                precondition(!runner.gliding && !runner.events.contains { $0.name == "soar" || $0.name == "glide" })
                 short.step(1 / 60, runner, wish, fast: 0)
                 if frame <= 310 && short.sprint?.detour == .right { signaled = true }
                 if runner.state == .carry { break }
@@ -245,16 +253,30 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             var signaled = false, landed = false, returned = false, carried = false
             let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
             let runner = Runner(track), guide = Pilot(runner), short = Score(track)
-            short.startSprint(number: r.course)
+            short.startSprint(number: r.course, runner: runner)
             var next = 0, now: [Double] = [], trains = Set<ObjectIdentifier>()
             for frame in 0..<r.steps {
-                // Take three right strokes, jump out and back, then resume the original recording.
-                let tick = detour && frame >= 590 ? frame - 36 : frame
-                if detour && frame == 590 { next = 0 }
+                // Sprint jumps descend earlier than the full recordings with an open cape.
+                let offset: Int
+                switch (r.course, r.how) {
+                case (0, "stick"): offset = 1
+                case (0, "swipe"): offset = -2
+                case (0, "tilt"): offset = 19
+                case (1, "stick"): offset = 7
+                case (7, "swipe"): offset = -15
+                default: offset = 0
+                }
+                let tick = max(0, frame + offset)
                 while next < r.presses.count, Int(r.presses[next][0]) <= tick { now = r.presses[next]; next += 1 }
-                if detour && (370...589).contains(frame) {
-                    let jump = (419...448).contains(frame) || frame >= 462
-                    now = [Double(frame), jump ? 1 : 0, 0, 0, 0, [370, 386, 402].contains(frame) ? 1 : 0]
+                if r.how == "swipe" && (r.course == 1 || r.course == 4) {
+                    // Jump from the central lane. On the optional branch steer right, land,
+                    // tap to return and resume jumping once back over the main roof.
+                    let jumping = detour && frame >= 370
+                        ? (419...448).contains(frame) || (462...589).contains(frame) ||
+                            (591...594).contains(frame) || (frame >= 654 && (frame - 654) % 70 < 32)
+                        : frame % 70 < 32
+                    let right = detour && [370, 386, 402].contains(frame)
+                    now = [Double(frame), jumping ? 1 : 0, 0, 0, 0, right ? 1 : 0]
                 }
                 if now[5] != 0 { guide.step(now[5]) }
                 var wish = guide.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
@@ -266,6 +288,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 }
                 let fast = runner.state == .ground ? hypot(runner.v.x, runner.v.z) : 0
                 runner.step(1 / 60, wish)
+                precondition(!runner.gliding && !runner.events.contains { $0.name == "soar" || $0.name == "glide" })
                 short.step(1 / 60, runner, wish, fast: fast)
                 if case .ride(let percent) = short.sprint?.marketCue {
                     precondition(runner.state == .line && short.sprint?.bonus == 0)

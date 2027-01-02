@@ -22,6 +22,10 @@ final class Runner {
     /// Ground contact belongs to one runner because platforms carry mutable state.
     private let earth = Plat(.real, x: 0, y: 0, z: 0, halfX: 1e6, halfZ: 1e6)
 
+    /// Full courses allow the cape to slow a fall. Sprints use ordinary jumps and dove rescue.
+    enum Flight { case cape, rescueOnly }
+    /// Selected when the race begins and retained through every rescue.
+    var flight = Flight.cape
     let course: Course
     private(set) var p = D3.zero, v = D3.zero, face = 0.0, state = State.air
     private(set) var on: Plat?, rope: Rope?
@@ -66,6 +70,10 @@ final class Runner {
     }
     private func spot(_ q: Plat, _ x: Double, _ z: Double) -> D3 { let w = q.world(x, z); return [w.x, q.top(x, z), w.z] }
 
+    /// Advances movement and lets the dove recover a missed long crossing in a sprint.
+    /// - Parameters:
+    ///   - dt: Physics interval in seconds.
+    ///   - wish: Current jump and steering input.
     private func move(_ dt: Double, _ wish: Wish) {
         time += dt; cool = max(0, cool - dt); boost = max(0, boost - dt)
         let press = wish.press || wish.jump && !pressed
@@ -100,7 +108,7 @@ final class Runner {
         // gravity and glide
         if state == .air {
             gliding = false
-            if (wish.jump && buffer == 0 || soar) && v.y < -1.2 && glide > 0 {
+            if flight == .cape && (wish.jump && buffer == 0 || soar) && v.y < -1.2 && glide > 0 {
                 if !wasGliding { events.append(.glide) }
                 gliding = true; glide -= dt; v.y = lerp(v.y, -1.6, min(1, dt * 7))
             } else { v.y -= (v.y > 0 ? (wish.jump ? rise : cut) : drop) * dt }
@@ -116,11 +124,27 @@ final class Runner {
         let wet = course.water(p.x, p.z)
         if wet.map({ p.y < $0 - 0.05 }) ?? false || p.y < floor() {
             events.append(wet.map { .splash($0) } ?? .fall)
+            // A long gap can leave the last checkpoint several roofs behind.
+            // Keep the fall penalty and never place the cat directly on a moving train.
+            if flight == .rescueOnly, home == nil, hypot(safe.x - p.x, safe.z - p.z) > 16,
+               let landing = onward(), hypot(landing.x - p.x, landing.z - p.z) < 14,
+               course.plats.contains(where: { roof in
+                   guard roof.kind == .roof, !roof.side, roof.train == nil else { return false }
+                   let local = roof.local(landing.x, landing.z)
+                   return abs(local.x) < roof.halfX && abs(local.z) < roof.halfZ && abs(roof.y - landing.y) < 0.1
+               }) {
+                safe = landing
+            }
             falls += 1; lifted(); gliding = false
         }
         track()
     }
 
+    /// Buffers takeoff and accepts a second press for cape flight only on full courses.
+    /// - Parameters:
+    ///   - dt: Physics interval in seconds.
+    ///   - press: New jump input.
+    ///   - ground: Whether the runner has support.
     private func jump(_ dt: Double, press: Bool, ground: Bool) {
         coyote = ground ? 0.13 : max(0, coyote - dt)
         if ground { rest += dt; up = nil; small = false; leapt = false; spring = on?.kind == .tramp ? on : nil }
@@ -134,7 +158,7 @@ final class Runner {
             combo = rest < 0.24 && flat > 4 ? combo % 3 + 1 : 1
             v.y = leap * [1, 1, 1.02, 1.07][combo]; rest = 0; leave(); events.append(.jump(combo))
         }
-        else if press, state == .air, !landing() { soar = true; events.append(.soar) } // a second press, in the air: glide from here on
+        else if flight == .cape, press, state == .air, !landing() { soar = true; events.append(.soar) } // a second press, in the air: glide from here on
     }
     private func leave() { leapt = true; buffer = 0; coyote = 0; state = .air; on = nil; glide = course.glide }
 

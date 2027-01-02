@@ -76,6 +76,11 @@ final class Run: Stage {
         tell()
     }
 
+    /// Selects short scoring and bird-assisted recovery before the first frame.
+    func startSprint() {
+        score.startSprint(number: number, runner: cat)
+    }
+
     /// Keep only steering instructions in timed sprints.
     func takeWord() -> (line: String, seconds: Float)? {
         defer { word = nil; wordRank = 0 }
