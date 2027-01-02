@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, 12:12 IST, kitten landing evidence.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
