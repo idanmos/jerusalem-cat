@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, 11:11 IST, wider crowd run and night inspection.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -67,6 +67,8 @@ Codex, January 2. Added the walking route to CityView, CityMap and MapScreen. Ga
 Codex, January 2. OtherCat now narrows the group on level streets and restores space as levels diverge. Walker resolves embedded grounded contact after crowd corrections. Added the cabinet regression to kitten.swift and three simultaneous followers to the seam run. Full kitten passed, including 60 trips and 200 placements. A temporary ten-minute pointed newcomer 15 probe passed 20/20 after the cabinet fix. Prior trials saw rare unsupported contact and recovery, so mixed crowd runs remain open. Debug and signed Release 39 built. The round trip peaked at 7.82 m from 12.11 m before, with all three within 0.47 m two seconds after arrival at all rates and no hidden rescue. Next verify installation and profile the same walk after device play.
 
 Preview 39, January 2. Codex installed signed Release e3e0ed7 and verified the installed build with devicectl without launch. Preview 38 was internal. Strict signature and roaming mesh comparison passed. The final portable player passed the map, 36 recordings and 40 sprint scenarios on each of four screen shapes. Camera framing and position dot were inspected on Simulator. Debug builds on Mac and tvOS preceded the last cabinet adjustment. The phone timing file predates preview 35. No physical play result yet.
+
+Codex, January 2. The wider SEEDS=2 kitten sweep finished 120/120 trips, 64/64 solo returns and 12/12 whole visits but failed one idle limit for newcomer 19 at 503.10 s near (−5.40, 1.36, −37.05). Investigate a blocked landing. Simulator 39 returned from all twelve races with the album intact. The 21:00 market capture was dark. Corrected the rectangular ground dimensions in lamps.py and separated imported baked light from local park emitters using the origin tags in connect-market.py. The historical b357038 bake.cpp writes continuous lantern irradiance to imported vertices. lamps.py --check verified 1,098,780 imported samples and the local fixtures. Next restore use of the ground bake at night.
 
 ## Next
 

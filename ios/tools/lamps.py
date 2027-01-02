@@ -20,15 +20,22 @@ HIGH, OUT = 4.2, 1.02                                        # metres over the g
 KINDS = {1: (4.2, 13.), 2: (11., 25.), 3: (2.6, 10.), 4: (8., 20.)}   # a lantern, a street lamp, the small lamp on the iron arm, a lamp on a post in the park: how strong (1: a white thing a metre away is as light as white in the sun of noon), and how far it reaches
 APART = 5.5                                                  # of lanterns so near to each other only one burns
 HOLY = [(29.8, 47.6), (52.9, 58.4), (-7.5, 72.5), (37.9, 77.9)]   # as in dress.py
-N, WIDE, MOST = 512, 124., 1.5                               # the picture, over the same ground as ground_light.png; MOST is the light that 255 stands for
+N, WIDE, MOST = 512, 124., 1.5                               # the picture, over the original Nahlaot square; MOST is the light that 255 stands for
 
 
 def houses(tops=False):
     """The houses alone. The rules keep low walls, beds and steps in the same list, but a house rises more than 2.6 m over its ground."""
-    d = json.load(open(data + 'Nahlaot.json')); g = d['ground']; n = g['n']; h = np.array(g['h'], float).reshape(n, n); found = []
+    # Joined streets have independent east-west and north-south sample counts.
+    with open(data + 'Nahlaot.json') as source:
+        d = json.load(source)
+    g = d['ground']
+    n = g['n']
+    rows = g.get('m', n)
+    h = np.array(g['h'], float).reshape(rows, n)
+    found = []
     for q in d['houses']:
         p = np.array(q['p'], float); i, j = np.round(p.mean(0) - [g['x'], g['z']]).astype(int)
-        if not (0 <= i < n and 0 <= j < n) or q['top'] - h[j, i] > 2.6: found.append((p, q['top']))
+        if not (0 <= i < n and 0 <= j < rows) or q['top'] - h[j, i] > 2.6: found.append((p, q['top']))
     return [t if tops else p for p, t in found]
 def within(p, h):
     a, b = h, np.roll(h, 1, 0); m = (a[:, 1] > p[1]) != (b[:, 1] > p[1])
@@ -46,8 +53,16 @@ def wall(p, all_):
 def whole():
     """The street with one piece for each material. cells.py cuts it where it likes, through a lantern too: here equal points on both sides of a cut are one again."""
     raw, parts, points, index = load(MESH); made, P, I = [], [], []; v = k = 0
-    for kind in sorted({p[0].split('.')[0] for p in parts}):
-        c = np.concatenate([points[index[i:i + n].astype(int) + a] for name, a, _, i, n in parts if name.split('.')[0] == kind]); _, first, back = np.unique(c.view(np.dtype((np.void, points.dtype.itemsize))), return_index=True, return_inverse=True)
+    # connect-market.py tags the imported cells. Their second UV stores baked
+    # illumination, while the park uses that channel to identify actual fixtures.
+    def material(name):
+        """Keep the imported shading data separate while retaining all shadow geometry."""
+        kind, _, suffix = name.partition('.')
+        if kind == 'plain' and suffix.split('.')[-1].startswith(('shop', 'city')):
+            return 'plain.market'
+        return kind
+    for kind in sorted({material(p[0]) for p in parts}):
+        c = np.concatenate([points[index[i:i + n].astype(int) + a] for name, a, _, i, n in parts if material(name) == kind]); _, first, back = np.unique(c.view(np.dtype((np.void, points.dtype.itemsize))), return_index=True, return_inverse=True)
         made.append((kind, v, len(first), k, len(c))); P.append(c[first]); I.append(back.reshape(-1)); v += len(first); k += len(c)
     return raw, made, np.concatenate(P), np.concatenate(I)
 def faces(parts, points, index, kinds=None):
@@ -80,6 +95,7 @@ def others(parts, points, index, glass):
     """What another tool made and marked as shining, as the lamps of the park: each a place and a kind. A flat one that looks down is a street lamp."""
     mine = np.concatenate([g for g, _ in glass]); found = []
     for part in parts:
+        if part[0] == 'plain.market': continue
         if part[0].split('.')[0] != 'plain' or not (points['e'][part[1]:part[1] + part[2], 1] > 0).any(): continue
         for g in bodies(part, points, index):
             on = g[points['e'][g, 1] > 0]
@@ -179,8 +195,15 @@ def coded(l):
 
 
 def check():
-    """It cannot prove that the light looks right, or that a lamp hangs where a real one does: for the first, look at pictures at hour 21."""
+    """Check lamps against one street snapshot. Inspect the lighting at hour 21 separately."""
+    walls = houses()
     _, parts, points, index = whole(); px = np.asarray(Image.open(PICTURE).convert('RGB')).astype(int); wrong = []; glass = np.array([c for _, c in lanterns(parts, points, index)]); park = others(parts, points, index, lanterns(parts, points, index))
+    for name, start, count, _, _ in parts:
+        if name == 'plain.market':
+            baked = points['e'][start:start + count, 1]
+            if not np.isfinite(baked).all() or baked.min() < 0 or baked.max() > 1:
+                wrong.append('invalid market lighting samples')
+            print(f'Checked {count} imported shading values. The local lamp atlas covers Nahlaot only.')
     table = {tuple(px[N - 1 - i // (N // 4), i % (N // 4) * 4 + k * 2]) + tuple(px[N - 1 - i // (N // 4), i % (N // 4) * 4 + k * 2 + 1]) for i in range(1, 256) for k in (0, 1)} - {(0,) * 6}
     told = {k: np.array([(((a * 256 + b) / 65535 - .5) * WIDE, c * .05 - 4, ((d * 256 + e) / 65535 - .5) * WIDE) for a, b, c, d, e, q in table if q == k]).reshape(-1, 3) for k in KINDS}
     if len(glass) < 20: return [f'only {len(glass)} lanterns over the doors: lanterns() knows them by their shape, which has changed']
@@ -200,7 +223,7 @@ def check():
         q = m + np.array([-out[1], out[0]]) * s + out * .3; i = px[int((q[1] / WIDE + .5) * N), int((q[0] / WIDE + .5) * N), 2]
         if not any(np.hypot(*(np.array(l) * WIDE - m)) < 1 for l in (named(i) if i else [])): wrong.append(f'the door of the opening does not know its lantern {s:.2f} m beside its middle')
     for x, y, z in heads:
-        m, out, _ = wall(np.array([x, z]), houses())
+        m, out, _ = wall(np.array([x, z]), walls)
         if not -.1 < np.hypot(x - m[0], z - m[1]) - OUT < .25: wrong.append(f'the street lamp at {x:.1f}, {z:.1f} has no wall to hang on'); continue
         for s in np.arange(-.6, .61, .15):                                             # a place on the wall asks 30 cm before it, as byLamps does
             q = m + np.array([-out[1], out[0]]) * s + out * .3
