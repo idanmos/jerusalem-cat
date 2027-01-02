@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, January 2. Refine the hero iris and reflected courtyard light across daylight and dusk.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 

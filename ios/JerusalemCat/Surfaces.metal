@@ -1205,20 +1205,36 @@ static float4 liveSky(realitykit::surface_parameters p, float3 v, float3 sun, fl
     p.surface().set_emissive_color(half3(mix(c, mix(DUSK, HAZE, daylight), (1.0 - smoothstep(0.4, 5.0, up)) * 0.75)));
 }
 
-// the eyes are balls in the skin of the head; `o` is the way from the middle of the ball
-static Skin eye(float3 rest, float3 iris, float daylight) {
+// Pigment follows each eye in head space. Only the cornea reflects the world as the camera moves.
+static Skin eye(realitykit::surface_parameters p, float3 rest, float3 iris, float daylight) {
     float side = sign(rest.x), turn = side * 0.24;
     float3 d = normalize(rest - float3(side * 0.18, 2.965, -2.33));
     float3 o = float3(d.x * cos(turn) + d.z * sin(turn), d.y, d.z * cos(turn) - d.x * sin(turn));
     float2 q = o.xy / max(0.35, -o.z);
-    float r = length(q), a = atan2(q.y, q.x);
-    float lines = chance(float2(floor(a * 26.0), 1.0)) * 0.5 + chance(float2(floor(a * 57.0), 2.0)) * 0.5;
-    float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
-    c = mix(c, float3(0.78, 0.62, 0.2), (1.0 - smoothstep(0.28, 0.5, r)) * 0.55) * mix(0.75, 1.15, (1.0 - smoothstep(-0.5, 0.5, q.y)));
-    // The pupil broadens at dusk while its rim stays crisp in close shots.
-    float2 pupil = mix(float2(0.57, 0.63), float2(0.16, 0.60), smoothstep(0.04, 0.94, daylight));
-    c *= smoothstep(0.94, 1.06, length(q / pupil)) * 0.985 + 0.015;
-    c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
+    float r = length(q);
+    float2 radial = q / max(r, 0.001);
+    float footprint = max(length(dfdx(q)), length(dfdy(q)));
+    float detail = fall(0.025, 0.12, footprint);
+    // Sample around a circle to avoid an angular seam. Blend small fibres away in chase views.
+    float spokes = 0.5, flecks = 0.5;
+    if (detail > 0.0) {
+        float2 seed = radial * (10.0 + r * 1.6) + side * 8.7;
+        spokes = mix(0.5, noise(seed), detail);
+        flecks = mix(0.5, noise(seed * 2.8 + q * 4.5), detail);
+    }
+    float2 pupil = mix(float2(0.53, 0.62), float2(0.155, 0.60), smoothstep(0.04, 0.94, daylight));
+    // Compress both sides of the daylight pupil while retaining a round aperture in low light.
+    float2 aperture = radial / pupil;
+    float pinch = 0.38 * smoothstep(0.25, 0.98, daylight);
+    float rim = r - 1.0 / max(mix(length(aperture), abs(aperture.x) + abs(aperture.y), pinch), 0.01);
+    float grain = 0.50 + 0.64 * spokes + 0.36 * flecks;
+    float collar = fall(0.025, 0.18, abs(rim - 0.10 - 0.09 * (spokes - 0.5)));
+    float3 c = iris * mix(float3(1.18, 1.14, 0.96), float3(0.46, 0.63, 0.74), smoothstep(0.27, 0.88, r));
+    c *= grain * mix(0.72, 1.28, fall(-0.52, 0.4, q.y));
+    c *= mix(float3(1.0), float3(1.10, 1.04, 0.78), collar);
+    c *= 1.0 - 0.73 * smoothstep(0.71, 0.96, r);
+    float edge = clamp(footprint * 0.7, 0.01, 0.075);
+    c = mix(float3(0.004, 0.004, 0.006), c, smoothstep(-edge, edge, rim));
     // The upper lid shades the iris. A dark limbal ring softens into the corner of the eye.
     float lid = q.y - 0.12 * side * q.x + 0.32 * q.x * q.x;
     c *= mix(1.12, 0.32, smoothstep(-0.19, 0.56, lid));
@@ -1228,11 +1244,16 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     s.color = c;
     s.rough = 0.08;
     s.smooth = true;
-    // A cool skylight and a smaller warm reflection beneath it on the cornea.
-    float sky = fall(0.65, 1.0, length((q - float2(-0.17, 0.26)) / float2(0.125, 0.082)));
-    float glint = fall(0.025, 0.056, length(q - float2(0.19, -0.16)));
-    float window = fall(0.56, 0.85, r) * smoothstep(0.05, 0.34, q.y) * fall(0.41, 0.58, lid);
-    s.glow = c * 0.18 + float3(0.038, 0.06, 0.094) * window * daylight + (sky * float3(1.15, 1.23, 1.32) + glint * float3(0.53, 0.38, 0.2)) * mix(0.34, 1.0, daylight);
+    // Reuse the lane lighting model, with a broad sky reflection and a warm point at dusk.
+    float3 reflection = reflect(-normalize(p.geometry().view_direction()), normalize(p.geometry().normal()));
+    float3 street = laneAround(reflection, p.geometry().world_position(), daylight);
+    float clear = fall(0.78, 1.06, r) * fall(0.35, 0.56, lid);
+    float highlight = smoothstep(0.982, 0.998, dot(reflection, normalize(float3(-0.32, 0.71, -0.75))));
+    float glint = smoothstep(0.989, 0.999, dot(reflection, normalize(float3(0.36, 0.53, -0.82))));
+    float3 sheen = street * mix(0.035, 0.16, smoothstep(0.13, 0.62, reflection.y));
+    sheen += float3(1.08, 1.18, 1.32) * highlight * mix(0.25, 1.0, daylight);
+    sheen += float3(0.86, 0.47, 0.20) * glint * mix(0.65, 0.18, daylight);
+    s.glow = c * mix(0.26, 0.17, daylight) + sheen * clear;
     return s;
 }
 
@@ -1285,7 +1306,7 @@ static Skin leather(float3 rest) {
         return;
     }
     if (h < -1.5) { finish(p, leather(rest)); return; }
-    if (h < -0.5) { finish(p, eye(rest, c, day(p))); return; }
+    if (h < -0.5) { finish(p, eye(p, rest, c, day(p))); return; }
     bool hero = h >= 2.0;
     if (hero) h -= 2.0;
     float FINE = hero ? 100.0 : 46.0; // finer hair clumps on the player only
