@@ -30,7 +30,7 @@ Run `zsh ios/tools/scenarios.sh "$(mktemp -d)" seam camera courtyard` on macOS. 
 
 - At each of 30, 60 and 120 simulated steps per second, the same walker must reach 36 targets across Agrippas, through Mahane Yehuda and back. Keep maximum wall penetration below 1 cm and floor discrepancy below 10 cm.
 - Sample the middle camera on every step. Require zero cuts, zero samples inside geometry or below the clearance limit and less than 0.4% of time each for occlusion and leaving the portrait frame. No continuous occlusion may reach 0.6 seconds.
-- Inspect the turns near X −80 and −121 along Z −191. A side correction can put the lens beside a raised surface. Compare vertical motion and clipping in both directions. The numerical route uses a scripted heading and no moving crowd. A simulation rate says nothing about achieved GPU frame rate.
+- Inspect the turns near X −80 and −121 along Z −191. A side correction can put the lens beside a raised surface. Compare vertical motion and clipping in both directions. One kitten must finish within 3.2 m, stay within 10 m and never use hidden recovery. The scripted route excludes moving crowds. A simulation rate says nothing about achieved GPU frame rate.
 
 ## Visual smoke
 

@@ -843,6 +843,13 @@ if CommandLine.arguments[2] == "seam" {
         let dt = 1 / Float(hz)
         var cat = Walker(place: place, at: seam[0], yaw: 0), next = 1, t: Float = 0, stuck: Float = 0, deep: Float = 0, sunk: Float = 0
         var eye = FollowCamera(behind: cat, .middle)
+        // One follower keeps the same trail through the market turnaround and the return home.
+        var trail = Trail()
+        trail.add(dt, cat)
+        var follower = Kitten(place: place, at: cat.position + [0, 0, 0.7])
+        follower.join(trail)
+        var widestGap: Float = 0
+        var gapAt = cat.position
         var watch = Watch("market " + String(hz), .middle)
         watch.begin()
         while next < seam.count, t < 900 {
@@ -856,6 +863,13 @@ if CommandLine.arguments[2] == "seam" {
             sunk = max(sunk, place.floor(V2(cat.position.x, cat.position.z), below: cat.position.y + 0.1) - cat.position.y)
             eye.update(dt, cat)
             watch.see(eye, cat, dt)
+            trail.add(dt, cat)
+            follower.follow(dt, trail, hero: cat, cats: [cat.position], bodies: [], until: trail.last)
+            let gap = simd_length(follower.walker.position - cat.position)
+            if gap > widestGap {
+                widestGap = gap
+                gapAt = cat.position
+            }
             t += dt
         }
         print("seam: reached \(next - 1) of \(seam.count - 1) waypoints in \(t) s, ended at \(cat.position), deepest in a wall \(deep) m, sunk \(sunk) m, bounds \(place.bounds)")
@@ -863,7 +877,10 @@ if CommandLine.arguments[2] == "seam" {
         let reached = next == seam.count && deep < 0.01 && sunk < 0.1
         let visible = watch.hidden < watch.seconds * 0.004 && watch.longest < 0.6 && watch.out < watch.seconds * 0.004
         let clear = watch.inside == 0 && watch.under == 0 && watch.swallowed == 0 && watch.cuts == 0
-        if !reached || !visible || !clear {
+        let finalGap = simd_length(follower.walker.position - cat.position)
+        print("Follower", hz, "peak", widestGap, "at", gapAt, "end", finalGap, "rescues", follower.fetched)
+        let followed = follower.fetched == 0 && finalGap < 3.2 && widestGap < 10
+        if !reached || !visible || !clear || !followed {
             for event in watch.hides.prefix(5) { print(event.1) }
             passed = false
         }
