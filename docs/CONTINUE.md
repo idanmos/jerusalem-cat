@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `cb7dee7`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `611774e`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 23, January 2. Codex installed and verified signed Release `611774e` without launching on hardware. The race cape now stays folded over the shoulders and collides in the same coordinate system as the rendered body. Jaffa Road has an optional side roof cue, return prompt and a verified five-second golden credit. Fruit shares a flared crown and pickups leave shorter amber trails.
+
+Race contact regression was visible above the tram. The floor callback returned cat-scale coordinates for a course-scale cape, stretching the hem towards the sky. Run and the portable player now use CourseCat.updateRaceCape in Troop.swift. Replay each file with the portable player using `ios/Data/Courses view <recording> <existing-output-dir>`. All 36 passed, measuring every cloth vertex with maximum observed reach 1.789 course units against a 2.4 guard. The bound catches extreme stretches, not every intersection. In the simulator an accelerated input replay confirmed the red vertical spike disappeared. The harness is not in the app. Sprint cues use local coordinates of the first side platform on course 4. The added golden branch in linux/main.swift exercises approach, landing, return, no carry, two trains and the time credit. Recorded swipe elapsed 30.38 seconds and result 25.38. The direct swipe clock was 27.30 with different inputs. The crown dimensions are artistic estimates based on the baked 4.things fruit bounds.
+
+Debug and Release builds passed, 12 simulator course loads returned to exploration, 36 full runs, 37 sprints, lesson, native regressions, audit, fixtures, cape, courtyard, home and feel passed. Hardware performance and the complete native suite remain unverified. Side guidance needs stick, tilt and landscape review.
 
 Preview 22, January 2. Codex installed and verified signed Release `cb7dee7` without launching it on hardware. Races default to Sprint. Full route remains selectable. Jaffa Road requires landing on two distinct trains and gives a five-second credit for the existing golden side roof. The other eleven finish on ground after 20% progress. Existing obstacle meshes and full-course records remain intact.
 
@@ -24,6 +30,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| bc43765, 0672d80, 611774e | Bonus guide, course-scale cape contacts and shorter pickup trails | Preview 23 verified on phone, 36 cloth checks and 37 sprint runs |
 | 1fbfadc, 9164f23, cb7dee7 | Sprint scoring, race interface, map and timed transfer | Preview 22 verified on phone, 72 recorded runs passed |
 | 8892d2a, 7640271 | Recovered street, app, lanes, recordings and compatible remote work | [Tree map](RECOVERED_COMMITS.csv) |
 | 6eb8823, c9e18d5, 7dad2d1 | Controls, legacy saves, well collision, street regeneration, folded roaming cape | Preview 17 installed, simulator images |
