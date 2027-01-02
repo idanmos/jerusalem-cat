@@ -4,6 +4,8 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
+Preview 40, January 2. Codex built and signed 309baed. Simulator captures at 14:00 and 21:00 on the same market lane show the lamp pool on stone and coat after dark. Device unavailable during install. Preview 39 is the last confirmed phone version. Only install the latest tested build when home availability is confirmed. Never launch on the phone. Verify the installed build before updating this ledger.
+
 Preview 39, January 2. Codex installed signed Release e3e0ed7 and verified the installed build with devicectl without launch. Preview 38 was internal. Strict signature and roaming mesh comparison passed. The final portable player passed the map, 36 recordings and 40 sprint scenarios on each of four screen shapes. Camera framing and position dot were inspected on Simulator. Debug builds on Mac and tvOS preceded the last cabinet adjustment. The phone timing file predates preview 35. No physical play result yet.
 
 Codex, January 2. Added a following kitten to the seam scenario in linux/main.swift. Optimized Swift ran the round trip at 30, 60 and 120 Hz with 36 targets each, peak gap 4.25 m, final gap under 0.87 m and no hidden rescue. Next check support at the park step and a full group.
@@ -140,6 +142,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 309baed | Market night lighting | Preview 40 built and signed, installation pending |
 | e3e0ed7 | Group spacing, park contact, walking route and paused location | Preview 39 installed and verified without launch |
 | b437440 | Anticipate market counter edges and check the return route at three rates | Build 37 installed and verified without launch |
 | 519ded1 | Dove rescue in sprints and alternate kitten descents | Build 36 installed and verified without launch |

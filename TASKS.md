@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, 11:11 IST, wider crowd run and night inspection.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -72,11 +72,13 @@ Codex, January 2. The wider SEEDS=2 kitten sweep finished 120/120 trips, 64/64 s
 
 Codex, January 2. World.swift and Surfaces.metal share the existing rectangular light texture with fur and wool. The ground and coat sample lantern intensity from the blue channel beyond the Nahlaot square. Source and capture protocol in ROAMING.md. Simulator and iOS Debug, signed Release 40, strict signature and Swift native regressions passed. A temporary Trip.newcomer 19 probe passed 20/20. The earlier delay is unresolved. Verify installation next.
 
+Preview 40, January 2. Codex built and signed 309baed. Simulator captures at 14:00 and 21:00 on the same market lane show the lamp pool on stone and coat after dark. Device unavailable during install. Preview 39 is the last confirmed phone version. Only install the latest tested build when home availability is confirmed. Never launch on the phone. Verify the installed build before updating this ledger.
+
 ## Next
 
-1. Follower contact. Run the wider crowd sweep with SEEDS=2 and the kitten scenario. Trace any remaining unsupported descent or recovery around the park cabinet. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
+1. Follower contact. Reproduce newcomer 19 near (−5.40, 1.36, −37.05) at 503.10 s. Inspect descent when the leader stands underneath. SEEDS=2 flagged a delay despite 120 completed trips. Twenty isolated follow-ups did not reproduce it. Capture crowd positions and wall contact before changing the landing. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
 2. Continuous streets. Inspect stall edges, lighting and camera motion on the return trip. Map any adjacent built areas to the common terrain before joining. Check protected roof exclusions, return routes and follower access. Race scenes still have separate scales. See [ROAMING](docs/ROAMING.md).
-3. Owner and QA. Validate preview 39 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
+3. Owner and QA. Verify installation of preview 40 or a later tested build when available at home. Validate the confirmed build using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
 4. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
 5. Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 6. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
