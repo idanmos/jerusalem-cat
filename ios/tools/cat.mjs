@@ -21,7 +21,23 @@ const add = (to, g, color, coat = 0) => {
   for (const i of g.index) to.index.push(first + i);
 };
 const skin = mesh(), fur = mesh(), light = read('cat2'), others = [1, 2, 3, 4].map((coat) => { const m = mesh(); add(m, light, null, coat); return m; }), eyes = [0, 1, 2, 3, 4].map(mesh);
-add(skin, read('cat')); add(skin, read('scarf'), [168, 30, 38]); add(fur, light);
+add(skin, read('cat'));
+// Narrow the scarf along the neck axis without stretching its circumference.
+// Leave the kerchief point on its own bone so it can fold under the cape.
+const scarf = read('scarf');
+for (let i = 0; i < scarf.place.length; i += 3) {
+    const x = scarf.place[i] / 6000, y = scarf.place[i + 1] / 6000, z = scarf.place[i + 2] / 6000;
+    const band = Math.min(1, Math.max(0, (-z - .96) / .27));
+    const seam = (y - 2.45) * .54 - (z + 1.43) * .84;
+    const offset = band * (.031 + .035 * Math.sin(6 * x + 1.1) - .32 * seam);
+    scarf.place[i] = Math.round(6000 * x * (1 - .058 * band));
+    scarf.place[i + 1] = Math.round(6000 * (y + offset * .54));
+    scarf.place[i + 2] = Math.round(6000 * (z - offset * .84));
+}
+const collar = skin.points.length;
+add(skin, scarf, [173, 41, 28]);
+for (const point of skin.points.slice(collar)) point.writeUInt32LE(2, 28);
+add(fur, light);
 // Rounded nasal leather anchored to the head. The final word tags this patch in Fur.metal.
 // Rings taper towards the philtrum. The back sits inside both sides of the muzzle.
 {

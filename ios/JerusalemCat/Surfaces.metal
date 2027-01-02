@@ -783,23 +783,36 @@ OPENS(bark, opens(p, 0.35, 1.2, 1.4, 100.0))
     s.smooth = true;
     finish(p, s);
 }
+// Shared vermilion wool. Reduce sheen in the creases, leaving a soft rim on grazing fibers.
+static Skin wool(realitykit::surface_parameters p, float yarn, float folds) {
+    float3 n = p.geometry().normal();
+    float rim = cube(1.0 - saturate(abs(dot(n, p.geometry().view_direction()))));
+    Skin s;
+    s.color = float3(0.37, 0.021, 0.011) * yarn * folds;
+    s.sky = 0.90;
+    s.back = 0.15;
+    s.rough = 0.84;
+    s.smooth = true;
+    float through = max(dot(-n, sunDirOf(p.uniforms().custom_parameter())), 0.0);
+    s.glow = (s.color * (0.05 + through * 0.28) + float3(0.041, 0.013, 0.006) * rim) * mix(0.16, 1.0, day(p));
+    return s;
+}
+
 // the hero's cape: red wool with a golden hem
 [[visible]] void capeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0();
     float hem = max(smoothstep(0.90, 0.92, abs(uv.x * 2.0 - 1.0)) * (1.0 - smoothstep(0.96, 0.98, abs(uv.x * 2.0 - 1.0))), smoothstep(0.935, 0.945, uv.y) * (1.0 - smoothstep(0.972, 0.982, uv.y)));
     // Fade subpixel threads instead of letting the weave sparkle during camera movement.
-    float2 frequency = float2(420.0, 640.0);
+    float2 frequency = float2(199.0, 302.0);
     float2 footprint = fwidth(uv) * frequency;
     float visibility = 1.0 - smoothstep(1.0, 3.14, max(footprint.x, footprint.y));
-    float weave = 0.92 + visibility * 0.08 * sin(uv.x * frequency.x) * sin(uv.y * frequency.y);
-    Skin s;
-    s.color = mix(float3(0.392, 0.013, 0.019), float3(0.68, 0.39, 0.08), hem) * weave;
-    s.sky = 0.9;
-    s.back = 0.12;
-    s.rough = mix(0.82, 0.45, hem);
-    s.smooth = true;
-    float through = max(dot(-p.geometry().normal(), sunDirOf(p.uniforms().custom_parameter())), 0.0); // the low sun shines through it
-    s.glow = s.color * float3(1.3, 0.9, 0.6) * (0.06 + 0.5 * through) * mix(0.25, 1.0, day(p));
+    float weave = 0.94 + visibility * 0.19 * sin(uv.x * frequency.x) * sin(uv.y * frequency.y);
+    float pleat = cos((uv.x * 2.0 - 1.0) * 10.0 + 2.4 * uv.y);
+    Skin s = wool(p, weave, 0.83 + 0.21 * pleat + 0.11 * (noise(uv * float2(44, 71)) - 0.5));
+    // Narrow double-stitched border with the dye showing through the threads.
+    float stitch = 0.61 + 0.28 * visibility * sin(uv.y * 174.0 + uv.x * 105.0);
+    s.color = mix(s.color, float3(0.68, 0.26, 0.048) * weave, hem * stitch);
+    s.rough = mix(s.rough, 0.61, hem);
     finish(p, s);
 }
 [[visible]] void clothWind(realitykit::geometry_parameters p) {
@@ -1265,6 +1278,12 @@ static Skin leather(float3 rest) {
     float h = p.geometry().uv1().y, fur = coat.a;
     float3 c = coat.rgb;
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
+    if (h < -2.5) {
+        float across = (rest.y - 2.45) * 0.54 - (rest.z + 1.43) * 0.84;
+        float pleat = sin(across * 61.0 + rest.x * 2.2 + 0.6 * sin(rest.x * 12.0));
+        finish(p, wool(p, 0.79 + 0.38 * chance(floor(rest * 85.0)), 0.84 + 0.26 * pleat));
+        return;
+    }
     if (h < -1.5) { finish(p, leather(rest)); return; }
     if (h < -0.5) { finish(p, eye(rest, c, day(p))); return; }
     bool hero = h >= 2.0;

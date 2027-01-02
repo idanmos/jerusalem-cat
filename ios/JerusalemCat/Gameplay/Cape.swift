@@ -49,10 +49,14 @@ struct Cape {
                 let wave = free * (0.38 * sin(t * 5 - v * 7 + u * 2.2) + 0.14 * sin(t * 9 - v * 12 - u * 3.4)) - 0.12 * (1 - u * u) * free + 0.02 * sin(t * 7 - v * 9) * v // the sheet folds and ripples across, it does not flap as one board
                 // Short folds follow the shoulder and relax as the gliding fabric stretches.
                 let fold = folded * smooth(0, 0.23, v)
-                let crease = fold * (0.025 * cos(11 * u - v * 2) + 0.014 * sin(19 * u + 5 * v))
+                // Fan the pleats from the neck. The tucked layers widen around the shoulder blades.
+                let gather = 1 - smooth(0.08, 0.76, v)
+                let crease = fold * ((0.05 + 0.031 * gather) * cos(10 * u + 2.4 * v) + 0.021 * sin(17 * u - 6 * v))
                 let height = lerp(2.2 + Cape.high(z), Cape.shoulderHeight(z), folded)
-                let fall = lerp(drop, 0.10 + 0.255 * sin(.pi * v * 0.86), folded)
-                let p = V3(u * wide * (1 + 0.10 * fold) + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), height - u * u * fall + wave * (1 - folded * 0.82) + crease, z + fold * (0.055 * u - 0.15 * v * u * u))
+                let fall = lerp(drop, 0.165 + 0.28 * sin(.pi * v * 0.91), folded)
+                let edge = u * wide * (1 + 0.21 * fold + 0.16 * folded * gather)
+                let tuck = fold * (0.034 + 0.048 * smooth(0.75, 1, v) + 0.016 * sin(15 * v + 3 * u))
+                let p = V3(edge + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), height - u * u * fall + wave * (1 - folded * 0.82) + crease + tuck, z + fold * (0.095 * u - 0.22 * v * u * u))
                 place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
             }
         }

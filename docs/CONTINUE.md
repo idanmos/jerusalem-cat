@@ -14,6 +14,8 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch anchored to the head. Compared two simulator passes and softened the mouth. Fixture and Debug build passed. Next fit the scarf to the cape.
 
+Codex, January 2. Compared the folded cloth twice from three sides. Reduced gloss and tuned clearance at the hem. Body fixture and Debug passed. Existing steps.things had five baseline geometry check failures with decorative surfaces. Next separate those from the structural climb.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

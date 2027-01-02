@@ -12,6 +12,8 @@ Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and v
 
 Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch anchored to the head. Compared two simulator passes and softened the mouth. Fixture and Debug build passed. Next fit the scarf to the cape.
 
+Codex, January 2. Compared the folded cloth twice from three sides. Reduced gloss and tuned clearance at the hem. Body fixture and Debug passed. Existing steps.things had five baseline geometry check failures with decorative surfaces. Next separate those from the structural climb.
+
 ## Next
 
 1. Owner and QA. Validate preview 20 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
