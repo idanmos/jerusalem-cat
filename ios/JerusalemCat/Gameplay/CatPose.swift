@@ -70,7 +70,12 @@ struct CatPose {
     var capeOpen: Float = 0                               // the loose end of the kerchief goes into the cape (Cape)
     mutating func meow() { call = 1.4 }
 
-    /// `gaze` is what the cat looks at.
+    /// Advances the skeleton, ear attention and eyelids.
+    /// - Parameters:
+    ///   - dt: Elapsed seconds.
+    ///   - cat: Movement and ground contact for this frame.
+    ///   - act: Current voluntary actions.
+    ///   - gaze: World point of interest, when present.
     mutating func update(_ dt: Float, _ cat: some Mover, act: Act = Act(), gaze: V3? = nil) {
         time += dt
         steps.removeAll(keepingCapacity: true)
@@ -176,9 +181,14 @@ struct CatPose {
         let lean = pitch * (1 - climb * 0.45) + sitUp, open = smooth(0, 0.25, call) * 0.35
         bend(3, -lean * 0.42 - arch * 0.9 + look.y * 0.4 - run * 0.12 * m + sit * 0.12 + open - nap * 0.75 - wash * 0.35 + stretch * 0.3, look.x * 0.45 + nap * 0.5 + wash * 0.12)
         bend(4, -lean * 0.4 - arch * 0.55 + look.y * 0.6 + run * 0.14 * m - sit * 0.02 + open * 0.85 - nap * 0.25 - wash * 0.5 + lick * 0.07 - rub * 0.12, look.x * 0.6 + nap * 0.45 + wash * 0.15, -bank * 0.4 + wipe * 0.3 + rub * 0.12)
+        listen *= exp(-5 * dt)
         listenIn -= dt
         if listenIn < 0 { listenIn = .random(in: 0.5...2.3); if Bool.random() { listen.x = .random(in: -0.55...0.55) } else { listen.y = .random(in: -0.55...0.55) } }
-        ears += (listen * (1 - run * 0.7) * (1 - air) - ears) * ease(13, dt)
+        // The nearer ear leads the head, then settles as the gaze catches up.
+        let interest = clamp(goal.x * idle - look.x, -0.55, 0.55) * (1 - wash)
+        let lead = interest > 0 ? V2(1, 0.35) : V2(0.35, 1)
+        let alert = (1 - run * 0.7) * (1 - air) * (1 - nap)
+        ears += ((listen + lead * interest) * alert - ears) * ease(16, dt)
         let flat = 0.28 * run + 0.35 * air
         bend(25, -flat, -0.1 * flat + ears.x, -0.12 * flat); bend(26, -flat, 0.1 * flat + ears.y, 0.12 * flat)
 
@@ -220,7 +230,8 @@ struct CatPose {
         if capeOpen > 0 { local[27] = local[27] * float4x4(scale: V3(repeating: max(0.01, 1 - capeOpen * 1.6))) }
         blink -= dt
         if blink < 0 { blink = .random(in: 1.6...5.6) }
-        lid = min(1 - 0.85 * nap - 0.45 * loaf - 0.6 * wash - 0.8 * act.doze, blink < 0.1 ? 0.12 : 1)
+        let closure = (1 - smooth(0.14, 0.21, blink)) * smooth(0, 0.12, blink)
+        lid = min(1 - 0.85 * nap - 0.45 * loaf - 0.6 * wash - 0.8 * act.doze, 1 - 0.9 * closure)
         if kitten { // a large head on a small body
             local[4] = local[4] * float4x4(scale: [1.3, 1.3, 1.3])
             for i in 25...26 { local[i] = local[i] * float4x4(scale: [0.88, 0.88, 0.88]) }

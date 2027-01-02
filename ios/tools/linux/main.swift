@@ -651,6 +651,15 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
         // Rest on the first landing well past the drag grace period in both orbit modes.
         let outwardYaw = atan2(CourtyardLedges.out.x, CourtyardLedges.out.y)
         let perched = Walker(place: place, on: landings[0], yaw: outwardYaw)
+        var attention = CatPose()
+        var minimumLid: Float = 1
+        var partialBlink = false
+        for _ in 0..<(2 * hz) {
+            attention.update(dt, perched)
+            minimumLid = min(minimumLid, attention.lid)
+            if (0.28...0.88).contains(attention.lid) { partialBlink = true }
+        }
+        precondition(minimumLid < 0.27 && partialBlink && attention.lid > 0.95, "Incomplete blink")
         var manual = FollowCamera(behind: perched, .close)
         manual.drag([60, -8])
         let heading = manual.yaw
