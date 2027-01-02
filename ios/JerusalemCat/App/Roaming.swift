@@ -21,6 +21,8 @@ final class Roaming: Stage {
     var marks = true                   // paws on the steps, and the arrow to them
     private(set) var pointer: Guide.Goal?
     private var guide = Guide()
+    /// Warm wall lantern, active only near the courtyard at dusk and night.
+    private let courtyardLight = Entity()
     private let lampLight = Entity()   // one real light after dark, in the scene at home only
     var aspect: Float
     /// how much is seen from below to above, in degrees: a wide picture sees enough to its sides
@@ -53,6 +55,11 @@ final class Roaming: Stage {
         hud.allPoms = life.poms.count
         lampLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.84, blue: 0.66, alpha: 1), intensity: 0, attenuationRadius: 11))
         root.addChild(lampLight)
+        courtyardLight.position = CourtyardLedges.lantern
+        courtyardLight.components.set(PointLightComponent(color: .init(red: 1, green: 0.78, blue: 0.54, alpha: 1),
+                                                         intensity: 0, attenuationRadius: 4.8))
+        courtyardLight.isEnabled = false
+        root.addChild(courtyardLight)
         greet()
         birds()
     }
@@ -147,7 +154,18 @@ final class Roaming: Stage {
         for event in life.events { tools.feel.hear(event) }
     }
 
-    private func lightLamp() { lampLight.isEnabled = scene != nil; lampLight.components[PointLightComponent.self]?.intensity = tools.world.roamingLook.beside * over }
+    /// Fade the approach light with the street lamps and preserve the home scene's own fill.
+    private func lightLamp() {
+        let look = tools.world.roamingLook
+        lampLight.isEnabled = scene != nil
+        lampLight.components[PointLightComponent.self]?.intensity = look.beside * over
+        let distance = simd_length(walker.position - CourtyardLedges.lantern)
+        let power = look.lamps * (1 - smooth(6, 10, distance))
+        courtyardLight.isEnabled = power > 0.001
+        if courtyardLight.isEnabled {
+            courtyardLight.components[PointLightComponent.self]?.intensity = 1550 * power
+        }
+    }
     /// Whether the sun reaches a point now, or a house stands before it
     func sunny(_ p: V3) -> Bool {
         let way = tools.world.roamingLook.toLight

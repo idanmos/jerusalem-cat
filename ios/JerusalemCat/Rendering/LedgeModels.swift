@@ -6,11 +6,17 @@ import simd
 @MainActor
 enum LedgeModels {
     /// The steps up the wall and their paw tiles. tools/steps.py draws them from the numbers in CourtyardLedges: run it again when one changes.
-    static func make(_ world: World) throws -> Entity { try Shapes(world, file: "Places/steps", "things").make("steps") }
+    static func make(_ world: World) throws -> Entity {
+        let shapes = try Shapes(world, file: "Places/steps", "things")
+        let steps = shapes.make("steps")
+        guard shapes.has("niche") else { throw Files.Missing.file("steps.things niche") }
+        steps.addChild(shapes.make("niche"))
+        return steps
+    }
 
     /// The light round the tile of the next step.
     static func glow() -> Entity {
-        ModelEntity(mesh: .generatePlane(width: 0.23, height: 0.23, cornerRadius: 0.03), materials: [UnlitMaterial(color: .init(red: 1, green: 0.76, blue: 0.36, alpha: 1))])
+        ModelEntity(mesh: .generatePlane(width: 0.201, height: 0.201, cornerRadius: 0.018), materials: [UnlitMaterial(color: .init(red: 1, green: 0.76, blue: 0.36, alpha: 1))])
     }
 
     private enum Finish: CaseIterable {

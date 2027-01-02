@@ -76,6 +76,17 @@ for kind, fx, fz, wx, wz, up in re.findall(r'case \.(\w+): \(\[([\d.]+), ([\d.]+
     check(f'{kind}: lies on its true outline', abs(foot[0] - float(fx)) < .006 and abs(foot[2] - float(fz)) < .006 and all(-.004 < v - float(w) < (.07 if kind == 'tank' else .018) for v, w in zip(far, (wx, wz))), f'foot {foot[0]:.3f} {foot[2]:.3f}, widest {far[0]:.3f} {far[1]:.3f}')
 
 climb, draws = read('steps'); t = (climb['steps'] - steps.PLACE[1]) @ steps.TURN; check('the climb is a handful of draws', draws <= 5, draws)
+# Structural tests below still use every step triangle. Check the attached ornament
+# separately, including its support, closed edges and clearance above every landing.
+niche = (climb['niche'] - steps.PLACE[1]) @ steps.TURN
+whole('the niche', niche, lambda q: (np.abs(q[..., 2]) < TOUCH).any() or
+      ((np.abs(q[..., 1] - steps.TOPS[0][2]) < TOUCH) & (np.abs(q[..., 0] + 1.119) < .12)).any())
+for kind, along, h, depth, width, thick in steps.TOPS:
+    if kind == 'roof': continue
+    center = np.array([-along, h + .18, depth / 2])
+    radius = np.array([.30, .18, .17])
+    conflicts = ((niche.min(1) < center + radius) & (niche.max(1) > center - radius)).all(1)
+    check(f'{kind} {h}: ornament clear of landing', not conflicts.any(), int(conflicts.sum()))
 whole('the climb', t, lambda q: ((q[..., 2] < TOUCH) & (q[..., 2] > -steps.PARAPET - TOUCH)).any() or q[..., 1].min() < -.03)       # held by the wall, or standing on the ground
 for kind, along, h, depth, width, thick in steps.TOPS:
     for inside in (False, True)[:1 + (kind == 'roof')]:

@@ -14,6 +14,8 @@ Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch a
 
 Codex, January 2. Compared the folded cloth twice from three sides. Reduced gloss and tuned clearance at the hem. Body fixture and Debug passed. Existing steps.things had five baseline geometry check failures with decorative surfaces. Next separate those from the structural climb.
 
+Codex, January 2. Preview 21 courtyard pass. Simulator build and check-models passed, including solid foliage and landing clearance. Next check evening fur and signed build.
+
 ## Next
 
 1. Owner and QA. Validate preview 20 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.

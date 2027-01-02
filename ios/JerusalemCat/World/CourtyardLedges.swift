@@ -34,6 +34,9 @@ struct CourtyardLedges {
     }
     static func center(_ t: Top) -> V3 { point(t.along, t.offset, t.height) }
 
+    /// Wall sconce in local metres. The geometry generator reads this anchor too.
+    static let lantern = point(0.54, 0.24, 1.79)
+
     let tops = [
         Top(.bench,     0.78, 0.37, 0.84, 1.34, 0.52),
         Top(.sill,      2.00, 1.34, 0.82, 0.92, 0.16),

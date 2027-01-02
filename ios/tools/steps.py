@@ -4,7 +4,7 @@
 
 Where the cat stands comes from World/CourtyardLedges.swift and from nowhere else: every top here is drawn at
 exactly that height and size, so run this again when a number there changes. The street's own mesh throws its
-shade on the steps. One thing of three or four pieces, so three or four draws for the whole climb.
+shade on the steps. Four structural finishes and one batch of wall decorations.
 In this file x runs to the right as one looks at the wall, y up, z out of the wall.
 Measured from, in cm: an outdoor unit of an air conditioner 78..83 x 54 x 26..33 (Tadiran). A stone slab on carved
 consoles is how the houses of Jerusalem carry a small balcony (jerudesign.org, bracket supports). The canopy's
@@ -121,14 +121,30 @@ def cooler(t, x, y, depth, width, thick):
 
 def tile(t, x, y, z, behind, inside=False):
     """A glazed tile with a paw, as the street signs of the city are made, 17 cm. behind: how far its middle is from what holds it; mortar fills the rest."""
-    m = turn(UP, np.pi) if inside else np.eye(3); at = np.array([x, y, z]) + m @ [0, 0, max(0, .004 - behind)]; put = lambda q, c, g: t.add('plain', q, c, m=m, at=at, gain=g); white, blue = worn(paint(.97, .96, .92), grain=.05, size=30, dirt=.15), worn(paint(.09, .24, .55), grain=.16, size=24, dirt=.1)
+    m = turn(UP, np.pi) if inside else np.eye(3); at = np.array([x, y, z]) + m @ [0, 0, max(0, .004 - behind)]; put = lambda q, c, g: t.add('plain', q, c, m=m, at=at, gain=g); white, blue = worn(paint(.98, .92, .78), grain=.05, size=30, dirt=.15), worn(paint(.025, .31, .34), grain=.16, size=24, dirt=.1)
     if behind > .007: put(block((0, 0, -.0055 - (behind - .006) / 2), (.156, .156, behind - .005), .001), [.42, .37, .28], 1.0)
-    put(block((0, 0, 0), (.17, .17, .012), .0025), white, 2.0); s = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)]) * .0765; put(Part([[(*s[i], .0068) for i in k] for k in ((0, 1, 2), (0, 2, 3))], np.tile([0, 0, 1.], (2, 3, 1))), blue, 2.0); a = np.linspace(0, 2 * np.pi, 21)
+    put(block((0, 0, 0), (.17, .17, .012), .0025), white, 1.55); s = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)]) * .0695; put(Part([[(*s[i], .0068) for i in k] for k in ((0, 1, 2), (0, 2, 3))], np.tile([0, 0, 1.], (2, 3, 1))), blue, 1.45); a = np.linspace(0, 2 * np.pi, 21)
     for u, v, w, h in ((-.51, .08, .16, .21), (-.2, .42, .16, .23), (.2, .42, .16, .23), (.51, .08, .16, .21), (0, -.32, .39, .3)):
-        o = np.stack([.085 * (u + w * np.cos(a)), .085 * (v + h * np.sin(a)), np.full(21, .0076)], 1); c = np.array([.085 * u, .085 * v, .0076]); put(Part([[c, o[i], o[i + 1]] for i in range(20)], np.tile([0, 0, 1.], (20, 3, 1))), white, 2.0)
+        o = np.stack([.078 * (u + w * np.cos(a)), .078 * (v + h * np.sin(a)), np.full(21, .0076)], 1); c = np.array([.085 * u, .085 * v, .0076]); put(Part([[c, o[i], o[i + 1]] for i in range(20)], np.tile([0, 0, 1.], (20, 3, 1))), white, 1.55)
 TILES = {k: re.sub(r'inside \? (\S+) : ([\d.]+)', r'(\1 if inside else \2)', place) for kinds, place in re.findall(r'case ((?:\.\w+(?:, )?)+): point\((.+?)\)(?=\n| //)', SWIFT) for k in re.findall(r'\w+', kinds)}
 def tile_at(kind, along, height, depth, inside=False):     # CourtyardLedges.tile, read from there: along the wall, up, out
     u, z, y = eval(TILES[kind], {'t': SimpleNamespace(along=along, height=height, depth=depth), 'inside': inside}); return u, y, z
+
+def lantern(t):
+    """An original hexagonal iron lantern hanging from a scrolled wall bracket."""
+    along, depth, height = map(float, re.search(r'let lantern = point\(([^)]*)\)', SWIFT)[1].split(','))
+    at = np.array([-along, height, depth])
+    frame = worn(paint(.20, .145, .085), edge=[.31, .19, .075], edges_=.55, seed=93)
+    t.add('plain', block((-along, height + .16, .018), (.098, .215, .054), .01), frame)
+    arm = [[0, .218, -depth], [0, .303, -.09], [0, .314, 0], [0, .262, .018], [0, .21, 0]]
+    t.add('plain', pipe(smooth(at + arm, 18), .014, 7), frame)
+    t.add('plain', turned([(0, -.158), (.115, -.137), (.118, -.118), (0, -.118)], 6), frame, at=at)
+    t.add('plain', turned([(0, .105), (.145, .105), (.145, .126), (.039, .207), (.023, .229), (0, .229)], 6), frame, at=at)
+    t.add('plain', turned([(0, -.121), (.094, -.121), (.117, .111), (0, .111)], 6),
+          paint(.94, .79, .53), glow=1.1, at=at)
+    for angle in np.arange(6) * np.pi / 3:
+        ray = np.array([np.cos(angle), 0, np.sin(angle)])
+        t.add('plain', pipe([at + ray * .094 - [0, .127, 0], at + ray * .118 + [0, .115, 0]], .011, 6), frame)
 
 def trellis(t):
     """Dress the sealed arch under the first slab without changing the playable ledges."""
@@ -153,7 +169,7 @@ def trellis(t):
         t.add('plain', block((center[0], y, .048), (.795, .053, .023), .006, .05), rail)
         for x in (-.365, -.18, 0, .18, .365):
             pin = np.array([center[0] + x, y, .057])
-            t.add('metal', pipe([pin, pin + [0, 0, .009]], .008, 7), brass)
+            t.add('plain', pipe([pin, pin + [0, 0, .009]], .008, 7), brass)
     for x in (-.19, .19):
         for side in (-1, 1):
             t.add('plain', block((center[0] + x + side * .132, 1.05, .024), (.016, .57, .016), .004, .06), rail)
@@ -163,17 +179,16 @@ def trellis(t):
         return center + scale * np.array([.39 * np.cos(angle), .395 * np.sin(angle), 0])
 
     # Recessed, nearly black glass lets the fan read against sunlit limestone.
-    fan = [[center - [0, 0, .028], arc(a, 1) - [0, 0, .028], arc(b, 1) - [0, 0, .028]]
-           for a, b in zip(np.linspace(0, np.pi, 25)[:-1], np.linspace(0, np.pi, 25)[1:])]
-    t.add('plain', Part(fan, np.tile([0., 0., 1.], (24, 3, 1))), paint(.045, .115, .136))
+    fan = [arc(a, 1)[:2] for a in np.linspace(0, np.pi, 25)]
+    t.add('plain', cutout(fan, .022, .002), paint(.045, .115, .136), at=(0, 0, .006))
     for scale in (1, .45):
-        t.add('metal', pipe([arc(a, scale) for a in np.linspace(0, np.pi, 25)], .015, 7), enamel)
+        t.add('plain', pipe([arc(a, scale) for a in np.linspace(0, np.pi, 25)], .015, 7), enamel)
     for a in np.linspace(0, np.pi, 9):
-        t.add('metal', pipe([arc(a, .45), arc(a, 1)], .011, 6), enamel)
+        t.add('plain', pipe([arc(a, .45), arc(a, 1)], .011, 6), enamel)
     for y in (0, -.13):
-        t.add('metal', pipe([center + [x, y, 0] for x in (-.39, .39)], .016, 7), enamel)
+        t.add('plain', pipe([center + [x, y, 0] for x in (-.39, .39)], .016, 7), enamel)
     for x in np.linspace(-.39, .39, 7):
-        t.add('metal', pipe([center + [x, y, 0] for y in (-.13, 0)], .012, 6), enamel)
+        t.add('plain', pipe([center + [x, y, 0] for y in (-.13, 0)], .012, 6), enamel)
 
     def blade(base, angle, length, width, tint):
         """Fold a leaf or petal along its midrib, with the front facing the street."""
@@ -184,6 +199,9 @@ def trellis(t):
         faces = [[base, tip, mid + v * width - [0, 0, .009]],
                  [base, mid - v * width - [0, 0, .009], tip]]
         normals = [unit(np.cross(b - a, c - a)) for a, b, c in faces]
+        # Model both sides of the thin blade so the underside catches bounced light.
+        faces += [triangle[::-1] for triangle in faces]
+        normals += [-n for n in normals]
         t.add('plain', Part(faces, np.repeat(np.array(normals)[:, None], 3, axis=1)), tint)
 
     # A shallow wall planter sits on the bench, clear of its landing edge.
@@ -205,10 +223,14 @@ def trellis(t):
         if 0 < a < 2.7:
             for _ in range(7):
                 bud = top + rng.uniform(-.039, .039, 3) + [0, .02, .04]
+                t.add('plain', pipe([top, bud], .0025, 4), stem)
                 for angle in np.arange(5) * np.pi * .4:
                     blade(bud, angle, .027, .015, paint(.87, .16, .11) * rng.uniform(.54, 1.12))
     for start, stop, offset in ((0, 1, 0), (.25, .61, -.16), (.47, .93, .15)):
         points = []
+        # Start each side shoot on the parent vine.
+        if start > 0:
+            points.append(center + [.39 + .063 * np.sin(14 * start), 1.66 * start - 1.09, .038])
         for i, s in enumerate(np.linspace(start, stop, int(43 * (stop - start)))):
             x = .39 + .063 * np.sin(14 * s) + offset * (s - start) / (stop - start)
             x -= 2.65 * max(s - .71, 0)
@@ -220,13 +242,13 @@ def trellis(t):
             if i % 14 == 9:
                 for _ in range(6):
                     bud = p + rng.uniform(-.052, .052, 3) * [1, 1, .2] + [0, 0, .033]
+                    t.add('plain', pipe([p, bud], .0025, 4), stem)
                     for a in np.arange(5) * np.pi * .4:
                         blade(bud, a, .032, .015, paint(.81, .21, .20) * rng.uniform(.62, 1.1))
         t.add('plain', pipe(points, .008, 5), stem)
 
 def climb():
     t = Thing('steps'); n = 0
-    trellis(t)
     for kind, along, h, depth, width, thick in TOPS:
         x = -along
         if kind == 'bench': bench(t, x, h, depth, width, thick)
@@ -244,5 +266,12 @@ def street(file):                                          # what stands round t
     return np.concatenate(tris)
 
 if __name__ == '__main__':
-    t = climb(); sky = t.sky(None, street(sys.argv[1] if len(sys.argv) > 1 else f'{HERE}/../Data/Places/roaming.mesh')); made = t.pieces(sky, 1.0, (.09, .05), PLACE)
+    t = climb()
+    niche = Thing('niche')
+    trellis(niche)
+    lantern(niche)
+    walls = street(sys.argv[1] if len(sys.argv) > 1 else f'{HERE}/../Data/Places/roaming.mesh')
+    sky = t.sky(None, np.concatenate([walls] + [part.p for _, part, *_ in niche.parts]))
+    shade = niche.sky(None, np.concatenate([walls] + [part.p for _, part, *_ in t.parts]))
+    made = t.pieces(sky, 1.0, (.09, .05), PLACE) + niche.pieces(shade, 1.0, (.09, .05), PLACE)
     print(pack(made, 'steps'), 'bytes', *(f'{n} {len(f)}' for n, _, f in made)); s = np.concatenate([a.ravel() for a in [sky]]); print('sky seen', np.percentile(s, [10, 50, 90]).round(2))
