@@ -47,7 +47,8 @@ struct Hud: Equatable {
     var calls = 0, call = V2.zero                        // the meows so far, and where the last came from (Eye.seen)
     var run: Run?
     var hint: Lesson.Hint?                               // what the lesson shows now
-    struct Run: Equatable { var hearts = 3, lanterns = 0, allLanterns = 0, worth = 1, streak = 0, warm = 0, way = 0 } // `warm` and `way` in hundredths
+    /// Sprint timing is quantized to tenths to avoid redrawing the HUD every frame.
+    struct Run: Equatable { var tenths: Int? = nil, bonus = 0, hearts = 3, lanterns = 0, allLanterns = 0, worth = 1, streak = 0, warm = 0, way = 0 } // `warm` and `way` in hundredths
 }
 
 /// What every stage needs to build its cats.

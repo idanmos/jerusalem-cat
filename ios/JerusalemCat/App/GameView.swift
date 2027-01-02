@@ -118,21 +118,26 @@ struct RunView: View {
         }
     }
 
-    /// Big sign, one bold number, its own pill each: read at a glance, as the big platformers do it.
+    /// Sprint clocks replace collection counters that only count towards full records.
     private var numbers: some View {
         HStack(spacing: 8) {
             if let run = game.hud.run {
                 HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.cobalt.opacity(0.28)) } }
                     .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
                     .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue(Text(verbatim: "\(run.hearts)"))
-                count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
+                if let ticks = run.tenths {
+                    count(String(format: "%d:%02d.%d", ticks / 600, ticks / 10 % 60, ticks % 10), "stopwatch.fill", .lamp, "time")
+                    if run.bonus > 0 { count("−5", "crown.fill", .lamp, "Golden detour · −5 s") }
+                } else {
+                    count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
+                }
             }
-            if game.hud.poms > 0 || game.hud.run != nil { count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates") }
-            if game.hud.kittens != 0 || game.hud.run != nil {
+            if game.hud.run?.tenths == nil, game.hud.poms > 0 || game.hud.run != nil { count(game.hud.allPoms.map { "\(game.hud.poms)/\($0)" } ?? "\(game.hud.poms)", "circle.fill", .pomegranate, "pomegranates") }
+            if game.hud.run?.tenths == nil, game.hud.kittens != 0 || game.hud.run != nil {
                 Paws(found: game.hud.kittens).font(.system(size: 17 * Machine.scale, weight: .heavy)).plate()
                 .accessibilityElement(children: .ignore).accessibilityLabel("kittens").accessibilityValue(Text(verbatim: "\(game.hud.kittens.nonzeroBitCount)"))
             }
-            if game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
+            if game.hud.run?.tenths == nil, game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
         }
         .monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.run?.hearts).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)
     }
@@ -146,11 +151,20 @@ struct RunView: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(word).accessibilityValue(number)
     }
 
-    /// how much of the way is behind the cat, and the streak while it lasts: a thick bar, a flame and a number, no words
+    /// Show the next tram objective or the distance to the sprint finish.
+    /// - Parameter run: Current course counters.
+    /// - Returns: A compact progress strip.
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 10) {
-            Bar(part: Double(run.way) / 100, color: .stone).frame(width: 130 * Machine.scale, height: 8 * Machine.scale)
-            if run.streak > 0 {
+            if run.tenths != nil, game.site == .course(4) {
+                Label(run.way == 0 ? LocalizedStringKey("First tram") : LocalizedStringKey("Change trams"), systemImage: "tram.fill")
+                    .font(.of(.callout).bold()).foregroundStyle(Color.stone)
+                Text(verbatim: "\(run.way / 50)/2").monospacedDigit().foregroundStyle(Color.lamp)
+            } else {
+                Bar(part: Double(run.way) / 100, color: .stone).frame(width: 130 * Machine.scale, height: 8 * Machine.scale)
+                if run.tenths != nil { Text(verbatim: "\(run.way)%").monospacedDigit() }
+            }
+            if run.tenths == nil, run.streak > 0 {
                 HStack(spacing: 4) {
                     Image(systemName: "flame.fill").foregroundStyle(Color.brick)   // brick for the streak, lamp yellow stays the lanterns'
                     Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.brick)
@@ -158,7 +172,7 @@ struct RunView: View {
                 Bar(part: Double(run.warm) / 100, color: .brick).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.35), in: .capsule).allowsHitTesting(false)
+        .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(run.tenths == nil ? 0.35 : 0.84), in: .capsule).allowsHitTesting(false)
         .accessibilityElement(children: .ignore).accessibilityLabel("The way home").accessibilityValue(Text(verbatim: "\(run.way)%"))
     }
 
@@ -220,14 +234,22 @@ struct ResultView: View {
         }
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
-        Text("The neighborhood is lit").font(.of(.title).bold())
-        Paws(found: r.score.kittens, spacing: 16, shown: step, onCeramic: true).font(.of(.largeTitle))
-        HStack(spacing: 26) {
-            number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .brick, 4)
-            number("\(r.score.poms)", "pomegranates", "circle.fill", .pomegranate, 5)
-            number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .brick : .cobalt, 6)
+        if let sprint = r.score.sprint {
+            Text("Sprint complete").font(.of(.title).bold())
+            let time = r.score.home ?? 0
+            number(String(format: "%d:%05.2f", Int(time) / 60, time.truncatingRemainder(dividingBy: 60)),
+                   r.best && !r.first ? "new record" : "time", "flag.checkered", .brick, 1)
+            if sprint.bonus > 0 { Label("Golden detour · −5 s", systemImage: "crown.fill") }
+        } else {
+            Text("The neighborhood is lit").font(.of(.title).bold())
+            Paws(found: r.score.kittens, spacing: 16, shown: step, onCeramic: true).font(.of(.largeTitle))
+            HStack(spacing: 26) {
+                number("\(r.score.lanterns)/\(r.score.lanternsInAll)", "lanterns", "flame.fill", .brick, 4)
+                number("\(r.score.poms)", "pomegranates", "circle.fill", .pomegranate, 5)
+                number(clock(r.score.home ?? 0), r.best && !r.first ? "new record" : "time", r.best && !r.first ? "trophy.fill" : "stopwatch.fill", r.best && !r.first ? .brick : .cobalt, 6)
+            }
+            if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.brick).opacity(step > 5 ? 1 : 0) }
         }
-        if r.score.golden { Label("Golden pomegranate", systemImage: "crown.fill").font(.of(.headline)).foregroundStyle(Color.brick).opacity(step > 5 ? 1 : 0) }
     }
     @ViewBuilder private var onward: some View {
         Button { game.take(.onward) } label: { Label("To the next place", systemImage: "map.fill") }.buttonStyle(Big(picked: game.isPicked(.onward)))

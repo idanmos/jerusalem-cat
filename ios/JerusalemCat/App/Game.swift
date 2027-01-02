@@ -36,6 +36,9 @@ final class Game {
     private(set) var homecoming: Homecoming?
     private(set) var mark: Mark?                          // moves with every picture, so it is not among the numbers
     private(set) var site = World.Site.city
+    /// The map starts with a short race. Retries preserve the selected format.
+    enum RaceFormat { case sprint, full }
+    private(set) var raceFormat = RaceFormat.sprint
     private(set) var chosen = World.Site.roaming        // the place that is picked on the map
     private(set) var pins: [Int: V2] = [:]                // where they are on the screen, in parts of it. The free roaming is -1
     private(set) var save = Save.load(first: Machine.steering)
@@ -132,7 +135,8 @@ final class Game {
         case "map": toMap()
         #if targetEnvironment(simulator)
         case "tourRaces": Task { await checkRaces() }
-        case "races", "race":
+        case "races", "race", "fullRace":
+            if name == "fullRace" { raceFormat = .full }
             chosen = .course(save.next)
             toMap()
         #endif
@@ -198,6 +202,7 @@ final class Game {
         problems = sharedProblems + world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
         if waiting { (new as? Roaming)?.wait() }
+        if let run = new as? Run, raceFormat == .sprint { run.score.startSprint(number: run.number) }
         (new as? Run)?.marks = controls.marks
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile
@@ -292,7 +297,7 @@ final class Game {
             try? await Task.sleep(for: .seconds(0.1)) // the shutter is down before the lanes go
             do { try await open(.city); await settle(); screen = .map
                 #if targetEnvironment(simulator)
-                if Machine.asked("CATSCREEN") == "race", case .course = chosen, lanes != nil { take(.enter) }
+                if ["race", "fullRace"].contains(Machine.asked("CATSCREEN") ?? ""), case .course = chosen, lanes != nil { take(.enter) }
                 #endif
             } catch { screen = .failed("\(error)") }
         }
@@ -397,7 +402,7 @@ final class Game {
     // MARK: without touch
 
     /// What can be chosen on a screen, in the order of its buttons. A press of a button and of a key both end in `take`.
-    enum Choice: Hashable { case explore, races, previousRace, nextRace, resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
+    enum Choice: Hashable { case explore, races, sprint, full, previousRace, nextRace, resume, again, stick, swipe, tilt, map, onward, hour, enter, album, settings, turn(Row) }
     /// The settings for a hand that cannot point: a step goes to the next row, a choice turns it to its next value.
     enum Row: CaseIterable { case autoTurn, vibration, way, size, view, left, quiet, marks, numbers }
     private(set) var picked = 0
@@ -408,7 +413,7 @@ final class Game {
         if sheet != nil { return [] }
         return switch screen {
         case .opening: [.enter, .map, .album, .settings]
-        case .map: chosen == .roaming ? [.enter, .races] : [.enter, .previousRace, .nextRace, .explore]
+        case .map: chosen == .roaming ? [.enter, .races] : [.enter, .sprint, .full, .previousRace, .nextRace, .explore]
         case .home: homecoming?.tile == nil ? [.resume] : [.resume, .album]
         case .paused where site == .roaming: [.resume, .album, .map, .settings, .again, .hour]
         case .paused: [.resume, .again] + ways + [.map]
@@ -427,6 +432,8 @@ final class Game {
             else if chosen == .roaming { leaveMap(on: true) }
             else { play(chosen) }
         case .explore: choose(.roaming)
+        case .sprint: raceFormat = .sprint
+        case .full: raceFormat = .full
         case .races: choose(.course(save.next))
         case .previousRace: choose(adjacentRace(-1))
         case .nextRace: choose(adjacentRace(1))

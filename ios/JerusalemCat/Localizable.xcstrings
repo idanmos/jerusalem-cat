@@ -34,6 +34,105 @@
         }
       }
     },
+    "Sprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ספרינט"
+          }
+        }
+      }
+    },
+    "Full route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מסלול מלא"
+          }
+        }
+      }
+    },
+    "Start sprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התחלת ספרינט"
+          }
+        }
+      }
+    },
+    "Land on two trams. Golden detour · −5 s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נוחתים על שתי רכבות שונות. רימון הזהב בגג הצדדי חוסך 5 שניות."
+          }
+        }
+      }
+    },
+    "Land beyond the first 20% of the route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נוחתים אחרי חמישית מהמסלול"
+          }
+        }
+      }
+    },
+    "Golden detour · −5 s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רימון זהב · חיסכון של 5 שניות"
+          }
+        }
+      }
+    },
+    "First tram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אל הרכבת הראשונה"
+          }
+        }
+      }
+    },
+    "Change trams" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוברים לרכבת אחרת"
+          }
+        }
+      }
+    },
+    "Sprint complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הספרינט הושלם"
+          }
+        }
+      }
+    },
     "%@ needs a little rest" : {
       "extractionState" : "manual",
       "localizations" : {

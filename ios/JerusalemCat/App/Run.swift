@@ -89,7 +89,7 @@ final class Run: Stage {
         case .home: ended += dt; if ended > 4.2 { phase = .done }
         case .out, .done: ended += dt
         }
-        let home = phase == .home || phase == .done
+        let home = phase == .home || (phase == .done && score.sprint == nil)
         show(dt, home: home)
         if home { arrive(dt) } else { eye = Eye(position: V3(SIMD3<Float>(camera.position)), target: V3(SIMD3<Float>(camera.target)), tilt: Float(camera.tilt), field: Float(camera.field)) }
         cat.events.removeAll(); score.news.removeAll()
@@ -135,12 +135,13 @@ final class Run: Stage {
             cat.step(h, wish)
             slack = CourseCat.ease(slack, from: at, to: cat, speed: speed, h)
             score.step(h, cat, wish, fast: fast, eventsFrom: firstEvent)
+            if score.sprint?.finish != nil { break }
             if cat.events.dropFirst(firstEvent).contains(where: { if case .set = $0 { true } else { false } }) { pilot.restart(); steps.forget() }
             left -= h; first = false
         }
         steps.update(dt, cat)
         if score.lost { phase = .out; ended = 0; tools.feel.sad() }
-        else if score.home != nil { phase = .home; ended = 0; tools.feel.arrive(cat.p) }
+        else if score.home != nil { phase = score.sprint == nil ? .home : .done; ended = 0; tools.feel.arrive(cat.p) }
     }
 
     // MARK: what is seen and heard
@@ -233,7 +234,7 @@ final class Run: Stage {
             kittens.first { $0.item === o }?.join(count - 1)
             things.burst(o.at + D3(0, 0.9, 0), 8, .heart)
             say([String(localized: "The first kitten is back"), String(localized: "Another one on the way home"), String(localized: "All three are with you")][min(2, count - 1)], 3, rank: 3)
-        case .golden(let o): things.burst(o.at, 14, .flame); say(String(localized: "You found a hidden golden pomegranate"), 3, rank: 2)
+        case .golden(let o): things.burst(o.at, 14, .flame); say(score.sprint?.bonus == 5 ? String(localized: "Golden detour · −5 s") : String(localized: "You found a hidden golden pomegranate"), 3, rank: 2)
         case .heart: things.burst(cat.p + D3(0, 1.2, 0), 8, .heart); say(String(localized: "You got a heart back"), 2.2, rank: 3)
         case .streak(let worth): say(worth == 2 ? String(localized: "A streak! Every pomegranate counts as 2") : String(localized: "A wild streak! Every pomegranate counts as 3"), 1.8, rank: 2)
         case .basket: things.burst(cat.p + D3(0, 1, 0), 12, .heart); say(String(localized: "A full basket!"), 1.8, rank: 2)
@@ -257,13 +258,15 @@ final class Run: Stage {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
         now.hint = phase == .running ? lesson.now : nil
         now.run = .init(
+            tenths: score.sprint.map { Int($0.elapsed * 10) },
+            bonus: score.sprint?.bonus ?? 0,
             hearts: max(0, score.hearts),
             lanterns: score.lanterns,
             allLanterns: score.lanternsInAll,
             worth: score.worth,
             streak: score.flow >= 4 ? score.flow : 0,
             warm: score.flow >= 4 ? Int(score.warm * 20) * 5 : 0,
-            way: Int(clamp(cat.s / course.long) * 100)
+            way: score.sprint?.progress ?? Int(clamp(cat.s / course.long) * 100)
         )
         if now != hud { hud = now }
     }

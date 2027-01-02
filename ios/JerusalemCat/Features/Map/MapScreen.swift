@@ -50,7 +50,13 @@ struct MapScreen: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// Browse a single race without covering the whole map with pins.
+    /// Short-race goals describe the required contact before the player commits.
+    private func objective(_ pin: City.Pin) -> LocalizedStringKey {
+        if game.raceFormat == .full { return LocalizedStringKey(pin.hint) }
+        return pin.number == 4 ? "Land on two trams. Golden detour · −5 s" : "Land beyond the first 20% of the route"
+    }
+
+    /// Browse a single race and choose its scoring format.
     private func raceCard(_ pin: City.Pin) -> some View {
         VStack(spacing: room.low ? 6 : 14) {
             HStack(spacing: 12) {
@@ -67,13 +73,17 @@ struct MapScreen: View {
                 .frame(maxWidth: .infinity)
                 arrow(.nextRace, "chevron.forward", "Next race")
             }
+            HStack(spacing: 6) {
+                tab("Sprint", .sprint, selected: game.raceFormat == .sprint)
+                tab("Full route", .full, selected: game.raceFormat == .full)
+            }
             if !room.low {
-                Text(LocalizedStringKey(pin.hint)).font(.of(.body)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if let best = game.save.places[pin.number]?.time {
+                Text(objective(pin)).font(.of(.body)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if let best = game.raceFormat == .sprint ? game.save.sprintTimes[pin.number] : game.save.places[pin.number]?.time {
                     Label { Text("Personal best") + Text(verbatim: String(format: "  %d:%05.2f", Int(best) / 60, best.truncatingRemainder(dividingBy: 60))) } icon: { Image(systemName: "stopwatch") }
                 }
             }
-            Button { game.take(.enter) } label: { Label("Start race", systemImage: "flag.checkered") }
+            Button { game.take(.enter) } label: { Label(game.raceFormat == .sprint ? LocalizedStringKey("Start sprint") : LocalizedStringKey("Start race"), systemImage: "flag.checkered") }
                 .buttonStyle(Big(picked: game.isPicked(.enter)))
                 .disabled(!game.chosen.ready)
         }
