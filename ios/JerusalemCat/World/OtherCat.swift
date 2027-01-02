@@ -369,10 +369,16 @@ struct Kitten {
     }
     /// Rotate the 15-degree wall probes independently of randomized meow timing.
     private var wallScan = 0
+    /// Origin and direction of a failed roof approach until the kitten clears the obstruction.
+    private var blockedApproach: (origin: V3, direction: V2)?
     /// Angular offset for this pass, in radians.
     private var turned: Float { Float(wallScan) * .pi / 36 }
 
-    /// The steps if they are near, or else a wall of this roof that is free all the way, rather on his side.
+    /// Selects a clear descent, avoiding a repeatedly blocked direction.
+    /// - Parameters:
+    ///   - trail: The leader's recent route.
+    ///   - end: Destination step.
+    /// - Returns: Whether a supported route was found.
     private mutating func findWayDown(_ trail: Trail, _ end: Int) -> Bool {
         let place = walker.place, here = roof(under: walker.position), goal = trail[end].cat.position
         func street(_ p: V3) -> Bool { p.y < place.ground([p.x, p.z]) + 0.5 && place.open([p.x, p.z], wide: 0.12) }
@@ -397,6 +403,8 @@ struct Kitten {
                 else { continue }
             }
             let brink = V2(foot.x, foot.z) - wall.normal * 0.6, top = walker.floor(brink, below: here.y + 0.3), way = brink - V2(here.x, here.z), l = simd_length(way)
+            if let blockedApproach, simd_length(blockedApproach.origin - walker.position) < 1,
+               simd_dot(way, blockedApproach.direction) > 0.6 * l { continue }
             var cat = walker
             if here.y < walker.position.y { // first it hops off the tank it stands on
                 guard let off = stride(from: Float(0.2), to: min(l, 2), by: 0.1).first(where: { place.depth([here.x + way.x / l * $0, here.y + 0.2, here.z + way.y / l * $0]) <= 0 }) else { continue }
@@ -409,14 +417,22 @@ struct Kitten {
         return false
     }
 
-    /// To the edge, over it and down backwards with its claws, as cats come down a trunk. Nil while its paws are on a floor.
+    /// Approaches the edge and backs down the wall. Remembers blocked approaches.
+    /// - Parameters:
+    ///   - dt: Simulation interval in seconds.
+    ///   - cats: Other cats near the landing.
+    /// - Returns: The climbing pose, or nil while supported.
     private mutating func climbDown(_ dt: Float, _ cats: [V3]) -> Body? {
         guard let d = drop else { way = .own; return nil }
         guard let over = d.over else {
             let to = d.brink - V2(walker.position.x, walker.position.z), l = simd_length(to)
             held = stuck(held, dt)
             if walker.state == .ground, l < 0.12 || held > 1 && l < 1 { drop!.over = (walker.position, walker.yaw); time = 0 }
-            else if held > 1 && l >= 1 || walker.state != .ground && walker.position.y < d.edge.y - 0.5 { drop = nil; (way, held) = (.streets, 0) }
+            else if held > 1 && l >= 1 || walker.state != .ground && walker.position.y < d.edge.y - 0.5 {
+                if held > 1, l >= 1 { blockedApproach = (walker.position, to / l) }
+                drop = nil
+                (way, held) = (.streets, 0)
+            }
             else { walker.move(dt, wish: l < 0.12 ? .zero : to / l * clamp(l, 0.25, 0.8), press: false, held: false) }
             return nil
         }
@@ -455,6 +471,7 @@ struct Kitten {
                 } else {
                     stand([p.x, support, p.z], yaw)
                     drop = nil
+                    blockedApproach = nil
                     onAgain()
                     return nil
                 }

@@ -12,6 +12,8 @@ Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Y
 
 Codex, January 2. Game, Run and Score select rescue-only flight for sprints. Runner retains jump height control, the fall penalty and dove recovery. A missed long gap can land on a nearby stationary roof ahead. Full courses and roaming retain cape controls. The test player uses retimed sprint inputs for the shorter jumps. All 40 sprint scenarios and 36 unmodified full replays passed at each of four shapes, including Jaffa, the market cable and 3,390 unobstructed full-course rescue rays per shape. Lesson, audit, Debug, signed Release 36 and strict verification passed. Next verify installation without launch and repeat the tilted roof.
 
+Codex, January 2. OtherCat remembers a blocked roof approach and tries a different exit. The tank-side regression reached home from seven of seven starting headings, up from four. Three optimized kitten runs passed all 200 placements each.
+
 Preview 35, January 2. Codex verified build 35 from 2f97483 on the phone without launch. Signed Release and strict signature check passed. The larger street adds 45.6 MB to the mesh. OtherCat now rotates wall probes independently of random calls. Debug and the full kitten scenario passed including 60 trips. An isolated repeat missed one tilted roof at (-10.075, 6.696, 22.578). Recheck varied headings before closing this issue.
 
 Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
