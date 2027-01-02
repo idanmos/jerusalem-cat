@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `c868624`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `665883f`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 31, January 2. Codex staged signed Release `665883f`. Preview 23 remains installed. No hardware operations. The first eight pickup frames on 2-tilt 4584, 4-tilt 9101 and 7-swipe 1117 began inside the footprint of a neighboring building. CourseCat.ease now sweeps the rendered approach against roof sides, respects dry street height on roof courses and eases back to the rescue arc. The collision and score traces are unchanged. CourseCamera checks the line to the airborne body, retaining the higher pivot in narrow gaps. This cleared the two remaining obstructed samples at 7-swipe 2106 and 2107.
+
+The portable run test now includes every carry frame, even before scarf contact. At 60 Hz, 36 recordings and 40 sprints passed. Portrait roof and platform obstructions fell from 26 to zero in 3,390 rescue samples. The same traces also passed at 0.75, 4:3 and 852:393. Birds, lesson, audit, fixtures, native Swift regressions, Xcode Debug and signed Release passed. Strict signature verification used a clean copy.
+
+Local Rescue31.html and Rescue31.png compare the same simulator steps on 7-swipe at 1106, 1117, 1124 and 2106. The external replay driver was removed and normal Debug reinstalled on Simulator. Geometry checks exclude wings and HUD coverage. Review 1-swipe 3255, 7-swipe 1124 and the street height correction on 8-stick 1883 next. Device timing and physical gameplay remain untested.
 
 Preview 30, January 2. Codex staged signed Release `c868624`. Preview 23 remains installed. No device operations. FollowCamera used to align with the wall after a 1.6 second grace period even with automatic turning disabled. Manual orbit now preserves yaw and pitch within 0.55 radians of facing the facade. Wider angles still trigger clearance alignment after the grace period. A drag interrupts that turn. The view still pulls back to show the next landing. Removing alignment entirely let the camera get within 0.88 m of the cat and clipped the frame on the steps. Keeping only a partial correction also failed clearance.
 
@@ -78,6 +84,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 665883f | Roof wall and terrain clearance during race pickups | Preview 31 staged, 3,390 body rays clear per aspect and matched Old City captures |
 | c868624 | Courtyard manual orbit and edge-on clearance | Preview 30 staged, five-rate drag check and two simulator approaches |
 | b4be179 | Skinned collar seam and folded binding clearance | Preview 29 staged, 36 cloth replays under 6 mm and matched simulator views |
 | 14284d2 | Filtered iris detail and moving corneal reflections | Preview 28 staged, day and dusk simulator views and signed build verified |
