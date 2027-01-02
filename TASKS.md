@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, 10:06 IST, continuous roaming through Agrippas and Mahane Yehuda.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -50,9 +50,11 @@ Codex, January 2. Game, Run and Score select rescue-only flight for sprints. Run
 
 Codex, January 2. OtherCat remembers a blocked roof approach and tries a different exit. The tank-side regression reached home from seven of seven starting headings, up from four. Three optimized kitten runs passed all 200 placements each.
 
+Preview 36, January 2. Codex installed signed Release 519ded1 and verified build 36 on the phone without launching. Debug and Release built, strict signature verification passed. Device feel and frame pacing remain unverified.
+
 ## Next
 
-1. Owner and QA. Validate preview 34 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
+1. Owner and QA. Validate preview 36 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
 2. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.

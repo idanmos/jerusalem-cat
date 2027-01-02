@@ -1,8 +1,8 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest installed source is `2f97483`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest installed source is `519ded1`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
-Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
 Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Connect Agrippas and the market first. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
 
@@ -13,6 +13,8 @@ Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Y
 Codex, January 2. Game, Run and Score select rescue-only flight for sprints. Runner retains jump height control, the fall penalty and dove recovery. A missed long gap can land on a nearby stationary roof ahead. Full courses and roaming retain cape controls. The test player uses retimed sprint inputs for the shorter jumps. All 40 sprint scenarios and 36 unmodified full replays passed at each of four shapes, including Jaffa, the market cable and 3,390 unobstructed full-course rescue rays per shape. Lesson, audit, Debug, signed Release 36 and strict verification passed. Next verify installation without launch and repeat the tilted roof.
 
 Codex, January 2. OtherCat remembers a blocked roof approach and tries a different exit. The tank-side regression reached home from seven of seven starting headings, up from four. Three optimized kitten runs passed all 200 placements each.
+
+Preview 36, January 2. Codex installed signed Release 519ded1 and verified build 36 on the phone without launching. Debug and Release built, strict signature verification passed. Device feel and frame pacing remain unverified.
 
 Preview 35, January 2. Codex verified build 35 from 2f97483 on the phone without launch. Signed Release and strict signature check passed. The larger street adds 45.6 MB to the mesh. OtherCat now rotates wall probes independently of random calls. Debug and the full kitten scenario passed including 60 trips. An isolated repeat missed one tilted roof at (-10.075, 6.696, 22.578). Recheck varied headings before closing this issue.
 
@@ -116,6 +118,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 519ded1 | Dove rescue in sprints and alternate kitten descents | Build 36 installed and verified without launch |
 | 2f97483 | Continuous exploration through Agrippas and the market | Build 35 installed and verified without launch |
 | fc7433e | Courtyard shading, cat attention, pedestrian visibility and named Jaffa roof | Preview 34 installed without launch, simulator captures and detour checks |
 | 795f336 | Market cable progress and reward instructions | Preview 33 installed and verified without launch, compact Hebrew and English simulator checks |
