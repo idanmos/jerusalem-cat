@@ -133,6 +133,39 @@
         }
       }
     },
+    "Jump back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים בחזרה"
+          }
+        }
+      }
+    },
+    "Golden roof on the right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גג הבונוס מימין"
+          }
+        }
+      }
+    },
+    "Golden roof on the left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גג הבונוס משמאל"
+          }
+        }
+      }
+    },
     "%@ needs a little rest" : {
       "extractionState" : "manual",
       "localizations" : {

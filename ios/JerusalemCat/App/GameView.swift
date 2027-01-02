@@ -162,7 +162,20 @@ struct RunView: View {
     /// - Returns: A compact progress strip.
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 10) {
-            if run.tenths != nil, game.site == .course(4) {
+            if let direction = run.detour {
+                if direction == .rejoin {
+                    Label("Jump back", systemImage: "arrow.up.forward").foregroundStyle(Color.stone)
+                } else {
+                    HStack(spacing: 8) {
+                        if direction == .left { Image(systemName: "arrow.left") }
+                        Image(systemName: "crown.fill")
+                        Text(verbatim: "−5 s").monospacedDigit()
+                        if direction == .right { Image(systemName: "arrow.right") }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    .foregroundStyle(Color.lamp).font(.of(.headline).bold())
+                }
+            } else if run.tenths != nil, game.site == .course(4) {
                 Label(run.way == 0 ? LocalizedStringKey("First tram") : LocalizedStringKey("Change trams"), systemImage: "tram.fill")
                     .font(.of(.callout).bold()).foregroundStyle(Color.stone)
                 Text(verbatim: "\(run.way / 50)/2").monospacedDigit().foregroundStyle(Color.lamp)
@@ -179,7 +192,22 @@ struct RunView: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(run.tenths == nil ? 0.35 : 0.84), in: .capsule).allowsHitTesting(false)
-        .accessibilityElement(children: .ignore).accessibilityLabel("The way home").accessibilityValue(Text(verbatim: "\(run.way)%"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(routeLabel(run))
+        .accessibilityValue(Text(verbatim: run.detour == nil ? "\(run.way)%" : ""))
+    }
+
+    /// - Parameter run: Visible objective counters.
+    /// - Returns: Spoken directions using physical screen sides.
+    private func routeLabel(_ run: Hud.Run) -> LocalizedStringKey {
+        switch run.detour {
+        case .right: return "Golden roof on the right"
+        case .left: return "Golden roof on the left"
+        case .rejoin: return "Jump back"
+        case nil:
+            if run.tenths != nil, game.site == .course(4) { return run.way == 0 ? "First tram" : "Change trams" }
+            return "The way home"
+        }
     }
 
     /// What the button does now

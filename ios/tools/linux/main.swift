@@ -188,19 +188,33 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
         }
         // Play the same controls against independent sprint physics and save storage.
-        do {
+        for detour in r.course == 4 && r.how == "swipe" ? [false, true] : [false] {
+            var signaled = false, landed = false, returned = false, carried = false
             let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
             let runner = Runner(track), guide = Pilot(runner), short = Score(track)
             short.startSprint(number: r.course)
             var next = 0, now: [Double] = [], trains = Set<ObjectIdentifier>()
             for frame in 0..<r.steps {
-                if next < r.presses.count, Int(r.presses[next][0]) == frame { now = r.presses[next]; next += 1 }
+                // Take three right strokes, jump out and back, then resume the original recording.
+                let tick = detour && frame >= 590 ? frame - 36 : frame
+                if detour && frame == 590 { next = 0 }
+                while next < r.presses.count, Int(r.presses[next][0]) <= tick { now = r.presses[next]; next += 1 }
+                if detour && (370...589).contains(frame) {
+                    let jump = (419...448).contains(frame) || frame >= 462
+                    now = [Double(frame), jump ? 1 : 0, 0, 0, 0, [370, 386, 402].contains(frame) ? 1 : 0]
+                }
                 if now[5] != 0 { guide.step(now[5]) }
                 var wish = guide.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
                 (wish.jump, wish.press, wish.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
                 let fast = runner.state == .ground ? hypot(runner.v.x, runner.v.z) : 0
                 runner.step(1 / 60, wish)
                 short.step(1 / 60, runner, wish, fast: fast)
+                if detour {
+                    if frame < 370 && short.sprint?.detour == .right { signaled = true }
+                    if runner.on?.side == true && short.sprint?.detour == .rejoin { landed = true }
+                    if landed && runner.state == .ground && runner.on?.side == false { returned = true }
+                    if runner.state == .carry { carried = true }
+                }
                 if let train = runner.car?.train { trains.insert(ObjectIdentifier(train)) }
                 if short.home != nil || short.lost { break }
                 for event in runner.events { if case .set = event { guide.restart() } }
@@ -215,6 +229,14 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 runner.state != .ground || (r.course == 4 && trains.count != 2) {
                 failed = true
                 print("FAIL sprint", file, runner.s, trains.count)
+            }
+            if detour, let sprint = short.sprint {
+                if !signaled || !landed || !returned || carried || !short.golden || sprint.bonus != 5 ||
+                    abs((short.home ?? 0) + 5 - sprint.elapsed) > 0.0001 {
+                    failed = true
+                    print("FAIL detour", signaled, landed, returned, carried, sprint.bonus)
+                }
+                print("Detour", sprint.elapsed, short.home ?? 0)
             }
             print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
         }

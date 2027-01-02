@@ -10,6 +10,21 @@ struct Sprint {
     private(set) var finish: Double?
     private(set) var progress = 0
     private(set) var bonus = 0
+    /// Optional side-roof guidance in route space, independent of the interface language.
+    enum Detour { case right, left, rejoin }
+    private(set) var detour: Detour?
+
+    /// Use the prize roof's local frame so the prompt expires as the player passes it.
+    /// - Parameter cat: Current course runner.
+    /// - Returns: A side choice on approach or a return jump on the side roof.
+    private func direction(_ cat: Runner) -> Detour? {
+        if cat.on?.side == true { return .rejoin }
+        guard bonus == 0, firstTrain == nil, cat.state != .carry,
+              let side = cat.course.plats.first(where: { $0.side }) else { return nil }
+        let local = side.local(cat.p.x, cat.p.z)
+        guard (-1.5...19).contains(local.z), abs(local.x) < 17 else { return nil }
+        return local.x < 0 ? .right : .left
+    }
 
     /// - Parameter number: Stable course identifier from City.json.
     init(number: Int) { self.number = number }
@@ -27,6 +42,7 @@ struct Sprint {
         let grounded = cat.state == .ground && cat.on != nil
         if number == 4 {
             bonus = golden ? 5 : 0
+            detour = direction(cat)
             if let train = cat.car?.train {
                 let identity = ObjectIdentifier(train)
                 if firstTrain == nil { firstTrain = identity }

@@ -272,6 +272,7 @@ final class Run: Stage {
         now.near = marks && phase == .running && cat.state == .ground &&
             (pilot.waiting || cat.blocked != nil || cat.ladder != nil)
         now.run = .init(
+            detour: marks ? score.sprint?.detour : nil,
             tenths: score.sprint.map { Int($0.elapsed * 10) },
             bonus: score.sprint?.bonus ?? 0,
             hearts: max(0, score.hearts),
