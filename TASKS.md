@@ -32,10 +32,12 @@ Preview 30, January 2. Codex preserved manual orbit on courtyard landings within
 
 Preview 31, January 2. Codex fixed race pickup visibility at the roof edge. The 36 full portrait traces now have zero blocked body rays across all 3,390 rescue frames, down from 26. Three wider aspect ratios passed too. Matched Old City simulator captures, signed Release staged. Preview 23 remains installed.
 
+Preview 32, January 2. Codex reduced overlap between the rescue dove and counters in the Nahlaot race. Portrait samples with the attached dove center in the top 18 percent fell from 144 to 13 of 2,638. Matched simulator steps, four aspect ratios tested and signed Release staged. Preview 23 remains installed.
+
 ## Next
 
 1. Owner and QA. Validate preview 23 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Race follow-up: check wing overlap near the counters on 1-swipe 3255 and the tight camera on 7-swipe 1124. Keep the dove attached to the scarf. Review the drop onto street level on 8-stick 1883. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
+2. Race follow-up: check the short Hebrew market prompts at small widths, then test the optional Jaffa detour with tilt and stick. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.

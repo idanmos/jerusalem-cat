@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `665883f`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `3e910dc`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 32, January 2. Codex staged signed Release `3e910dc`. No phone operations. Preview 23 remains installed. CourseCamera now uses the exact critically damped height response during rescue only. This reduces lag without altering zoom, yaw, scarf contact or ordinary jumps. Faster settings caused a blocked body ray on 7-swipe and were rejected.
+
+Local Flight32.html and Flight32.png compare 1-swipe at 1482, 3255, 3257 and 3260. At 3255 the raised wing now fits under the counters. On 7-swipe 1124 the bird still fills much of a tight alley. In 2,638 attached samples the dove center entered the top 18 percent 144 to 13 times on portrait phone, 353 to 85 on portrait tablet and 402 to 137 on both landscape shapes. This metric excludes the wing tips. Eight baseline recordings failed the new portrait top five percent limit and none failed after the change.
+
+Correction to the Preview 31 verification. The earlier wider runs supplied a path instead of a bare screen name, repeating portrait. Codex reran both revisions at all four aspect ratios. Each passed all 3,390 body rays and 36 event and score traces at every ratio. The run tool now accepts pad, lying or padlying after the recording list. Landscape still has some cropped frames. Xcode Debug, signed Release, strict signature check, audit, fixtures, native regressions, birds, lesson and 40 sprints passed. Normal Debug restored in Simulator. Device feel is untested. Next check compact Hebrew market prompts.
 
 Preview 31, January 2. Codex staged signed Release `665883f`. Preview 23 remains installed. No hardware operations. The first eight pickup frames on 2-tilt 4584, 4-tilt 9101 and 7-swipe 1117 began inside the footprint of a neighboring building. CourseCat.ease now sweeps the rendered approach against roof sides, respects dry street height on roof courses and eases back to the rescue arc. The collision and score traces are unchanged. CourseCamera checks the line to the airborne body, retaining the higher pivot in narrow gaps. This cleared the two remaining obstructed samples at 7-swipe 2106 and 2107.
 
@@ -84,6 +90,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 3e910dc | Rescue height response and screen-specific tests | Preview 32 staged, four aspect ratios and two simulator recordings |
 | 665883f | Roof wall and terrain clearance during race pickups | Preview 31 staged, 3,390 body rays clear per aspect and matched Old City captures |
 | c868624 | Courtyard manual orbit and edge-on clearance | Preview 30 staged, five-rate drag check and two simulator approaches |
 | b4be179 | Skinned collar seam and folded binding clearance | Preview 29 staged, 36 cloth replays under 6 mm and matched simulator views |
