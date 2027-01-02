@@ -22,6 +22,8 @@ Codex, January 2. Contact shadows reviewed in simulator at eye level and from be
 
 Codex, January 2. Regenerated and inspected the sealed niche from the approach in simulator. Brass pins, original shutters and flowers are artistic choices from the owner-selected courtyard concept. Next test damp paving.
 
+Codex, January 2. Simulator comparison passed for the localized limestone treatment. Reduced dark speckles after the first review. Kitten checks are being repeated with the previous tank landing clearance before device refresh.
+
 ## Next
 
 1. Owner and QA. Validate preview 19 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.

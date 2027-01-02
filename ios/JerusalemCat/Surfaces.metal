@@ -525,6 +525,25 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     s.color = mix(s.color, float3(0.21, 0.16, 0.11) * (0.5 + small.y), max(0.8 * foot, 0.6 * edge * smoothstep(0.42, 0.60, small.y))); // earth gathers at the foot of a wall, and along the asphalt
     s.color *= mix(1.0, 0.55 + dot(grain, float3(0.30)), 0.35 + 0.45 * near); // each is worn in its own way
     s.lean += (grain.rg - grain.gb - float2(0.284, 0.205)) * 0.5 * near;
+    // Moisture gathers unevenly in the courtyard paving. Keep gradients defined outside the branch.
+    float2 yard = q - float2(5.6, 5.8);
+    float courtyard = fall(6.25, 24.0, dot(yard, yard)) * saturate(rest + paved) * near;
+    if (courtyard > 0.0) {
+        auto flecks = [&](float scale, float2 shift) {
+            return float2(p.textures().ambient_occlusion().sample(soft, q * scale + shift,
+                          gradient2d(gx * scale, gy * scale)).rg);
+        };
+        float2 chips = flecks(0.24, float2(0.21, 0.35));
+        float2 pores = flecks(2.31, float2(0.67, 0.15));
+        float pool = 0.67 * small.y + 0.33 * cloud.x + 0.16 * (chips.y - 0.5) + 0.16 * crumb;
+        float wet = smoothstep(0.47, 0.61, pool) * courtyard;
+        float pits = fall(0.12, 0.32, pores.x + 0.25 * crumb);
+        float mineral = 1.0 + (chips.y - 0.5) * 0.46 + (pores.y - 0.5) * 0.42 - pits * 0.18;
+        s.color *= mix(float3(1.0), float3(1.10, 0.97, 0.81) * mineral, courtyard);
+        s.color *= 1.0 - 0.49 * wet;
+        s.lean += (pores - 0.5) * (0.22 * courtyard - 0.14 * wet);
+        s.rough = mix(s.rough, 0.19 + chips.y * 0.15, wet);
+    }
     Skin skin;
     skin.color = s.color;
     skin.bump = float3(dot(s.lean, p.geometry().tangent().xz), dot(s.lean, p.geometry().bitangent().xz), 1.0); // the ground was laid in many pieces, each with axes of its own
