@@ -162,6 +162,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     struct Record: Decodable { let course: Int, how: String, steps, every: Int, presses: [[Double]], places: [Double], events: [Mark], score: [[Int]] }
     struct Mark: Decodable, Equatable { let step: Int, name: String; init(_ s: Int, _ n: String) { (step, name) = (s, n) }; init(from d: Decoder) throws { var c = try d.unkeyedContainer(); step = try c.decode(Int.self); name = try c.decode(String.self) } }
     var failed = false
+    /// The playable run stops on the first terminal event even when a reference trace continues.
+    enum RaceEnd: Equatable {
+        case home(Int)
+        case out(Int)
+    }
     // Clear endpoints, wall in the middle. Check both kinds of obstacle independently.
     let wall = Plat(.stone, x: 0, y: 4, z: 5, halfX: 2, halfZ: 0.1, bottom: 0)
     wall.turn(0.4)
@@ -260,6 +265,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
         }
+        var terminal: RaceEnd?
         // Use the same visual correction and guide targets as Run.show, including post-rescue landings.
         var flock = Birds(cat.course, number: r.course), offset = D3.zero, crossings = 0
         let kits = cat.course.items.filter { $0.kind == .kit }
@@ -277,6 +283,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             cat.step(1 / 60, w)
             offset = CourseCat.ease(offset, from: last, to: cat, speed: speed, 1 / 60)
             score.step(1 / 60, cat, w, fast: fast)
+            // Match Run.play while continuing to compare every recorded physics sample.
+            if terminal == nil {
+                if score.lost { terminal = .out(t) }
+                else if score.home != nil { terminal = .home(t) }
+            }
             let sum = [score.poms, score.flow, score.hearts, score.lanterns, score.kittens, score.golden ? 1 : 0, score.home == nil ? 0 : 1]
             if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
             for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
@@ -300,6 +311,23 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if d > worst { (worst, where_) = (d, t) }
                 if d > 0.01, first == nil { first = t }
             }
+        }
+        // Loss is decided on return to the roof. A heart restored before then still counts.
+        let lastRescue = r.events.first { mark in
+            mark.name == "set" && r.score.last(where: { $0[0] < mark.step })?[3] == 0
+        }
+        let finish = r.score.first { $0.last == 1 }?.first
+        let expected: RaceEnd?
+        if let rescue = lastRescue, rescue.step <= (finish ?? Int.max) {
+            expected = .out(rescue.step)
+        } else {
+            expected = finish.map(RaceEnd.home)
+        }
+        if terminal == nil || terminal != expected {
+            failed = true
+            print("FAIL race ending", file, String(describing: terminal), String(describing: expected))
+        } else if let terminal {
+            print("Playable", r.course, r.how, terminal)
         }
         if crossings > 0 {
             failed = true
