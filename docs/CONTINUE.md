@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `b4be179`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `c868624`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 30, January 2. Codex staged signed Release `c868624`. Preview 23 remains installed. No device operations. FollowCamera used to align with the wall after a 1.6 second grace period even with automatic turning disabled. Manual orbit now preserves yaw and pitch within 0.55 radians of facing the facade. Wider angles still trigger clearance alignment after the grace period. A drag interrupts that turn. The view still pulls back to show the next landing. Removing alignment entirely let the camera get within 0.88 m of the cat and clipped the frame on the steps. Keeping only a partial correction also failed clearance.
+
+Run the portable courtyard test at 20, 30, 60, 90 and 120 Hz. Four seconds after a 60 point drag at 60 Hz the manual drift fell from 0.35915 radians to under 0.000001. Assisted alignment error stayed at 0.00085 radians. The camera test at 30, 60 and 120 Hz recorded at least 2.04 m clearance on the steps with zero hidden or cropped time. Bench, keys, audit, fixtures, native Swift regressions, Xcode Debug and Release passed. Verified the signature on a clean copy.
+
+Local Camera30.html and Camera30.png compare simulator runs at CATHOUR=15.3, CATVIEW=close, CATKEYS=up*1.15,jump*0.45 and CATPOS=6.23,0,5.9,-1.08 or 6.23,0,5.34,-1.508. Check thumb feel and the pullback on hardware when awake. Next inspect the race starts listed in TASKS.
 
 Preview 29, January 2. Codex prepared signed Release `b4be179`. No hardware operations. Preview 23 remains installed. Cape.swift now blends neck and chest motion at the neckline using the measured geometry and bone weights of the existing scarf. The join sits under the wrap, the folded binding clears more shoulder fur and the blend distance stays fixed while the cape unfolds. The legacy kerchief cut is unchanged.
 
@@ -72,6 +78,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| c868624 | Courtyard manual orbit and edge-on clearance | Preview 30 staged, five-rate drag check and two simulator approaches |
 | b4be179 | Skinned collar seam and folded binding clearance | Preview 29 staged, 36 cloth replays under 6 mm and matched simulator views |
 | 14284d2 | Filtered iris detail and moving corneal reflections | Preview 28 staged, day and dusk simulator views and signed build verified |
 | 5a84783 | Visible rescue arc, dove grip and vertical camera response | Preview 27 staged, 2,638 attached frames clear and matched roof comparisons |
