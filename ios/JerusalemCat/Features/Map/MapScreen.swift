@@ -41,12 +41,16 @@ struct MapScreen: View {
         .frame(maxWidth: 290 * Machine.scale)
     }
 
-    /// An enamel tab with explicit selection for VoiceOver and controller focus.
+    /// A selected segment keeps a contrasting outline for controller focus.
     private func tab(_ title: LocalizedStringKey, _ choice: Game.Choice, selected: Bool) -> some View {
         Button { if !selected { game.take(choice) } } label: {
-            Text(title).frame(maxWidth: .infinity)
+            Text(title).font(.of(.callout).bold()).lineLimit(1).minimumScaleFactor(0.72)
+                .foregroundStyle(selected ? Color.night : Color.stone)
+                .frame(maxWidth: .infinity, minHeight: 44 * Machine.scale)
+                .background(selected ? Color.stone : Color.night.opacity(0.88), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.stone.opacity(0.32)))
         }
-        .buttonStyle(Plain(picked: game.isPicked(choice), height: 46, colour: selected ? .turquoise : .grey))
+        .buttonStyle(Bare()).ring(game.isPicked(choice), 22)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -58,7 +62,7 @@ struct MapScreen: View {
 
     /// Browse a single race and choose its scoring format.
     private func raceCard(_ pin: City.Pin) -> some View {
-        VStack(spacing: room.low ? 6 : 14) {
+        VStack(spacing: room.low ? 5 : 12) {
             HStack(spacing: 12) {
                 arrow(.previousRace, "chevron.backward", "Previous race")
                 VStack(spacing: 4) {
@@ -80,24 +84,39 @@ struct MapScreen: View {
             if !room.low {
                 Text(objective(pin)).font(.of(.body)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 if let best = game.raceFormat == .sprint ? game.save.sprintTimes[pin.number] : game.save.places[pin.number]?.time {
-                    Label { Text("Personal best") + Text(verbatim: String(format: "  %d:%05.2f", Int(best) / 60, best.truncatingRemainder(dividingBy: 60))) } icon: { Image(systemName: "stopwatch") }
+                    Label { Text("Personal best") + Text(verbatim: "  " + sprintClock(best)) } icon: { Image(systemName: "stopwatch") }
                 }
             }
-            Button { game.take(.enter) } label: { Label(game.raceFormat == .sprint ? LocalizedStringKey("Start sprint") : LocalizedStringKey("Start race"), systemImage: "flag.checkered") }
-                .buttonStyle(Big(picked: game.isPicked(.enter)))
-                .disabled(!game.chosen.ready)
+            Button { game.take(.enter) } label: {
+                Label(game.raceFormat == .sprint ? LocalizedStringKey("Start sprint") : LocalizedStringKey("Start race"), systemImage: "flag.checkered")
+                .font(.of(.title3).bold()).foregroundStyle(Color.night)
+                .frame(maxWidth: .infinity, minHeight: (room.low ? 46 : 56) * Machine.scale)
+                .background(Color.lamp, in: .rect(cornerRadius: 16))
+                .contentShape(.rect)
+            }
+            .buttonStyle(Bare()).ring(game.isPicked(.enter), 16)
+            .disabled(!game.chosen.ready)
         }
         .foregroundStyle(Dusk.ink)
+        .padding(room.low ? 8 : 16)
+        .background(Color.night.opacity(0.94), in: .rect(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(Color.lamp.opacity(0.4)))
     }
 
     /// A directional action that follows the interface language.
     private func arrow(_ choice: Game.Choice, _ symbol: String, _ title: LocalizedStringKey) -> some View {
-        Button { game.take(choice) } label: { Image(systemName: symbol) }
-            .buttonStyle(Round(size: 44)).ring(game.isPicked(choice), 8).accessibilityLabel(title)
+        Button { game.take(choice) } label: {
+            Image(systemName: symbol).font(.of(.headline).bold()).foregroundStyle(Color.lamp)
+                .frame(width: 44, height: 44).background(Color.dusk, in: Circle())
+        }
+        .buttonStyle(Bare()).ring(game.isPicked(choice), 22).accessibilityLabel(title)
     }
 
     private var back: some View {
-        Button { game.go(.leave) } label: { Image(systemName: "chevron.backward") }.buttonStyle(Round(size: 48)).accessibilityLabel("Back").padding(.horizontal, room.big ? 0 : -8)
+        Button { game.go(.leave) } label: {
+            Image(systemName: "chevron.backward").font(.of(.headline).bold()).foregroundStyle(Color.stone)
+                .frame(width: 46, height: 46).background(Color.night.opacity(0.94), in: Circle())
+        }.buttonStyle(Bare()).accessibilityLabel("Back").padding(.horizontal, room.big ? 0 : -8)
     }
     private var words: some View {
         VStack(alignment: .leading, spacing: room.low ? 8 : 12) {
@@ -122,12 +141,17 @@ struct MapScreen: View {
                 if let start = points.first, let finish = points.last, points.count == pin.path.count {
                     let route = Path { path in path.addLines(points) }
                     route.stroke(Color.night, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
-                    route.stroke(Color.lamp, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    // Show the approach to the trams. Their exact crossing point moves during play.
+                    let short = game.raceFormat == .sprint
+                    let preview = route.trimmedPath(from: 0, to: short ? (pin.number == 4 ? 0.28 : 0.20) : 1)
+                    route.stroke(Color.stone.opacity(0.58), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+                    preview.stroke(Color.lamp, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                     Circle().fill(Color.glazed).frame(width: 17, height: 17)
                         .overlay(Circle().stroke(Color.night, lineWidth: 3)).position(start)
-                    Image(systemName: "flag.checkered").font(.body.bold()).foregroundStyle(.white)
+                    Image(systemName: short && pin.number == 4 ? "tram.fill" : "flag.checkered")
+                        .font(.body.bold()).foregroundStyle(Color.lamp)
                         .padding(8).background(Color.night, in: Circle()).accessibilityHidden(true)
-                        .position(finish)
+                        .position(preview.currentPoint ?? finish)
                 }
             } else if game.race == nil, let at = game.pins[-1] {
                 Button { game.choose(.roaming) } label: { Image(systemName: "pawprint.fill") }

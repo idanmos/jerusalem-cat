@@ -84,7 +84,10 @@ struct RunView: View {
                 if room.low, let run = game.hud.run { way(run) }
                 Spacer()
                 if !Machine.isTV {
-                    Button { game.pause() } label: { Image(systemName: "pause.fill") }.buttonStyle(Round()).accessibilityLabel("Pause")
+                    Button { game.pause() } label: {
+                        Image(systemName: "pause.fill").font(.of(.headline)).foregroundStyle(Color.stone)
+                            .frame(width: 46, height: 46).background(Color.night.opacity(0.92), in: Circle())
+                    }.buttonStyle(Bare()).accessibilityLabel("Pause")
                 }
             }
             .besideWindowButtons()
@@ -95,8 +98,11 @@ struct RunView: View {
                 ZStack { doing.sign.fill(Color.stone, style: FillStyle(eoFill: true)).id(doing.sign).transition(.scale(scale: 0.3).combined(with: .opacity)) }
                     .frame(width: 36 * Machine.scale, height: 36 * Machine.scale)
                     .animation(.spring(duration: 0.35), value: doing.sign) // something else can be done here
+                    .frame(width: 60 * Machine.scale, height: 60 * Machine.scale)
+                    .background(Color.night.opacity(0.9), in: Circle())
+                    .overlay(Circle().strokeBorder(Color.lamp.opacity(0.8)))
             }
-            .buttonStyle(Round(size: 62)).disabled(Machine.isTV).accessibilityLabel(doing.name)
+            .buttonStyle(Bare()).disabled(Machine.isTV).accessibilityLabel(doing.name)
             .overlay(alignment: .bottom) { Text(doing.name).font(.of(.caption2).bold()).foregroundStyle(Color.cobalt).padding(.horizontal, 7).padding(.vertical, 1).background(Color.glazed.opacity(0.92), in: .capsule).offset(y: 10).allowsHitTesting(false) } // what it does, in words
             .overlay(alignment: .bottomTrailing) { key.font(.of(.caption2).bold()).allowsHitTesting(false) }
             .environment(\.layoutDirection, .leftToRight)
@@ -139,7 +145,7 @@ struct RunView: View {
             }
             if game.hud.run?.tenths == nil, game.hud.golden { Image(systemName: "crown.fill").font(.system(size: 19 * Machine.scale, weight: .heavy)).foregroundStyle(Color.lamp).plate().accessibilityLabel("Golden pomegranate") }
         }
-        .monospacedDigit().contentTransition(.numericText()).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.run?.hearts).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)
+        .monospacedDigit().contentTransition(game.hud.run?.tenths == nil ? .numericText() : .identity).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.run?.hearts).animation(.spring(duration: 0.35, bounce: 0.4), value: game.hud.poms).animation(.spring(duration: 0.35, bounce: 0.5), value: game.hud.kittens)
     }
 
     /// a white number is read on any sky; only its sign has a colour
@@ -212,6 +218,14 @@ struct MenuView<First: View>: View {
     private var map: some View { Button { game.take(.map) } label: { Label("To the city map", systemImage: "map.fill") }.buttonStyle(Plain(picked: game.isPicked(.map))) }
 }
 
+/// Format rounded hundredths with a carry at the minute boundary.
+/// - Parameter seconds: Race duration.
+/// - Returns: Minutes, seconds and two fractional digits.
+func sprintClock(_ seconds: Double) -> String {
+    let ticks = Int((seconds * 100).rounded())
+    return String(format: "%d:%02d.%02d", ticks / 6000, ticks / 100 % 60, ticks % 100)
+}
+
 /// What the cat brought home is shown one thing after the other. The buttons are there from the start.
 struct ResultView: View {
     let game: Game
@@ -235,10 +249,16 @@ struct ResultView: View {
     }
     @ViewBuilder private func found(_ r: Game.Result) -> some View {
         if let sprint = r.score.sprint {
-            Text("Sprint complete").font(.of(.title).bold())
-            let time = r.score.home ?? 0
-            number(String(format: "%d:%05.2f", Int(time) / 60, time.truncatingRemainder(dividingBy: 60)),
-                   r.best && !r.first ? "new record" : "time", "flag.checkered", .brick, 1)
+            Label("Sprint complete", systemImage: "flag.checkered").font(.of(.headline).bold())
+            Text(verbatim: sprintClock(r.score.home ?? 0))
+                .font(.system(size: 50 * Machine.scale, weight: .bold, design: .rounded))
+                .monospacedDigit().foregroundStyle(Color.lamp).lineLimit(1).minimumScaleFactor(0.6)
+            if r.best && !r.first {
+                Label("new record", systemImage: "trophy.fill").foregroundStyle(Color.lamp)
+            } else if let best = game.save.sprintTimes[sprint.number] {
+                Label { Text("Personal best") + Text(verbatim: "  " + sprintClock(best)) } icon: { Image(systemName: "stopwatch") }
+                    .font(.of(.callout)).monospacedDigit()
+            }
             if sprint.bonus > 0 { Label("Golden detour · −5 s", systemImage: "crown.fill") }
         } else {
             Text("The neighborhood is lit").font(.of(.title).bold())
@@ -252,8 +272,19 @@ struct ResultView: View {
         }
     }
     @ViewBuilder private var onward: some View {
-        Button { game.take(.onward) } label: { Label("To the next place", systemImage: "map.fill") }.buttonStyle(Big(picked: game.isPicked(.onward)))
-        Button { game.take(.again) } label: { Label("Once more", systemImage: "arrow.counterclockwise") }.buttonStyle(Plain(picked: game.isPicked(.again)))
+        Button { game.take(.again) } label: {
+            Label("Once more", systemImage: "arrow.counterclockwise")
+                .font(.of(.headline).bold()).foregroundStyle(Color.night)
+                .frame(maxWidth: .infinity, minHeight: 54 * Machine.scale)
+                .background(Color.lamp, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(Bare()).ring(game.isPicked(.again), 16)
+        Button { game.take(.onward) } label: {
+            Label("To the next place", systemImage: "map.fill").foregroundStyle(Color.stone)
+                .frame(maxWidth: .infinity, minHeight: 48 * Machine.scale)
+                .background(Color.dusk, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(Bare()).ring(game.isPicked(.onward), 16)
     }
     private func number(_ value: String, _ name: LocalizedStringKey, _ sign: String, _ color: Color, _ turn: Int) -> some View {
         VStack(spacing: 4) { Image(systemName: sign).foregroundStyle(color); Text(value).font(.of(.title2).bold()).monospacedDigit(); Text(name).font(.of(.footnote)).opacity(0.8) }

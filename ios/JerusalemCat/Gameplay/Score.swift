@@ -33,10 +33,6 @@ struct Sprint {
                 if firstTrain != identity { finish = max(0, elapsed - Double(bonus)) }
             }
             progress = firstTrain == nil ? 0 : 50
-            // A player who bypasses the trams can finish via the longer rooftop route.
-            if grounded, fraction >= 0.50, cat.car == nil, finish == nil {
-                finish = max(0, elapsed - Double(bonus))
-            }
         } else {
             progress = min(99, Int(fraction * 500))
             if grounded, fraction >= 0.20 { finish = elapsed }
@@ -105,6 +101,8 @@ final class Score {
         if sprint != nil {
             sprint?.advance(cat, golden: golden)
             home = sprint?.finish
+            // Reaching the full finish without the required transfer cannot earn a short record.
+            if home == nil, cat.state == .ground, cat.on === course.goal { lost = true }
             return
         }
         if home == nil, cat.state == .ground, cat.on === course.goal, course.goal.local(p.x, p.z).z < course.goal.halfZ - 2.6 { home = cat.time }

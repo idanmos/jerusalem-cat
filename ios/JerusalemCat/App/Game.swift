@@ -418,7 +418,7 @@ final class Game {
         case .paused where site == .roaming: [.resume, .album, .map, .settings, .again, .hour]
         case .paused: [.resume, .again] + ways + [.map]
         case .out: [.again] + ways + [.map]
-        case .result: [.onward, .again]
+        case .result: [.again, .onward]
         default: []
         }
     }

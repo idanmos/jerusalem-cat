@@ -76,12 +76,16 @@ final class Run: Stage {
         tell()
     }
 
-    func takeWord() -> (line: String, seconds: Float)? { defer { word = nil; wordRank = 0 }; return word }
+    /// Keep only steering instructions in timed sprints.
+    func takeWord() -> (line: String, seconds: Float)? {
+        defer { word = nil; wordRank = 0 }
+        return score.sprint == nil || wordRank == 1 ? word : nil
+    }
     private func say(_ line: String, _ seconds: Float, rank: Int) { if rank >= wordRank { word = (line, seconds); wordRank = rank } }
     func act() { pose.meow(); tools.feel.meow() }
 
     func update(_ dt: Float, _ hands: Hands, lean: V2?) {
-        var dt = Double(dt)
+        let dt = Double(dt)
         if phase == .running { teach(hands, lean); lesson.step(dt) }
         time += dt
         switch phase {
@@ -227,6 +231,13 @@ final class Run: Stage {
 
     private func hear(_ n: Score.News) {
         tools.feel.hear(n, cat)
+        // Keep the approach visible. Hearts and the time bonus already have dedicated counters.
+        if score.sprint != nil {
+            switch n {
+            case .streak, .streakLost: return
+            default: break
+            }
+        }
         switch n {
         case .pom(let o, _): things.burst(o.at, 5, .pom)
         case .lantern(let o): things.burst(o.at + D3(0, 1.6, 0), 9, .flame)
@@ -257,6 +268,9 @@ final class Run: Stage {
     private func tell() {
         var now = Hud(poms: score.poms, kittens: score.kittens, golden: score.golden)
         now.hint = phase == .running ? lesson.now : nil
+        // A waiting pilot has reached a tram transfer or the return jump from a side roof.
+        now.near = marks && phase == .running && cat.state == .ground &&
+            (pilot.waiting || cat.blocked != nil || cat.ladder != nil)
         now.run = .init(
             tenths: score.sprint.map { Int($0.elapsed * 10) },
             bonus: score.sprint?.bonus ?? 0,
