@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, 12:12 IST, kitten landing evidence.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -76,9 +76,11 @@ Preview 40, January 2. Codex built and signed 309baed. Simulator captures at 14:
 
 Preview 41, January 2. Codex built and signed 911905f. PlayView, Place, Roaming and Game now share a circular street map and a pause shortcut. See docs/ROAMING.md for reproduction. Hebrew portrait Simulator captures covered a lane and market. CATSCREEN=tourStreetMap restored the same visit and coordinates. native-regressions.py --swift, xcodebuild Simulator Debug and iOS Debug and Release, and codesign --verify --strict passed. Device unavailable. Preview 39 remains the last confirmed install. When home availability is confirmed, install the latest tested build without launch and verify its version. Touch and frame pacing remain unverified on hardware.
 
+Codex, January 2. Test player cdd41bd adds LANDING_RUNS and first delay contact details in ios/tools/linux/kitten.swift. Reproduction in docs/TESTING.md. The macOS build and 25 ten-minute newcomer 19 visits passed. Of 25 closest samples, one kitten came within 0.5 m of the old delay while the hero was 5.75 m from the old leader position. SEEDS=2 passed 120/120 trips, 200/200 isolated placements, 64/64 solo returns and 12/12 whole visits without a recorded fault. The seam player reached 36/36 targets at 30, 60 and 120 Hz with zero camera cuts or wall penetration and no rescues for one or three followers. No change to gameplay, thresholds or signed preview 41. Device unavailable.
+
 ## Next
 
-1. Follower contact. Reproduce newcomer 19 near (−5.40, 1.36, −37.05) at 503.10 s. Inspect descent when the leader stands underneath. SEEDS=2 flagged a delay despite 120 completed trips. Twenty isolated follow-ups did not reproduce it. Capture crowd positions and wall contact before changing the landing. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
+1. Follower contact. Reproduce newcomer 19 near (−5.40, 1.36, −37.05) at 503.10 s. Inspect descent when the leader stands underneath. SEEDS=2 flagged a delay despite 120 completed trips. Twenty early probes and 25 instrumented runs did not reproduce that pair. Next build a controlled descent with a stationary leader at (−5.37, 0.63, −36.60) and capture contact using the TESTING.md probe before changing movement. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
 2. Continuous streets. Inspect stall edges, lighting and camera motion on the return trip. Map any adjacent built areas to the common terrain before joining. Check protected roof exclusions, return routes and follower access. Race scenes still have separate scales. See [ROAMING](docs/ROAMING.md).
 3. Owner and QA. Verify installation of preview 40 or a later tested build when available at home. Validate the confirmed build using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
 4. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.

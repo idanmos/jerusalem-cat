@@ -4,6 +4,8 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
+Codex, January 2. Test player cdd41bd adds LANDING_RUNS and first delay contact details in ios/tools/linux/kitten.swift. Reproduction in docs/TESTING.md. The macOS build and 25 ten-minute newcomer 19 visits passed. Of 25 closest samples, one kitten came within 0.5 m of the old delay while the hero was 5.75 m from the old leader position. SEEDS=2 passed 120/120 trips, 200/200 isolated placements, 64/64 solo returns and 12/12 whole visits without a recorded fault. The seam player reached 36/36 targets at 30, 60 and 120 Hz with zero camera cuts or wall penetration and no rescues for one or three followers. No change to gameplay, thresholds or signed preview 41. Device unavailable.
+
 Preview 41, January 2. Codex built and signed 911905f. PlayView, Place, Roaming and Game now share a circular street map and a pause shortcut. See docs/ROAMING.md for reproduction. Hebrew portrait Simulator captures covered a lane and market. CATSCREEN=tourStreetMap restored the same visit and coordinates. native-regressions.py --swift, xcodebuild Simulator Debug and iOS Debug and Release, and codesign --verify --strict passed. Device unavailable. Preview 39 remains the last confirmed install. When home availability is confirmed, install the latest tested build without launch and verify its version. Touch and frame pacing remain unverified on hardware.
 
 Preview 40, January 2. Codex built and signed 309baed. Simulator captures at 14:00 and 21:00 on the same market lane show the lamp pool on stone and coat after dark. Device unavailable during install. Preview 39 is the last confirmed phone version. Only install the latest tested build when home availability is confirmed. Never launch on the phone. Verify the installed build before updating this ledger.
@@ -144,6 +146,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| cdd41bd | Follower contact replay | Test player only, see TESTING.md and TASKS.md |
 | 911905f | Circular street map and return check | Preview 41 signed, installation pending |
 | 309baed | Market night lighting | Preview 40 built and signed, installation pending |
 | e3e0ed7 | Group spacing, park contact, walking route and paused location | Preview 39 installed and verified without launch |
