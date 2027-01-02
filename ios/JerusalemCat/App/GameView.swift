@@ -110,7 +110,19 @@ struct RunView: View {
             .padding(words == .rightToLeft ? .leading : .trailing, Machine.bare == nil ? 29 : 0).padding(.bottom, Machine.bare == nil ? room.thumb + 52 : 8)
         }
         .overlay(alignment: .top) {
-            if let word = game.word { Text(word).font(.of(.title3).bold()).multilineTextAlignment(.center).frame(maxWidth: 340 * Machine.scale).ceramicCard(side: 16).padding(.horizontal, 16).padding(.top, room.low ? 64 : 96).allowsHitTesting(false).transition(.move(edge: .top).combined(with: .opacity)) } } // below the bars, never over them, never clipped at the edge
+            // Sprint steering instructions leave the timed objective visible.
+            if game.hud.run?.tenths != nil, let word = game.word {
+                Text(verbatim: word).font(.of(.callout).bold())
+                    .multilineTextAlignment(.center).frame(maxWidth: 340 * Machine.scale)
+                    .plate().padding(.horizontal, 16).padding(.top, room.low ? 64 : 96)
+                    .allowsHitTesting(false).transition(.opacity)
+            }
+        }
+        .task(id: game.word) {
+            if #available(iOS 17, macOS 14, tvOS 17, watchOS 10, *), let word = game.word, !Task.isCancelled {
+                AccessibilityNotification.Announcement(word).post()
+            }
+        }
         .font(.of(.caption)).padding(.horizontal, 14).padding(.vertical, 6)
     }
 
@@ -128,7 +140,7 @@ struct RunView: View {
     private var numbers: some View {
         HStack(spacing: 8) {
             if let run = game.hud.run {
-                HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.cobalt.opacity(0.28)) } }
+                HStack(spacing: 3) { ForEach(0..<3) { i in Image(systemName: i < run.hearts ? "heart.fill" : "heart").foregroundStyle(i < run.hearts ? Color.pomegranate : Color.stone.opacity(0.65)) } }
                     .font(.system(size: 19 * Machine.scale, weight: .heavy)).plate()
                     .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue(Text(verbatim: "\(run.hearts)"))
                 if let ticks = run.tenths {
@@ -159,10 +171,43 @@ struct RunView: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(word).accessibilityValue(number)
     }
 
+    /// Keep full-course messages and distance in the same strip through jumps and rescues.
+    /// - Parameters:
+    ///   - message: Localized score event or steering instruction.
+    ///   - progress: Percentage of the route completed.
+    /// - Returns: A compact update with a stable reading order for VoiceOver.
+    private func raceNotice(_ message: String, progress: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(verbatim: message)
+                .font(.of(.callout).bold())
+                .lineLimit(2).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.leading)
+            Capsule().fill(Color.stone.opacity(0.4)).frame(width: 1, height: 14)
+            Text(verbatim: "\(progress)%")
+                .font(.of(.callout).bold()).monospacedDigit()
+                .foregroundStyle(Color.lamp).fixedSize()
+        }
+        .plate().allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: message))
+        .accessibilityValue(Text(verbatim: "\(progress)%"))
+    }
+
+    /// Show one active message or the route objective in the space below the counters.
+    /// - Parameter run: Current course counters.
+    /// - Returns: A single status strip that never covers the middle of the course.
+    @ViewBuilder private func way(_ run: Hud.Run) -> some View {
+        if run.tenths == nil, let message = game.word {
+            raceNotice(message, progress: run.way)
+        } else {
+            routeProgress(run)
+        }
+    }
+
     /// Show the next tram objective or the distance to the sprint finish.
     /// - Parameter run: Current course counters.
     /// - Returns: A compact progress strip.
-    private func way(_ run: Hud.Run) -> some View {
+    private func routeProgress(_ run: Hud.Run) -> some View {
         HStack(spacing: 10) {
             if let cue = run.marketCue {
                 Label(routeLabel(run), systemImage: cue == .awnings ? "arrow.up.forward" : (cue == .land ? "flag.checkered" : "basket.fill"))
@@ -186,18 +231,18 @@ struct RunView: View {
                     .font(.of(.callout).bold()).foregroundStyle(Color.stone)
                 Text(verbatim: "\(run.way / 50)/2").monospacedDigit().foregroundStyle(Color.lamp)
             } else {
-                Bar(part: Double(run.way) / 100, color: .stone).frame(width: 130 * Machine.scale, height: 8 * Machine.scale)
-                if run.tenths != nil { Text(verbatim: "\(run.way)%").monospacedDigit() }
+                Bar(part: Double(run.way) / 100, color: .stone).frame(width: (run.tenths == nil ? 94 : 130) * Machine.scale, height: 8 * Machine.scale)
+                Text(verbatim: "\(run.way)%").monospacedDigit().foregroundStyle(Color.lamp).fixedSize()
             }
             if run.tenths == nil, run.streak > 0 {
                 HStack(spacing: 4) {
-                    Image(systemName: "flame.fill").foregroundStyle(Color.brick)   // brick for the streak, lamp yellow stays the lanterns'
-                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.brick)
+                    Image(systemName: "flame.fill").foregroundStyle(Color.lamp)
+                    Text(run.worth > 1 ? "\(run.streak) x\(run.worth)" : "\(run.streak)").font(.system(size: 17 * Machine.scale, weight: .heavy)).foregroundStyle(Color.stone)
                 }
-                Bar(part: Double(run.warm) / 100, color: .brick).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
+                Bar(part: Double(run.warm) / 100, color: .lamp).frame(width: 56 * Machine.scale, height: 8 * Machine.scale)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(run.tenths == nil ? 0.35 : 0.84), in: .capsule).allowsHitTesting(false)
+        .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.9), in: .capsule).allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(routeLabel(run))
         .accessibilityValue(Text(verbatim: run.detour == nil ? "\(run.way)%" : ""))
