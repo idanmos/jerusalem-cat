@@ -4,6 +4,10 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
+Preview 44, January 2. Codex built and signed 87e06af. World.swift and Surfaces.metal now open wooden market counters around the hero. The Hebrew middle-view Simulator sequence in ROAMING.md showed the cat through both displays. Fruit still overlapped part of the tail at one angle. A temporary four-heading camera probe reported zero hidden frames even before the fix. Its 60 m mesh limit makes rendered verification essential. No device timing or physical play. Device unavailable, last confirmed install 39. Install the latest tested build only when home availability is confirmed and never launch it on the phone.
+
+Preview 43, January 2. Codex added GROUND_RUNS in 57b5d8c, then the grounded bypass and groundCorner in dfefcdb (OtherCat.swift and kitten.swift). See TESTING.md. Before the fix one of 73 visits flagged a second corner. The synthetic Swift 6 matrix failed 10/10 runs on 521298d and passed all 360 cases after the fix. Three batches of GROUND_RUNS=25 passed. SEEDS=2 zsh ios/tools/scenarios.sh with kitten and seam passed all 120 trips, 64 solo returns, 200 placements, 12 whole visits and the 36-point market round trip at each rate. These are samples with fresh crowd movement. Both previews passed xcodebuild Simulator and iOS Debug, signed iOS Release, strict codesign and native-regressions.py --swift.
+
 Preview 42, January 2. Codex built and signed 521298d. OtherCat.swift maintains the kitten's lateral direction past a crowded landing. The new parkDescent in kitten.swift failed on the previous code at all four rates and passed 48 controlled descents after the change. The second cat is synthetic. See TESTING.md. Simulator and device Debug, Release, strict codesign, native-regressions.py --swift and LANDING_RUNS=25 passed. The seam passed with one and three kittens. See ROAMING.md for stall return and the separate camera occlusion at x = −89. Device unavailable. Preview 39 remains installed as last verified. Preview 42 has an open test failure.
 
 SEEDS=2 zsh ios/tools/scenarios.sh with kitten and seam returned failure for kitten. All 120 trips, 64 solo returns, 200 placements and 12 whole visits completed. Whole visit 20 Hz, stick 1, seed 0 recorded one ground idle at 174.006 s. Kitten 1 at (15.0054, −0.1488, 13.0288) touched a wall with a body at (14.7902, −0.1488, 12.9579). Hero at (9.2599, −0.2886, 41.1687). A fresh trail containing only the stationary hero plus the two preceding positions as obstacles did not reproduce it in 144 Swift 6 probes at four rates with no body or radius 0.18 or 0.24. Maximum time to move a metre was 4.26 s. Next capture the preceding trail and moving crowd before changing ground motion.
@@ -150,6 +154,9 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 87e06af | Sight line through wooden counters | Preview 44 signed, device unavailable |
+| dfefcdb | Grounded crowd bypass and corner regression | Preview 43 signed, full kitten and seam sweep passed |
+| 57b5d8c | Whole visit ground contact trace | Test player only |
 | 521298d | Park wall descent | Preview 42 signed, separate ground idle and market camera investigation open |
 | cdd41bd | Follower contact replay | Test player only, see TESTING.md and TASKS.md |
 | 911905f | Circular street map and return check | Preview 41 signed, installation pending |
