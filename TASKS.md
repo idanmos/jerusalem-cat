@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, 10:55 IST, kitten contact and market round trip.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -66,11 +66,13 @@ Codex, January 2. Added the walking route to CityView, CityMap and MapScreen. Ga
 
 Codex, January 2. OtherCat now narrows the group on level streets and restores space as levels diverge. Walker resolves embedded grounded contact after crowd corrections. Added the cabinet regression to kitten.swift and three simultaneous followers to the seam run. Full kitten passed, including 60 trips and 200 placements. A temporary ten-minute pointed newcomer 15 probe passed 20/20 after the cabinet fix. Prior trials saw rare unsupported contact and recovery, so mixed crowd runs remain open. Debug and signed Release 39 built. The round trip peaked at 7.82 m from 12.11 m before, with all three within 0.47 m two seconds after arrival at all rates and no hidden rescue. Next verify installation and profile the same walk after device play.
 
+Preview 39, January 2. Codex installed signed Release e3e0ed7 and verified the installed build with devicectl without launch. Preview 38 was internal. Strict signature and roaming mesh comparison passed. The final portable player passed the map, 36 recordings and 40 sprint scenarios on each of four screen shapes. Camera framing and position dot were inspected on Simulator. Debug builds on Mac and tvOS preceded the last cabinet adjustment. The phone timing file predates preview 35. No physical play result yet.
+
 ## Next
 
-1. Follower contact. Repeat the pointed ten minute Trip.newcomer 15 from ios/tools/linux/kitten.swift at 20 Hz. Record walker support, stepping state and nearby props at X 0.56 and Z −30.6. Also check the blocked descent at X −5.55 and Z −31.17. Preserve the six second idle and 0.11 second support limits.
+1. Follower contact. Run the wider crowd sweep with SEEDS=2 and the kitten scenario. Trace any remaining unsupported descent or recovery around the park cabinet. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
 2. Continuous streets. Inspect stall edges, lighting and camera motion on the return trip. Map any adjacent built areas to the common terrain before joining. Check protected roof exclusions, return routes and follower access. Race scenes still have separate scales. See [ROAMING](docs/ROAMING.md).
-3. Owner and QA. Validate preview 37 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
+3. Owner and QA. Validate preview 39 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
 4. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
 5. Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 6. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.

@@ -6,7 +6,7 @@ How to read it: a link is a source. *(judgment)* is ours, not a checked fact. *(
 
 ## Current native scope, January 2
 
-Preview 37 opens in Nahlaot. One continuous walk crosses Agrippas into Mahane Yehuda. The map offers twelve optional offline races. Sprints use jumps and dove recovery. Full courses and exploration retain manual glide. Preserve the same album and race records across modes.
+Preview 39 opens in Nahlaot. One continuous walk crosses Agrippas into Mahane Yehuda. The map offers twelve optional offline races. Sprints use jumps and dove recovery. Full courses and exploration retain manual glide. Preserve the same album and race records across modes.
 
 The [live queue](../TASKS.md#next) sets priorities. For the next street connection, first compare scale, ground height, protected roofs and walkable surfaces with [the joined street](ROAMING.md). Validate both directions with the same walker, then measure the cost on device before adding more geometry. Keep race sets separate until their physical coordinates match.
 

@@ -1,8 +1,10 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest installed source is `b437440`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest installed source is `e3e0ed7`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 39, January 2. Codex installed signed Release e3e0ed7 and verified the installed build with devicectl without launch. Preview 38 was internal. Strict signature and roaming mesh comparison passed. The final portable player passed the map, 36 recordings and 40 sprint scenarios on each of four screen shapes. Camera framing and position dot were inspected on Simulator. Debug builds on Mac and tvOS preceded the last cabinet adjustment. The phone timing file predates preview 35. No physical play result yet.
 
 Codex, January 2. Added a following kitten to the seam scenario in linux/main.swift. Optimized Swift ran the round trip at 30, 60 and 120 Hz with 36 targets each, peak gap 4.25 m, final gap under 0.87 m and no hidden rescue. Next check support at the park step and a full group.
 
@@ -14,7 +16,7 @@ Codex, January 2. OtherCat now narrows the group on level streets and restores s
 
 Preview 37, January 2. Codex installed signed Release b437440 and verified build 37 without launch. iOS Debug, Release, strict signature, mesh comparison, fixture checks, audit and native Swift regressions passed. Mac and tvOS Debug builds passed before the camera change. The final seam, camera, courtyard, bench, feel, home and kitten scenarios passed once. Kitten included 60 trips, 32 solo returns, eight complete visits and 200 placements. A separate local probe of newcomer 15 passed 13/15. Two trials flagged low support near (0.56, 0.44, −30.6) after 467 and 503 seconds. The earlier cabinet wait did not recur. Neither intermittent fault is closed. No new phone timing data.
 
-Next, reproduce the intermittent follower contacts using [TASKS](../TASKS.md#next). Use the [device matrix](TESTING.md#device-matrix) for private timing after owner play.
+Preview 37 follow-up, reproduce the intermittent follower contacts using [TASKS](../TASKS.md#next). Use the [device matrix](TESTING.md#device-matrix) for private timing after owner play.
 
 Codex, January 2. FollowCamera checks 25 cm above the lens after lateral corrections and anticipates a raised edge by up to 70 ms or 45 cm. Added seam to scenarios.sh and verify-native.sh with the camera.swift geometry checks. See TESTING.md for the command. Before the change the route recorded 3, 14 and 31 low samples at 30, 60 and 120 Hz. Afterward all three reached 36/36 with zero low samples, wall penetration or cuts. Peak 120 Hz jolt measured 27.2 originally, 38.3 with clearance alone and 23.1 with anticipation. The 5,025 s general camera test passed with one cut, 11 mesh overlaps and 0.42 s maximum occlusion. Keep investigating occasional occlusion and the separate newcomer 15 delay near the cabinet in the preview 36 baseline.
 
@@ -134,6 +136,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| e3e0ed7 | Group spacing, park contact, walking route and paused location | Preview 39 installed and verified without launch |
 | b437440 | Anticipate market counter edges and check the return route at three rates | Build 37 installed and verified without launch |
 | 519ded1 | Dove rescue in sprints and alternate kitten descents | Build 36 installed and verified without launch |
 | 2f97483 | Continuous exploration through Agrippas and the market | Build 35 installed and verified without launch |
