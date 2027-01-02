@@ -1,9 +1,13 @@
 import Foundation
 import simd
 
-/// The view behind the cat: never thrown close, never in a wall, and the cat always in it.
-/// It cannot prove how it feels in the hand, nor that what stands in the way is drawn as open: `opened` only says the same as the shader, for what is drawn of a surface that opens. Pictures and the phone do.
-func camera(_ place: Place, _ file: String) throws -> Bool {
+/// Loads the actual street geometry for visibility tests.
+/// - Parameters:
+///   - place: Street used by the walker and camera.
+///   - file: Path to the street JSON.
+/// - Returns: Original house outlines and props for the camera stress routes.
+/// - Throws: A read or decoding error for the collision map.
+func prepareCameraWatch(_ place: Place, _ file: String) throws -> ([Place.House], [[Float]]) {
     struct Map: Decodable { let houses: [Place.House]; let solids: [[Float]]; let blocks: [[Float]]? }
     let map = try JSONDecoder().decode(Map.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
     // what stands on the ground or on a roof, as rounds: place, foot, radius, height. Pots and posts are those that carry no cat
@@ -13,11 +17,18 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     }
     let blocks = map.blocks ?? [], pots = blocks.filter { $0[4] <= 0 }.map(round).filter { $0[3] < 0.5 }
     let things = blocks.isEmpty ? map.solids : blocks.map(round).filter { $0[4] > 0.25 && $0[3] < 1 }
-    let living = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     Watch.drawn = Insides(URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Places/roaming.mesh"))
     place.ledges = CourtyardLedges(); Watch.slim = (Watch.drawn != nil ? [] : blocks.isEmpty ? map.solids.filter { $0.count < 5 } : pots) + place.trees.map { [$0.at.x, $0.base, $0.at.y, $0.trunk] }
     // a crate is a small house to the rules, but it is drawn as a thing and opens up
     Watch.houses = map.houses.filter { h in h.p.contains { simd_length($0 - h.p[0]) > 1 } || Watch.drawn?.opens([h.centre.x, h.top - 0.06, h.centre.y]) != .thing }
+    return (map.houses, things)
+}
+
+/// The view behind the cat: never thrown close, never in a wall, and the cat always in it.
+/// It cannot prove how it feels in the hand, nor that what stands in the way is drawn as open: `opened` only says the same as the shader, for what is drawn of a surface that opens. Pictures and the phone do.
+func camera(_ place: Place, _ file: String) throws -> Bool {
+    let living = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
+    let (houses, things) = try prepareCameraWatch(place, file)
     var walks: [Watch] = []
     var seed: UInt64 = 7
     func random() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float((seed >> 33) & 0xffffff) / Float(0xffffff) }
@@ -39,7 +50,7 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     let heart: Float = 40, seeds = ProcessInfo.processInfo.environment["SEEDS"].flatMap(Int.init) ?? 1 // SEEDS=8: six hours of play by lot, five minutes of work
     func often<T>(_ starts: [T]) -> [T] { Array(repeating: starts, count: seeds).flatMap { $0 } }
     func corners(_ off: Float) -> [[V2]] {
-        map.houses.flatMap { h in h.p.indices.compactMap { i -> [V2]? in
+        houses.flatMap { h in h.p.indices.compactMap { i -> [V2]? in
             let n = h.p.count, a = h.p[(i + n - 1) % n], b = h.p[i], c = h.p[(i + 1) % n]
             guard simd_length(b) < heart, simd_length(b - a) > 1.5, simd_length(c - b) > 1.5 else { return nil }
             func out(_ p: V2, _ q: V2) -> V2 { let e = simd_normalize(q - p), n = V2(e.y, -e.x); return Place.inside(h.p, (p + q) / 2 + n * 0.05) ? -n : n }
@@ -151,7 +162,7 @@ func camera(_ place: Place, _ file: String) throws -> Bool {
     // over the roofs, and down from them
     do {
         var watch = Watch("roofs", .middle); seed = 11
-        for h in often(map.houses) where h.tris.isEmpty && simd_length(h.centre) < heart && Place.inside(h.p, h.centre) {
+        for h in often(houses) where h.tris.isEmpty && simd_length(h.centre) < heart && Place.inside(h.p, h.centre) {
             var cat = Walker(place: place, on: [h.centre.x, h.top + 0.1, h.centre.y], yaw: random() * 6.28); guard cat.position.y > h.top - 0.5 else { continue }
             var eye = FollowCamera(behind: cat), thumb = V2.zero; watch.begin()
             for i in 0..<60 * 12 {

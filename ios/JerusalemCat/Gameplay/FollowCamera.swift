@@ -54,6 +54,7 @@ struct FollowCamera {
     }
 
     /// Follows the cat while keeping manual orbit independent of landing direction.
+    /// Resolves nearby support surfaces again after a sideways collision correction.
     /// - Parameters:
     ///   - dt: Elapsed simulation time in seconds.
     ///   - cat: Current player pose and surroundings.
@@ -194,7 +195,22 @@ struct FollowCamera {
         var clear = q
         if let wall = place.push(eye: &clear, radius: 0.3) { q += V3(wall.normal.x, 0, wall.normal.y) * max(0, simd_dot(V2(clear.x - q.x, clear.z - q.z), wall.normal)) * (fresh ? 1 : ease(25, dt)) }
         place.push(eye: &q, radius: 0.12)
-        q.y = max(q.y, place.floor([q.x, q.z], below: (fresh ? q.y : max(was.y, q.y)) + 0.1, eye: true) + 0.12)
+        // Approach a raised edge over several frames before the final clearance check.
+        if !fresh, dt > 0 {
+            let travel = V2(q.x - was.x, q.z - was.z)
+            let speed = simd_length(travel) / dt
+            if speed > 0.5 {
+                let probe = V2(q.x, q.z) + travel * (min(0.07, 0.45 / speed) / dt)
+                let surface = place.floor(probe, below: q.y + 0.25, eye: true)
+                if surface > q.y - 0.05 {
+                    let rise = min(surface + 0.12 - q.y, 5 * dt)
+                    if !blocked(q + [0, rise, 0]) { q.y += rise }
+                }
+            }
+        }
+        // A sideways push can move the lens under the near edge of a market counter.
+        // Include the same vertical band used to check lens clearance on the street.
+        q.y = max(q.y, place.floor([q.x, q.z], below: (fresh ? q.y : max(was.y, q.y)) + 0.25, eye: true) + 0.12)
         // Vertical clearance can put the lens inside a second obstacle. Keep the
         // last clear point along the actual frame displacement in that case.
         if !fresh && blocked(q) && !blocked(was) {

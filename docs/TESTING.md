@@ -24,6 +24,14 @@ sh ios/tools/linux/run.sh "$work"
 "$work/play" ios/Data/Nahlaot.json camera "$work"
 ```
 
+## Round trip through the market
+
+Run `zsh ios/tools/scenarios.sh "$(mktemp -d)" seam camera courtyard` on macOS. The default scenario list includes `seam`. Keep the mesh beside the JSON in its normal Data layout. Read the three market rows in seam.txt and the exit code for each scenario.
+
+- At each of 30, 60 and 120 simulated steps per second, the same walker must reach 36 targets across Agrippas, through Mahane Yehuda and back. Keep maximum wall penetration below 1 cm and floor discrepancy below 10 cm.
+- Sample the middle camera on every step. Require zero cuts, zero samples inside geometry or below the clearance limit and less than 0.4% of time each for occlusion and leaving the portrait frame. No continuous occlusion may reach 0.6 seconds.
+- Inspect the turns near X −80 and −121 along Z −191. A side correction can put the lens beside a raised surface. Compare vertical motion and clipping in both directions. The numerical route uses a scripted heading and no moving crowd. A simulation rate says nothing about achieved GPU frame rate.
+
 ## Visual smoke
 
 Open ios/JerusalemCat.xcodeproj in Xcode, use JerusalemCat on an iPhone simulator. Remove launch overrides for ordinary play. Simulator-only CATSCREEN values include paused, map, races, race, album, settings, playing and home. NOHUD=1 hides exploration controls. For automated loading use CATSCREEN=tourRaces with an isolated simulator save. Expect twelve Race loaded messages with zero issues, then Race tour returned to Nahlaot. This checks the stage and album, not the final scores or every touch. Check English and Hebrew, both orientations, compact and large screens, island and home bar. Verify the top counter does not touch Pause including a bonus crown.

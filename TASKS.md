@@ -54,6 +54,8 @@ Preview 36, January 2. Codex installed signed Release 519ded1 and verified build
 
 Codex, January 2. Updated the native plan, free roaming guide and both READMEs to match 519ded1. Simulator build 36 with CATSCREEN=tourRaces loaded each race 0 through 11 with zero issues and returned to exploration with the album intact. The private pace file still predates preview 35. Check camera visibility along the market route next.
 
+Codex, January 2. FollowCamera checks 25 cm above the lens after lateral corrections and anticipates a raised edge by up to 70 ms or 45 cm. Added seam to scenarios.sh and verify-native.sh with the camera.swift geometry checks. See TESTING.md for the command. Before the change the route recorded 3, 14 and 31 low samples at 30, 60 and 120 Hz. Afterward all three reached 36/36 with zero low samples, wall penetration or cuts. Peak 120 Hz jolt measured 27.2 originally, 38.3 with clearance alone and 23.1 with anticipation. The 5,025 s general camera test passed with one cut, 11 mesh overlaps and 0.42 s maximum occlusion. Keep investigating occasional occlusion and the separate newcomer 15 delay near the cabinet in the preview 36 baseline.
+
 ## Next
 
 1. Owner and QA. Validate preview 36 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
