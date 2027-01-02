@@ -1,6 +1,41 @@
 import Foundation
 import simd
 
+/// Rebuild a straight trail around the observed street corner with a stationary obstacle.
+/// - Parameter place: The playable neighbourhood.
+/// - Returns: Whether all followers clear the corner without a rescue or an idle fault.
+private func groundCorner(_ place: Place) -> Bool {
+    let start = V3(15.0054, -0.1488, 13.0288)
+    let leader = Walker(place: place, on: [9.2599, -0.2886, 41.1687], yaw: 0)
+    let line = [leader.position, V3(14.5, -0.1428, 19.2345), V3(14.5012, -0.1449, 16.5494)]
+    var trail = Trail()
+    trail.add(0.05, Walker(place: place, at: [14.5, 13], yaw: .pi))
+    let beginning = trail
+    for index in 1...90 {
+        trail.add(0.05, Walker(place: place, at: [14.5, 13 + Float(index) * 0.25], yaw: .pi))
+    }
+    trail.add(0.05, leader)
+    for hz in [20, 30, 60, 120] {
+        for shift: Float in [-0.05, 0, 0.05] {
+            for radius: Float in [0, 0.18, 0.24] {
+                let obstacle = V3(14.7902 + shift, -0.1488, 12.9579)
+                var kitten = Kitten(place: place, at: start)
+                kitten.join(beginning)
+                for _ in 0..<(6 * hz) {
+                    kitten.follow(1 / Float(hz), trail, hero: leader, cats: line,
+                                  bodies: radius == 0 ? [] : [(obstacle, radius)], until: trail.last)
+                    if simd_length(kitten.walker.position - start) > 1 { break }
+                }
+                if kitten.fetched > 0 || simd_length(kitten.walker.position - start) <= 1 {
+                    print("FAIL ground corner", hz, shift, radius, kitten.walker.position)
+                    return false
+                }
+            }
+        }
+    }
+    return true
+}
+
 /// Follow the leader down the park wall with a second cat guarding the other side.
 /// - Parameter place: Loaded park collision geometry.
 /// - Returns: Whether the kitten reaches the street without spending six seconds within one metre.
@@ -49,7 +84,7 @@ private func parkDescent(_ place: Place) -> Bool {
 func kitten(_ place: Place, _ file: String) throws -> Bool {
     let data = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     place.ledges = CourtyardLedges()
-    guard parkDescent(place) else { return false }
+    guard parkDescent(place), groundCorner(place) else { return false }
     // A resting follower was suspended above the cabinet corner on a newcomer trip.
     let corner = V3(-5.4221435, 2.1967988, -31.572441)
     var follower = Walker(place: place, on: [corner.x, 1.57, corner.z], yaw: 0)

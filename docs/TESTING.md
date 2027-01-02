@@ -26,6 +26,10 @@ sh ios/tools/linux/run.sh "$work"
 
 ## Ground contact in the whole visit
 
+Preview 43 adds groundCorner to every kitten invocation. It uses a synthetic trail on x = 14.5, the leader and companion positions from the first failing visit, and a stationary obstacle near (14.79, −0.15, 12.96). Cross 20, 30, 60 and 120 Hz with three lateral offsets and three body settings (empty, street cat, pedestrian). Require more than one metre of progress within six seconds and no hidden rescue. Ten standalone Swift 6 runs of this matrix all failed against 521298d, while the new follower cleared all 360 cases. This isolates the corner behaviour. The full visit still uses live traffic.
+
+A second delay captured in the focused scenario before the change occurred at 152.9 s near (26.40, −0.21, 8.07). The follower stayed beside the same body at (26.72, −0.21, 8.47) while its trail index switched between 1965 and 1946. OtherCat now measures displacement independently of trail selection. A grounded follower separated by more than 3.2 m can attempt a short detour after 0.55 s within 30 cm, only when close to a wall and a body. It checks support and uses ordinary walking and contact resolution. This does not change the six-second idle threshold or the park wall descent.
+
 Use `GROUND_RUNS=20 zsh ios/tools/scenarios.sh "$(mktemp -d)" kitten seam` to repeat whole visit 20 Hz, full stick, sweep seed 0 (Trip seed 2010). Every run uses a new crowd and the original player inputs, trail, calls and pass criteria. The summary reports the closest found kitten to (15.0054, −0.1488, 13.0288) anywhere in the visit and the longest idle timer within a metre. The first delay prints up to eight seconds of prior half-second samples plus the fault frame. Inspect the trail index, follower state, heading, positions, nearby bodies and wall correction. The trace is diagnostic and does not reconstruct crowd randomness from a seed. Keep the full sweep separate.
 
 ## Follower contact near the park

@@ -49,7 +49,7 @@ struct StreetCat {
 /// A kitten that has lost its way. It waits and calls. Once found it goes after the hero on its own legs, and hops and climbs where the hero did.
 /// Where his cape carried him it finds its own way, since it has none: by the steps on the wall or backwards down the wall itself, and round by the streets.
 struct Kitten {
-    private enum Way { case own, leap(Int), steps, wall, streets }
+    private enum Way: Equatable { case own, leap(Int), steps, wall, streets }
     private struct Drop {
         let brink: V2, crest, yaw: Float
         var edge: V3, floor: Float
@@ -103,12 +103,14 @@ struct Kitten {
         at = max(at, trail.first); folk = bodies.map(\.0)
         if case .leap(let end) = way, end < trail.first { way = .own }
         var moving = true
-        switch way {
-        case .own: moving = walk(dt, trail, hero, cats, until: until)
-        case .leap(let end): leap(dt, trail, cats, lead: hero.state == .air ? hero.velocity * 0.2 : .zero, until: end)
-        case .steps: descend(dt, trail, hero, cats)
-        case .wall: if let body = climbDown(dt, cats) { pose.update(dt, body); return }
-        case .streets: goRound(dt, trail, hero, cats)
+        if !passCrowd(dt, hero: hero) {
+            switch way {
+            case .own: moving = walk(dt, trail, hero, cats, until: until)
+            case .leap(let end): leap(dt, trail, cats, lead: hero.state == .air ? hero.velocity * 0.2 : .zero, until: end)
+            case .steps: descend(dt, trail, hero, cats)
+            case .wall: if let body = climbDown(dt, cats) { pose.update(dt, body); return }
+            case .streets: goRound(dt, trail, hero, cats)
+            }
         }
         if walker.state == .ground { // others are solid for it too: they shove it gently, and never off an edge
             let before = walker
@@ -125,6 +127,77 @@ struct Kitten {
         if far > 3.5, clock > 4 { clock = .random(in: 0...1.5); calls = true; pose.meow() } // wait for me
         if walker.gliding { pose.update(dt, Body(place: walker.place, position: walker.position, velocity: walker.velocity, yaw: walker.yaw, state: .air)); return }
         pose.update(dt, walker, act: .init(glad: true), gaze: moving ? nil : hero.position + [0, 0.25, 0])
+    }
+
+    /// Anchor for detecting a ground stall across changes of trail target.
+    private var crowdAnchor = V3.zero
+    /// Accumulated delay while pinned, then remaining time for the detour.
+    private var crowdWait: Float = 0
+    /// Temporary clear point outside the wall, valid only on the same level.
+    private var bypass: V3?
+
+    /// Walk around a nearby pedestrian or street cat when the trail repeatedly leads into it.
+    /// - Parameters:
+    ///   - dt: Simulation interval in seconds.
+    ///   - hero: Leader at the far end of the trail.
+    /// - Returns: Whether this step was spent walking toward a clear side of the obstacle.
+    private mutating func passCrowd(_ dt: Float, hero: Walker) -> Bool {
+        let p = walker.position
+        guard way == .own || way == .streets, walker.state == .ground, !walker.perched, !walker.mounting,
+              simd_length(hero.position - p) > 3.2 else {
+            crowdWait = 0
+            bypass = nil
+            return false
+        }
+        if let goal = bypass {
+            let d = V2(goal.x - p.x, goal.z - p.z), distance = simd_length(d)
+            crowdWait -= dt
+            if distance > 0.12, crowdWait > 0, walker.walks(to: goal, hop: 0.1) {
+                var wish = d / distance
+                for actor in folk {
+                    let away = V2(p.x - actor.x, p.z - actor.z)
+                    let gap = simd_length(away)
+                    guard gap > 0.01, gap < 0.49, abs(p.y - actor.y) < 0.5 else { continue }
+                    let normal = away / gap
+                    let sideways = V2(normal.y, -normal.x)
+                    let turn = simd_dot(sideways, wish) >= 0 ? sideways : -sideways
+                    wish = turn * 0.75 + normal * 0.65
+                }
+                let ahead = p + V3(wish.x, 0, wish.y) * 0.24
+                guard abs(walker.floor([ahead.x, ahead.z], below: p.y + 0.1) - p.y) < 0.1 else {
+                    bypass = nil
+                    crowdWait = 0
+                    return false
+                }
+                walker.move(dt, wish: wish * min(0.6, distance * 1.6), press: false, held: false)
+                return true
+            }
+            bypass = nil
+            crowdWait = 0
+        }
+        if simd_length(p - crowdAnchor) > 0.3 {
+            crowdAnchor = p
+            crowdWait = 0
+        }
+        crowdWait += dt
+        guard crowdWait > 0.55 else { return false }
+        crowdWait = 0
+        guard let body = folk.min(by: { simd_length_squared($0 - p) < simd_length_squared($1 - p) }),
+              simd_length(body - p) < 0.65 else { return false }
+        let center = V3(body.x, p.y, body.z)
+        var clear = p
+        guard let wall = walker.place.push(&clear, radius: 0.38, step: Walker.step, cat: true) else { return false }
+        let outward = V3(wall.normal.x, 0, wall.normal.y)
+        let along = V3(outward.z, 0, -outward.x)
+        let choices = [center + outward * 0.75 + along * 0.55, center + outward * 0.75 - along * 0.55]
+        for point in choices.sorted(by: { simd_length_squared($0 - hero.position) < simd_length_squared($1 - hero.position) }) {
+            if walker.walks(to: point, hop: 0.1), folk.allSatisfy({ simd_length($0 - point) > 0.45 }) {
+                bypass = point
+                crowdWait = 0.8
+                break
+            }
+        }
+        return false
     }
 
     /// When pinned against a wall, sidestep on the same support instead of pushing through the hero.
