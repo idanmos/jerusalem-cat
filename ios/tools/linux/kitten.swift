@@ -15,6 +15,16 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
     guard follower.state == .air else { print("FAIL unsupported follower"); return false }
     for _ in 0..<40 { follower.move(0.05, wish: .zero, press: false, held: false) }
     guard follower.state == .ground, follower.position.y < corner.y - 0.14 else { print("FAIL follower descent", follower.position); return false }
+    // A sideways correction can leave the paws below the park step after ordinary movement.
+    let park = V3(0.560376, 0.44182748, -30.66727)
+    for hz in [20, 30, 60, 120] {
+        var kitten = Walker(place: place, on: park, yaw: 0)
+        kitten.shift(by: park - kitten.position)
+        let top = place.walkingFloor([park.x, park.z], below: park.y + Walker.step)
+        guard top > park.y + 0.06 else { print("FAIL missing park step"); return false }
+        for _ in 0..<(hz / 10) { kitten.settleFollowerStep(1 / Float(hz)) }
+        guard abs(kitten.position.y - top) < 0.001 else { print("FAIL park support", hz, kitten.position, top); return false }
+    }
     let ways = Ways(place)
     if let how = ProcessInfo.processInfo.environment["MINUTES"] { // MINUTES=plain or pointed: the table of a first visit
         return try Trip.table({ try Life(data, place: place) }, ways, players: 24, minutes: 10, pointed: how == "pointed")

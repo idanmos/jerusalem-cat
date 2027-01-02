@@ -415,6 +415,18 @@ struct Walker: Mover {
         velocity.y = min(0, velocity.y)
     }
 
+    /// Restores paw height after a follower moves sideways onto a low step.
+    /// - Parameter dt: Simulation interval in seconds.
+    mutating func settleFollowerStep(_ dt: Float) {
+        guard state == .ground, !perched, !mounting else { return }
+        let here = V2(position.x, position.z)
+        let top = floor(here, below: position.y + Walker.step)
+        let rise = top - position.y
+        guard rise > 0, rise <= Walker.step, place.carries(here, at: top),
+              place.lid(here, over: position.y + Place.tall) >= top + Place.tall else { return }
+        position.y += min(rise, 1.8 * dt)
+    }
+
     /// Probe from the front of the body. Reserve ordinary jumps for gaps and tall walls.
     private func landing(_ way: V2, deliberate: Bool, standing: Bool, player: Bool) -> Place.Landing? {
         if player, let landing = place.ledges?.landing(from: position, aim: way, press: deliberate,

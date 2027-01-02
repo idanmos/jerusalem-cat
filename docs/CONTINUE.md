@@ -6,6 +6,8 @@ Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kit
 
 Codex, January 2. Added a following kitten to the seam scenario in linux/main.swift. Optimized Swift ran the round trip at 30, 60 and 120 Hz with 36 targets each, peak gap 4.25 m, final gap under 0.87 m and no hidden rescue. Next check support at the park step and a full group.
 
+Codex, January 2. Walker and OtherCat now restore a grounded kitten’s paw height after lateral contact, limited to an ordinary step and available headroom. Added the park step to linux/kitten.swift at 20, 30, 60 and 120 Hz. Debug and signed Release 38 built. Kitten, bench, courtyard, home, feel and seam passed. A temporary pointed Trip.newcomer 15 probe passed 32/32 with the new code. Random crowds still vary. Investigate three followers drifting 12.1 m behind at Agrippas.
+
 Preview 37, January 2. Codex installed signed Release b437440 and verified build 37 without launch. iOS Debug, Release, strict signature, mesh comparison, fixture checks, audit and native Swift regressions passed. Mac and tvOS Debug builds passed before the camera change. The final seam, camera, courtyard, bench, feel, home and kitten scenarios passed once. Kitten included 60 trips, 32 solo returns, eight complete visits and 200 placements. A separate local probe of newcomer 15 passed 13/15. Two trials flagged low support near (0.56, 0.44, −30.6) after 467 and 503 seconds. The earlier cabinet wait did not recur. Neither intermittent fault is closed. No new phone timing data.
 
 Next, reproduce the intermittent follower contacts using [TASKS](../TASKS.md#next). Use the [device matrix](TESTING.md#device-matrix) for private timing after owner play.

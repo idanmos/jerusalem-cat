@@ -90,6 +90,7 @@ struct Kitten {
         pose.meow()
     }
 
+    /// Rechecks the step under the paws after the last crowd correction.
     /// `cats` are the hero and the kittens before it, `bodies` who else stands about, `until` the step that the kitten before it goes to.
     mutating func follow(_ dt: Float, _ trail: Trail, hero: Walker, cats: [V3], bodies: [(V3, Float)], until: Int) {
         calls = false; clings = false; clock += dt
@@ -110,6 +111,7 @@ struct Kitten {
             if l > 3 * dt { walker = before; walker.shift(by: d * (3 * dt / l)) }
             if walker.floor([walker.position.x, walker.position.z], below: before.position.y + 0.1) < before.position.y - 0.1 { walker = before }
             yieldSpace(dt, beside: hero.position)
+            walker.settleFollowerStep(dt)
         }
         let far = simd_length(hero.position - walker.position)
         if let goal = retriedGoal, far < 1 || simd_length(hero.position - goal) > 6 { retriedGoal = nil }
