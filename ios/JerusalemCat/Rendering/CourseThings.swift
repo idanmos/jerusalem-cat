@@ -77,6 +77,32 @@ final class CourseThings {
     private let ball = MeshResource.generateSphere(radius: 1)
     private var paints: [Spark: any Material] = [:]
 
+    /// Share one flared calyx across the fruit. Its base overlaps the baked skin at y = 0.106.
+    /// - Returns: A double-sided crown with six tapered sepals.
+    /// - Throws: A mesh generation error if RealityKit cannot allocate the geometry.
+    private static func calyx() throws -> MeshResource {
+        var vertices = [V3](), normals = [V3]()
+        for index in 0..<12 {
+            let angle = Float(index) * .pi / 6
+            let tip = index.isMultiple(of: 2)
+            let radial = V3(cos(angle), 0, sin(angle))
+            vertices.append(radial * 0.013)
+            vertices.append(radial * (tip ? 0.026 : 0.015) + V3(0, tip ? 0.030 : 0.012, 0))
+            let normal = simd_normalize(radial - V3(0, 0.4, 0))
+            normals.append(contentsOf: [normal, normal])
+        }
+        var indices = [UInt32]()
+        for i: UInt32 in 0..<12 {
+            let a = i * 2, b = (a + 2) % 24
+            indices.append(contentsOf: [a, a + 1, b, b, a + 1, b + 1])
+        }
+        var mesh = MeshDescriptor()
+        mesh.positions = MeshBuffers.Positions(vertices + vertices)
+        mesh.normals = MeshBuffers.Normals(normals + normals.map { -$0 })
+        mesh.primitives = .triangles(indices + indices.reversed().map { $0 + 24 })
+        return try MeshResource.generate(from: [mesh])
+    }
+
     init(_ world: World, _ number: Int, _ course: Course) throws {
         (self.course, self.world) = (course, world)
         dressing = RoofFloor.dressing(course, number: number)
@@ -84,17 +110,24 @@ final class CourseThings {
         try markGaps()
         let shapes = try Shapes(world, .course(number))
         func make(_ name: String) -> Entity { let e = shapes.make(name); root.addChild(e); return e }
-        paints = [.pom: glow([1.6, 0.32, 0.2], 0.9), .flame: glow([2.6, 1.25, 0.35], 1), .heart: glow([2.2, 0.35, 0.5], 1)]
+        let calyx = try Self.calyx()
+        let rind = SimpleMaterial(color: .init(red: 0.47, green: 0.15, blue: 0.045, alpha: 1), roughness: 0.78, isMetallic: false)
+        paints = [.pom: glow([1.5, 0.64, 0.11], 0.84), .flame: glow([2.6, 1.25, 0.35], 1), .heart: glow([2.2, 0.35, 0.5], 1)]
         for o in course.items {
             switch o.kind {
             case .pom:
                 let e = make("pom")
                 let crown = Entity() // the calyx: a pomegranate, not a red ball
-                crown.components.set(ModelComponent(mesh: .generateCone(height: 0.04, radius: 0.022),
-                    materials: [SimpleMaterial(color: .init(red: 0.32, green: 0.16, blue: 0.08, alpha: 1), roughness: 0.95, isMetallic: false)]))
-                crown.position = [0, 0.13, 0]; e.addChild(crown)
+                crown.components.set(ModelComponent(mesh: calyx, materials: [rind]))
+                crown.position = [0, 0.106, 0]
+                e.addChild(crown)
                 poms.append((o, e))
-            case .secret: golden = (o, make("golden"))
+            case .secret:
+                let fruit = make("golden")
+                let crown = ModelEntity(mesh: calyx, materials: [SimpleMaterial(color: .init(red: 0.98, green: 0.64, blue: 0.17, alpha: 1), roughness: 0.35, isMetallic: true)])
+                crown.position = [0, 0.106, 0]
+                fruit.addChild(crown)
+                golden = (o, fruit)
             case .kit: beams.append((o, light([1.5, 1.2, 0.7], 0.22)))
             case .lamp:
                 let flame = light([3.2, 1.7, 0.5], 1), halo = light([1.6, 0.75, 0.22], 0.34)
@@ -139,9 +172,9 @@ final class CourseThings {
             e.isEnabled = !o.got && far > 2.4 && far < 60 && home == nil
             guard e.isEnabled else { continue }
             let k = Float(i), grow = Float(clamp((far - 2.4) / 1.8) * clamp((60 - far) / 12))
-            e.position = V3(SIMD3<Float>(o.at)) + [0, -0.24 + sin(t * 2.4 + k * 0.6) * 0.09, 0]
-            e.orientation = simd_quatf(angle: t * 1.4 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
-            e.scale = V3(repeating: 3.4 * (0.92 + 0.16 * abs(sin(k * 12.9898))) * max(0.01, grow)) // each its own size, none a ball on the head
+            e.position = V3(SIMD3<Float>(o.at)) + [0, -0.18 + sin(t * 1.8 + k * 0.6) * 0.047, 0]
+            e.orientation = simd_quatf(angle: t * 0.57 + k * 0.4, axis: [0, 1, 0]) * simd_quatf(angle: 0.18, axis: [0, 0, 1])
+            e.scale = V3(repeating: 2.85 * (0.92 + 0.16 * abs(sin(k * 12.9898))) * max(0.01, grow)) // each its own size, none a ball on the head
         }
         for i in cars.indices {
             let q = cars[i].plat, e = cars[i].body
@@ -285,13 +318,20 @@ final class CourseThings {
         return (leaves, riders)
     }
 
+    /// Short amber flecks keep takeoffs readable during a chain of fruit.
+    /// - Parameters:
+    ///   - at: World-space pickup location.
+    ///   - count: Requested particle count.
+    ///   - kind: Pickup effect.
     func burst(_ at: D3, _ count: Int, _ kind: Spark) {
-        for _ in 0..<count {
+        for _ in 0..<(kind == .pom ? min(3, count) : count) {
             let i = next, a = Float.random(in: 0...(2 * .pi)), v = Float.random(in: 0.7...2)
             next = (next + 1) % sparks.count
             if sparks[i].kind != kind { sparks[i].kind = kind; sparks[i].entity.components[ModelComponent.self]?.materials = [paints[kind]!] }
             sparks[i].entity.position = V3(SIMD3<Float>(at))
-            (sparks[i].v, sparks[i].life, sparks[i].long, sparks[i].size) = ([cos(a) * v, .random(in: 0.8...2.6), sin(a) * v], 0, .random(in: 0.45...0.95), .random(in: 0.08...0.17))
+            let lifetime: Float = kind == .pom ? .random(in: 0.17...0.32) : .random(in: 0.45...0.95)
+            let radius: Float = kind == .pom ? .random(in: 0.035...0.07) : .random(in: 0.08...0.17)
+            (sparks[i].v, sparks[i].life, sparks[i].long, sparks[i].size) = ([cos(a) * v, .random(in: 0.8...2.6), sin(a) * v], 0, lifetime, radius)
         }
     }
 
