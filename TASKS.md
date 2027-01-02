@@ -74,6 +74,8 @@ Codex, January 2. World.swift and Surfaces.metal share the existing rectangular 
 
 Preview 40, January 2. Codex built and signed 309baed. Simulator captures at 14:00 and 21:00 on the same market lane show the lamp pool on stone and coat after dark. Device unavailable during install. Preview 39 is the last confirmed phone version. Only install the latest tested build when home availability is confirmed. Never launch on the phone. Verify the installed build before updating this ledger.
 
+Preview 41, January 2. Codex built and signed 911905f. PlayView, Place, Roaming and Game now share a circular street map and a pause shortcut. See docs/ROAMING.md for reproduction. Hebrew portrait Simulator captures covered a lane and market. CATSCREEN=tourStreetMap restored the same visit and coordinates. native-regressions.py --swift, xcodebuild Simulator Debug and iOS Debug and Release, and codesign --verify --strict passed. Device unavailable. Preview 39 remains the last confirmed install. When home availability is confirmed, install the latest tested build without launch and verify its version. Touch and frame pacing remain unverified on hardware.
+
 ## Next
 
 1. Follower contact. Reproduce newcomer 19 near (−5.40, 1.36, −37.05) at 503.10 s. Inspect descent when the leader stands underneath. SEEDS=2 flagged a delay despite 120 completed trips. Twenty isolated follow-ups did not reproduce it. Capture crowd positions and wall contact before changing the landing. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
