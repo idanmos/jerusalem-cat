@@ -341,9 +341,15 @@ struct Walker: Mover {
         }
         // pushed to and fro between two things it comes to rest there, it does not tremble
         let step = V3(position.x - here.x, turn(from: facing, to: yaw), position.z - here.y)
-        if pushed < 0.0005 || simd_length(way - asks) > 0.4 || !place.carries(here, at: previousY) { calm = V2(1, 1); asks = way } // a new wish, or on its way off a pot
+        // A steady stick against two surfaces can alternate which surface wins each frame.
+        // Preserve damping while blocked, and release it immediately on steering away.
+        let braced = policy == .onPress && grounded && jammed && amount > 0.3 && simd_length(way - asks) < 0.18
+        if !braced && (pushed < 0.0005 || simd_length(way - asks) > 0.4 || !place.carries(here, at: previousY)) { calm = V2(1, 1); asks = way } // a new wish, or on its way off a pot
         calm.x = step.x * last.x + step.z * last.z < 0 ? max(0.05, calm.x * 0.6) : min(1, calm.x + 3 * dt)
         calm.y = step.y * last.y < 0 ? max(0.05, calm.y * 0.6) : min(1, calm.y + 3 * dt)
+        if braced && (step.x * last.x + step.z * last.z < 0 || step.y * last.y < 0) {
+            calm = simd_min(calm, V2(0.12, 0.16))
+        }
         if grounded { position.x = here.x + step.x * calm.x; position.z = here.y + step.z * calm.x; yaw = facing + step.y * calm.y }
         last = step
         let slower = simd_length(V2(position.x, position.z) - here) / max(speed * dt, 1e-6)

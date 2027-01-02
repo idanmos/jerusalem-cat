@@ -679,7 +679,15 @@ if CommandLine.arguments[2] == "life" {
     exit(0)
 }
 // up on every bench and off again: play <json> bench <folder>
-if CommandLine.arguments[2] == "solid" { // walks and jumps against everything from sixteen sides: how deep does the body go in
+if ["solid", "solidPlayer"].contains(CommandLine.arguments[2]) { // walks and jumps against everything from sixteen sides: how deep does the body go in
+    /// Exercise both the follower and the explicit player jump policy with identical approaches.
+    func approach(_ cat: inout Walker, _ wish: V2, press: Bool, stick: V2?) {
+        if CommandLine.arguments[2] == "solidPlayer" {
+            cat.movePlayer(1 / 60, wish: wish, press: press, held: false, stick: stick ?? wish)
+        } else {
+            cat.move(1 / 60, wish: wish, press: press, held: false, playerStick: stick)
+        }
+    }
     var worst: [String: (deep: Float, middle: Float, at: V2)] = [:], runs = 0, stuck = 0, shut: [V3] = [], over: [String: Int] = [:]
     for (at, name) in place.bumps where simd_length(at) < 40 {
         for side in 0..<16 {
@@ -690,7 +698,7 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
             for i in 0..<240 {
                 if i == 120 { way = [way.y, -way.x] }            // then along it, and turning on the spot
                 if i == 180 { way = -way }
-                cat.move(1 / 60, wish: way * (side % 3 == 0 ? 0.6 : 1), press: side % 4 == 3 && i % 50 == 20, held: false)
+                approach(&cat, way * (side % 3 == 0 ? 0.6 : 1), press: side % 4 == 3 && i % 50 == 20, stick: nil)
                 guard cat.state != .climb else { continue }
                 let ahead = V3(-sin(cat.yaw), 0, -cos(cat.yaw))
                 for (k, along) in [Float(0.29), 0.2, 0, -0.2, -0.28].enumerated() {
@@ -700,7 +708,7 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
                 }
             }
             let a0 = cat.position
-            func gets(_ way: V2) -> Bool { var c = cat; for _ in 0..<60 { c.move(1 / 60, wish: way, press: false, held: false) }; return simd_length(c.position - a0) > 0.25 }
+            func gets(_ way: V2) -> Bool { var c = cat; for _ in 0..<60 { approach(&c, way, press: false, stick: nil) }; return simd_length(c.position - a0) > 0.25 }
             if !gets(V2(sin(a), cos(a))) { stuck += 1; if !(0..<8).contains(where: { gets(V2(sin(Float($0) * .pi / 4), cos(Float($0) * .pi / 4))) }) { shut.append(a0) } } // a wall may stand that way; caught is who gets away on no side
         }
     }
@@ -713,7 +721,7 @@ if CommandLine.arguments[2] == "solid" { // walks and jumps against everything f
         guard place.open(from, wide: 0.35) else { continue }
         ways += 1; var cat = Walker(place: place, at: from, yaw: a), last = V3.zero, back = 0, far: Float = 0, wide: Float = 0
         for i in 0..<180 {
-            let was = cat.position, yaw = cat.yaw, thumb = -out * (side % 3 == 0 ? 0.6 : 1); cat.move(1 / 60, wish: thumb, press: false, held: false, playerStick: thumb)
+            let was = cat.position, yaw = cat.yaw, thumb = -out * (side % 3 == 0 ? 0.6 : 1); approach(&cat, thumb, press: false, stick: thumb)
             let d = V3(cat.position.x - was.x, turn(from: yaw, to: cat.yaw), cat.position.z - was.z), l = simd_length(V2(d.x, d.z))
             if i > 120, cat.state == .ground, (d.x * last.x + d.z * last.z < 0 && l > 0.001) || (d.y * last.y < 0 && min(abs(d.y), abs(last.y)) > 0.008) { back += 1; far = max(far, l); wide = max(wide, abs(d.y)) }
             last = d

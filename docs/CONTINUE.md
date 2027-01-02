@@ -20,6 +20,8 @@ Codex, January 2. Regenerated and inspected the sealed niche from the approach i
 
 Codex, January 2. Simulator comparison passed for the localized limestone treatment. Reduced dark speckles after the first review. Kitten checks are being repeated with the previous tank landing clearance before device refresh.
 
+Codex, January 2. Added solidPlayer alongside solid. Same 4099 approaches produced 53 oscillations before damping and 27 after, 20 straight exits blocked versus 14 before, zero trapped in every direction. Nose penetration persists. Debug build and controller approach then jump passed. Next review follower checks.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |
