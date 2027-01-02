@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, January 2. Join the folded cape to the scarf through head turns and jumps.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -26,10 +26,12 @@ Preview 27, January 2. Codex separated the visible rescue arc from recorded phys
 
 Preview 28, January 2. Codex refined the shared feline eye shader. Iris fibres fade with distance, daylight narrows the pupil and the surface reflects the lane model with the viewing angle. Matched frontal and additional side captures in Simulator at 15.3 and 18.1 hours. Signed Release prepared only. Preview 23 remains installed.
 
+Preview 29, January 2. Codex fitted the shoulder seam to the actual cat.body scarf and added room under the binding. In the portable view test over 36 recordings the worst distance to three sampled collar vertices fell from 32.89 to 4.71 mm at life scale. Matched seven views in Simulator and captured the bench jump and turn. Signed Release staged. Preview 23 remains installed.
+
 ## Next
 
 1. Owner and QA. Validate preview 23 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Inspect the shoulder cloth in profile and in motion. The red neck wrap and folded back panel look separated in the close side capture. Check the attachment during turns and jumps, with the normal camera as a control. Race follow-up: inspect the first nine steps of pickup on 2-tilt 4584, 4-tilt 9101 and 7-swipe 1117, plus wing overlap near the counters on 1-swipe 3255. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
+2. Investigate the change from rear view to side view immediately after landing on the courtyard bench without a camera gesture. Verify the actual auto-turn setting, obstacle response and upcoming jump visibility before editing. Keep deliberate player orbit and wall clearance. Race follow-up: inspect the first nine steps of pickup on 2-tilt 4584, 4-tilt 9101 and 7-swipe 1117, plus wing overlap near the counters on 1-swipe 3255. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.

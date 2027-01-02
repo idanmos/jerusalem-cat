@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `14284d2`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `b4be179`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 29, January 2. Codex prepared signed Release `b4be179`. No hardware operations. Preview 23 remains installed. Cape.swift now blends neck and chest motion at the neckline using the measured geometry and bone weights of the existing scarf. The join sits under the wrap, the folded binding clears more shoulder fur and the blend distance stays fixed while the cape unfolds. The legacy kerchief cut is unchanged.
+
+Evidence from ios/tools/linux/main.swift. Run the portable view command on each recording with an existing output directory. It compares the first cape row at both edges and the center to the skinned collar vertices 9080, 9876 and 10616 in ios/Data/cat.body. Refresh those samples if the mesh is rebuilt with new topology. Across 36 full traces the worst sampled distance at life scale fell from 32.89 to 4.71 mm. Zero violations of the 6 mm seam and existing reach checks. This measures three anchors, not all cloth contacts. Xcode Debug and signed Release passed, including strict codesign verification on a metadata-free copy. Also passed audit.py, check-fixtures.py, native-regressions.py --swift, cape, courtyard, models and camera. Device timing is unverified.
+
+The local Shoulders29 comparison uses seven matched simulator stops plus movement captures. Reproduce the overhead view with CATPOS=5.5,0,6.8,0,5.5,0.61,6.76,5.5,0.16,6.72,37 at CATHOUR=15.3. Next investigate the sudden angle change observed after jumping onto the bench. Use CATPOS=6.23,0,5.34,-1.508 with CATVIEW=close and CATKEYS=up*1.15,jump*0.45,jump*0.35. No camera gesture was scripted. Check the saved camera mode and repeat with one jump before drawing conclusions.
 
 Preview 28, January 2. Codex prepared signed Release `14284d2`. No phone operations. Preview 23 remains installed. Surfaces.metal shades the shared eye mesh with distance-filtered radial pigment and a soft amber collar around the pupil. [Banks et al. on pupil shape](https://pmc.ncbi.nlm.nih.gov/articles/PMC4643806/) informed the lateral compression in daylight. The aperture values, colours and highlights are artistic choices. The camera-dependent reflection reuses laneAround and two directional highlights. It approximates the surroundings without sampling actual buildings.
 
@@ -66,6 +72,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| b4be179 | Skinned collar seam and folded binding clearance | Preview 29 staged, 36 cloth replays under 6 mm and matched simulator views |
 | 14284d2 | Filtered iris detail and moving corneal reflections | Preview 28 staged, day and dusk simulator views and signed build verified |
 | 5a84783 | Visible rescue arc, dove grip and vertical camera response | Preview 27 staged, 2,638 attached frames clear and matched roof comparisons |
 | 9603d40, d7c80dc | Inline race messages and playable ending checks | Preview 26 staged, matched Old City frames and verified Nahlaot loss at 3284 |
