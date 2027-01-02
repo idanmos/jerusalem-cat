@@ -4,6 +4,8 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
+Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Connect Agrippas and the market first. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
+
 Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
 
 The hero has directional coat detail, shaded ear interiors and eye contours, eased blinks and transient ear turns. Courtyard paving has angle-dependent sky fill and contact shading. Residents sample visibility every 0.16 seconds during attention, tested across the modelled corner at (8.1, 6). Thin geometry may be missed. This checks occlusion only. Street details remain artistic estimates.

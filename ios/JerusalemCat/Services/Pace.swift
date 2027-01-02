@@ -65,8 +65,31 @@ final class Pace {
     // Ten seconds of play to a line, and where the slowest picture was. At a pause they go into the app's own cache and nowhere else; tools/pace.sh fetches them over the cable.
     @ObservationIgnored private var lines: [String] = []
     @ObservationIgnored private var span = (time: 0.0, count: 0, late: 0, work: 0.0, slow: 0.0, at: V3.zero, main: 0.0, all: 0.0)
-    /// `work`: how long the game itself took for this picture
+    /// Unclamped scene update intervals for the current ten seconds of exploration.
+    @ObservationIgnored private var intervals: [Double] = []
+
+    /// Summarizes one window using nearest ranks in milliseconds.
+    /// - Parameter samples: Positive scene intervals in seconds.
+    /// - Returns: Private timing diagnostics for the installed build.
+    private static func timing(_ samples: [Double]) -> String {
+        let sorted = samples.sorted()
+        let count = sorted.count
+        guard count > 0 else { return "" }
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+        return String(format: "build %@, n %d, p50 %.2f p95 %.2f p99 %.2f ms, >16.7 %d >33.3 %d",
+                      build, count, sorted[(count - 1) / 2] * 1000,
+                      sorted[(95 * count - 1) / 100] * 1000, sorted[(99 * count - 1) / 100] * 1000,
+                      sorted.filter { $0 > 0.0167 }.count, sorted.filter { $0 > 0.0333 }.count)
+    }
+
+    /// Records one exploration update before simulation time is capped.
+    /// - Parameters:
+    ///   - dt: Scene interval in seconds.
+    ///   - work: Update work in seconds.
+    ///   - p: Cat position in metres.
     func note(_ dt: Double, work: Double, at p: V3) {
+        guard dt.isFinite, dt > 0 else { return }
+        intervals.append(dt)
         func busy(_ clock: clockid_t) -> Double { var t = timespec(); clock_gettime(clock, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
         if span.count == 0 { (span.main, span.all) = (busy(CLOCK_THREAD_CPUTIME_ID), busy(CLOCK_PROCESS_CPUTIME_ID)) }
         span.time += dt; span.count += 1; span.work += work
@@ -75,7 +98,8 @@ final class Pace {
         guard span.time > 10 else { return }
         let n = Double(span.count), ms = 1000 / n
         lines.append(String(format: "%.0f a second, %.0f %% late, own work %.1f ms, main thread %.1f, all threads %.1f, slowest %.0f ms at %.0f %.0f %.0f, heat %d, sharp %.2f", n / span.time, 100 * Double(span.late) / n, ms * span.work,
-                            ms * (busy(CLOCK_THREAD_CPUTIME_ID) - span.main), ms * (busy(CLOCK_PROCESS_CPUTIME_ID) - span.all), 1000 * span.slow, span.at.x, span.at.y, span.at.z, ProcessInfo.processInfo.thermalState.rawValue, Machine.sharp))
+                            ms * (busy(CLOCK_THREAD_CPUTIME_ID) - span.main), ms * (busy(CLOCK_PROCESS_CPUTIME_ID) - span.all), 1000 * span.slow, span.at.x, span.at.y, span.at.z, ProcessInfo.processInfo.thermalState.rawValue, Machine.sharp) + ", " + Self.timing(intervals))
+        intervals.removeAll(keepingCapacity: true)
         span = (0, 0, 0, 0, 0, .zero, 0, 0)
     }
     func keep() {

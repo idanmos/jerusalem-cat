@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, 10:06 IST, continuous roaming through Agrippas and Mahane Yehuda.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -38,6 +38,8 @@ Preview 33, January 2. Codex installed signed Release 795f336 after checking tha
 
 Preview 34, January 2. Codex installed and verified signed Release fc7433e without launching on hardware. Directional fur, ear and eye detail, blink easing, courtyard light, pedestrian sight checks and the Jaffa roof label. The stick and tilt bonus routes pass.
 
+Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Connect Agrippas and the market first. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
+
 ## Next
 
 1. Owner and QA. Validate preview 34 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
@@ -45,4 +47,4 @@ Preview 34, January 2. Codex installed and verified signed Release fc7433e witho
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.
-5. Only after these gates, revisit the market export, streaming, offline package size and the store checklist in the archived queue. New districts, monetization, Android and major art or control changes need owner approval.
+5. After these gates, revisit offline package size and the store checklist in the archived queue. New districts, monetization, Android and major art or control changes need owner approval.
