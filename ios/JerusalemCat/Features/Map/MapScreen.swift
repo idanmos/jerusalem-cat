@@ -57,6 +57,7 @@ struct MapScreen: View {
     /// Short-race goals describe the required contact before the player commits.
     private func objective(_ pin: City.Pin) -> LocalizedStringKey {
         if game.raceFormat == .full { return LocalizedStringKey(pin.hint) }
+        if pin.number == Sprint.market { return "Cross the awnings and land beyond the cable. Full basket ride · −2 s" }
         return pin.number == 4 ? "Land on two trams. Golden detour · −5 s" : "Land beyond the first 20% of the route"
     }
 
@@ -143,12 +144,13 @@ struct MapScreen: View {
                     route.stroke(Color.night, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
                     // Show the approach to the trams. Their exact crossing point moves during play.
                     let short = game.raceFormat == .sprint
-                    let preview = route.trimmedPath(from: 0, to: short ? (pin.number == 4 ? 0.28 : 0.20) : 1)
+                    let fraction: CGFloat = pin.number == Sprint.market ? CGFloat(Sprint.marketMapFraction) : (pin.number == 4 ? 0.28 : 0.20)
+                    let preview = route.trimmedPath(from: 0, to: short ? fraction : 1)
                     route.stroke(Color.stone.opacity(0.58), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
                     preview.stroke(Color.lamp, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                     Circle().fill(Color.glazed).frame(width: 17, height: 17)
                         .overlay(Circle().stroke(Color.night, lineWidth: 3)).position(start)
-                    Image(systemName: short && pin.number == 4 ? "tram.fill" : "flag.checkered")
+                    Image(systemName: short && pin.number == Sprint.market ? "basket.fill" : (short && pin.number == 4 ? "tram.fill" : "flag.checkered"))
                         .font(.body.bold()).foregroundStyle(Color.lamp)
                         .padding(8).background(Color.night, in: Circle()).accessibilityHidden(true)
                         .position(preview.currentPoint ?? finish)

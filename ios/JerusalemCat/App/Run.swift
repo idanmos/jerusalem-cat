@@ -270,6 +270,7 @@ final class Run: Stage {
         now.near = marks && phase == .running && cat.state == .ground &&
             (pilot.waiting || cat.blocked != nil || cat.ladder != nil)
         now.run = .init(
+            marketCue: score.sprint?.marketCue,
             detour: marks ? score.sprint?.detour : nil,
             tenths: score.sprint.map { Int($0.elapsed * 10) },
             bonus: score.sprint?.bonus ?? 0,

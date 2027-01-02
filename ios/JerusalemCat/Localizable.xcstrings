@@ -166,6 +166,72 @@
         }
       }
     },
+    "Cross the awnings and land beyond the cable. Full basket ride · −2 s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים על הסוככים ונוחתים מעבר לכבל. נסיעה מלאה בסל חוסכת 2 שניות."
+          }
+        }
+      }
+    },
+    "Across the awnings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קופצים על הסוככים"
+          }
+        }
+      }
+    },
+    "Catch the basket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תופסים את הסל"
+          }
+        }
+      }
+    },
+    "Stay in the basket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נשארים בסל"
+          }
+        }
+      }
+    },
+    "Land on the roof" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נוחתים על הגג"
+          }
+        }
+      }
+    },
+    "Full basket ride · −2 s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נסיעה מלאה בסל · 2 שניות פחות"
+          }
+        }
+      }
+    },
     "%@ needs a little rest" : {
       "extractionState" : "manual",
       "localizations" : {

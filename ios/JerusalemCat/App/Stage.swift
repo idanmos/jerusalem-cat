@@ -48,7 +48,10 @@ struct Hud: Equatable {
     var run: Run?
     var hint: Lesson.Hint?                               // what the lesson shows now
     /// Sprint timing is quantized to tenths to avoid redrawing the HUD every frame.
-    struct Run: Equatable { var detour: Sprint.Detour? = nil, tenths: Int? = nil, bonus = 0, hearts = 3, lanterns = 0, allLanterns = 0, worth = 1, streak = 0, warm = 0, way = 0 } // `warm` and `way` in hundredths
+    struct Run: Equatable {
+        /// Next action for the daytime market sprint.
+        var marketCue: Sprint.MarketCue? = nil
+        var detour: Sprint.Detour? = nil, tenths: Int? = nil, bonus = 0, hearts = 3, lanterns = 0, allLanterns = 0, worth = 1, streak = 0, warm = 0, way = 0 } // `warm` and `way` in hundredths
 }
 
 /// What every stage needs to build its cats.

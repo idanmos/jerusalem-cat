@@ -133,7 +133,9 @@ struct RunView: View {
                     .accessibilityElement(children: .ignore).accessibilityLabel("hearts").accessibilityValue(Text(verbatim: "\(run.hearts)"))
                 if let ticks = run.tenths {
                     count(String(format: "%d:%02d.%d", ticks / 600, ticks / 10 % 60, ticks % 10), "stopwatch.fill", .lamp, "time")
-                    if run.bonus > 0 { count("−5", "crown.fill", .lamp, "Golden detour · −5 s") }
+                    if run.bonus > 0, run.marketCue != nil {
+                        count("−2", "basket.fill", .lamp, "Full basket ride · −2 s")
+                    } else if run.bonus > 0 { count("−5", "crown.fill", .lamp, "Golden detour · −5 s") }
                 } else {
                     count("\(run.lanterns)/\(run.allLanterns)", "flame.fill", .lamp, "lanterns")
                 }
@@ -162,7 +164,11 @@ struct RunView: View {
     /// - Returns: A compact progress strip.
     private func way(_ run: Hud.Run) -> some View {
         HStack(spacing: 10) {
-            if let direction = run.detour {
+            if let cue = run.marketCue {
+                Label(routeLabel(run), systemImage: cue == .awnings ? "arrow.up.forward" : (cue == .land ? "flag.checkered" : "basket.fill"))
+                    .font(.of(.callout).bold()).foregroundStyle(Color.stone)
+                Text(verbatim: "\(run.way)%").monospacedDigit().foregroundStyle(Color.lamp)
+            } else if let direction = run.detour {
                 if direction == .rejoin {
                     Label("Jump back", systemImage: "arrow.up.forward").foregroundStyle(Color.stone)
                 } else {
@@ -200,6 +206,14 @@ struct RunView: View {
     /// - Parameter run: Visible objective counters.
     /// - Returns: Spoken directions using physical screen sides.
     private func routeLabel(_ run: Hud.Run) -> LocalizedStringKey {
+        if let cue = run.marketCue {
+            switch cue {
+            case .awnings: return "Across the awnings"
+            case .board: return "Catch the basket"
+            case .ride: return "Stay in the basket"
+            case .land: return "Land on the roof"
+            }
+        }
         switch run.detour {
         case .right: return "Golden roof on the right"
         case .left: return "Golden roof on the left"
@@ -287,7 +301,9 @@ struct ResultView: View {
                 Label { Text("Personal best") + Text(verbatim: "  " + sprintClock(best)) } icon: { Image(systemName: "stopwatch") }
                     .font(.of(.callout)).monospacedDigit()
             }
-            if sprint.bonus > 0 { Label("Golden detour · −5 s", systemImage: "crown.fill") }
+            if sprint.bonus > 0, sprint.number == Sprint.market {
+                Label("Full basket ride · −2 s", systemImage: "basket.fill")
+            } else if sprint.bonus > 0 { Label("Golden detour · −5 s", systemImage: "crown.fill") }
         } else {
             Text("The neighborhood is lit").font(.of(.title).bold())
             Paws(found: r.score.kittens, spacing: 16, shown: step, onCeramic: true).font(.of(.largeTitle))
