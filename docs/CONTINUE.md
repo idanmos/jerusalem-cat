@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `fc7433e`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest installed source is `2f97483`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
@@ -9,6 +9,8 @@ Codex, January 2. The owner prioritizes continuous free exploration wherever bui
 Codex, January 2. Prepared rectangular light sampling in Surfaces.metal and shop visibility in World.swift (64 m in, 80 m out). connect-market.py combines the street from cbee1b3 with the full bake and contact shapes from b357038. Debug built. Portable linux/main.swift seam now walks both ways. The combined fixture passed 36/36, zero wall depth, up to 6.5 cm of floor difference. Next verify the packaged scene and device load.
 
 Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Yehuda. See [the rebuild notes](ROAMING.md). OtherCat now routes across the whole ground and looks below steep tiled ridges for a descent. SPOTS=200 improved from 196 to 200 arrivals. Round trip 36/36, no wall penetration, peak floor discrepancy 6.5 cm. Debug and Simulator market tour, fixtures, audit and native regressions passed. Camera varied with crowds (0.92 s obstruction on one run, repeat passed). Physical performance remains open. Next check jumps with rescue only in sprints.
+
+Preview 35, January 2. Codex verified build 35 from 2f97483 on the phone without launch. Signed Release and strict signature check passed. The larger street adds 45.6 MB to the mesh. OtherCat now rotates wall probes independently of random calls. Debug and the full kitten scenario passed including 60 trips. An isolated repeat missed one tilted roof at (-10.075, 6.696, 22.578). Recheck varied headings before closing this issue.
 
 Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
 
@@ -110,6 +112,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 2f97483 | Continuous exploration through Agrippas and the market | Build 35 installed and verified without launch |
 | fc7433e | Courtyard shading, cat attention, pedestrian visibility and named Jaffa roof | Preview 34 installed without launch, simulator captures and detour checks |
 | 795f336 | Market cable progress and reward instructions | Preview 33 installed and verified without launch, compact Hebrew and English simulator checks |
 | 3e910dc | Rescue height response and screen-specific tests | Preview 32 staged, four aspect ratios and two simulator recordings |

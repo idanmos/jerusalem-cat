@@ -367,7 +367,10 @@ struct Kitten {
             return walker.floor(q, below: p.y + 0.1) < place.ground(q) + 0.5 && place.open(q, wide: 0.13)
         }
     }
-    private var turned: Float { Float(Int(clock * 4) % 3) * .pi / 36 } // what one look at the walls misses, the next one sees
+    /// Rotate the 15-degree wall probes independently of randomized meow timing.
+    private var wallScan = 0
+    /// Angular offset for this pass, in radians.
+    private var turned: Float { Float(wallScan) * .pi / 36 }
 
     /// The steps if they are near, or else a wall of this roof that is free all the way, rather on his side.
     private mutating func findWayDown(_ trail: Trail, _ end: Int) -> Bool {
@@ -462,7 +465,12 @@ struct Kitten {
     }
     private mutating func onAgain() { (way, at, held) = (round ? .streets : .own, next, 0) }
 
-    /// Round by the streets, as cats do, to where he is now. If that is a roof, up a wall of the same house.
+    /// Scans successive wall angles for a clear route to the lead cat.
+    /// - Parameters:
+    ///   - dt: Simulation interval in seconds.
+    ///   - trail: Recent path of the lead cat.
+    ///   - hero: Current leader.
+    ///   - cats: Positions of other cats to avoid.
     private mutating func goRound(_ dt: Float, _ trail: Trail, _ hero: Walker, _ cats: [V3]) {
         let place = walker.place, here = V2(walker.position.x, walker.position.z)
         func holds(_ wish: V2) -> Bool { walker.wall.map { $0.top - walker.position.y > 0.5 && simd_dot($0.normal, wish) < -0.4 * simd_length(wish) } ?? false }
@@ -489,6 +497,7 @@ struct Kitten {
         held -= dt
         if held <= 0 { // three looks a second
             held = 0.33
+            wallScan = (wallScan + 1) % 3
             // from any later step of his that it can walk to it goes after him as before
             if let i = (Array(stride(from: trail.last, through: max(at, trail.last - 900), by: -6)) + [at]).first(where: { $0 != missed && trail[$0].cat.state == .ground && walker.walks(to: trail[$0].cat.position, hop: 0.45, far: 12) }) {
                 (way, at, aim, ends, apart, held, lost) = (.own, i, nil, nil, nil, 0, 0); paths.reopen(); return

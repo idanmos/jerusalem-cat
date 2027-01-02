@@ -44,6 +44,8 @@ Codex, January 2. Prepared rectangular light sampling in Surfaces.metal and shop
 
 Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Yehuda. See [the rebuild notes](docs/ROAMING.md). OtherCat now routes across the whole ground and looks below steep tiled ridges for a descent. SPOTS=200 improved from 196 to 200 arrivals. Round trip 36/36, no wall penetration, peak floor discrepancy 6.5 cm. Debug and Simulator market tour, fixtures, audit and native regressions passed. Camera varied with crowds (0.92 s obstruction on one run, repeat passed). Physical performance remains open. Next check jumps with rescue only in sprints.
 
+Preview 35, January 2. Codex verified build 35 from 2f97483 on the phone without launch. Signed Release and strict signature check passed. The larger street adds 45.6 MB to the mesh. OtherCat now rotates wall probes independently of random calls. Debug and the full kitten scenario passed including 60 trips. An isolated repeat missed one tilted roof at (-10.075, 6.696, 22.578). Recheck varied headings before closing this issue.
+
 ## Next
 
 1. Owner and QA. Validate preview 34 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
