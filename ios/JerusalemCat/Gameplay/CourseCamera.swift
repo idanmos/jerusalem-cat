@@ -29,7 +29,7 @@ struct CourseCamera {
 
     private func heading(_ cat: Runner) -> Double { let a = cat.along(cat.s - 1.5), b = cat.along(cat.s + 11); return atan2(a.x - b.x, a.z - b.z) }
 
-    /// Tracks the route with a near-level horizon and little lens movement.
+    /// Tracks the route and follows the height of a rescue with a near-level horizon.
     /// - Parameters:
     ///   - dt: Frame duration in seconds.
     ///   - cat: Runner supplying ground height and route heading.
@@ -44,9 +44,22 @@ struct CourseCamera {
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
         let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y
-        // Track the steeper rescue arc without changing yaw or widening the lens.
-        let haste = cat.state == .carry ? 16.0 : (p.y < cat.ground - 1 ? 9.0 : 6.0)
-        for _ in 0..<2 { climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2; height += climb * dt / 2 } // starts and stops softly, also where the next roof is a storey higher
+        if cat.state == .carry {
+            // Solve the critically damped spring exactly during the steep pickup.
+            // This keeps room for the dove without increasing the field of view.
+            let response = 35.0
+            let error = height - goal
+            let velocity = climb + response * error
+            let decay = exp(-response * dt)
+            height = goal + (error + velocity * dt) * decay
+            climb = (climb - response * velocity * dt) * decay
+        } else {
+            let haste = p.y < cat.ground - 1 ? 9.0 : 6.0
+            for _ in 0..<2 {
+                climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2
+                height += climb * dt / 2
+            }
+        }
         distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.25 : 0) + cat.gather * 0.22 + (cat.gliding ? 0.35 : 0), ease(2, dt))
         lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6, dt))
         let s = sin(yaw), c = cos(yaw)

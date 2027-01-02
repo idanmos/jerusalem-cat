@@ -5,7 +5,9 @@ import Foundation
 import simd
 // the map screen's camera: main <City.json> map <out folder>
 // the width of the picture through its height: a phone, a phone on its side, an iPad, an iPad on its side
-let shape = ["lying": 852.0 / 393, "pad": 0.75, "padlying": 4.0 / 3][CommandLine.arguments.last!] ?? 0.46
+/// An optional final screen name selects the projection for recorded races.
+let cameraShape = ["lying": 852.0 / 393, "pad": 0.75, "padlying": 4.0 / 3][CommandLine.arguments.last ?? ""]
+let shape = cameraShape ?? 0.46
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     let city = try JSONDecoder().decode(City.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     let tall: Float = 852, wide = tall * Float(shape)
@@ -179,7 +181,9 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
     if !(boxHit > 0.4 && boxHit < 0.45 && abs(roofHit - 0.372) < 1e-6 && above == 1) {
         failed = true; print("FAIL camera segment", boxHit, roofHit, above)
     }
-    for file in CommandLine.arguments[3...] {
+    let recordings = CommandLine.arguments[3...].dropLast(cameraShape == nil ? 0 : 1)
+    precondition(!recordings.isEmpty, "Provide at least one race recording")
+    for file in recordings {
         let r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
         let cat = Runner(try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))), pilot = Pilot(cat), score = Score(cat.course)
         if file == CommandLine.arguments[3] {
@@ -267,6 +271,8 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         }
         // Include the pickup from the first frame, even before the dove grips the scarf.
         var rescueFrames = 0, obstructed = 0
+        // Count the dove center in the top 18 percent during scarf contact.
+        var attached = 0, highDove = 0, highest = 0.0
         var terminal: RaceEnd?
         // Use the same visual correction and guide targets as Run.show, including post-rescue landings.
         var flock = Birds(cat.course, number: r.course), offset = D3.zero, crossings = 0
@@ -308,6 +314,12 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             let nearKit = kits.first { !$0.got && hypot($0.at.x - cat.p.x, $0.at.z - cat.p.z) < 15 }?.at
             flock.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + offset, kitten: nearKit)
+            if cat.rescueGrip == 1 {
+                let y = camera.seen(flock.dove.p, aspect: shape)?.y ?? .infinity
+                attached += 1
+                if y > 0.64 { highDove += 1 }
+                highest = max(highest, y)
+            }
             // A one-unit corridor protects the cat silhouette. Scarf contact during a rescue is intentional.
             let ray = cat.p + offset + [0, 0.5, 0] - camera.position
             let guide = flock.dove.p - camera.position
@@ -346,6 +358,13 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         if obstructed > 0 || (rescueFrames == 0 && r.events.contains(where: { $0.name == "set" })) {
             failed = true
             print("FAIL rescue visibility", file, obstructed, rescueFrames)
+        }
+        if attached > 0 {
+            print("Headroom", r.course, r.how, attached, highDove, highest)
+            if cameraShape == nil && highest > 0.90 {
+                failed = true
+                print("FAIL portrait dove framing", file, highest)
+            }
         }
         if rescueFrames > 0 { print("Rescue", r.course, r.how, rescueFrames, obstructed) }
         if crossings > 0 {
