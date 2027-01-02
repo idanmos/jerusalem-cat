@@ -1,8 +1,16 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `fbdda86`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `9603d40`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 26, January 2. Codex prepared signed Release `9603d40`. Preview 23 remains on the phone. GameView now shows a full-course event and route percent in one strip, restores the streak display after the event and outlines empty hearts against a dark background. Localizable.xcstrings shortens Hebrew heart feedback. Race notices use accessibility announcements where available. Sprint objectives stay visible. No changes to the camera, audio, haptics, rewards or damage.
+
+Evidence from Hebrew simulator input replay. Compare full Old City 7-swipe before and after at step 1024 (streak), 1140 (ears now visible above the cape), 1160 (return to roof). Nahlaot 1-swipe, one fixed 1/60 second step per update, confirmed the previous early ending. The runner survives three falls after regaining a heart, loses the last one at index 3242 and ends on the return at index 3284. The web reference continues after that. In ios/tools/linux/main.swift `d7c80dc`, portable run checks the first terminal state against recorded heart counts and return events separately from whole-trace parity. 36 trace matches mean 35 playable wins and one expected loss. All 40 sprints passed.
+
+Xcode Debug Simulator and signed Release passed, including strict signature verification on a metadata-free copy. Codex also ran audit.py, check-fixtures.py, native-regressions.py --swift and portable run, birds and lesson. Local Rescue26 comparisons are outside Git. VoiceOver delivery, compact layouts and hardware performance remain unverified. No phone interaction.
+
+Next fix the roof obscuring the returning cat on 1-swipe, especially rendered steps 1490 and 3260. Inspect Runner carry interpolation, CourseCat.ease and CourseCamera obstruction handling. Reproduce with a simulator-only input driver and compare identical steps. Preserve all rescue times, collision behavior, swipe input and steering.
 
 Preview 25, January 2. Codex staged signed Release `fbdda86`. Preview 23 remains installed. Birds.swift leads the guide by up to six course units, anticipates takeoff and gradually leaves a kitten behind as the player passes. Rescue flight retains its own spring. No changes to camera, collision, scoring or controls. The guide is a fictional mechanic tuned to the recorded jumps.
 
@@ -44,6 +52,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 9603d40, d7c80dc | Inline race messages and playable ending checks | Preview 26 staged, matched Old City frames and verified Nahlaot loss at 3284 |
 | fbdda86 | Guide flight over jumps and sightline regression | Preview 25 staged, 542 to zero near crossings, Old City and market simulator captures |
 | 317e2c9, bdd54fc | Market basket sprint, separate best, Hebrew route and time credit | Signed preview 24 staged, 40 sprints including three early exits and 12 simulator loads |
 | bc43765, 0672d80, 611774e | Bonus guide, course-scale cape contacts and shorter pickup trails | Preview 23 verified on phone, 36 cloth checks and 37 sprint runs |
