@@ -1,8 +1,16 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `9603d40`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `5a84783`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 27, January 2. Codex prepared signed Release `5a84783`. No phone operations. Preview 23 remains installed. Runner exposes a visual offset that leads with a vertical lift before the horizontal crossing. Troop applies it to the rendered cat and clears it on reentry. Birds blends onto the scarf and separates before landing. CourseCamera follows height faster only during the carry. Collision positions, 0.7-second rescue, input, yaw, lens and damage rules remain unchanged.
+
+Reproduce in full Nahlaot with the 1-swipe recording at one 1/60 second step per update. At rendered steps 1490 and 3260 the old feet were 1.19 and 0.90 course units below the intersecting roof. The new path clears both. Local Roof27 comparisons include the Old City 7-swipe control at step 1140. The temporary simulator input and screenshot driver is outside Git.
+
+A local 60 Hz portrait probe tested the segment from rendered body center (feet + 0.5) to camera with CourseCamera.clearFraction on all 36 complete traces. In 85 pickup starts and 3,390 carry samples, obstructions fell from 457 to 26. The peak camera step during carry dropped from 13.07 to 2.52 course units. These are geometry checks, not pixel coverage or performance. All 26 residual samples were in the first nine steps. The permanent ios/tools/linux/main.swift run test checks the attached phase, all 2,638 frames clear, and exact release. All 36 traces matched, 35 playable finishes and the expected Nahlaot loss. All 40 sprints passed.
+
+Codex ran Xcode Debug Simulator and signed Release, strict codesign on an attribute-free copy, audit.py, check-fixtures.py, native-regressions.py --swift and portable run, birds and lesson. Next inspect the face and shoulder fabric in the courtyard. Early pickup occlusion, wings crossing the HUD, wider displays and device timing remain open.
 
 Preview 26, January 2. Codex prepared signed Release `9603d40`. Preview 23 remains on the phone. GameView now shows a full-course event and route percent in one strip, restores the streak display after the event and outlines empty hearts against a dark background. Localizable.xcstrings shortens Hebrew heart feedback. Race notices use accessibility announcements where available. Sprint objectives stay visible. No changes to the camera, audio, haptics, rewards or damage.
 
@@ -52,6 +60,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 5a84783 | Visible rescue arc, dove grip and vertical camera response | Preview 27 staged, 2,638 attached frames clear and matched roof comparisons |
 | 9603d40, d7c80dc | Inline race messages and playable ending checks | Preview 26 staged, matched Old City frames and verified Nahlaot loss at 3284 |
 | fbdda86 | Guide flight over jumps and sightline regression | Preview 25 staged, 542 to zero near crossings, Old City and market simulator captures |
 | 317e2c9, bdd54fc | Market basket sprint, separate best, Hebrew route and time credit | Signed preview 24 staged, 40 sprints including three early exits and 12 simulator loads |

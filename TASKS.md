@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, January 2. Keep rescued cats clear of roofs in the rendered return path.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -22,10 +22,12 @@ Preview 25, January 2. Codex adjusted guide flight using the recorded race traje
 
 Preview 26, January 2. Codex moved full race notices into the route strip and improved depleted heart contrast and Hebrew. Old City 7-swipe frame 1140 now shows both ears during the rescue. Portable tests also check playable endings. Of 36 reference matches, 35 runs finish and 1-swipe runs out of hearts at step 3284 as in Simulator. Signed build staged. Preview 23 remains on the phone.
 
+Preview 27, January 2. Codex separated the visible rescue arc from recorded physics. Compare full Nahlaot swipe steps 1490 and 3260. In 36 portrait traces the body sightline was blocked on 26 of 3,390 carry samples, down from 457. All remaining cases were in the initial pickup. Signed build staged. Preview 23 remains on the phone.
+
 ## Next
 
 1. Owner and QA. Validate preview 23 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Fix roof occlusion during the Nahlaot rescue. Reproduce 1-swipe full course at steps 1490 and 3260. The camera sees the ears above a roof with most of the cat hidden. Keep the 42-step rescue, damage, reentry pose and physics intact. Verify 7-swipe at 1140 as a control. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
+2. Review the hero face and shoulder cloth in the courtyard at close range under daylight and warm lamps. Compare matched simulator captures with the study. Race follow-up: inspect the first nine steps of pickup on 2-tilt 4584, 4-tilt 9101 and 7-swipe 1117, plus wing overlap near the counters on 1-swipe 3255. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.
