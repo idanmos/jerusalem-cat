@@ -558,7 +558,10 @@ struct Kitten {
 /// The way on foot to one of some places, over the open ground, through gates and over garden walls, or over a roof round its tanks and panels. Worked out a little in every picture, only while a kitten has lost his way.
 private struct Paths {
     typealias Point = (at: V2, over: Bool)               // `over`: a low wall is before it
-    private static let side = 192, half: Float = 48      // half metres, over the whole place
+    /// Half-metre cells with a two-metre margin for roof exits.
+    private var columns = 0, rows = 0
+    /// World coordinates of the first cell, shared by the quarter-metre clearance cache.
+    private var origin = V2.zero
     private static let ways = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
     private var known: [Int8] = []                       // on quarter metres: 0 not looked up yet, 1 open, 2 not
     private var cost: [UInt16] = [], back: [Int32] = [], fringe: [[Int32]] = [], level = 0, looked = 0   // four to a metre, and what is left to go in a straight line
@@ -567,12 +570,17 @@ private struct Paths {
     private var start: Int?, poor: Set<Int> = []         // where the way begins, and from where none led on
     private(set) var roof: Float?                        // how high the roof is; none in the street
 
-    mutating func close(_ p: V2) { shut.insert(Int(((p.y + Paths.half) * 2).rounded()) * Paths.side + Int(((p.x + Paths.half) * 2).rounded())) }
+    /// Excludes a blocked point in world metres from retries.
+    mutating func close(_ p: V2) { shut.insert(Int(((p.y - origin.y) * 2).rounded()) * columns + Int(((p.x - origin.x) * 2).rounded())) }
     mutating func reopen() { (shut, poor) = ([], []) }
-    private static func point(_ k: Int) -> V2 { [Float(k % side) / 2 - half, Float(k / side) / 2 - half] }
+    /// Converts a route index to metres.
+    /// - Parameter k: Index in the half-metre grid.
+    /// - Returns: World position on the horizontal plane.
+    private func point(_ k: Int) -> V2 { origin + V2(Float(k % columns), Float(k / columns)) / 2 }
+    /// Caches clearance on the current floor at a world position.
     private mutating func open(_ p: V2, _ place: Place) -> Bool {
-        let x = Int(((p.x + Paths.half) * 4).rounded()), z = Int(((p.y + Paths.half) * 4).rounded()), i = z * 2 * Paths.side + x
-        guard x >= 0, x < 2 * Paths.side, known.indices.contains(i) else { return false }
+        let x = Int(((p.x - origin.x) * 4).rounded()), z = Int(((p.y - origin.y) * 4).rounded()), i = z * 2 * columns + x
+        guard x >= 0, x < 2 * columns, known.indices.contains(i) else { return false }
         if known[i] == 0 { looked += 1; known[i] = (roof.map { fits(p, $0, place) } ?? place.open(p, wide: 0.13)) && place.edge(p).room > 1 ? 1 : 2 }
         return known[i] == 1
     }
@@ -582,33 +590,39 @@ private struct Paths {
         place.push(&free, radius: 0.13, step: 0.3, cat: true)
         return simd_length(free - body) < 0.002
     }
+    /// Finds the nearest open goal cell for a world position.
     private mutating func nearest(_ p: V2, _ place: Place) -> Int? {
-        let x = Int(((p.x + Paths.half) * 2).rounded()), z = Int(((p.y + Paths.half) * 2).rounded())
+        let x = Int(((p.x - origin.x) * 2).rounded()), z = Int(((p.y - origin.y) * 2).rounded())
         var best: Int?
         for dz in -2...2 { for dx in -2...2 {
-            let k = (z + dz) * Paths.side + x + dx
-            if cost.indices.contains(k), best.map({ simd_length(Paths.point(k) - p) < simd_length(Paths.point($0) - p) }) ?? true, open(Paths.point(k), place) { best = k }
+            let k = (z + dz) * columns + x + dx
+            if cost.indices.contains(k), best.map({ simd_length(point(k) - p) < simd_length(point($0) - p) }) ?? true, open(point(k), place) { best = k }
         } }
         return best
     }
     /// Where the way begins: not behind the chair or the car beside which it stands.
     private mutating func beginning(_ p: V2, _ place: Place) -> Int? {
-        let x = Int(((p.x + Paths.half) * 2).rounded()), z = Int(((p.y + Paths.half) * 2).rounded())
-        let all = (-8...8).flatMap { dz in (-8...8).map { (z + dz) * Paths.side + x + $0 } }.filter { cost.indices.contains($0) && !shut.contains($0) && !poor.contains($0) }
-            .sorted { simd_length_squared(Paths.point($0) - p) < simd_length_squared(Paths.point($1) - p) }
-        return all.first { open(Paths.point($0), place) && (roof != nil || place.open(from: p, to: Paths.point($0), wide: 0.1)) } ?? all.first { open(Paths.point($0), place) }
+        let x = Int(((p.x - origin.x) * 2).rounded()), z = Int(((p.y - origin.y) * 2).rounded())
+        let all = (-8...8).flatMap { dz in (-8...8).map { (z + dz) * columns + x + $0 } }.filter { cost.indices.contains($0) && !shut.contains($0) && !poor.contains($0) }
+            .sorted { simd_length_squared(point($0) - p) < simd_length_squared(point($1) - p) }
+        return all.first { open(point($0), place) && (roof != nil || place.open(from: p, to: point($0), wide: 0.1)) } ?? all.first { open(point($0), place) }
     }
+    /// Queues a cheaper path to a cell and records its predecessor.
     private mutating func put(_ k: Int, _ c: Int, from: Int) {
         guard c < cost[k], !shut.contains(k) else { return }
         cost[k] = UInt16(c); back[k] = Int32(from)
-        let to = max(level, c + Int(simd_length(Paths.point(k) - near) * 4))
+        let to = max(level, c + Int(simd_length(point(k) - near) * 4))
         while fringe.count <= to { fringe.append([]) }
         fringe[to].append(Int32(k))
     }
 
-    /// `near` is where he is: of these feet the one that is short on foot and close to him.
+    /// Builds a route grid covering the active place, including the market and its approaches.
     mutating func begin(at p: V2, to feet: [V2], near: V2, roof: Float?, _ place: Place) {
-        let n = Paths.side * Paths.side
+        let bounds = place.bounds
+        origin = V2(bounds[0], bounds[2]) - 2
+        columns = Int(ceil((bounds[1] - origin.x + 2) * 2))
+        rows = Int(ceil((bounds[3] - origin.y + 2) * 2))
+        let n = columns * rows
         if known.isEmpty || roof.map({ abs($0 - (self.roof ?? -9)) > 0.05 }) ?? (self.roof != nil) { known = Array(repeating: 0, count: 4 * n); shut = [] }
         self.roof = roof
         cost = Array(repeating: .max, count: n); back = Array(repeating: -1, count: n)
@@ -628,16 +642,16 @@ private struct Paths {
                 return .some(nil)
             }
             guard let k = fringe[level].popLast().map(Int.init) else { level += 1; continue }
-            let p = Paths.point(k), x = k % Paths.side, z = k / Paths.side, c = Int(cost[k])
+            let p = point(k), x = k % columns, z = k / columns, c = Int(cost[k])
             guard max(level, c + Int(simd_length(p - near) * 4)) == level else { continue }   // it was reached by a shorter way meanwhile
             steps += 1
             if let goal = goals.first(where: { $0.k == k }) {
                 var way: [Point] = [(goal.at, false)], k = k
-                while back[k] >= 0 { let b = Int(back[k]), q = Paths.point(k); way.append((q, simd_length(Paths.point(b) - q) > 0.8)); k = b }
+                while back[k] >= 0 { let b = Int(back[k]), q = point(k); way.append((q, simd_length(point(b) - q) > 0.8)); k = b }
                 return .some((goal.at, way.reversed()))
             }
-            for (dx, dz) in Paths.ways where x + dx * 3 >= 0 && x + dx * 3 < Paths.side && z + dz * 3 >= 0 && z + dz * 3 < Paths.side {
-                let d = V2(Float(dx), Float(dz)) / 2, straight = dx == 0 || dz == 0, on = dz * Paths.side + dx
+            for (dx, dz) in Paths.ways where x + dx * 3 >= 0 && x + dx * 3 < columns && z + dz * 3 >= 0 && z + dz * 3 < rows {
+                let d = V2(Float(dx), Float(dz)) / 2, straight = dx == 0 || dz == 0, on = dz * columns + dx
                 if open(p + d / 2, place), open(p + d, place) { put(k + on, c + (straight ? 2 : 3), from: k) }
                 else if straight, let far = (2...3).first(where: { open(p + d * Float($0), place) }), low(p, p + d * Float(far), place) { put(k + on * far, c + far * 2 + 14, from: k) }
             }
@@ -673,10 +687,10 @@ private extension Place {
         let n = max(1, Int((simd_length(b - a) / 0.2).rounded(.up)))
         return (1...n).allSatisfy { open(a + (b - a) * (Float($0) / Float(n)), wide: 0.13) }
     }
-    /// The walls of a roof that are free from top to bottom: where a cat stands below them, the best first.
+    /// Search below steep tiled ridges for a continuous wall with a clear landing.
     func walls(round roof: V3, turned: Float, by cost: (V2) -> Float) -> [(foot: V3, wall: Wall)] {
         let round = [.zero] + (0..<8).map { V3(sin(Float($0) * .pi / 4), 0, cos(Float($0) * .pi / 4)) * 0.6 } // from its rim too, and below tiles the walls end at the eaves
-        guard let inside = stride(from: Float(0.6), to: 4, by: 0.6).lazy.compactMap({ down in round.lazy.map { roof + $0 - [0, down, 0] }.first { self.solid($0) } }).first else { return [] }
+        guard let inside = stride(from: Float(0.6), through: 6, by: 0.6).lazy.compactMap({ down in round.lazy.map { roof + $0 - [0, down, 0] }.first { self.solid($0) } }).first else { return [] }
         return (0..<24).compactMap { k -> (V3, Wall)? in
             let a = Float(k) * .pi / 12 + turned, d = V3(sin(a), 0, cos(a))
             var p = inside

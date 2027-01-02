@@ -2,6 +2,14 @@
 
 > **January 2, 2027, current direction.** Exploration first, with a separate optional Races tab in the map. Automatic orbit and vibration default off, including legacy saves. Keep manual orbit, collision correction, readable takeoff and an always-visible folded cape. The owner is reviewing a courtyard-inspired interface, icon and title. Prior instructions to retire all races or freeze the menus are historical. Read [studio decisions](ART_DIRECTION.md), [feline evidence](FELINE_MOVEMENT.md), [street references](NAHLAOT.md), [comparative research](STUDIO_RESEARCH.md) and [device gates](TESTING.md).
 
+## Continuous exploration, January 2
+
+The owner opened adjacent built areas for walking. The playable rectangle is 208 by 338 metres. From the courtyard head north along the lane just west of the park, turn west across Agrippas and follow the market lanes. No course transition or time limit. The race assets use separate scales, platforms and lighting. Do not treat their backdrop as collision data.
+
+Rebuild in isolation with prepare-export.sh on the original cbee1b3 street. Take export.js, bake.cpp, pack.py and the separate solids.py from [the market experiment](https://github.com/idanmos/jerusalem-cat/tree/b357038/ios/tools). Use the Node bench or chunk the base64 geometry in Chromium. Run export.js raw without ALONE, pack.py raw joined, then the historical solids.py raw on a copy of joined for contacts. Run the current connect-market.py with the original ios/Data, joined, contacts and a clean output directory. Only bring back Nahlaot.json, Places/roaming.mesh and ground_light.png together. Keep the current local light, lettering, save coordinates, objects and courtyard ledges. Re-run the portable seam scenario and inspect CATPOS=-124,0.014,-221,0 and -98,0.15,-191,1.57 in Simulator.
+
+The shared map follows g/c0.json and the original terrain. [Market notes and references](https://github.com/idanmos/jerusalem-cat/blob/b357038/docs/market.md) explain the shop types and artistic estimates. The 750 meshes include 388 detail groups eligible for distance culling. All load at startup. Check memory, boundary joins, roof edges, lighting after dark, vendors, stall undersides and rare camera occlusion before release. This supersedes the single-district restriction below.
+
 ## Earlier design record
 
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).

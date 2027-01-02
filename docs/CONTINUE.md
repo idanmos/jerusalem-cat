@@ -8,6 +8,8 @@ Codex, January 2. The owner prioritizes continuous free exploration wherever bui
 
 Codex, January 2. Prepared rectangular light sampling in Surfaces.metal and shop visibility in World.swift (64 m in, 80 m out). connect-market.py combines the street from cbee1b3 with the full bake and contact shapes from b357038. Debug built. Portable linux/main.swift seam now walks both ways. The combined fixture passed 36/36, zero wall depth, up to 6.5 cm of floor difference. Next verify the packaged scene and device load.
 
+Codex, January 2. Connected exploration from Nahlaot across Agrippas to Mahane Yehuda. See [the rebuild notes](ROAMING.md). OtherCat now routes across the whole ground and looks below steep tiled ridges for a descent. SPOTS=200 improved from 196 to 200 arrivals. Round trip 36/36, no wall penetration, peak floor discrepancy 6.5 cm. Debug and Simulator market tour, fixtures, audit and native regressions passed. Camera varied with crowds (0.92 s obstruction on one run, repeat passed). Physical performance remains open. Next check jumps with rescue only in sprints.
+
 Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
 
 The hero has directional coat detail, shaded ear interiors and eye contours, eased blinks and transient ear turns. Courtyard paving has angle-dependent sky fill and contact shading. Residents sample visibility every 0.16 seconds during attention, tested across the modelled corner at (8.1, 6). Thin geometry may be missed. This checks occlusion only. Street details remain artistic estimates.
