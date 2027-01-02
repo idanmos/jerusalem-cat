@@ -1,5 +1,9 @@
 # Nahlaot | Roaming, movement and interface
 
+**Preview 41, January 2.** Codex added a circular map opposite Pause in free exploration. The centre arrow shows the cat's heading. The street plan rotates with the camera unless Reduce Motion keeps north up. Gold follows the city map's market walk. Building outlines come from collision geometry and do not guarantee a passable path. Notices, pickup counters and performance numbers take priority. Tap the circle to pause and open the city map, then enter exploration to resume in place.
+
+On Simulator set CATSCREEN=tourStreetMap and CATPOS=-98,0.15,-191,1.57. Check the console for Street map restored true. This exercises the button action and return, leaving touch accuracy and frame pacing for device review.
+
 > **January 2, 2027, current direction.** Exploration first, with a separate optional Races tab in the map. Automatic orbit and vibration default off, including legacy saves. Keep manual orbit, collision correction, readable takeoff and an always-visible folded cape. The owner is reviewing a courtyard-inspired interface, icon and title. Prior instructions to retire all races or freeze the menus are historical. Read [studio decisions](ART_DIRECTION.md), [feline evidence](FELINE_MOVEMENT.md), [street references](NAHLAOT.md), [comparative research](STUDIO_RESEARCH.md) and [device gates](TESTING.md).
 
 ## Continuous exploration, January 2

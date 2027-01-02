@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Over the free roaming: a paw for a pause and the meow above the jump. Everything else comes when it has something to say, and leaves again.
+/// Exploration controls with a local map that yields its corner to notices and pickups.
 struct PlayView: View {
     let game: Game
     @Environment(\.layoutDirection) private var words
@@ -11,11 +11,16 @@ struct PlayView: View {
     var body: some View {
         GeometryReader { space in
             let thumbs = Thumbs(space, words, game.controls), top = thumbs.edges.top, bar = top + above + Thumbs.pause, rtl = words == .rightToLeft
+            let diameter = min(room.big ? 126 : 96, max(72, min(space.size.width, space.size.height) * 0.23))
+            let showMap = game.word == nil && counted <= 40 && !game.controls.numbers
+            let mapBox = CGRect(x: rtl ? thumbs.size.width - thumbs.edges.right - 18 - diameter : thumbs.edges.left + 18,
+                                y: top + above, width: diameter, height: diameter)
+            let occupied = showMap ? [mapBox] : []
             ZStack {
                 CallRings(game: game)
-                MarkView(game: game, thumbs: thumbs, top: game.word != nil ? top + under + card : room.wide ? top : bar, taken: !room.wide ? [] : [ // upright, the whole row is left to the paw and the numbers
+                MarkView(game: game, thumbs: thumbs, top: game.word != nil ? top + under + card : room.wide ? top : bar, taken: occupied + (!room.wide ? [] : [ // upright, the whole row is left to the paw and the numbers
                     CGRect(x: rtl ? 0 : thumbs.size.width - 66 - thumbs.edges.right, y: 0, width: 66 + thumbs.edges.right, height: bar),
-                    CGRect(x: rtl ? thumbs.size.width - counted : 0, y: 0, width: counted, height: bar)])
+                    CGRect(x: rtl ? thumbs.size.width - counted : 0, y: 0, width: counted, height: bar)]))
                     .animation(.smooth(duration: 0.3), value: game.word)
                 ActButton(game: game, away: rests).scaleEffect(thumbs.bare ? 1 : thumbs.k).position(thumbs.meow)
             }
@@ -30,6 +35,20 @@ struct PlayView: View {
                 }
                 .frame(height: Thumbs.pause * Machine.scale).overlay { Way(game: game) }.besideWindowButtons()
                 if game.controls.numbers { SpeedLine(game: game) }
+            }
+            .overlay(alignment: .topLeading) {
+                if showMap, let visit = game.exploration {
+                    Button { game.openStreetMap() } label: {
+                        LaneMap(visit: visit)
+                            .frame(width: diameter, height: diameter)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(Bare())
+                    .accessibilityLabel("City map")
+                    .disabled(Machine.isTV)
+                    .opacity(rests ? 0.5 : 1)
+                    .transition(.opacity)
+                }
             }
             .padding(.horizontal, 18).padding(.top, above)
             .overlay(alignment: .top) {
@@ -236,4 +255,87 @@ private struct Arrow: View {
         }
     }
     private func drawn(_ d: Drawing) -> some View { d.fill(style: FillStyle(eoFill: true)).frame(width: 34 * Machine.scale, height: 34 * Machine.scale) }
+}
+
+/// Static street geometry in metres. Built once per visit from the playable world.
+struct StreetPlan {
+    /// Bearings are radians relative to north, with west positive.
+    struct Pose {
+        let center: V2
+        let camera: Float
+        let heading: Float
+    }
+
+    let buildings: [Path]
+    let route: Path
+
+    /// Builds the outlines and the same walk shown on the city map.
+    /// - Parameter place: The current collision map.
+    init(place: Place) {
+        func line(_ vertices: [V2]) -> Path {
+            Path { path in
+                path.addLines(vertices.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) })
+            }
+        }
+        buildings = place.houses.compactMap { house in
+            guard house.top - place.ground(house.centre) > 1.5 else { return nil }
+            var outline = line(house.p)
+            outline.closeSubpath()
+            return outline
+        }
+        route = line(City.marketWalk)
+    }
+}
+
+/// A view of the next street corner. Only this small view samples movement.
+private struct LaneMap: View {
+    let visit: Roaming
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.0 / 12)) { _ in
+            let pose = visit.mapPose
+            let plan = visit.streetPlan
+            let angle = reducedMotion ? 0 : Double(pose.camera)
+            Canvas { context, size in
+                let radius = size.width / 2
+                let scale = radius / 29
+                let center = CGPoint(x: CGFloat(pose.center.x), y: CGFloat(pose.center.y))
+                let visible = CGRect(x: center.x - 30, y: center.y - 30, width: 60, height: 60)
+                context.translateBy(x: radius, y: radius)
+                context.rotate(by: .radians(angle))
+                var street = context
+                street.scaleBy(x: scale, y: scale)
+                street.translateBy(x: -center.x, y: -center.y)
+                for block in plan.buildings where block.boundingRect.intersects(visible) {
+                    street.fill(block, with: .color(.stone.opacity(0.46)))
+                    street.stroke(block, with: .color(.stone.opacity(0.68)), lineWidth: 0.48)
+                }
+                street.stroke(plan.route, with: .color(.night.opacity(0.78)), style: StrokeStyle(lineWidth: 4 / scale, lineCap: .round, lineJoin: .round))
+                street.stroke(plan.route, with: .color(.lamp), style: StrokeStyle(lineWidth: 2 / scale, lineCap: .round, lineJoin: .round))
+                let north = Path { path in
+                    path.move(to: CGPoint(x: -3, y: 7 - radius))
+                    path.addLine(to: CGPoint(x: 0, y: 1 - radius))
+                    path.addLine(to: CGPoint(x: 3, y: 7 - radius))
+                    path.closeSubpath()
+                }
+                context.fill(north, with: .color(.stone))
+                context.rotate(by: .radians(-Double(pose.heading)))
+                let arrow = Path { path in
+                    path.move(to: CGPoint(x: 0, y: -8))
+                    path.addLine(to: CGPoint(x: 6, y: 6))
+                    path.addLine(to: CGPoint(x: 0, y: 3))
+                    path.addLine(to: CGPoint(x: -6, y: 6))
+                    path.closeSubpath()
+                }
+                context.stroke(arrow, with: .color(.night), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+                context.fill(arrow, with: .color(.stone))
+            }
+            .background(Color.night.opacity(0.85))
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Color.stone.opacity(0.9), lineWidth: 1.6))
+            .shadow(color: .black.opacity(0.28), radius: 3, y: 2)
+            .environment(\.layoutDirection, .leftToRight)
+        }
+    }
 }

@@ -134,6 +134,9 @@ final class Game {
         case "home": Task { try? await Task.sleep(for: .seconds(2)); welcome(Machine.asked("CATKITTENS").flatMap(Int.init) ?? 1, tile: save.has(Courtyard.secret) ? nil : Courtyard.secret) }
         case "map": toMap()
         #if targetEnvironment(simulator)
+        case "tourStreetMap":
+            if screen == .opening { exploration?.arrive(); begin() }
+            Task { await checkStreetMap() }
         case "tourRaces": Task { await checkRaces() }
         case "races", "race", "fullRace":
             if name == "fullRace" { raceFormat = .full }
@@ -147,6 +150,30 @@ final class Game {
     }
 
     #if targetEnvironment(simulator)
+    /// Verify that the HUD shortcut preserves the visit and position across the full map.
+    private func checkStreetMap() async {
+        try? await Task.sleep(for: .seconds(1))
+        guard let original = exploration else { return print("Street map missing visit") }
+        let at = original.heroAt
+        openStreetMap()
+        for _ in 0..<600 {
+            if screen == .map, !veiled { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard screen == .map, pausedStreetPoint == V2(at.x, at.z), chosen == .roaming else {
+            return print("Street map failed to preserve pin", screen)
+        }
+        take(.enter)
+        for _ in 0..<600 {
+            if screen == .playing {
+                print("Street map restored", exploration === original && original.heroAt == at)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        print("Street map failed to resume", screen)
+    }
+
     /// Exercises the same map actions as the player, including the return to exploration.
     private func checkRaces() async {
         let discoveries = save.album
@@ -511,6 +538,16 @@ final class Game {
     }
 
     // MARK: the map
+
+    /// Active exploration stage sampled only while the circular map is on screen.
+    var exploration: Roaming? { stage as? Roaming }
+
+    /// Pause in place so closing the map preserves the current visit.
+    func openStreetMap() {
+        guard screen == .playing, site == .roaming, !veiled else { return }
+        pause()
+        toMap()
+    }
 
     var city: CityMap? { stage as? CityMap }
     /// A map selection is a preview until the primary action is pressed.

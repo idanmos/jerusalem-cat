@@ -35,6 +35,7 @@ final class Roaming: Stage {
         returned = returnedBefore
         (self.tools, self.aspect, field) = (tools, aspect, lerp(48, 62, Float(upright(Double(aspect)))))
         let place = try Place(Files.data("Nahlaot", "json")), life = try Life(Files.data("Life", "json"), place: place, known: known, secrets: found)
+        streetPlan = StreetPlan(place: place)
         let ledges = CourtyardLedges()
         place.ledges = ledges
         let facade = try LedgeModels.make(tools.world)
@@ -67,6 +68,12 @@ final class Roaming: Stage {
     func takeWord() -> (line: String, seconds: Float)? { defer { word = nil }; return word }
     /// where the hero stands, and what this visit has found, for the album
     var heroAt: V3 { walker.position }
+    /// Immutable street shapes for the current exploration visit.
+    let streetPlan: StreetPlan
+    /// Current coordinates and angles in the same basis as stick movement.
+    var mapPose: StreetPlan.Pose {
+        StreetPlan.Pose(center: V2(walker.position.x, walker.position.z), camera: camera.yaw, heading: walker.yaw)
+    }
     /// How far the picture sinks in a pause, so that the paws stand under the shutter.
     var sunk: CGFloat { CGFloat(clamp(0.96 - (eye.seen(walker.position, aspect: aspect).y + 1) / 2, 0, 0.38)) }
     var visit: (kittens: Int, golden: Bool, poms: Int, spots: Int) { (life.kittenBits, life.golden.taken, life.taken, life.antics.used) }

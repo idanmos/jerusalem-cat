@@ -66,7 +66,8 @@ final class Place {
     let streets: [V2]
     let doors: [[Float]]           // the step before each door, and the way it looks
     private let ground: Ground
-    private let houses: [House]
+    /// Read-only collision footprints shared with the exploration map.
+    let houses: [House]
     private let solids: [[Float]]                    // what stands in the street: place, radius, and for a thing to stand on its height
     let trees: [Tree]
     private var blocks: [Block] = [], niches: [Int: [Niche]] = [:]
