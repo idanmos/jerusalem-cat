@@ -204,7 +204,7 @@ struct RunView: View {
         }
     }
 
-    /// Show the active sprint objective and switch to cable progress while aboard.
+    /// Name the bonus roof before steering and show cable progress while aboard.
     /// - Parameter run: Current course counters.
     /// - Returns: A compact progress strip.
     private func routeProgress(_ run: Hud.Run) -> some View {
@@ -226,14 +226,17 @@ struct RunView: View {
                 if direction == .rejoin {
                     Label("Jump back", systemImage: "arrow.up.forward").foregroundStyle(Color.stone)
                 } else {
-                    HStack(spacing: 8) {
+                    Text(routeLabel(run))
+                        .font(.of(.callout).bold()).foregroundStyle(Color.stone)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 5) {
                         if direction == .left { Image(systemName: "arrow.left") }
                         Image(systemName: "crown.fill")
                         Text(verbatim: "−5 s").monospacedDigit()
                         if direction == .right { Image(systemName: "arrow.right") }
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    .foregroundStyle(Color.lamp).font(.of(.headline).bold())
+                    .foregroundStyle(Color.lamp).font(.of(.headline).bold()).fixedSize()
                 }
             } else if run.tenths != nil, game.site == .course(4) {
                 Label(run.way == 0 ? LocalizedStringKey("First tram") : LocalizedStringKey("Change trams"), systemImage: "tram.fill")

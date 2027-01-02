@@ -196,6 +196,43 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if tally.hearts != 2 || testCat.events.count != 1 { failed = true; print("FAIL repeated damage") }
             }
         }
+        // From the recorded Jaffa approach, steer out, take the bonus and jump back.
+        if r.course == 4 && (r.how == "stick" || r.how == "tilt") {
+            let tilt = r.how == "tilt"
+            let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/4.json")))
+            let runner = Runner(track), guide = Pilot(runner), short = Score(track)
+            short.startSprint(number: 4)
+            let jump = tilt ? 347 : 339
+            var cursor = 0, back: Int?
+            var returned = false, signaled = false
+            for frame in 0..<700 {
+                while cursor + 1 < r.presses.count && Int(r.presses[cursor + 1][0]) <= frame { cursor += 1 }
+                let row = r.presses[cursor]
+                let approach = frame < 310
+                let side = approach ? row[6] : (frame < jump + 5 ? 1.0 : 0.0)
+                let push = Pilot.Push(side: side, ahead: approach ? row[7] : 1, place: tilt)
+                var wish = guide.steer(1 / 60, brake: false, push: push)
+                let rejoining = back.map { ($0...($0 + 30)).contains(frame) } ?? false
+                wish.jump = approach ? row[1] > 0 : (jump...(jump + 26)).contains(frame) || rejoining
+                wish.press = approach && row[2] > 0
+                wish.dive = approach && row[3] > 0
+                runner.step(1 / 60, wish)
+                short.step(1 / 60, runner, wish, fast: 0)
+                if frame <= 310 && short.sprint?.detour == .right { signaled = true }
+                if runner.state == .carry { break }
+                if runner.on?.side == true && back == nil { back = frame + 14 }
+                if back != nil && runner.on?.side == false && runner.state == .ground {
+                    returned = true
+                    break
+                }
+                runner.events.removeAll()
+                short.news.removeAll()
+            }
+            if !signaled || !returned || !short.golden || short.sprint?.bonus != 5 {
+                failed = true
+                print("FAIL Jaffa", r.how, signaled, returned, short.golden, short.sprint?.bonus ?? -1)
+            } else { print("Jaffa", r.how, "cue, bonus and return passed") }
+        }
         // Play the same controls against independent sprint physics and save storage.
         // Also exercise the Jaffa side roof or a voluntary exit near the far end of the market cable.
         let hasAlternate = r.course == Sprint.market || (r.course == 4 && r.how == "swipe")
