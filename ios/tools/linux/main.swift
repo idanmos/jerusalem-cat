@@ -187,6 +187,37 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if tally.hearts != 2 || testCat.events.count != 1 { failed = true; print("FAIL repeated damage") }
             }
         }
+        // Play the same controls against independent sprint physics and save storage.
+        do {
+            let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
+            let runner = Runner(track), guide = Pilot(runner), short = Score(track)
+            short.startSprint(number: r.course)
+            var next = 0, now: [Double] = [], trains = Set<ObjectIdentifier>()
+            for frame in 0..<r.steps {
+                if next < r.presses.count, Int(r.presses[next][0]) == frame { now = r.presses[next]; next += 1 }
+                if now[5] != 0 { guide.step(now[5]) }
+                var wish = guide.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
+                (wish.jump, wish.press, wish.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
+                let fast = runner.state == .ground ? hypot(runner.v.x, runner.v.z) : 0
+                runner.step(1 / 60, wish)
+                short.step(1 / 60, runner, wish, fast: fast)
+                if let train = runner.car?.train { trains.insert(ObjectIdentifier(train)) }
+                if short.home != nil || short.lost { break }
+                for event in runner.events { if case .set = event { guide.restart() } }
+                runner.events.removeAll()
+                short.news.removeAll()
+            }
+            var records = try JSONDecoder().decode(Save.self, from: Data("{}".utf8))
+            let first = records.home(r.course, short), tie = records.home(r.course, short)
+            let restored = try JSONDecoder().decode(Save.self, from: JSONEncoder().encode(records))
+            if !first.first || tie.best || records != restored || records.places.count != 0 ||
+                records.sprintTimes[r.course] != short.home || short.sprint?.progress != 100 ||
+                runner.state != .ground || (r.course == 4 && trains.count != 2) {
+                failed = true
+                print("FAIL sprint", file, runner.s, trains.count)
+            }
+            print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
+        }
         var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: shape), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()

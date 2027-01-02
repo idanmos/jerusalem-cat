@@ -1,9 +1,61 @@
 import Foundation
 
+/// Short races share the full course physics but have independent finish rules and records.
+struct Sprint {
+    /// Jaffa Road rewards a transfer. Other sprints finish on solid ground past the first fifth.
+    let number: Int
+    private var start: Double?
+    private var firstTrain: ObjectIdentifier?
+    private(set) var elapsed = 0.0
+    private(set) var finish: Double?
+    private(set) var progress = 0
+    private(set) var bonus = 0
+
+    /// - Parameter number: Stable course identifier from City.json.
+    init(number: Int) { self.number = number }
+
+    /// Count only distinct trains under the paws. A jump over a car is not a transfer.
+    /// - Parameters:
+    ///   - cat: Runner after the current physics step.
+    ///   - golden: Whether the optional side roof prize was collected.
+    mutating func advance(_ cat: Runner, golden: Bool) {
+        guard finish == nil else { return }
+        if start == nil, hypot(cat.v.x, cat.v.z) > 0.1 || cat.v.y > 0.1 { start = cat.time }
+        guard let start else { return }
+        elapsed = cat.time - start
+        let fraction = clamp(cat.s / cat.course.long)
+        let grounded = cat.state == .ground && cat.on != nil
+        if number == 4 {
+            bonus = golden ? 5 : 0
+            if let train = cat.car?.train {
+                let identity = ObjectIdentifier(train)
+                if firstTrain == nil { firstTrain = identity }
+                if firstTrain != identity { finish = max(0, elapsed - Double(bonus)) }
+            }
+            progress = firstTrain == nil ? 0 : 50
+            // A player who bypasses the trams can finish via the longer rooftop route.
+            if grounded, fraction >= 0.50, cat.car == nil, finish == nil {
+                finish = max(0, elapsed - Double(bonus))
+            }
+        } else {
+            progress = min(99, Int(fraction * 500))
+            if grounded, fraction >= 0.20 { finish = elapsed }
+        }
+        if finish != nil { progress = 100 }
+    }
+}
+
 /// What a run brings: pomegranates and streaks, lanterns, three kittens, the hidden golden pomegranate, and three hearts.
 /// The same rules as the collecting in main.js of the web game. Call `step` after every step of the cat, before its events are cleared.
 final class Score {
     enum News { case pom(Course.Item, chain: Int), lantern(Course.Item), kitten(Course.Item, count: Int), golden(Course.Item), heart, heartLost, streak(worth: Int), streakLost, leap, basket, bump }
+
+    /// Present only for a short race. Full course recordings use the original score.
+    private(set) var sprint: Sprint?
+
+    /// Select short scoring before the first step.
+    /// - Parameter number: Stable course identifier.
+    func startSprint(number: Int) { sprint = Sprint(number: number) }
 
     private(set) var poms = 0, flow = 0, hearts = 3, lanterns = 0, kittens = 0, golden = false
     private(set) var home: Double?               // the time of the run, once the cat is home
@@ -50,6 +102,11 @@ final class Score {
         }
         if cat.state != .carry, cat.state != .line, cat.car?.train?.solo != true { left -= dt }
         if left <= 0 { if flow >= 4 { news.append(.streakLost) }; flow = 0 }
+        if sprint != nil {
+            sprint?.advance(cat, golden: golden)
+            home = sprint?.finish
+            return
+        }
         if home == nil, cat.state == .ground, cat.on === course.goal, course.goal.local(p.x, p.z).z < course.goal.halfZ - 2.6 { home = cat.time }
     }
 

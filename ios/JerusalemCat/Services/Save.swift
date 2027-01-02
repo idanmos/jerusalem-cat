@@ -45,6 +45,8 @@ struct Save: Codable, Equatable {
         }
     }
 
+    /// Short times never unlock full-course rewards or displace long records.
+    private(set) var sprintTimes: [Int: Double] = [:]
     var places: [Int: Place] = [:]
     var steering = Steering.stick
     var muted = false, taught: Set<Steering> = []
@@ -59,6 +61,7 @@ struct Save: Codable, Equatable {
     /// field short, still opens with everything else kept.
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
+        sprintTimes = try box.decodeIfPresent([Int: Double].self, forKey: .sprintTimes) ?? [:]
         places = try box.decodeIfPresent([Int: Place].self, forKey: .places) ?? [:]
         steering = try box.decodeIfPresent(Steering.self, forKey: .steering) ?? .stick
         muted = try box.decodeIfPresent(Bool.self, forKey: .muted) ?? false
@@ -78,6 +81,12 @@ struct Save: Codable, Equatable {
     /// The cat is home: keeps the best of this run and of those before. Answers whether it was the first, and whether the fastest.
     mutating func home(_ place: Int, _ score: Score) -> (first: Bool, best: Bool) {
         guard let time = score.home else { return (false, false) }
+        if let sprint = score.sprint {
+            guard sprint.number == place else { return (false, false) }
+            let previous = sprintTimes[place]
+            sprintTimes[place] = min(previous ?? time, time)
+            return (previous == nil, previous.map { time < $0 } ?? true)
+        }
         var p = places[place] ?? Place()
         let old = p.time
         p.time = min(old ?? time, time)
