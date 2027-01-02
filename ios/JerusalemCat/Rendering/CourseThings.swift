@@ -7,6 +7,58 @@ import simd
 final class CourseThings {
     enum Spark { case pom, flame, heart }
     let root = Entity()
+    /// Ground paint shares the player's route guidance preference.
+    let routePaint = Entity()
+
+    /// Paint paired chevrons at real roof exits and a broken line on the next roof.
+    /// - Throws: A mesh generation error if RealityKit cannot build the two batches.
+    private func markGaps() throws {
+        var gold = [V3](), mint = [V3]()
+        // Resolve route endpoints against flat collision tops, excluding trains and props.
+        func support(_ point: D3) -> Plat? {
+            course.plats.first { roof in
+                guard roof.kind == .roof, roof.train == nil, roof.slope == 0, abs(roof.y - point.y) < 0.06 else { return false }
+                let local = roof.local(point.x, point.z)
+                return abs(local.x) <= roof.halfX + 0.08 && abs(local.z) <= roof.halfZ + 0.08
+            }
+        }
+        for (start, end) in zip(course.way, course.way.dropFirst()) {
+            guard !start.around, !end.around, (1.1...10).contains(end.s - start.s),
+                  let from = support(start.p), let to = support(end.p), from !== to else { continue }
+            let forward = D3(end.p.x - start.p.x, 0, end.p.z - start.p.z) / (end.s - start.s)
+            let right = D3(-forward.z, 0, forward.x)
+            // Reject an entire stroke if it would hang over an oblique corner.
+            func stroke(_ roof: Plat, _ origin: D3, _ x: Double, _ z: Double, _ dx: Double, _ dz: Double, _ width: Double) -> [V3] {
+                let a = D3(origin.x, roof.y + 0.035, origin.z) + right * x + forward * z
+                let b = a + right * dx + forward * dz
+                let w = forward * width
+                let points = [a, b, b + w, a, b + w, a + w]
+                guard points.allSatisfy({ p in
+                    let q = roof.local(p.x, p.z)
+                    return abs(q.x) < roof.halfX && abs(q.z) < roof.halfZ
+                }) else { return [] }
+                return points.map { V3($0) }
+            }
+            var arrows = [V3](), landing = [V3]()
+            for z in [-2.18, -1.48] {
+                arrows += stroke(from, start.p, -0.93, z, 0.93, 0.44, 0.23)
+                arrows += stroke(from, start.p, 0, z + 0.44, 0.93, -0.44, 0.23)
+            }
+            for x in [-1.08, -0.30, 0.48] { landing += stroke(to, end.p, x, 1.08, 0.60, 0, 0.32) }
+            guard arrows.count == 24, landing.count == 18 else { continue }
+            gold += arrows
+            mint += landing
+        }
+        for (points, color) in [(gold, V3(1, 0.58, 0.08)), (mint, V3(0.12, 0.94, 0.78))] where !points.isEmpty {
+            var descriptor = MeshDescriptor()
+            descriptor.positions = MeshBuffers.Positions(points)
+            descriptor.normals = MeshBuffers.Normals(Array(repeating: V3(0, 1, 0), count: points.count))
+            descriptor.primitives = .triangles(points.indices.map { UInt32($0) })
+            let mesh = try MeshResource.generate(from: [descriptor])
+            routePaint.addChild(ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: .init(red: CGFloat(color.x), green: CGFloat(color.y), blue: CGFloat(color.z), alpha: 1))]))
+        }
+        root.addChild(routePaint)
+    }
 
     private let course: Course, world: World
     private var poms: [(item: Course.Item, entity: Entity)] = [], golden: (item: Course.Item, entity: Entity)?
@@ -29,6 +81,7 @@ final class CourseThings {
         (self.course, self.world) = (course, world)
         dressing = RoofFloor.dressing(course, number: number)
         roofs = RoofFloor(course)
+        try markGaps()
         let shapes = try Shapes(world, .course(number))
         func make(_ name: String) -> Entity { let e = shapes.make(name); root.addChild(e); return e }
         paints = [.pom: glow([1.6, 0.32, 0.2], 0.9), .flame: glow([2.6, 1.25, 0.35], 1), .heart: glow([2.2, 0.35, 0.5], 1)]

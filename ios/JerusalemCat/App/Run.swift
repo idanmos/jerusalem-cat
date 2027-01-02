@@ -12,6 +12,11 @@ final class Run: Stage {
     let number: Int, course: Course
     private(set) var score: Score, phase = Phase.running
     private(set) var hud = Hud(), eye = Eye()
+    /// Show takeoff and landing paint when route guidance is enabled.
+    var marks: Bool {
+        get { things.routePaint.isEnabled }
+        set { things.routePaint.isEnabled = newValue }
+    }
     var steering: Save.Steering
     var aspect: Float { get { Float(camera.aspect) } set { camera.aspect = Double(newValue) } }
     private let tools: Tools, things: CourseThings, body: CatBody, bodies: [CatBody]

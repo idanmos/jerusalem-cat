@@ -198,6 +198,7 @@ final class Game {
         problems = sharedProblems + world.takeProblems() // this place only, not every place since launch
         problems.forEach { print("JerusalemCat:", $0) }
         if waiting { (new as? Roaming)?.wait() }
+        (new as? Run)?.marks = controls.marks
         stage = new
         new.aspect = aspect // the phone may have been turned meanwhile
         scene.addChild(new.root)
@@ -341,6 +342,7 @@ final class Game {
             tools?.feel.vibration = newValue.vibration
             (stage as? Roaming)?.autoTurn = newValue.autoTurn
             (stage as? Roaming)?.marks = newValue.marks
+            (stage as? Run)?.marks = newValue.marks
             if site == .roaming, screen != .opening { newValue.way == .tilt ? tilt.start() : tilt.stop(); tilting = tilt.isOn }
         }
     }
