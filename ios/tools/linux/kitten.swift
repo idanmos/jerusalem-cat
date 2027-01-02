@@ -25,6 +25,14 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
         for _ in 0..<(hz / 10) { kitten.settleFollowerStep(1 / Float(hz)) }
         guard abs(kitten.position.y - top) < 0.001 else { print("FAIL park support", hz, kitten.position, top); return false }
     }
+    // Reproduce the cabinet contact seen during the pointed park visit.
+    let cabinet = V3(-5.337752, 0.5349994, -31.657124)
+    var beside = Walker(place: place, on: cabinet, yaw: 0)
+    beside.shift(by: cabinet - beside.position)
+    guard place.blocked(beside.position + [0, Place.tall, 0]) else { print("FAIL missing cabinet"); return false }
+    beside.clearFollowerContact(0.05)
+    guard !place.blocked(beside.position + [0, Place.tall, 0]),
+          simd_length(beside.position - cabinet) <= 0.151 else { print("FAIL cabinet correction", beside.position); return false }
     let ways = Ways(place)
     if let how = ProcessInfo.processInfo.environment["MINUTES"] { // MINUTES=plain or pointed: the table of a first visit
         return try Trip.table({ try Life(data, place: place) }, ways, players: 24, minutes: 10, pointed: how == "pointed")

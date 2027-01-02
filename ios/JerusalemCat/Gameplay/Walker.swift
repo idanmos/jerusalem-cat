@@ -415,6 +415,21 @@ struct Walker: Mover {
         velocity.y = min(0, velocity.y)
     }
 
+    /// Keeps a follower outside solid edges after a turn or a lateral crowd correction.
+    /// - Parameter dt: Simulation interval in seconds.
+    mutating func clearFollowerContact(_ dt: Float) {
+        guard state == .ground, !perched, !mounting else { return }
+        let chest = V3(0, 0.12, 0)
+        let back = V3(0, Place.tall, 0)
+        guard place.blocked(position + chest), place.blocked(position + back) else { return }
+        var clear = position
+        place.push(&clear, radius: 0.03, step: Walker.step, cat: true)
+        let delta = clear - position
+        let length = simd_length(delta)
+        guard length > 0.001, floor([clear.x, clear.z], below: position.y + Walker.step) >= position.y - 0.14 else { return }
+        position += delta * min(1, 3 * dt / length)
+    }
+
     /// Restores paw height after a follower moves sideways onto a low step.
     /// - Parameter dt: Simulation interval in seconds.
     mutating func settleFollowerStep(_ dt: Float) {

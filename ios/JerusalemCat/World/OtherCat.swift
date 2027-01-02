@@ -111,6 +111,7 @@ struct Kitten {
             if l > 3 * dt { walker = before; walker.shift(by: d * (3 * dt / l)) }
             if walker.floor([walker.position.x, walker.position.z], below: before.position.y + 0.1) < before.position.y - 0.1 { walker = before }
             yieldSpace(dt, beside: hero.position)
+            walker.clearFollowerContact(dt)
             walker.settleFollowerStep(dt)
         }
         let far = simd_length(hero.position - walker.position)
@@ -144,9 +145,13 @@ struct Kitten {
         }
     }
 
+    /// Close ranks on level streets and leave more room across changes in height.
     /// Along the hero's way as far as there is room beside him. False if it stands.
     private mutating func walk(_ dt: Float, _ trail: Trail, _ hero: Walker, _ cats: [V3], until: Int) -> Bool {
-        let speed = min(hero.speed, trail.pace), gap = 0.5 + speed * 0.2, all = cats + folk
+        let speed = min(hero.speed, trail.pace)
+        let heightGap = abs(hero.position.y - walker.position.y)
+        let gap = 0.5 + speed * lerp(0.05, 0.2, smooth(0.4, 1.2, heightGap))
+        let all = cats + folk
         if walker.state == .climb { stand(walker.position, walker.yaw) } // after a leap his press is still in it, and it would climb where he did not
         if walker.state == .ground, trail.free(of: all, by: gap, until: until, after: at - 1) == nil, let back = trail.free(of: all, by: gap, until: min(until, at), after: at - 60),
            simd_length(trail[back].cat.position - hero.position) < simd_length(walker.position - hero.position) - 0.3, walker.walks(to: trail[back].cat.position) { at = back } // the best places are taken

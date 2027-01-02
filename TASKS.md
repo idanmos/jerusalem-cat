@@ -64,6 +64,8 @@ Codex, January 2. Walker and OtherCat now restore a grounded kitten’s paw heig
 
 Codex, January 2. Added the walking route to CityView, CityMap and MapScreen. Game exposes the paused cat location. The seam test shares the same street coordinates. Simulator Debug built. Checked Hebrew and English portraits, plus a paused Hebrew market visit with a position dot. The map simulation kept all points in frame for both directions and four aspect ratios. The audit found 226 bilingual entries. Check group spacing next.
 
+Codex, January 2. OtherCat now narrows the group on level streets and restores space as levels diverge. Walker resolves embedded grounded contact after crowd corrections. Added the cabinet regression to kitten.swift and three simultaneous followers to the seam run. Full kitten passed, including 60 trips and 200 placements. A temporary ten-minute pointed newcomer 15 probe passed 20/20 after the cabinet fix. Prior trials saw rare unsupported contact and recovery, so mixed crowd runs remain open. Debug and signed Release 39 built. The round trip peaked at 7.82 m from 12.11 m before, with all three within 0.47 m two seconds after arrival at all rates and no hidden rescue. Next verify installation and profile the same walk after device play.
+
 ## Next
 
 1. Follower contact. Repeat the pointed ten minute Trip.newcomer 15 from ios/tools/linux/kitten.swift at 20 Hz. Record walker support, stepping state and nearby props at X 0.56 and Z −30.6. Also check the blocked descent at X −5.55 and Z −31.17. Preserve the six second idle and 0.11 second support limits.

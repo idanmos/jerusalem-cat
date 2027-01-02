@@ -856,13 +856,32 @@ if CommandLine.arguments[2] == "seam" {
         let dt = 1 / Float(hz)
         var cat = Walker(place: place, at: seam[0], yaw: 0), next = 1, t: Float = 0, stuck: Float = 0, deep: Float = 0, sunk: Float = 0
         var eye = FollowCamera(behind: cat, .middle)
-        // One follower keeps the same trail through the market turnaround and the return home.
+        // Exercise a solo kitten and a full group against the same uninterrupted trail.
         var trail = Trail()
         trail.add(dt, cat)
-        var follower = Kitten(place: place, at: cat.position + [0, 0, 0.7])
-        follower.join(trail)
-        var widestGap: Float = 0
-        var gapAt = cat.position
+        var groups = [1, 3].map { count in
+            (1...count).map { index in
+                var kitten = Kitten(place: place, at: cat.position + [0, 0, Float(index) * 0.7])
+                kitten.join(trail)
+                return kitten
+            }
+        }
+        var widestGaps = [Float](repeating: 0, count: groups.count)
+        /// Matches Life.update's ordering and limit on the next kitten's trail.
+        func followLeader() {
+            trail.add(dt, cat)
+            for group in groups.indices {
+                var line = [cat.position]
+                var until = trail.last
+                for index in groups[group].indices {
+                    groups[group][index].follow(dt, trail, hero: cat, cats: line, bodies: [], until: until)
+                    let kitten = groups[group][index]
+                    line.append(kitten.walker.position)
+                    if kitten.leads { until = min(until, kitten.at) }
+                    widestGaps[group] = max(widestGaps[group], simd_length(kitten.walker.position - cat.position))
+                }
+            }
+        }
         var watch = Watch("market " + String(hz), .middle)
         watch.begin()
         while next < seam.count, t < 900 {
@@ -876,13 +895,7 @@ if CommandLine.arguments[2] == "seam" {
             sunk = max(sunk, place.floor(V2(cat.position.x, cat.position.z), below: cat.position.y + 0.1) - cat.position.y)
             eye.update(dt, cat)
             watch.see(eye, cat, dt)
-            trail.add(dt, cat)
-            follower.follow(dt, trail, hero: cat, cats: [cat.position], bodies: [], until: trail.last)
-            let gap = simd_length(follower.walker.position - cat.position)
-            if gap > widestGap {
-                widestGap = gap
-                gapAt = cat.position
-            }
+            followLeader()
             t += dt
         }
         print("seam: reached \(next - 1) of \(seam.count - 1) waypoints in \(t) s, ended at \(cat.position), deepest in a wall \(deep) m, sunk \(sunk) m, bounds \(place.bounds)")
@@ -890,9 +903,19 @@ if CommandLine.arguments[2] == "seam" {
         let reached = next == seam.count && deep < 0.01 && sunk < 0.1
         let visible = watch.hidden < watch.seconds * 0.004 && watch.longest < 0.6 && watch.out < watch.seconds * 0.004
         let clear = watch.inside == 0 && watch.under == 0 && watch.swallowed == 0 && watch.cuts == 0
-        let finalGap = simd_length(follower.walker.position - cat.position)
-        print("Follower", hz, "peak", widestGap, "at", gapAt, "end", finalGap, "rescues", follower.fetched)
-        let followed = follower.fetched == 0 && finalGap < 3.2 && widestGap < 10
+        let soloGap = simd_length(groups[0][0].walker.position - cat.position)
+        // Stop at home for two seconds so the rear kitten can finish its last few strides.
+        for _ in 0..<(hz * 2) {
+            cat.move(dt, wish: .zero, press: false, held: false)
+            followLeader()
+        }
+        var followed = soloGap < 3.2
+        for group in groups.indices {
+            let finalGap = groups[group].map { simd_length($0.walker.position - cat.position) }.max() ?? .infinity
+            let rescues = groups[group].reduce(0) { $0 + $1.fetched }
+            print("Followers", groups[group].count, hz, "peak", widestGaps[group], "end", finalGap, "rescues", rescues)
+            if rescues != 0 || finalGap >= 3.2 || widestGaps[group] >= 10 { followed = false }
+        }
         if !reached || !visible || !clear || !followed {
             for event in watch.hides.prefix(5) { print(event.1) }
             passed = false
