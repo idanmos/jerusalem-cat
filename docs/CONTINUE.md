@@ -1,8 +1,12 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `0a0599b`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `cb7dee7`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 22, January 2. Codex installed and verified signed Release `cb7dee7` without launching it on hardware. Races default to Sprint. Full route remains selectable. Jaffa Road requires landing on two distinct trains and gives a five-second credit for the existing golden side roof. The other eleven finish on ground after 20% progress. Existing obstacle meshes and full-course records remain intact.
+
+Score.swift, Save.swift and linux/main.swift cover short scoring and isolated records. Game.swift, Run.swift, Stage.swift, GameView.swift, MapScreen.swift and the localization catalog expose selection, timing, guidance and retry. Debug and Release xcodebuild passed. Run the portable player from verify-native.sh with `ios/Data/Courses run ios/tools/linux/runs/*.json` and repeat with `lesson`. All 36 short runs and 36 original runs passed including independent save round trips. Jaffa Road took 26.88 to 39.83 seconds. A temporary simulator input harness replayed the swipe recording at accelerated speed and showed 27.30 at finish. No harness shipped. CATSCREEN=races, race, fullRace and tourRaces exercise the screens. The clean simulator build loaded all 12, reported zero course issues and returned to Nahlaot with one IOSurface notification warning. Audit, fixtures, native regressions, courtyard, cape, home and feel passed. Full native suite and device performance remain unverified. The sprint map uses approximate route fractions. No captured run verifies the bonus detour.
 
 Preview 21, January 2. Codex installed and verified the signed Release from `0a0599b` without launching on the phone. The hero has a sculpted nose, shaded lids, evening sky fill and a fitted wool collar and cape. A sconce lights the courtyard niche. The race map shows route and difficulty. Selected flat roof gaps have paired takeoff and landing paint under the marks setting. The race camera dampens impacts and corrects framing near the edge.
 
@@ -20,6 +24,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 1fbfadc, 9164f23, cb7dee7 | Sprint scoring, race interface, map and timed transfer | Preview 22 verified on phone, 72 recorded runs passed |
 | 8892d2a, 7640271 | Recovered street, app, lanes, recordings and compatible remote work | [Tree map](RECOVERED_COMMITS.csv) |
 | 6eb8823, c9e18d5, 7dad2d1 | Controls, legacy saves, well collision, street regeneration, folded roaming cape | Preview 17 installed, simulator images |
 | 3c28135, faa9860, c882902 | Races, controller focus, scaled counters, comfort settings | All 12 stages loaded in simulator, exploration album preserved |

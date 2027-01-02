@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, January 2. Race sprints, route choices and live timing for preview 22.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -12,10 +12,12 @@ Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and v
 
 Preview 21, January 2. Codex installed and verified the signed Release from `0a0599b` without launching on the phone. The hero has a sculpted nose, shaded lids, evening sky fill and a fitted wool collar and cape. A sconce lights the courtyard niche. The race map shows route and difficulty. Selected flat roof gaps have paired takeoff and landing paint under the marks setting. The race camera dampens impacts and corrects framing near the edge.
 
+Preview 22, January 2. Codex installed and verified signed Release `cb7dee7` without launching it on hardware. Races default to Sprint. Full route remains selectable. Jaffa Road requires landing on two distinct trains and gives a five-second credit for the existing golden side roof. The other eleven finish on ground after 20% progress. Existing obstacle meshes and full-course records remain intact.
+
 ## Next
 
-1. Owner and QA. Validate preview 21 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Prototype a shorter Jaffa Road opener with a clear first landing, two paths and a tram transfer. Verify timing before changing saved race results.
+1. Owner and QA. Validate preview 22 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
+2. Compare the Jaffa Road detour to direct times on hardware, tune the five-second reward and test transfer readability. Author distinct objectives beyond Jaffa Road after checking full-course replays.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.
