@@ -505,6 +505,13 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
     var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(cut: .shoulder), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
     var clothViolations = 0
+    // Outer scarf vertices 9080, 9876 and 10616 from cat.body, in decimetres with neck weights.
+    let seamSamples: [(column: Int, rest: V3, neck: Float)] = [
+        (0, [-0.3333, 2.8412, -1.2708], 219.0 / 255),
+        (Cape.across / 2, [0, 2.9962, -1.2152], 138.0 / 255),
+        (Cape.across, [0.3333, 2.8558, -1.2935], 219.0 / 255)
+    ]
+    var seamGap: Float = 0
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
@@ -554,6 +561,15 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         pose.capeOpen = cape.tucked
         pose.update(1 / 60, shown)
         shown.updateRaceCape(&cape, pose: pose, gliding: shown.gliding && cat.state == .air, dt: 1 / 60)
+        // Check the attachment in life-size metres even when the cape unrolls in a glide.
+        for sample in seamSamples {
+            let chest = pose.skin[2].point(sample.rest)
+            let neck = pose.skin[3].point(sample.rest)
+            let scarf = pose.body.point(chest + (neck - chest) * sample.neck)
+            let gap = simd_length(cape.points[sample.column].place - scarf) / CourseCat.size
+            seamGap = max(seamGap, gap)
+            if !gap.isFinite || gap > 0.006 { clothViolations += 1 }
+        }
         for vertex in cape.points {
             let reach = simd_length(vertex.place - shown.position * CourseCat.size)
             if !reach.isFinite || reach > 2.4 { clothViolations += 1 }
@@ -587,6 +603,7 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
     print("loose: \(loose.balls.count) things, moved \(loose.balls.count { simd_length($0.at - $0.home) > 0.05 }), \(knocks) knocks, first pushed at \(pushed.map { Int($0) }), fell through \(fell), slowest \(slowest * 1000) ms")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
+    print("Maximum seam gap (mm)", seamGap * 1000)
     print("Race cape violations", clothViolations)
     exit(clothViolations == 0 && bad == 0 ? 0 : 1)
 }

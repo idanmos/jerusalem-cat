@@ -29,6 +29,22 @@ struct Cape {
         2.645 + 0.18 * (1 - smooth(-1.25, 0.12, z)) + 0.29 * (1 - smooth(-1.45, -1.03, z))
     }
 
+    /// Fit the inner edge under the scarf, using the neck and chest weights measured in cat.body.
+    /// - Parameters:
+    ///   - u: Signed width coordinate from left to right.
+    ///   - distance: Distance behind the seam in model decimetres.
+    ///   - chest: Chest transform in the caller's world.
+    ///   - neck: Neck transform in the same world.
+    /// - Returns: A skinned point at the start of the shoulder panel.
+    private static func collarSeam(_ u: Float, distance: Float, chest: float4x4, neck: float4x4) -> V3 {
+        let square = u * u
+        let rise = 2.974 + 0.008 * u - 0.09 * square - 0.055 * square * square * square
+        let depth = -1.237 - 0.05 * square - 0.012 * u
+        let point = V3(u * (0.33 + 0.24 * distance), rise - 0.36 * distance, depth + 0.73 * distance)
+        let weight = 0.62 + 0.26 * smooth(0, 0.7, abs(u))
+        return simd_mix(chest.point(point), neck.point(point), V3(repeating: weight))
+    }
+
     /// `floor` and `push` keep the free cloth out of the ground and the walls, in the
     /// caller's own metres; without them it still keeps off the body.
     mutating func update(_ dt: Float, _ pose: CatPose, gliding: Bool,
@@ -40,10 +56,14 @@ struct Cape {
         let length = cut == .shoulder ? lerp(0.34, 1, open) : open
         let folded = cut == .shoulder ? 1 - open : 0
         let t = time, chest = pose.body * pose.skin[2], hips = pose.body * pose.skin[0], n = Cape.across + 1
+        let neck = pose.body * pose.skin[3]
         var place = [V3](); place.reserveCapacity(n * (Cape.along + 1))
         for j in 0...Cape.along {
             let v = Float(j) / Float(Cape.along), z = -1.42 + 5.3 * v * length, free = max(0, v - 0.4) / 0.6 * open
             let wide = lerp(0.4, 0.72, 1 - pow(1 - v, 1.7)) * (1 - 0.35 * smooth(0.8, 1, v)) * lerp(0.6, 1, length), drop = lerp(0.5, 0.3, v), follow = smooth(-0.6, 1, z) // a kerchief cape, not a sail: the hem narrows, no square corners
+            // Blend by physical distance so unrolling the hem cannot slide the neckline.
+            let distance = z + 1.42
+            let seam = cut == .shoulder ? 1 - smooth(0, 0.62, distance) : 0
             for i in 0...Cape.across {
                 let u = Float(i) / Float(Cape.across) * 2 - 1
                 let wave = free * (0.38 * sin(t * 5 - v * 7 + u * 2.2) + 0.14 * sin(t * 9 - v * 12 - u * 3.4)) - 0.12 * (1 - u * u) * free + 0.02 * sin(t * 7 - v * 9) * v // the sheet folds and ripples across, it does not flap as one board
@@ -54,10 +74,17 @@ struct Cape {
                 let crease = fold * ((0.05 + 0.031 * gather) * cos(10 * u + 2.4 * v) + 0.021 * sin(17 * u - 6 * v))
                 let height = lerp(2.2 + Cape.high(z), Cape.shoulderHeight(z), folded)
                 let fall = lerp(drop, 0.165 + 0.28 * sin(.pi * v * 0.91), folded)
-                let edge = u * wide * (1 + 0.21 * fold + 0.16 * folded * gather)
+                // Give the combed shoulder fur room under the binding, fading into the tapered hem.
+                let allowance = 0.042 * fold * (1 - smooth(0.68, 0.94, v))
+                let edge = u * (wide * (1 + 0.21 * fold + 0.16 * folded * gather) + allowance)
                 let tuck = fold * (0.034 + 0.048 * smooth(0.75, 1, v) + 0.016 * sin(15 * v + 3 * u))
                 let p = V3(edge + free * (0.1 * sin(t * 3 - v * 4) + drift * 1.6 * free), height - u * u * fall + wave * (1 - folded * 0.82) + crease + tuck, z + fold * (0.095 * u - 0.22 * v * u * u))
-                place.append(simd_mix(chest.point(p), hips.point(p), V3(repeating: follow)))
+                var cloth = simd_mix(chest.point(p), hips.point(p), V3(repeating: follow))
+                if seam > 0 {
+                    let anchor = Self.collarSeam(u, distance: distance, chest: chest, neck: neck)
+                    cloth = simd_mix(cloth, anchor, V3(repeating: seam))
+                }
+                place.append(cloth)
             }
         }
         // the free cloth keeps off the body and tail, out of walls, and above the ground it trails over
