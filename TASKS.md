@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, 10:31 IST, preview 36 evidence and market crossing validation.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -56,11 +56,15 @@ Codex, January 2. Updated the native plan, free roaming guide and both READMEs t
 
 Codex, January 2. FollowCamera checks 25 cm above the lens after lateral corrections and anticipates a raised edge by up to 70 ms or 45 cm. Added seam to scenarios.sh and verify-native.sh with the camera.swift geometry checks. See TESTING.md for the command. Before the change the route recorded 3, 14 and 31 low samples at 30, 60 and 120 Hz. Afterward all three reached 36/36 with zero low samples, wall penetration or cuts. Peak 120 Hz jolt measured 27.2 originally, 38.3 with clearance alone and 23.1 with anticipation. The 5,025 s general camera test passed with one cut, 11 mesh overlaps and 0.42 s maximum occlusion. Keep investigating occasional occlusion and the separate newcomer 15 delay near the cabinet in the preview 36 baseline.
 
+Preview 37, January 2. Codex installed signed Release b437440 and verified build 37 without launch. iOS Debug, Release, strict signature, mesh comparison, fixture checks, audit and native Swift regressions passed. Mac and tvOS Debug builds passed before the camera change. The final seam, camera, courtyard, bench, feel, home and kitten scenarios passed once. Kitten included 60 trips, 32 solo returns, eight complete visits and 200 placements. A separate local probe of newcomer 15 passed 13/15. Two trials flagged low support near (0.56, 0.44, −30.6) after 467 and 503 seconds. The earlier cabinet wait did not recur. Neither intermittent fault is closed. No new phone timing data.
+
 ## Next
 
-1. Owner and QA. Validate preview 36 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
-   Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
-3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
-4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.
-5. After these gates, revisit offline package size and the store checklist in the archived queue. New districts, monetization, Android and major art or control changes need owner approval.
+1. Follower contact. Repeat the pointed ten minute Trip.newcomer 15 from ios/tools/linux/kitten.swift at 20 Hz. Record walker support, stepping state and nearby props at X 0.56 and Z −30.6. Also check the blocked descent at X −5.55 and Z −31.17. Preserve the six second idle and 0.11 second support limits.
+2. Continuous streets. Inspect stall edges, lighting and camera motion on the return trip. Map any adjacent built areas to the common terrain before joining. Check protected roof exclusions, return routes and follower access. Race scenes still have separate scales. See [ROAMING](docs/ROAMING.md).
+3. Owner and QA. Validate preview 37 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
+4. Race follow-up. Test the Jaffa cue with new players. Review landscape framing, the tight gap on 7-swipe 1124 and the drop onto street level on 8-stick 1883. Keep the dove attached to the scarf. Preserve free look.
+5. Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
+6. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
+7. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.
+8. After these gates, revisit offline package size and the store checklist in the archived queue. Prioritize built streets and realistic movement. Payments, store submission and Android remain outside this delivery.
