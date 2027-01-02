@@ -1,8 +1,16 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `3e910dc`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `795f336`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 33, January 2. Codex installed signed Release `795f336` after verifying the previous game process was absent. The install succeeded and the bundle was present in the device app list. No launch on hardware. The owner prefers periodic installs of meaningful tested improvements and launches the game personally. Check the process list before each install, leave an active game alone and report the changes since the last successful install.
+
+Since installed preview 23, the market gained a cable finish, a full ride credit and live basket feedback. The guide anticipates takeoff. Score messages share a strip with route progress. Rescues lift before crossing, avoid walls and street level, and keep more room above the dove. Eyes respond to lighting and distance. The cape follows the scarf, and manual camera angles survive courtyard landings within the clearance arc. Local Morning33.html contains the ten simulator comparisons.
+
+During the first market ride, Sprint.MarketCue carries the cable percentage. RunView displays a gold bar and the two-second incentive, with a shorter fallback and a spoken percentage. The timer only shows the credit after a natural release. Matched 0-swipe at 1456, 1510, 1580 and 1606 on the 375-point iPhone SE Simulator. Also checked English at 1510. The replay driver was removed and normal Debug restored. Local Basket33.html contains the comparison.
+
+Xcode Debug, signed Release, strict signature check, audit, fixtures, native regressions, birds and lesson passed. The portable run command passed 36 traces and 40 sprints at each of four shapes with 3,390 clear rescue rays per shape. Full and early rides check progress and credit on all three control modes. Next test Jaffa detours with tilt and stick, landscape framing, close wing overlap and physical performance. No device gameplay or frame timings were collected.
 
 Preview 32, January 2. Codex staged signed Release `3e910dc`. No phone operations. Preview 23 remains installed. CourseCamera now uses the exact critically damped height response during rescue only. This reduces lag without altering zoom, yaw, scarf contact or ordinary jumps. Faster settings caused a blocked body ray on 7-swipe and were rejected.
 
@@ -90,6 +98,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 795f336 | Market cable progress and reward instructions | Preview 33 installed and verified without launch, compact Hebrew and English simulator checks |
 | 3e910dc | Rescue height response and screen-specific tests | Preview 32 staged, four aspect ratios and two simulator recordings |
 | 665883f | Roof wall and terrain clearance during race pickups | Preview 31 staged, 3,390 body rays clear per aspect and matched Old City captures |
 | c868624 | Courtyard manual orbit and edge-on clearance | Preview 30 staged, five-rate drag check and two simulator approaches |
