@@ -1,12 +1,55 @@
 import Foundation
 import simd
 
+/// Follow the leader down the park wall with a second cat guarding the other side.
+/// - Parameter place: Loaded park collision geometry.
+/// - Returns: Whether the kitten reaches the street without spending six seconds within one metre.
+private func parkDescent(_ place: Place) -> Bool {
+    let leader = V3(-5.369715, 0.627, -36.59573)
+    let second = V3(-5.36, 0.58, -37.38)
+    let roof = V3(-6.0, 6.319, -37.07)
+    var hero = Walker(place: place, on: leader, yaw: 0)
+    hero.shift(by: leader - hero.position)
+    var passed = true
+    for hz in [20, 30, 60, 120] {
+        let dt = 1 / Float(hz)
+        var trail = Trail()
+        trail.add(dt, hero)
+        var kitten = Kitten(place: place, at: roof)
+        kitten.join(trail)
+        var climbed = false
+        var anchor = kitten.walker.position
+        var still = 0
+        for _ in 0..<(hz * 10) {
+            kitten.follow(dt, trail, hero: hero, cats: [leader, second], bodies: [], until: trail.last)
+            climbed = climbed || kitten.clings
+            let position = kitten.walker.position
+            if simd_length(position - anchor) > 1 {
+                anchor = position
+                still = 0
+            } else {
+                still += 1
+            }
+            if still > 6 * hz || (climbed && !kitten.clings && kitten.walker.state == .ground && position.y < 1) { break }
+        }
+        let at = kitten.walker.position
+        if still > 6 * hz || !climbed || kitten.clings || kitten.walker.state != .ground || at.y >= 1 ||
+            abs(at.y - place.walkingFloor([at.x, at.z], below: at.y + 0.1)) > 0.14 ||
+            min(simd_length(at - leader), simd_length(at - second)) < 0.22 || kitten.fetched > 0 {
+            print("FAIL park descent", hz, at)
+            passed = false
+        }
+    }
+    return passed
+}
+
 /// The whole trip: a call, the climb, the kitten found, and both of them home on the ground.
 /// Only a stick and a jump move the cat, at four rates of pictures, slow and quick, with pauses, detours and falls.
 /// It cannot prove how the trip feels, that a player finds the way, or that the kitten looks right in a real picture.
 func kitten(_ place: Place, _ file: String) throws -> Bool {
     let data = try Data(contentsOf: URL(fileURLWithPath: file).deletingLastPathComponent().appendingPathComponent("Life.json"))
     place.ledges = CourtyardLedges()
+    guard parkDescent(place) else { return false }
     // A resting follower was suspended above the cabinet corner on a newcomer trip.
     let corner = V3(-5.4221435, 2.1967988, -31.572441)
     var follower = Walker(place: place, on: [corner.x, 1.57, corner.z], yaw: 0)

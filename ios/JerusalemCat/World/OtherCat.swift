@@ -50,7 +50,13 @@ struct StreetCat {
 /// Where his cape carried him it finds its own way, since it has none: by the steps on the wall or backwards down the wall itself, and round by the streets.
 struct Kitten {
     private enum Way { case own, leap(Int), steps, wall, streets }
-    private struct Drop { let brink: V2, crest, yaw: Float; var edge: V3, floor: Float; var over: (from: V3, yaw: Float)? }
+    private struct Drop {
+        let brink: V2, crest, yaw: Float
+        var edge: V3, floor: Float
+        var over: (from: V3, yaw: Float)?
+        /// Keep crossing a crowded landing even when a different cat becomes the closest.
+        var traverse: Float?
+    }
     /// Where he is, the ground beside or below him, the way there on foot, and into which wall to go up. Without a way it is where he went up himself.
     private struct Aim { let goal: V3, foot: V2, up: V2?; var way: [Paths.Point] = [], down = false; var around: Bool { !way.isEmpty } } // `down`: to the edge of a roof
     private(set) var walker: Walker
@@ -453,11 +459,15 @@ struct Kitten {
             let below = cats.filter { simd_length(V2($0.x - p.x, $0.z - p.z)) < 0.45 && before.y > $0.y - 0.2 && before.y - $0.y < 0.8 }.min { $0.y > $1.y }
             p.y = max(d.floor, min(before.y, d.edge.y) + (below.map { before.y - $0.y < 0.6 ? 1.2 : 0 } ?? -2.2) * dt)
             if let below {
-                let along = V3(cos(yaw), 0, -sin(yaw)), wall = V3(-sin(yaw), 0, -cos(yaw)), side: Float = simd_dot(p - below, along) < 0 ? -1 : 1
+                let along = V3(cos(yaw), 0, -sin(yaw)), wall = V3(-sin(yaw), 0, -cos(yaw)), side: Float = d.traverse ?? (simd_dot(p - below, along) < 0 ? -1 : 1)
                 for s in [side, -side] { // where the wall goes on, and there is a floor to come down to
                     let q = p + along * s * 0.6 * dt, floor = walker.place.walkingFloor([q.x, q.z], below: q.y)
                     if stride(from: q.y, to: floor + 0.2, by: -0.25).allSatisfy({ walker.place.solid([q.x + wall.x * 0.25, $0, q.z + wall.z * 0.25]) }), walker.place.depth(q) < 0.02, walker.place.depth([q.x, floor + 0.12, q.z]) < 0.02, abs(floor - d.floor) < 0.5 {
-                        p = q; drop!.edge = [q.x, d.edge.y, q.z]; drop!.floor = floor; break
+                        p = q
+                        drop?.traverse = s
+                        drop?.edge = [q.x, d.edge.y, q.z]
+                        drop?.floor = floor
+                        break
                     }
                 }
             }
