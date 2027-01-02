@@ -56,7 +56,11 @@ struct MapScreen: View {
             HStack(spacing: 12) {
                 arrow(.previousRace, "chevron.backward", "Previous race")
                 VStack(spacing: 4) {
-                    Text(verbatim: "\((Save.order.firstIndex(of: pin.number) ?? 0) + 1) / \(Save.order.count)").kicker()
+                    HStack(spacing: 10) {
+                        Text(verbatim: "\((Save.order.firstIndex(of: pin.number) ?? 0) + 1) / \(Save.order.count)").kicker()
+                        Text(pin.hard == 1 ? LocalizedStringKey("Easy course") : pin.hard == 2 ? LocalizedStringKey("Intermediate course") : LocalizedStringKey("Advanced course"))
+                            .font(.of(.caption).bold()).foregroundStyle(Color.stone)
+                    }
                     Text(LocalizedStringKey(pin.name)).font(.street(room.low ? 22 : 27)).lineLimit(2).minimumScaleFactor(0.7)
                         .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 }
@@ -102,10 +106,19 @@ struct MapScreen: View {
     private func pins(_ size: CGSize) -> some View {
         ZStack {
             Color.clear.contentShape(.rect)
-            if let pin = game.race, let at = game.pins[pin.number] {
-                Image(systemName: "flag.checkered").font(.title.bold()).foregroundStyle(.white)
-                    .padding(12).background(Color.night, in: Circle()).accessibilityHidden(true)
-                    .position(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height)
+            if let pin = game.race, game.pins[pin.number] != nil, let camera = game.city?.camera {
+                // Project the authored route with the same camera as the city, even during a pinch.
+                let points = pin.path.compactMap { camera.seen($0) }.map { CGPoint(x: CGFloat($0.x) * size.width, y: CGFloat($0.y) * size.height) }
+                if let start = points.first, let finish = points.last, points.count == pin.path.count {
+                    let route = Path { path in path.addLines(points) }
+                    route.stroke(Color.night, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                    route.stroke(Color.lamp, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    Circle().fill(Color.glazed).frame(width: 17, height: 17)
+                        .overlay(Circle().stroke(Color.night, lineWidth: 3)).position(start)
+                    Image(systemName: "flag.checkered").font(.body.bold()).foregroundStyle(.white)
+                        .padding(8).background(Color.night, in: Circle()).accessibilityHidden(true)
+                        .position(finish)
+                }
             } else if game.race == nil, let at = game.pins[-1] {
                 Button { game.choose(.roaming) } label: { Image(systemName: "pawprint.fill") }
                     .buttonStyle(Round(on: true)).disabled(Machine.isTV)
