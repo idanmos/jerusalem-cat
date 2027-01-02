@@ -31,11 +31,33 @@ struct Birds {
         }
     }
 
-    /// `kitten`: one that waits nearby, and then the dove shows it
+    /// Lead fast jumps and turn back toward the route as the cat passes a kitten.
+    /// - Parameters:
+    ///   - dt: Elapsed simulation seconds.
+    ///   - time: Course clock for the wing and hovering cycles.
+    ///   - hero: Runner providing velocity, path and rescue state.
+    ///   - cat: Visible position including landing correction.
+    ///   - kitten: Nearby uncollected kitten to point out.
     mutating func update(_ dt: Double, time: Double, hero: Runner, at cat: D3, kitten: D3?) {
-        // it holds the cat by the scarf, behind its head
+        // Estimate a quarter second of forward travel. Lateral input must not swing the guide.
+        let scarf = cat + [sin(hero.face) * 0.3, 0, cos(hero.face) * 0.3]
         let steps = max(1, Int((dt * 60).rounded(.up))) // its spring is stiff: one long picture would throw it past the cat
-        for _ in 0..<steps { dove.update(dt / Double(steps), time: time, hero: cat + [sin(hero.face) * 0.3, 0, cos(hero.face) * 0.3], carries: hero.state == .carry, way: kitten ?? hero.along(hero.s + 9.5)) }
+        let forward = hero.along(hero.s + 9.5) - hero.along(hero.s)
+        let length = max(0.1, hypot(forward.x, forward.z))
+        let speed = max(0, (hero.v.x * forward.x + hero.v.z * forward.z) / length)
+        let lead = min(6, speed * 0.25)
+        var waypoint = hero.along(hero.s + 9.5 + lead)
+        if let kitten {
+            let offset = kitten - cat
+            let ahead = (offset.x * forward.x + offset.z * forward.z) / length
+            let weight = clamp((ahead - lead + 2) / 4)
+            waypoint += (kitten - waypoint) * (weight * weight * (3 - 2 * weight))
+        }
+        // Start climbing on takeoff before the hero crosses the flight path.
+        waypoint.y = max(waypoint.y, cat.y + max(0, hero.v.y) * 0.18)
+        for _ in 0..<steps {
+            dove.update(dt / Double(steps), time: time, hero: scarf, carries: hero.state == .carry, way: waypoint)
+        }
         fright = nil
         for i in alarms.indices { alarms[i] = max(0, alarms[i] - dt) }
         for i in pigeons.indices {
@@ -57,12 +79,18 @@ struct Dove {
     private(set) var p = D3.zero, carries = false
     private var v = D3.zero, yaw = 0.0, pitch = 0.1, bank = 0.0, climb = 0.0, beat = 1.0, phase = 0.0, here = false
 
-    /// It flies like something with weight: speeds up, banks into the turn, and glides when it sinks.
+    /// Follow the guide target with a damped spring. Keep the faster rescue response independent.
+    /// - Parameters:
+    ///   - dt: Integration step in seconds.
+    ///   - t: Course clock.
+    ///   - hero: Scarf attachment point.
+    ///   - carries: Whether the dove is lifting the hero.
+    ///   - way: Anticipated route or kitten position.
     mutating func update(_ dt: Double, time t: Double, hero: D3, carries: Bool, way: D3) {
         self.carries = carries
         let goal = carries ? hero + Dove.hold : way + [sin(t * 0.8) * 1.7, 2.9 + sin(t * 1.3) * 0.35, cos(t * 0.8) * 1.2], d = goal - p
         if !here || hypot3(d.x, d.y, d.z) > 45 { (p, v, here) = (goal, .zero, true) }
-        else { v += d * (dt * (carries ? 160 : 9)); v *= exp(-dt * (carries ? 15 : 4.2)); p += v * dt }
+        else { v += d * (dt * (carries ? 160 : 20)); v *= exp(-dt * (carries ? 15 : 6.5)); p += v * dt }
         let speed = hypot(v.x, v.z), to = speed > 0.6 ? atan2(-v.x, -v.z) : yaw, spin = clamp(atan2(sin(to - yaw), cos(to - yaw)) * 5, -3.4, 3.4)
         yaw += spin * dt
         bank = lerp(bank, clamp(spin * 0.24, -0.7, 0.7), ease(6, dt))

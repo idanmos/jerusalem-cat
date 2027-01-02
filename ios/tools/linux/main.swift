@@ -260,6 +260,9 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
         }
+        // Use the same visual correction and guide targets as Run.show, including post-rescue landings.
+        var flock = Birds(cat.course, number: r.course), offset = D3.zero, crossings = 0
+        let kits = cat.course.items.filter { $0.kind == .kit }
         var sums: [[Int]] = [], camera = CourseCamera(cat, pilot, aspect: shape), eye = camera.position, look = camera.target, jump = 0.0, swing = 0.0, away = 0, edge = 0.0
         var next = 0, now: [Double] = [], events: [Mark] = [], worst = 0.0, where_ = 0, first: Int?
         let from = Date()
@@ -270,12 +273,24 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             var w = pilot.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
             (w.jump, w.press, w.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
             let fast = cat.state == .ground ? hypot(cat.v.x, cat.v.z) : 0
+            let last = cat.p, speed = hypot3(cat.v.x, cat.v.y, cat.v.z)
             cat.step(1 / 60, w)
+            offset = CourseCat.ease(offset, from: last, to: cat, speed: speed, 1 / 60)
             score.step(1 / 60, cat, w, fast: fast)
             let sum = [score.poms, score.flow, score.hearts, score.lanterns, score.kittens, score.golden ? 1 : 0, score.home == nil ? 0 : 1]
             if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
             for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
-            camera.update(1 / 60, cat, pilot)
+            camera.update(1 / 60, cat, pilot, shown: cat.p + offset)
+            let nearKit = kits.first { !$0.got && hypot($0.at.x - cat.p.x, $0.at.z - cat.p.z) < 15 }?.at
+            flock.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + offset, kitten: nearKit)
+            // A one-unit corridor protects the cat silhouette. Scarf contact during a rescue is intentional.
+            let ray = cat.p + offset + [0, 0.5, 0] - camera.position
+            let guide = flock.dove.p - camera.position
+            let depth = (guide * ray).sum() / max(0.0001, (ray * ray).sum())
+            if cat.state != .carry, depth > 0, depth < 1 {
+                let gap = guide - ray * depth
+                if (gap * gap).sum() < 1 { crossings += 1 }
+            }
             if let at = camera.seen([cat.p.x, cat.p.y + 0.4, cat.p.z], aspect: shape) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
             if cat.state != .carry, !cat.events.contains(where: { $0.name == "set" }) { jump = max(jump, hypot3(camera.position.x - eye.x, camera.position.y - eye.y, camera.position.z - eye.z)); swing = max(swing, hypot3(camera.target.x - look.x, camera.target.y - look.y, camera.target.z - look.z)) }; eye = camera.position; look = camera.target
             for e in cat.events { events.append(Mark(t, e.name)); if case .set = e { pilot.restart() } }
@@ -285,6 +300,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if d > worst { (worst, where_) = (d, t) }
                 if d > 0.01, first == nil { first = t }
             }
+        }
+        if crossings > 0 {
+            failed = true
+            print("FAIL guide in front of cat", r.course, r.how, crossings)
         }
         let same = events == r.events, even = sums == r.score, ok = worst < 0.01 && same && even
         if !ok { failed = true; for (a, b) in zip(events, r.events) where a != b { print("  first other event: here", a, "there", b); break } }

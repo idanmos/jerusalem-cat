@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, January 2. Measure and protect the landing view in sprint races.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
