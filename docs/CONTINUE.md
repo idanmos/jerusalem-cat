@@ -4,7 +4,9 @@ Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/Jerusa
 
 Explore Nahlaot, Agrippas and Mahane Yehuda as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
-Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Connect Agrippas and the market first. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
+Codex, January 2. Updated the native plan, free roaming guide and both READMEs to match 519ded1. Simulator build 36 with CATSCREEN=tourRaces loaded each race 0 through 11 with zero issues and returned to exploration with the album intact. The private pace file still predates preview 35. Check camera visibility along the market route next.
+
+Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Agrippas and the market are connected in preview 35 and later. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
 
 Codex, January 2. Prepared rectangular light sampling in Surfaces.metal and shop visibility in World.swift (64 m in, 80 m out). connect-market.py combines the street from cbee1b3 with the full bake and contact shapes from b357038. Debug built. Portable linux/main.swift seam now walks both ways. The combined fixture passed 36/36, zero wall depth, up to 6.5 cm of floor difference. Next verify the packaged scene and device load.
 

@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex, 10:31 IST, preview 36 evidence and market crossing validation.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -51,6 +51,8 @@ Codex, January 2. Game, Run and Score select rescue-only flight for sprints. Run
 Codex, January 2. OtherCat remembers a blocked roof approach and tries a different exit. The tank-side regression reached home from seven of seven starting headings, up from four. Three optimized kitten runs passed all 200 placements each.
 
 Preview 36, January 2. Codex installed signed Release 519ded1 and verified build 36 on the phone without launching. Debug and Release built, strict signature verification passed. Device feel and frame pacing remain unverified.
+
+Codex, January 2. Updated the native plan, free roaming guide and both READMEs to match 519ded1. Simulator build 36 with CATSCREEN=tourRaces loaded each race 0 through 11 with zero issues and returned to exploration with the album intact. The private pace file still predates preview 35. Check camera visibility along the market route next.
 
 ## Next
 

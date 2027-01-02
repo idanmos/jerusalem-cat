@@ -1,5 +1,11 @@
 # Free roaming: Nahlaot, then the market
 
+## Playable route, January 2
+
+Walk north from the courtyard past the park, turn west along Agrippas, then follow the lanes into Mahane Yehuda. Turn back through the same street to reach the courtyard. The entire rectangle loads together. Shop detail fades with distance. See [geometry and sources](ROAMING.md#continuous-exploration-january-2) and [verification](TESTING.md). The historical plan below includes unbuilt ideas.
+
+## Original plan
+
 **Decided by Idan, Dec 30:** free roaming becomes a part of the game in its own right. It comes right after Gazelle Valley, in Nahlaot first, and then the Mahane Yehuda market joins it as one continuous world ("כן, מיד אחרי העמק"; "כן" to the market). The cat sits now and then and climbs on things such as a bench (Idan's idea). It is calm: no timer, and no way to fail.
 
 The feeling Idan loves is that of *Stray*. Only the feeling: nothing of that game is copied.

@@ -6,6 +6,8 @@
 
 # Jerusalem Cat, native
 
+Walk from Nahlaot to Mahane Yehuda across Agrippas without a loading screen. The map offers twelve optional races. Jump in sprints and let the dove catch a missed landing. Full races keep manual gliding.
+
 An orange cat runs, leaps and glides over the roofs, streets and gardens of today's Jerusalem, on a real map. One native game for **iPhone, iPad, Mac and Apple TV**, in Swift and RealityKit: no browser, no outside libraries.
 
 ![A run over the roofs of Nahlaot, the city map, and the loading screen, on a phone that lies on its side](ios/pictures/landscape.jpg)

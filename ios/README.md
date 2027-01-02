@@ -2,7 +2,7 @@
 
 > **Start every session with [CONTINUE.md](../docs/CONTINUE.md)** for current scope, evidence, owners, history and the exact stopping point. [TASKS.md](../TASKS.md) is the only live queue.
 
-Swift and RealityKit, no browser and no outside libraries. Free exploration of Nahlaot: the game opens in a doorway of the lane. The map also offers 12 offline races. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
+Swift and RealityKit, no browser and no outside libraries. Exploration begins in a Nahlaot doorway and continues through Agrippas to Mahane Yehuda. The map also offers 12 offline races. Read [the current design](../docs/ROAMING.md). What is done and what is next: [TASKS.md](../TASKS.md).
 
 ## Run it
 

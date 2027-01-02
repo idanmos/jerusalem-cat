@@ -4,7 +4,13 @@ Written Dec 29, 2026, rewritten in English Dec 30, when iPad, Mac, Apple TV, key
 
 How to read it: a link is a source. *(judgment)* is ours, not a checked fact. *(measured)* was measured here.
 
-> **State on 1 January 2027.** The decision below stands. Android and the store wait for the owner, and only Nahlaot is played. The Mac of the owner builds everything now, so the part "When the Mac is there" is done but for looking at the Mac and Apple TV versions. `Play/` and `Scene/` are now `Core/`, `Gameplay/`, `World/` and `Rendering/`. Speed on the owner's phone: [TASKS](../TASKS.md), item 2.
+## Current native scope, January 2
+
+Preview 36 opens in Nahlaot. One continuous walk crosses Agrippas into Mahane Yehuda. The map offers twelve optional offline races. Sprints use jumps and dove recovery. Full courses and exploration retain manual glide. Preserve the same album and race records across modes.
+
+The [live queue](../TASKS.md#next) sets priorities. For the next street connection, first compare scale, ground height, protected roofs and walkable surfaces with [the joined street](ROAMING.md). Validate both directions with the same walker, then measure the cost on device before adding more geometry. Keep race sets separate until their physical coordinates match.
+
+> **Historical state on 1 January 2027.** The decision below stands. Android and the store wait for the owner, and only Nahlaot is played. The Mac of the owner builds everything now, so the part "When the Mac is there" is done but for looking at the Mac and Apple TV versions. `Play/` and `Scene/` are now `Core/`, `Gameplay/`, `World/` and `Rendering/`. Speed on the owner's phone: [TASKS](../TASKS.md), item 2.
 
 ## The decision
 
