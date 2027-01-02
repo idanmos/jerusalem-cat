@@ -34,6 +34,16 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
     guard !place.blocked(beside.position + [0, Place.tall, 0]),
           simd_length(beside.position - cabinet) <= 0.151 else { print("FAIL cabinet correction", beside.position); return false }
     let ways = Ways(place)
+    // Repeat the same player inputs with fresh pedestrians and street cats on each visit.
+    if let count = ProcessInfo.processInfo.environment["LANDING_RUNS"].flatMap(Int.init), count > 0 {
+        for run in 1...count {
+            var trip = Trip.newcomer(try Life(data, place: place), ways, 19)
+            trip.firstVisit(minutes: 10, pointed: true)
+            print("Landing run", run, trip.note, trip.landing)
+            if !trip.faults.isEmpty { return false }
+        }
+        return true
+    }
     if let how = ProcessInfo.processInfo.environment["MINUTES"] { // MINUTES=plain or pointed: the table of a first visit
         return try Trip.table({ try Life(data, place: place) }, ways, players: 24, minutes: 10, pointed: how == "pointed")
     }
@@ -180,6 +190,23 @@ struct Trip {
     var life: Life, hero: Walker, time: Float = 0, faults: [String: Int] = [:], note = ""
     let dt: Float, pace: Float, down: Down, calls: Bool
     private var dice: UInt64, still: Float = 0, inside: [Float] = [0, 0, 0], alone: [Float] = [0, 0, 0], last: [V3], rooftop = V3.zero, fetched = [0, 0, 0], heights: [Float] = [0, 0, 0], floats: [Float] = [0, 0, 0], airs: [Float] = [0, 0, 0], sinks: [Float] = [0, 0, 0], idle: [Float] = [0, 0, 0], spot = [V3](repeating: .zero, count: 3)
+    /// Closest approach to the reported park delay during the ten-second window around it.
+    private(set) var landing = ""
+    private var nearest: Float = .infinity
+
+    /// Capture the contact geometry without applying the wall correction to the live walker.
+    /// - Parameter index: Follower in the current visit.
+    /// - Returns: Positions in world metres and contact state for one simulation frame.
+    private func contact(_ index: Int) -> String {
+        let kitten = life.kittens[index], walker = kitten.walker, at = walker.position
+        var corrected = at
+        let wall = walker.place.push(&corrected, radius: 0.2, step: 0) != nil
+        let floor = walker.place.walkingFloor([at.x, at.z], below: at.y + 0.1)
+        let bodies = life.people.filter(\.isOut).map(\.position) + life.cats.map(\.walker.position)
+        let nearby = bodies.filter { simd_length($0 - at) < 3 }
+        return "t=\(time) kitten=\(index) \(walker.state) clings=\(kitten.clings) idle=\(idle[index]) alone=\(alone[index]) floor=\(floor) wall=\(wall) push=\(corrected - at) hero=\(hero.position) kittens=\(life.kittens.map(\.walker.position)) nearby=\(nearby)"
+    }
+
     private(set) var longest: Float = 0          // that he waited for the kitten
     private(set) var wishes: [Wish] = []         // one after the other
     private var since: [(time: Float, finds: Int)] = [] // when each began, and what had been found until then
@@ -235,7 +262,20 @@ struct Trip {
             // he stands and waits: it stands somewhere else, or is under way for longer than any way round takes
             if still == 0 || simd_length(c.position - hero.position) < 3.2 && c.state == .ground && !k.clings { alone[i] = 0 } else { alone[i] += dt; longest = max(longest, alone[i]) }
             if simd_length(c.position - spot[i]) > 1 || alone[i] == 0 { idle[i] = 0; spot[i] = c.position } else { idle[i] += dt }
-            if idle[i] > 6 || alone[i] > 45 { fault("left behind"); alone[i] = -60; idle[i] = -60 }
+            if eyes != nil, abs(time - 503.10) <= 5 {
+                let distance = simd_length(c.position - V3(-5.40, 1.36, -37.05))
+                if distance < nearest {
+                    nearest = distance
+                    landing = contact(i)
+                }
+            }
+            if idle[i] > 6 || alone[i] > 45 {
+                let first = faults["left behind"] == nil
+                fault("left behind")
+                if first { note += " | " + contact(i) }
+                alone[i] = -60
+                idle[i] = -60
+            }
         }
         // the wish is steady: it goes on in its order, and to another of the same kind only when one was found or is much nearer
         let wish = life.wish(from: hero.position), rank: [Wish.Kind: Int] = [.kitten: 0, .home: 1, .golden: 3, .corner: 4]

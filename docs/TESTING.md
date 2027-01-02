@@ -24,6 +24,20 @@ sh ios/tools/linux/run.sh "$work"
 "$work/play" ios/Data/Nahlaot.json camera "$work"
 ```
 
+## Follower contact near the park
+
+Run the targeted player separately from the full sweep. The first command compiles the macOS player and runs the cabinet and park checks before the focused visits.
+
+```sh
+work=$(mktemp -d)
+LANDING_RUNS=25 zsh ios/tools/scenarios.sh "$work" kitten
+SEEDS=2 "$work/play" ios/Data/Nahlaot.json kitten "$work" > "$work/wide.txt"
+```
+
+Inspect kitten.txt for the first failed visit. The focused run stops on a fault. Each visit also prints the nearest found kitten to (−5.40, 1.36, −37.05) within five seconds of 503.10 s. The same newcomer seed generates different paths as the crowd varies. Compare the leader with the original position (−5.37, 0.63, −36.60) before counting a similar landing. A nearby sample alone cannot establish a stall.
+
+Both modes append contact details at the first left-behind fault per trip. The wall probe uses a 20 cm radius on a copy of the position. Nearby bodies include outdoor pedestrians and street cats within three metres. Review the state, floor, timers and all kitten positions before adjusting movement. Keep the full sweep and market checks separate from the focused result.
+
 ## Round trip through the market
 
 Run `zsh ios/tools/scenarios.sh "$(mktemp -d)" seam camera courtyard` on macOS. The default scenario list includes `seam`. Keep the mesh beside the JSON in its normal Data layout. Read the three market rows in seam.txt and the exit code for each scenario.
