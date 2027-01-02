@@ -4,9 +4,13 @@ Codex, January 2. Direction under review. The owner favors the illustrated court
 
 ## Playable courtyard study
 
-The iOS opening uses a still print. Pause keeps the street visible and restart requires confirmation. The settings and thumb controls have a new treatment. Map and album keep their previous presentation. The cape folds higher on the back and the pupils respond to light. The iron fan and vine mark the first climb. These are original decorative details, unverified as real features of this address. The pot is visual only. Test clipping at the rear of the bench.
+The iOS opening uses a still print. Pause keeps the street visible and restart requires confirmation. The settings and thumb controls have a new treatment. Map and album keep their previous presentation. The cape folds higher on the back and the pupils respond to light. The iron fan and vine mark the first climb. These are original decorative details, unverified as real features of this address. Preview 20 adds collision at the planter, teal shutters and flowering stems. The player initiates the first jump. Test clipping at the rear of the bench.
 
 For a repeatable simulator comparison use CATVIEW=close, CATHOUR=15.3, NOHUD=1 and CATPOS=6.2,0,7,-0.52 in a temporary launch configuration. Also check ordinary play with the default camera and HUD. Compare the contact under each paw and the cape edge in motion. Profile on device before adding more fur layers.
+
+## Next art review
+
+Compare the current bright paw plaques with a slimmer glazed marker after the first successful jump. Test short Hebrew and English hints clear of the arch. Keep the first landing discoverable. Inspect the transition between the thick neck scarf and the thinner folded cape when the head turns. Check contact shadows while climbing and the remaining gap between fur and cloth.
 
 ## What the studio should ship
 

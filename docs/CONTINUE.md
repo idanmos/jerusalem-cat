@@ -1,28 +1,16 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Preview 19 uses `a3d09df`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `ff1f7c9`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
 
-Codex, January 2. Simulator build passed. Captured a controlled baseline with CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 (cat xyz and yaw, eye xyz, target xyz, field). Next compare coat and ground contact. No device changes in this step.
+Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and verified the bundle without launching on hardware. The player presses jump to mount the bench or furniture. The folded cape follows the shoulder, the hero has finer tabby fur and foot shadows, and the courtyard has a shuttered niche, planted pot and localized stone shading. The camera and haptics defaults are unchanged.
 
-Codex, January 2. Player input now requires jump for assisted mounts. Autonomous paths retain their own assistance. Simulator build and courtyard test passed at 20, 30, 60, 90 and 120 Hz including held approach, planter clearance and ascent and descent. Next check movable props and cape fit on a device.
+## Preview 20 validation
 
-Codex, January 2. Simulator build and native courtyard test passed with a blocked pot at the nose. Fallen and broken objects remain exempt. Next compare the cape and fur. Physical contact needs field testing.
+The first full native verification failed the kitten scenario. No test thresholds changed. Restored tank step clearance, reset visit supports and checked both the release and first stride of high wall descents. Final targeted runs passed courtyard, solidPlayer, kitten, home and feel. The complete suite was not rerun after the last follower change. The isolated route from (-8.882469, 5.711639, 24.501411) to the golden pomegranate passed 36 repeats after intermittent falls. The final kitten run passed 200 starts and 60 trips home. Random crowd paths may still produce failures. Direct control oscillations fell from 53 to 27 in 4099 paths after damping. Blocked straight exits rose from 14 to 20. All could leave in another direction. Nose and tail clipping remain open.
 
-Codex, January 2. Debug build passed. Compared folded cloth from the side and rear against the measured cat.body profile. Flight keeps its original full extension. Next inspect contact and fur, including device motion.
-
-Codex, January 2. Simulator portrait reviewed and rebuilt with softer flank stripes. Hero markings follow the mesh, layer count unchanged. Next verify paw contacts and inspect device frame cost.
-
-Codex, January 2. Contact shadows reviewed in simulator at eye level and from behind. Up to four extra small planes on the roaming hero only. Next compare the courtyard and check performance on hardware.
-
-Codex, January 2. Regenerated and inspected the sealed niche from the approach in simulator. Brass pins, original shutters and flowers are artistic choices from the owner-selected courtyard concept. Next test damp paving.
-
-Codex, January 2. Simulator comparison passed for the localized limestone treatment. Reduced dark speckles after the first review. Kitten checks are being repeated with the previous tank landing clearance before device refresh.
-
-Codex, January 2. Added solidPlayer alongside solid. Same 4099 approaches produced 53 oscillations before damping and 27 after, 20 straight exits blocked versus 14 before, zero trapped in every direction. Nose penetration persists. Debug build and controller approach then jump passed. Next review follower checks.
-
-Codex, January 2. Reset stale supports and restored original tank step. A shallow landing at the wall near (-11.7, 16.3) failed in repeated descents. Require support for both forepaws and the first stride. After rebuild the isolated route passed 36 repeats. Kitten, home, feel, courtyard and solidPlayer passed. Simulator and signed Release builds succeeded. Next install without launching.
+Run the portable player with the Nahlaot map and `solidPlayer` for direct input, or `solid` for the original assisted policy. The movement test covers a held approach and a separate press at each level at 20, 30, 60, 90 and 120 Hz. In the simulator use CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 for a portrait. For the bench use CATPOS=6.23,0,5.34,-1.508 and CATKEYS=up*4,jump*0.18. Direct controller input and the portrait were inspected on the simulator. No hardware gameplay or frame capture.
 
 ## January 2 ledger
 
@@ -36,7 +24,7 @@ Codex, January 2. Reset stale supports and restored original tank step. A shallo
 | 7af60cc through 80ed8f9 | iOS icons, entry, pause, preferences, HUD, cape and daylight pupils | Native verification passed. Inspected simulator views including English and Hebrew entry and restart confirmation. |
 | a3d09df | Trellis and wall planter | Regenerated steps, simulator inspection, signed Release, bundled mesh comparison and verified installation of preview 19. Owner to launch. |
 
-Next action is device acceptance. Read [known residuals](INTEGRATION_REPORT.md) before reporting quality. No FPS claim for preview 19. All references below to local-only work, old versions, retired courses, unmerged lanes and assignments belong to the earlier handoff.
+Next action is device acceptance. Read [known residuals](INTEGRATION_REPORT.md) before reporting quality. No FPS claim for preview 20. All references below to local-only work, old versions, retired courses, unmerged lanes and assignments belong to the earlier handoff.
 
 ---
 
