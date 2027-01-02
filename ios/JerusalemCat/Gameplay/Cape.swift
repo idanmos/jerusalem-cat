@@ -4,7 +4,7 @@ import simd
 /// The hero's cape: in a glide the kerchief unrolls into a long red cape, tied at the neck. It lies over the back as the back bends,
 /// and past the hips it is free in the wind. The shape comes from the web game (cape.js); new here is that it follows the spine and swings into a turn.
 struct Cape {
-    /// A folded shoulder cape in the lanes, a kerchief on the race course.
+    /// Folded shoulder cloth for the hero, with a kerchief option for the original silhouette.
     enum Cut { case shoulder, kerchief }
     var cut: Cut = .kerchief
     /// Fraction of the kerchief tail tucked under the visible cloth.

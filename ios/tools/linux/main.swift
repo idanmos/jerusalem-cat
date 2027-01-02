@@ -417,7 +417,8 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     let args = CommandLine.arguments, r = try JSONDecoder().decode(Record.self, from: Data(contentsOf: URL(fileURLWithPath: args[3])))
     let course = try Course(Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course).json"))), cat = Runner(course), pilot = Pilot(cat), score = Score(course)
     let kits = course.items.filter { $0.kind == .kit }.map { Kit($0, course: course) }
-    var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
+    var camera = CourseCamera(cat, pilot, aspect: shape), shown = CourseCat(course), pose = CatPose(), cape = Cape(cut: .shoulder), widest: Float = 0, steps = Steps(), slack = D3.zero, next = 0, now: [Double] = [], times = args.dropFirst(5).compactMap { Double($0) }, shot = 0
+    var clothViolations = 0
     var shownKits = (0, 0, 0), bad = 0, leap: Float = 0, lift: Float = 0, kitLeap: Float = 0, behind = 0.0, last = V3.zero, lastKits = [V3](repeating: .zero, count: kits.count), spent = 0.0, sunk = 0
     var birds = Birds(course, number: r.course), frights: [String] = []
     var living = (try? Data(contentsOf: URL(fileURLWithPath: args[1] + "/\(r.course)life.json"))).flatMap { try? JSONDecoder().decode(Wild.self, from: $0) }.map { (Herds($0, course), WaterBirds($0)) }, stampedes: [String] = []
@@ -464,10 +465,14 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
         camera.update(1 / 60, cat, pilot, shown: cat.p + slack)
         let from = Date()
         shown.follow(cat, slack: slack, sitting: false, 1 / 60)
-        pose.capeOpen = cape.open
+        pose.capeOpen = cape.tucked
         pose.update(1 / 60, shown)
-        cape.update(1 / 60, pose, gliding: shown.gliding && cat.state == .air)
-        if let q = cape.points.last { widest = max(widest, simd_length(q.place - shown.position * CourseCat.size)) }
+        shown.updateRaceCape(&cape, pose: pose, gliding: shown.gliding && cat.state == .air, dt: 1 / 60)
+        for vertex in cape.points {
+            let reach = simd_length(vertex.place - shown.position * CourseCat.size)
+            if !reach.isFinite || reach > 2.4 { clothViolations += 1 }
+            widest = max(widest, reach)
+        }
         spent += Date().timeIntervalSince(from)
         let rolling = Date(); loose.update(1 / 60, roofs, hero: shown); slowest = max(slowest, -rolling.timeIntervalSinceNow)
         if !loose.hits.isEmpty { knocks += loose.hits.count; if Double(t) / 60 - (pushed.last ?? -9) > 2 { pushed.append(Double(t) / 60) } }
@@ -496,7 +501,8 @@ if CommandLine.arguments.count > 4, CommandLine.arguments[2] == "view" {
     print("found kittens drawn in \(shownKits.0) of \(shownKits.1), left out while in the picture: \(shownKits.2)")
     print("loose: \(loose.balls.count) things, moved \(loose.balls.count { simd_length($0.at - $0.home) > 0.05 }), \(knocks) knocks, first pushed at \(pushed.map { Int($0) }), fell through \(fell), slowest \(slowest * 1000) ms")
     print("nan \(bad), the body's longest step \(leap) m aside and \(lift) m up or down in a sixtieth of a second, a kitten's \(kitLeap) m, furthest behind \(behind) m, too deep in a roof \(sunk), the cape reaches \(widest) m | \(spent / Double(r.steps) * 1e6) us a picture | home \(score.home ?? 0)")
-    exit(0)
+    print("Race cape violations", clothViolations)
+    exit(clothViolations == 0 && bad == 0 ? 0 : 1)
 }
 let place = try Place(try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 // scenarios in files of their own beside this one

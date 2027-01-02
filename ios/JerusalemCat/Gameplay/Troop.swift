@@ -51,6 +51,28 @@ struct CourseCat: Mover {
         turned += turn(from: yaw + turned, to: atan2(-d.x, -d.z)) * ease
         yaw += turned
     }
+    /// Keep world-space cloth contacts in the same frame as the rendered skeleton.
+    /// - Parameters:
+    ///   - cloth: The shoulder cape, including its previous glide state.
+    ///   - pose: Skinned pose in course metres.
+    ///   - gliding: Whether the flight controls have opened the cape.
+    ///   - dt: Elapsed seconds.
+    func updateRaceCape(_ cloth: inout Cape, pose: CatPose, gliding: Bool, dt: Float) {
+        cloth.update(dt, pose, gliding: gliding, floor: { point in
+            let local = point / size
+            // The last roof under the paws may now be far above a descending cat.
+            let level = floor([local.x, local.z], below: local.y + 0.09)
+            return level <= local.y + 0.09 ? level * size : -1e6
+        }, push: { point in
+            var local = point / size
+            course.pushOut(&local)
+            let delta = local * size - point
+            // A wall crossing must not drag a free vertex through the whole building.
+            let distance = simd_length(delta)
+            if distance > 0 { point += delta * min(1, 0.24 / distance) }
+        })
+    }
+
     func floor(_ p: V2, below y: Float) -> Float {
         let x = Double(p.x * size), z = Double(p.y * size), top = Double(y * size)
         var best = -1e9
