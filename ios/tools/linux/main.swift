@@ -644,6 +644,19 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "courtyard" {
     let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("Life.json")
     let facade = CourtyardLedges()
     place.ledges = facade
+    // A pedestrian and a cat on opposite streets around the corner at (8.1, 6).
+    let lanes = Lanes(place)
+    let corner = V2(6.9, 3.3), beyond = V2(10.3, 6.8)
+    let hidden = V3(beyond.x, place.ground(beyond), beyond.y)
+    let nearby = V3(6.3, place.ground([6.3, 3.3]), 3.3)
+    precondition(place.open(corner, wide: 0.27) && place.open(beyond, wide: 0.15), "Blocked test street")
+    var resident = Person(at: corner, place: place, size: 1)
+    resident.update(1 / 60, place, lanes, hero: hidden, others: [])
+    precondition(resident.state == .stand && resident.met == 0, "Saw through the corner")
+    for _ in 0..<12 { resident.update(1 / 60, place, lanes, hero: nearby, others: []) }
+    precondition(resident.state == .notice && resident.met == 1, "Missed the visible cat")
+    for _ in 0..<12 { resident.update(1 / 60, place, lanes, hero: hidden, others: []) }
+    precondition(resident.state == .stand && resident.met == 1, "Tracked the cat through a wall")
     let landings = facade.tops.map { CourtyardLedges.center($0) }
     let street = landings[0] + V3(CourtyardLedges.out.x,0,CourtyardLedges.out.y) * 0.73
     for hz in [20, 30, 60, 90, 120] {

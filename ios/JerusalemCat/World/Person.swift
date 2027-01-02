@@ -40,11 +40,41 @@ struct Person {
     static func outShare(hour: Float) -> Float {
         switch hour { case 5..<7: 0.35; case 7..<10: 0.8; case 10..<17: 1; case 17..<22: 0.9; case 22..<24: 0.45; default: 0.15 }
     }
+    /// Checks the segment from the resident's eyes to the cat's head.
+    /// - Parameters:
+    ///   - hero: Cat's foot position.
+    ///   - place: Solid geometry, with the camera's see-through fence rules.
+    /// - Returns: Whether the line of sight is clear at the sampling resolution.
+    private func canSee(_ hero: V3, in place: Place) -> Bool {
+        let eye = position + V3(0, 1.52 * size, 0)
+        let ray = hero + V3(0, 0.18, 0) - eye
+        let steps = max(1, Int(ceil(simd_length(ray) / 0.14)))
+        for i in 1..<steps {
+            if place.blocked(eye + ray * (Float(i) / Float(steps)), eye: true) { return false }
+        }
+        return true
+    }
+
+    /// Advances movement and checks visibility at intervals while watching the cat.
+    /// - Parameters:
+    ///   - dt: Elapsed seconds.
+    ///   - place: Street geometry.
+    ///   - lanes: Pedestrian routes.
+    ///   - hero: Cat's foot position.
+    ///   - others: Other pedestrians to avoid.
+    ///   - hour: Local solar hour.
+    ///   - out: Whether this resident should come outside.
     mutating func update(_ dt: Float, _ place: Place, _ lanes: Lanes, hero: V3, others: [V3], hour: Float = 14.4, out: Bool = true) {
         clock += dt; bored -= dt; chatty -= dt; stepped = false
         let here = V2(position.x, position.z), cat = V2(hero.x, hero.z) - here, near = simd_length(cat), facing = atan2(-cat.x, -cat.y)
         let knows = met > 1, sees: Float = knows ? 10 : 7
-        if state == .walk || state == .stand, bored <= 0, near < sees, abs(hero.y - position.y) < 4 { enter(.notice); if near < 5 { met += 1 } }
+        if state == .walk || state == .stand, bored <= 0, near < sees, abs(hero.y - position.y) < 4 {
+            bored = 0.16
+            if canSee(hero, in: place) {
+                enter(.notice)
+                if near < 5 { met += 1 }
+            }
+        }
         var top: Float = 0, waving: Float = 0, look = sin(clock * 0.7 + phase) * 0.35
         switch state {
         case .home:                                              // behind the door, for a while
@@ -76,6 +106,14 @@ struct Person {
             stuck = speed < 0.15 ? stuck + dt : 0
             if stuck > 1.5 { stuck = 0; self.door = nil; enter(.stand, for: 1) }
         case .notice:
+            if bored <= 0 {
+                bored = 0.16
+                guard near <= sees + 3, abs(hero.y - position.y) < 4, canSee(hero, in: place) else {
+                    bored = 1
+                    enter(door == nil ? .stand : .walk, for: 1)
+                    break
+                }
+            }
             yaw += turn(from: yaw, to: facing) * ease(3, dt)
             look = clamp(turn(from: yaw, to: facing), -1, 1)
             let from: Float = knows ? 0.2 : 0.6
