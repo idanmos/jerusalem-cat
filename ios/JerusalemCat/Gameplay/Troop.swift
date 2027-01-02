@@ -33,10 +33,19 @@ struct CourseCat: Mover {
             }
         }
     }
-    /// A step of the rules that is longer than the cat's speed allows is seen as a short glide: this is how far the picture still lags behind.
+    /// Use a shared visual path for the body, dove and camera, then release on the exact landing step.
+    /// - Parameters:
+    ///   - slack: Previous visual correction.
+    ///   - from: Position before this physics step.
+    ///   - cat: Runner after integration.
+    ///   - speed: Speed before integration.
+    ///   - dt: Step duration in seconds.
+    /// - Returns: Offset from the recorded position in course units.
     static func ease(_ slack: D3, from: D3, to cat: Runner, speed: Double, _ dt: Double) -> D3 {
+        if cat.state == .carry { return cat.rescueOffset }
+        if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { return .zero }
         let d = cat.p - from, long = hypot3(d.x, d.y, d.z), most = max(speed, hypot3(cat.v.x, cat.v.y, cat.v.z)) * dt + 0.12
-        let more = long > most && cat.state != .carry && !cat.events.contains { if case .set = $0 { true } else { false } } ? d * (1 - most / long) : .zero
+        let more = long > most ? d * (1 - most / long) : .zero
         return (slack - more) * exp(-dt * 9)
     }
     /// Any other cat of the course: a kitten that waits, or goes along.

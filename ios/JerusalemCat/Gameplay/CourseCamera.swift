@@ -43,7 +43,9 @@ struct CourseCamera {
         yaw += turning * dt
         // a jump lifts the picture only a little
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
-        let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, haste = p.y < cat.ground - 1 ? 9.0 : 6.0
+        let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y
+        // Track the steeper rescue arc without changing yaw or widening the lens.
+        let haste = cat.state == .carry ? 16.0 : (p.y < cat.ground - 1 ? 9.0 : 6.0)
         for _ in 0..<2 { climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2; height += climb * dt / 2 } // starts and stops softly, also where the next roof is a storey higher
         distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.25 : 0) + cat.gather * 0.22 + (cat.gliding ? 0.35 : 0), ease(2, dt))
         lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6, dt))

@@ -169,6 +169,35 @@ final class Runner {
     }
     private func floor() -> Double { min(course.way[max(0, segment - 1)].p.y, course.way[min(course.way.count - 1, segment + 2)].p.y, safe.y) - 7 }
     private func lifted() { state = .carry; carried = 0; from = p }
+    /// Blend the dove onto the scarf during the first fifth of the rescue.
+    var rescueGrip: Double {
+        let t = clamp(carried * 5)
+        return state == .carry ? t * t * (3 - 2 * t) : 0
+    }
+
+    /// The dove lifts away as the paws approach the last step of the descent.
+    var rescueRelease: Double {
+        let t = clamp((carried - 0.8) * 5)
+        return state == .carry ? t * t * (3 - 2 * t) : 0
+    }
+
+    /// Visual correction for deep recoveries. Lift clear of the edge before crossing the roof.
+    /// The collision trace, moving landing point and rescue clock stay authoritative.
+    var rescueOffset: D3 {
+        guard state == .carry else { return .zero }
+        let rise = safe.y - from.y
+        guard rise > 0 else { return .zero }
+        let t = clamp(carried)
+        let original = t * t * (3 - 2 * t)
+        let height = clamp(t / 0.43)
+        let delay = 0.20 * clamp(rise / 7)
+        let across = clamp((t - delay) / (1 - delay))
+        let shift = across * across * (3 - 2 * across) - original
+        let lift = height * height * (3 - 2 * height) - original
+        let clearance = min(0.65, rise * 0.1) * sin(t * .pi)
+        return [(safe.x - from.x) * shift, rise * lift + clearance, (safe.z - from.z) * shift]
+    }
+
     /// the dove carries the cat back
     private func carry(_ dt: Double) {
         for l in course.ropes { l.at = 0; l.swing = 0; l.swingSpeed = 0 }

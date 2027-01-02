@@ -58,6 +58,9 @@ struct Birds {
         for _ in 0..<steps {
             dove.update(dt / Double(steps), time: time, hero: scarf, carries: hero.state == .carry, way: waypoint)
         }
+        if hero.state == .carry {
+            dove.grip(scarf + [0, 1.2 * hero.rescueRelease, 0], weight: hero.rescueGrip)
+        }
         fright = nil
         for i in alarms.indices { alarms[i] = max(0, alarms[i] - dt) }
         for i in pigeons.indices {
@@ -78,6 +81,15 @@ struct Dove {
     static let size: Float = 0.62, hold = D3(0, 1.5, 0), strengths = [0.12, 0.6, 1.1], stages = 16 // as in tools/birds.mjs
     private(set) var p = D3.zero, carries = false
     private var v = D3.zero, yaw = 0.0, pitch = 0.1, bank = 0.0, climb = 0.0, beat = 1.0, phase = 0.0, here = false
+
+    /// Match the claws to the moving scarf and release without carrying spring velocity into flight.
+    /// - Parameters:
+    ///   - scarf: Visible attachment point in course units.
+    ///   - weight: Blend from free flight to contact.
+    mutating func grip(_ scarf: D3, weight: Double) {
+        p += (scarf + Self.hold - p) * weight
+        v *= 1 - weight
+    }
 
     /// Follow the guide target with a damped spring. Keep the faster rescue response independent.
     /// - Parameters:

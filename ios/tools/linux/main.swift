@@ -265,6 +265,8 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
         }
+        // Measure the visible body after the pickup, excluding the initial drop below a roof.
+        var rescueFrames = 0, obstructed = 0
         var terminal: RaceEnd?
         // Use the same visual correction and guide targets as Run.show, including post-rescue landings.
         var flock = Birds(cat.course, number: r.course), offset = D3.zero, crossings = 0
@@ -292,6 +294,18 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             if sums.last.map({ Array($0.dropFirst()) }) != sum { sums.append([t] + sum) }
             for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
             camera.update(1 / 60, cat, pilot, shown: cat.p + offset)
+            let visible = cat.p + offset
+            if cat.rescueGrip == 1 {
+                let center = visible + [0, 0.5, 0]
+                rescueFrames += 1
+                if CourseCamera.clearFraction(center, camera.position - center, roofs: cat.course.roofs, plats: cat.course.plats) < 1 {
+                    obstructed += 1
+                }
+            }
+            if cat.events.contains(where: { $0.name == "set" }), offset != .zero {
+                failed = true
+                print("FAIL rescue release", file, t, offset)
+            }
             let nearKit = kits.first { !$0.got && hypot($0.at.x - cat.p.x, $0.at.z - cat.p.z) < 15 }?.at
             flock.update(1 / 60, time: Double(t) / 60, hero: cat, at: cat.p + offset, kitten: nearKit)
             // A one-unit corridor protects the cat silhouette. Scarf contact during a rescue is intentional.
@@ -302,7 +316,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 let gap = guide - ray * depth
                 if (gap * gap).sum() < 1 { crossings += 1 }
             }
-            if let at = camera.seen([cat.p.x, cat.p.y + 0.4, cat.p.z], aspect: shape) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
+            if let at = camera.seen(visible + [0, 0.4, 0], aspect: shape) { edge = max(edge, abs(at.x), abs(at.y)); if max(abs(at.x), abs(at.y)) > 0.95 { away += 1 } } else { away += 1 }
             if cat.state != .carry, !cat.events.contains(where: { $0.name == "set" }) { jump = max(jump, hypot3(camera.position.x - eye.x, camera.position.y - eye.y, camera.position.z - eye.z)); swing = max(swing, hypot3(camera.target.x - look.x, camera.target.y - look.y, camera.target.z - look.z)) }; eye = camera.position; look = camera.target
             for e in cat.events { events.append(Mark(t, e.name)); if case .set = e { pilot.restart() } }
             cat.events.removeAll()
@@ -329,6 +343,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         } else if let terminal {
             print("Playable", r.course, r.how, terminal)
         }
+        if obstructed > 0 || (rescueFrames == 0 && r.events.contains(where: { $0.name == "set" })) {
+            failed = true
+            print("FAIL rescue visibility", file, obstructed, rescueFrames)
+        }
+        if rescueFrames > 0 { print("Rescue", r.course, r.how, rescueFrames, obstructed) }
         if crossings > 0 {
             failed = true
             print("FAIL guide in front of cat", r.course, r.how, crossings)
