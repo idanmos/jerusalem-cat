@@ -199,6 +199,17 @@
         }
       }
     },
+    "Stay aboard to save 2 s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נשארים בסל וחוסכים 2 שנ׳"
+          }
+        }
+      }
+    },
     "Stay in the basket" : {
       "extractionState" : "manual",
       "localizations" : {

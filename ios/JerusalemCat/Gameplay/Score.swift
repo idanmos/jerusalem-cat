@@ -6,7 +6,8 @@ struct Sprint {
     static let market = 0
     /// Approximate endpoint for the simplified map path. Scoring uses the actual cable.
     static let marketMapFraction = 0.38
-    enum MarketCue { case awnings, board, ride, land }
+    /// During a ride, the percentage follows the basket along the first cable.
+    enum MarketCue: Equatable { case awnings, board, ride(percent: Int), land }
     private(set) var marketCue: MarketCue?
     private let marketLanding: Double?
     /// Stable course identifier.
@@ -49,7 +50,7 @@ struct Sprint {
         }
     }
 
-    /// Credit a complete ride only once. A rescue before landing cancels the credit.
+    /// Track the cable crossing and credit a complete ride only once. A rescue before landing cancels the credit.
     /// - Parameters:
     ///   - cat: Current runner.
     ///   - landing: Along-route position of the receiving roof.
@@ -64,8 +65,8 @@ struct Sprint {
             }
         }
         progress = min(99, Int(clamp(cat.s / max(1, landing)) * 100))
-        if cat.state == .line, cat.rope === cable {
-            marketCue = .ride
+        if cat.state == .line, let cable, cat.rope === cable {
+            marketCue = .ride(percent: min(99, Int(clamp(cable.at) * 100)))
         } else if cat.s >= landing - (cable?.length ?? 0) + 1 {
             marketCue = .land
         } else {

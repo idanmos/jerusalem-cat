@@ -202,6 +202,8 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
         for alternate in hasAlternate ? [false, true] : [false] {
             let detour = alternate && r.course == 4
             let earlyExit = alternate && r.course == Sprint.market
+            // Basket progress must increase before the full-ride credit can be granted.
+            var lastRidePercent = -1
             var jumpedOff = false
             var signaled = false, landed = false, returned = false, carried = false
             let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
@@ -228,6 +230,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 let fast = runner.state == .ground ? hypot(runner.v.x, runner.v.z) : 0
                 runner.step(1 / 60, wish)
                 short.step(1 / 60, runner, wish, fast: fast)
+                if case .ride(let percent) = short.sprint?.marketCue {
+                    precondition(runner.state == .line && short.sprint?.bonus == 0)
+                    precondition((0..<100).contains(percent) && percent >= lastRidePercent)
+                    lastRidePercent = percent
+                }
                 if detour {
                     if frame < 370 && short.sprint?.detour == .right { signaled = true }
                     if runner.on?.side == true && short.sprint?.detour == .rejoin { landed = true }
@@ -252,7 +259,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             if r.course == Sprint.market, let sprint = short.sprint {
                 let credit = earlyExit ? 0 : 2
-                if jumpedOff != earlyExit || records.sprintTimes[0] != 9.2 || restored.sprintBest(4) != 25.1 ||
+                if lastRidePercent < (earlyExit ? 80 : 98) || jumpedOff != earlyExit || records.sprintTimes[0] != 9.2 || restored.sprintBest(4) != 25.1 ||
                     sprint.bonus != credit || sprint.marketCue != .land || runner.s < 248 ||
                     abs((short.home ?? 0) + Double(credit) - sprint.elapsed) > 0.0001 {
                     failed = true

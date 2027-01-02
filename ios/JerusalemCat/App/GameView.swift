@@ -204,12 +204,21 @@ struct RunView: View {
         }
     }
 
-    /// Show the next tram objective or the distance to the sprint finish.
+    /// Show the active sprint objective and switch to cable progress while aboard.
     /// - Parameter run: Current course counters.
     /// - Returns: A compact progress strip.
     private func routeProgress(_ run: Hud.Run) -> some View {
         HStack(spacing: 10) {
-            if let cue = run.marketCue {
+            if case .ride(let percent) = run.marketCue {
+                ViewThatFits(in: .horizontal) {
+                    Label(routeLabel(run), systemImage: "basket.fill").fixedSize()
+                    Label("Stay in the basket", systemImage: "basket.fill")
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .font(.of(.callout).bold()).foregroundStyle(Color.stone)
+                Bar(part: Double(percent) / 100, color: .lamp)
+                    .frame(width: 62 * Machine.scale, height: 7 * Machine.scale)
+            } else if let cue = run.marketCue {
                 Label(routeLabel(run), systemImage: cue == .awnings ? "arrow.up.forward" : (cue == .land ? "flag.checkered" : "basket.fill"))
                     .font(.of(.callout).bold()).foregroundStyle(Color.stone)
                 Text(verbatim: "\(run.way)%").monospacedDigit().foregroundStyle(Color.lamp)
@@ -245,17 +254,25 @@ struct RunView: View {
         .padding(.horizontal, 10).padding(.vertical, 5).background(Color.night.opacity(0.9), in: .capsule).allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(routeLabel(run))
-        .accessibilityValue(Text(verbatim: run.detour == nil ? "\(run.way)%" : ""))
+        .accessibilityValue(routeValue(run))
+    }
+
+    /// Match the spoken percentage to the visible progress indicator.
+    /// - Parameter run: Current race counters.
+    /// - Returns: Cable progress while riding, route progress otherwise, or an empty detour value.
+    private func routeValue(_ run: Hud.Run) -> Text {
+        if case .ride(let percent) = run.marketCue { return Text(verbatim: "\(percent)%") }
+        return Text(verbatim: run.detour == nil ? "\(run.way)%" : "")
     }
 
     /// - Parameter run: Visible objective counters.
-    /// - Returns: Spoken directions using physical screen sides.
+    /// - Returns: The current action, including any reward for completing the ride.
     private func routeLabel(_ run: Hud.Run) -> LocalizedStringKey {
         if let cue = run.marketCue {
             switch cue {
             case .awnings: return "Across the awnings"
             case .board: return "Catch the basket"
-            case .ride: return "Stay in the basket"
+            case .ride: return "Stay aboard to save 2 s"
             case .land: return "Land on the roof"
             }
         }
