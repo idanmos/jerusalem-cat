@@ -188,7 +188,12 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
         }
         // Play the same controls against independent sprint physics and save storage.
-        for detour in r.course == 4 && r.how == "swipe" ? [false, true] : [false] {
+        // Also exercise the Jaffa side roof or a voluntary exit near the far end of the market cable.
+        let hasAlternate = r.course == Sprint.market || (r.course == 4 && r.how == "swipe")
+        for alternate in hasAlternate ? [false, true] : [false] {
+            let detour = alternate && r.course == 4
+            let earlyExit = alternate && r.course == Sprint.market
+            var jumpedOff = false
             var signaled = false, landed = false, returned = false, carried = false
             let track = try Course(Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1] + "/\(r.course).json")))
             let runner = Runner(track), guide = Pilot(runner), short = Score(track)
@@ -206,6 +211,11 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 if now[5] != 0 { guide.step(now[5]) }
                 var wish = guide.steer(1 / 60, brake: now[4] > 0, push: now.count >= 8 ? .init(side: now[6], ahead: now[7], place: r.how == "tilt") : nil)
                 (wish.jump, wish.press, wish.dive) = (now[1] > 0, now[2] > 0, now[3] > 0)
+                if earlyExit, runner.state == .line, (runner.rope?.at ?? 0) > 0.8 {
+                    wish.jump = true
+                    wish.press = true
+                    jumpedOff = true
+                }
                 let fast = runner.state == .ground ? hypot(runner.v.x, runner.v.z) : 0
                 runner.step(1 / 60, wish)
                 short.step(1 / 60, runner, wish, fast: fast)
@@ -232,9 +242,10 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 print("FAIL sprint", file, runner.s, trains.count)
             }
             if r.course == Sprint.market, let sprint = short.sprint {
-                if records.sprintTimes[0] != 9.2 || restored.sprintBest(4) != 25.1 ||
-                    sprint.bonus != 2 || sprint.marketCue != .land || runner.s < 248 ||
-                    abs((short.home ?? 0) + 2 - sprint.elapsed) > 0.0001 {
+                let credit = earlyExit ? 0 : 2
+                if jumpedOff != earlyExit || records.sprintTimes[0] != 9.2 || restored.sprintBest(4) != 25.1 ||
+                    sprint.bonus != credit || sprint.marketCue != .land || runner.s < 248 ||
+                    abs((short.home ?? 0) + Double(credit) - sprint.elapsed) > 0.0001 {
                     failed = true
                     print("FAIL market crossing", file, runner.s, sprint.elapsed, sprint.bonus)
                 }

@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `611774e`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `bdd54fc`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 24, January 2. Codex prepared signed Release `bdd54fc`. Preview 23 remains installed. No device operations overnight. The daytime Mahane Yehuda sprint now ends on solid ground beyond the first cable (about 38% of the course). A natural basket release saves two seconds. An early jump can still finish at full time. Rescue cancels the credit. This uses the existing course 0 geometry and Runner events. The basket is game fiction. Full routes and free exploration are unchanged.
+
+Score derives the threshold from the cable exit and path. Save keeps the old one-fifth record separate. Run, Stage, GameView, MapScreen and Localizable.xcstrings provide directions, result and record lookup. Reproduce from Map → Races → Mahane Yehuda → Sprint. Compare riding to the end with jumping after four fifths of the cable. The Linux main.swift replay covers both options across swipe, tilt and stick, legacy save decoding and ties.
+
+Codex ran xcodebuild Debug for Simulator and signed Release for iOS, codesign --verify --strict on an attribute-free copy (Finder metadata on the synced build directory), audit.py, check-fixtures.py, native-regressions.py --swift and the portable run and lesson checks. All 36 full runs matched and 40 sprints passed. Accelerated Hebrew simulator replay with the same swipe inputs showed 12.70 seconds at the old finish and 24.33 after the longer crossing including the credit. Local Market24 comparison captures are outside Git. The ordinary Debug tourRaces loaded 12 courses with zero reported issues and returned to Nahlaot. Next inspect the bird crossing the camera near the basket. Device timing, compact layouts and uncoached play remain open.
 
 Preview 23, January 2. Codex installed and verified signed Release `611774e` without launching on hardware. The race cape now stays folded over the shoulders and collides in the same coordinate system as the rendered body. Jaffa Road has an optional side roof cue, return prompt and a verified five-second golden credit. Fruit shares a flared crown and pickups leave shorter amber trails.
 
@@ -30,6 +36,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| 317e2c9, bdd54fc | Market basket sprint, separate best, Hebrew route and time credit | Signed preview 24 staged, 40 sprints including three early exits and 12 simulator loads |
 | bc43765, 0672d80, 611774e | Bonus guide, course-scale cape contacts and shorter pickup trails | Preview 23 verified on phone, 36 cloth checks and 37 sprint runs |
 | 1fbfadc, 9164f23, cb7dee7 | Sprint scoring, race interface, map and timed transfer | Preview 22 verified on phone, 72 recorded runs passed |
 | 8892d2a, 7640271 | Recovered street, app, lanes, recordings and compatible remote work | [Tree map](RECOVERED_COMMITS.csv) |
