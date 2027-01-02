@@ -22,11 +22,37 @@ const add = (to, g, color, coat = 0) => {
 };
 const skin = mesh(), fur = mesh(), light = read('cat2'), others = [1, 2, 3, 4].map((coat) => { const m = mesh(); add(m, light, null, coat); return m; }), eyes = [0, 1, 2, 3, 4].map(mesh);
 add(skin, read('cat')); add(skin, read('scarf'), [168, 30, 38]); add(fur, light);
+// Rounded nasal leather anchored to the head. The final word tags this patch in Fur.metal.
+// Rings taper towards the philtrum. The back sits inside both sides of the muzzle.
+{
+    const nose = {place: [], normal: [], bones: [], weights: [], index: []};
+    const around = 32, rows = 12;
+    for (let j = 0; j <= rows; ++j) {
+        const theta = (j + .02) / rows * Math.PI * .59;
+        for (let i = 0; i < around; ++i) {
+            const a = 2 * Math.PI * i / around;
+            const x = Math.cos(a) * Math.sin(theta), y = Math.sin(a) * Math.sin(theta);
+            const z = Math.cos(theta);
+            const point = [.084 * x * (1 + .43 * y), 2.862 + .056 * y - .009 * Math.cos(3 * a) ** 2 * Math.max(0, y), -2.556 - .069 * z + .013 * y];
+            const norm = [x, 1.33 * y - .35 * x * x + .19 * z, -z];
+            nose.place.push(...point.map(v => Math.round(6000 * v)));
+            nose.normal.push(...norm.map(v => Math.round(127 * v / Math.hypot(...norm))));
+            nose.bones.push(HEAD, 0, 0, 0);
+            nose.weights.push(255, 0, 0, 0);
+            const k = j * around + i, next = j * around + (i + 1) % around;
+            if (j < rows) nose.index.push(k, next, k + around, next, next + around, k + around);
+            if (j === 0 && i > 0 && i < around - 1) nose.index.push(0, next, k);
+        }
+    }
+    const start = skin.points.length;
+    add(skin, nose, [204, 117, 108]);
+    for (const point of skin.points.slice(start)) point.writeUInt32LE(1, 28);
+}
 // whiskers and brows, thin bent blades on the head
 const P = [];
 const hair = (a, b, c, w) => { let last; for (let i = 0; i <= 7; i++) { const t = i / 7, q = [0, 1, 2].map((k) => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), r = w * (1 - t * .92); if (last) for (const ax of [1, 2]) { const o = (p, s, v) => p.map((x, k) => k === ax ? x + s * v : x), [A, B, C, D] = [o(last[0], -1, last[1]), o(last[0], 1, last[1]), o(q, -1, r), o(q, 1, r)]; P.push(A, B, C, C, B, D, C, B, A, D, B, C); } last = [q, r]; } };
 for (const s of [-1, 1]) {
-  for (let i = 0; i < 9; i++) { const y = 2.755 + (i % 3) * .032, z = -2.56 + Math.floor(i / 3) * .045, l = .46 + .24 * ((i * 7) % 5) / 5, u = (i % 3 - 1) * .24; hair([s * .13, y, z + .05], [s * (.12 + l * .55), y + .05 + u * .4, z - .09], [s * (.12 + l), y - .12 + u, z + .16 + .1 * (i % 2)], .0036); }
+  for (let i = 0; i < 9; i++) { const y = 2.755 + (i % 3) * .032, z = -2.56 + Math.floor(i / 3) * .045, l = .46 + .24 * ((i * 7) % 5) / 5, u = (i % 3 - 1) * .24; hair([s * .13, y, z + .05], [s * (.12 + l * .55), y + .05 + u * .4, z - .09], [s * (.12 + l), y - .12 + u, z + .16 + .1 * (i % 2)], .0028); }
   for (let i = 0; i < 3; i++) hair([s * (.14 + i * .03), 3.14, -2.26], [s * (.17 + i * .06), 3.3, -2.33], [s * (.24 + i * .08), 3.42 - .03 * i, -2.24], .003);
 }
 add(skin, {place: P.flat().map((v) => Math.round(v * 6000)), normal: P.flatMap(() => [0, 127, 0]), bones: P.flatMap(() => [HEAD, 0, 0, 0]), weights: P.flatMap(() => [255, 0, 0, 0]), index: P.map((_, i) => i)}, [255, 250, 240]);

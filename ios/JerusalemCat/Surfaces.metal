@@ -1203,9 +1203,13 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     float3 c = mix(iris * 1.25, iris * float3(0.62, 0.8, 0.7), smoothstep(0.2, 0.75, r)) * (0.72 + 0.5 * lines);
     c = mix(c, float3(0.78, 0.62, 0.2), (1.0 - smoothstep(0.28, 0.5, r)) * 0.55) * mix(0.75, 1.15, (1.0 - smoothstep(-0.5, 0.5, q.y)));
     // The pupil broadens at dusk while its rim stays crisp in close shots.
-    float2 pupil = mix(float2(0.57, 0.63), float2(0.21, 0.56), smoothstep(0.04, 0.94, daylight));
+    float2 pupil = mix(float2(0.57, 0.63), float2(0.16, 0.60), smoothstep(0.04, 0.94, daylight));
     c *= smoothstep(0.94, 1.06, length(q / pupil)) * 0.985 + 0.015;
     c = mix(c, float3(0.10, 0.055, 0.03), smoothstep(0.86, 1.12, r) * 0.85);
+    // The upper lid shades the iris. A dark limbal ring softens into the corner of the eye.
+    float lid = q.y - 0.12 * side * q.x + 0.32 * q.x * q.x;
+    c *= mix(1.12, 0.32, smoothstep(-0.19, 0.56, lid));
+    c = mix(c, float3(0.05, 0.023, 0.011), 0.91 * smoothstep(0.49, 0.67, lid));
     if (o.z > -0.05) c = float3(0.08, 0.045, 0.03);
     Skin s;
     s.color = c;
@@ -1214,7 +1218,8 @@ static Skin eye(float3 rest, float3 iris, float daylight) {
     // A cool skylight and a smaller warm reflection beneath it on the cornea.
     float sky = fall(0.65, 1.0, length((q - float2(-0.17, 0.26)) / float2(0.125, 0.082)));
     float glint = fall(0.025, 0.056, length(q - float2(0.19, -0.16)));
-    s.glow = c * 0.19 + (sky * float3(1.15, 1.23, 1.32) + glint * float3(0.53, 0.38, 0.2)) * mix(0.16, 1.0, daylight);
+    float window = fall(0.56, 0.85, r) * smoothstep(0.05, 0.34, q.y) * fall(0.41, 0.58, lid);
+    s.glow = c * 0.18 + float3(0.038, 0.06, 0.094) * window * daylight + (sky * float3(1.15, 1.23, 1.32) + glint * float3(0.53, 0.38, 0.2)) * mix(0.34, 1.0, daylight);
     return s;
 }
 
@@ -1236,6 +1241,23 @@ static float3 tabby(float3 c, float3 at, float fiber, float fur) {
     return mix(c, gold * mix(float3(1), float3(0.38, 0.30, 0.27), band * (0.67 + 0.33 * max(mask, smoothstep(1.55, 1.88, z)))), ginger);
 }
 
+// Bare nose in head coordinates. Highlight the rims but keep the nares matte.
+static Skin leather(float3 rest) {
+    float2 uv = float2(abs(rest.x) / 0.084, (rest.y - 2.862) / 0.056);
+    float2 d = uv - float2(0.57, 0.04);
+    d.y -= d.x * 0.58;
+    float r = length(d / float2(0.25, 0.148));
+    float pore = chance(floor(rest.xy * 380.0));
+    float3 rose = mix(float3(0.24, 0.044, 0.038), float3(0.74, 0.226, 0.164), smoothstep(-0.9, 0.45, uv.y));
+    rose *= (0.87 + pore * 0.23) * (1.0 - 0.43 * fall(0.0, 0.085, uv.x) * fall(-0.42, 0.14, uv.y));
+    Skin s;
+    s.color = mix(float3(0.037, 0.007, 0.005), rose, smoothstep(0.62, 1.23, r));
+    s.rough = mix(0.88, 0.37, smoothstep(0.65, 1.2, r));
+    s.back = 0.15;
+    s.smooth = true;
+    return s;
+}
+
 // ---- the cat. The points come from Fur.metal: uv0 and uv1.x are the place on the resting body, uv1.y the height in the fur
 [[visible]] void furSurface(realitykit::surface_parameters p) {
     float4 coat = p.geometry().color();
@@ -1243,6 +1265,7 @@ static float3 tabby(float3 c, float3 at, float fiber, float fur) {
     float h = p.geometry().uv1().y, fur = coat.a;
     float3 c = coat.rgb;
     c = c * c * (c * 0.305306 + 0.682171) + c * 0.012523;
+    if (h < -1.5) { finish(p, leather(rest)); return; }
     if (h < -0.5) { finish(p, eye(rest, c, day(p))); return; }
     bool hero = h >= 2.0;
     if (hero) h -= 2.0;
@@ -1257,6 +1280,30 @@ static float3 tabby(float3 c, float3 at, float fiber, float fur) {
     }
     float fiber = chance(cell);
     if (hero && fur > 0.02) c = tabby(c, rest, fiber, fur);
+    // A peach inner ear with a ginger margin and pale hairs around its base.
+    if (hero && rest.y > 3.21 && rest.z < -1.78 && fur > 0.02) {
+        float height = (rest.y - 3.21) / 0.47;
+        float inset = abs(abs(rest.x) - (0.289 + 0.105 * height));
+        float width = 0.163 * (1.0 - height);
+        float edge = smoothstep(-0.021, 0.013, width - inset + 0.023 * (fiber - 0.5));
+        float facing = fall(-2.09, -1.945, rest.z);
+        float base = smoothstep(0.045, 0.34, height);
+        float3 rose = mix(float3(0.33, 0.082, 0.051), float3(0.75, 0.305, 0.19), height);
+        c = mix(c, rose, edge * facing * base * 0.84);
+        c = mix(c, float3(0.92, 0.69, 0.45), edge * facing * (1.0 - base) * h * 0.65);
+    }
+    if (hero && rest.z < -2.28 && rest.y < 3.15 && fur > 0.005) {
+        float x = abs(rest.x), y = rest.y;
+        float bib = fall(2.785, 2.87, y + x * 0.13) * fall(0.20, 0.32, x) * fall(-2.36, -2.28, rest.z);
+        c = mix(c, float3(1, 0.886, 0.70), bib * 0.76);
+        float line = abs(y - (2.725 - 0.026 * sin(20.0 * x)));
+        float lip = fall(0.001, 0.011, line) * fall(0.087, 0.145, x);
+        float groove = fall(0.002, 0.012, x) * smoothstep(2.709, 2.73, y) * fall(2.80, 2.86, y);
+        c *= 1.0 - 0.75 * max(groove, lip) * fall(-2.46, -2.4, rest.z);
+        float2 pore = float2(x, y) - float2(0.095, 2.77);
+        float freckles = length(fract(float2(x * 22.0 + y * 8.0, y * 31.0)) - 0.5);
+        c *= 1.0 - 0.67 * fall(0.035, 0.16, freckles) * fall(0.05, 0.093, length(pore * float2(1, 1.8)));
+    }
     float deep = mix(1.0, mix(0.52, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
     s.color = c * (0.77 + 0.46 * fiber) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;

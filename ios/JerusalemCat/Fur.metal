@@ -11,7 +11,7 @@ struct BodyPoint {          // as in cat.body: 32 bytes
     uchar4 coat;            // colour, length of the fur
     uchar4 bones;
     uchar4 weights;
-    uint more;
+    uint more;              // 1: nasal leather
 };
 struct FurPoint {           // as FurPoint in CatBody.swift: 64 bytes
     packed_float3 place;
@@ -50,7 +50,7 @@ kernel void growFur(device const BodyPoint *body [[buffer(0)]], constant float4x
     o.place = (m * float4(at, 1)).xyz;
     o.normal = normalize((m * float4(n, 0)).xyz);
     o.uv0 = rest.xy;
-    o.uv1 = float2(rest.z, p.eye ? -1.0 : h + (set.hero ? 2.0 : 0.0));
+    o.uv1 = float2(rest.z, p.more == 1 ? -2.0 : p.eye ? -1.0 : h + (set.hero ? 2.0 : 0.0));
     o.color = float4(float3(p.coat.rgb) / 255.0, fur);
     o.spare = float2(0);
     out[id] = o;

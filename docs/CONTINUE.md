@@ -12,6 +12,8 @@ The first full native verification failed the kitten scenario. No test threshold
 
 Run the portable player with the Nahlaot map and `solidPlayer` for direct input, or `solid` for the original assisted policy. The movement test covers a held approach and a separate press at each level at 20, 30, 60, 90 and 120 Hz. In the simulator use CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 for a portrait. For the bench use CATPOS=6.23,0,5.34,-1.508 and CATKEYS=up*4,jump*0.18. Direct controller input and the portrait were inspected on the simulator. No hardware gameplay or frame capture.
 
+Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch anchored to the head. Compared two simulator passes and softened the mouth. Fixture and Debug build passed. Next fit the scarf to the cape.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

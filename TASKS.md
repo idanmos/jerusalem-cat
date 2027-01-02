@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** nobody.
+**Working now:** Codex 02:28 local. Hero portrait, scarf and courtyard light, comparison and device review.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -9,6 +9,8 @@ Completed by Codex, January 2. Recovered 68 local and 12 lane commits, joined th
 Preview 19, January 2. Codex installed the signed courtyard prototype without launching it. The iron fan, plant and pot are original art inspired by the courtyard study. Their dimensions are artistic estimates. The sealed arch and landing dimensions follow court.py and CourtyardLedges.swift. See [art direction](docs/ART_DIRECTION.md).
 
 Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and verified the bundle without launching on hardware. The player presses jump to mount the bench or furniture. The folded cape follows the shoulder, the hero has finer tabby fur and foot shadows, and the courtyard has a shuttered niche, planted pot and localized stone shading. The camera and haptics defaults are unchanged.
+
+Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch anchored to the head. Compared two simulator passes and softened the mouth. Fixture and Debug build passed. Next fit the scarf to the cape.
 
 ## Next
 
