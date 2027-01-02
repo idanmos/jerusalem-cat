@@ -1,8 +1,14 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `795f336`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `fc7433e`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
+
+The hero has directional coat detail, shaded ear interiors and eye contours, eased blinks and transient ear turns. Courtyard paving has angle-dependent sky fill and contact shading. Residents sample visibility every 0.16 seconds during attention, tested across the modelled corner at (8.1, 6). Thin geometry may be missed. This checks occlusion only. Street details remain artistic estimates.
+
+Jaffa now names the roof next to the physical arrow. Stick and tilt approaches can already be airborne so there is no extra jump prompt. Derived runs check the advance cue, five-second bonus and grounded return without rescue. Verified the Hebrew strip at frames 310 and 355 on the compact simulator. Removed the temporary replay setup and reinstalled normal Debug. Xcode builds, signature verification, audit, fixtures, native regressions, 36 recordings and 40 sprints per shape across four shapes, birds, lesson, courtyard, bench, keys, models, feel and camera passed. Device frame times, tactile controls and remaining collision issues still need real play.
 
 Preview 33, January 2. Codex installed signed Release `795f336` after verifying the previous game process was absent. The install succeeded and the bundle was present in the device app list. No launch on hardware. The owner prefers periodic installs of meaningful tested improvements and launches the game personally. Check the process list before each install, leave an active game alone and report the changes since the last successful install.
 
@@ -98,6 +104,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| fc7433e | Courtyard shading, cat attention, pedestrian visibility and named Jaffa roof | Preview 34 installed without launch, simulator captures and detour checks |
 | 795f336 | Market cable progress and reward instructions | Preview 33 installed and verified without launch, compact Hebrew and English simulator checks |
 | 3e910dc | Rescue height response and screen-specific tests | Preview 32 staged, four aspect ratios and two simulator recordings |
 | 665883f | Roof wall and terrain clearance during race pickups | Preview 31 staged, 3,390 body rays clear per aspect and matched Old City captures |
