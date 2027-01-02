@@ -1,8 +1,12 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `ff1f7c9`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `0a0599b`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 21, January 2. Codex installed and verified the signed Release from `0a0599b` without launching on the phone. The hero has a sculpted nose, shaded lids, evening sky fill and a fitted wool collar and cape. A sconce lights the courtyard niche. The race map shows route and difficulty. Selected flat roof gaps have paired takeoff and landing paint under the marks setting. The race camera dampens impacts and corrects framing near the edge.
+
+Debug and Release builds passed. Checked models, fixtures, audit, native regressions, courtyard, cape, home and feel. All 36 recorded portrait races matched events and scores. Runner center beyond the 95% margin fell from 12 frames to zero after framing correction. Lesson passed. The portable player uses the verification script's Swift 5 mode because its existing trace flag fails Swift 6 isolation. The app remains Swift 6. Simulator loaded all 12 courses with zero reported course issues and returned to Nahlaot, with one IOSurface notification warning. Verified a held bench approach and separate jump. No full suite rerun or hardware frame measurements.
 
 Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and verified the bundle without launching on hardware. The player presses jump to mount the bench or furniture. The folded cape follows the shoulder, the hero has finer tabby fur and foot shadows, and the courtyard has a shuttered niche, planted pot and localized stone shading. The camera and haptics defaults are unchanged.
 
@@ -11,16 +15,6 @@ Preview 20, January 2. Codex installed the signed iOS build from `ff1f7c9` and v
 The first full native verification failed the kitten scenario. No test thresholds changed. Restored tank step clearance, reset visit supports and checked both the release and first stride of high wall descents. Final targeted runs passed courtyard, solidPlayer, kitten, home and feel. The complete suite was not rerun after the last follower change. The isolated route from (-8.882469, 5.711639, 24.501411) to the golden pomegranate passed 36 repeats after intermittent falls. The final kitten run passed 200 starts and 60 trips home. Random crowd paths may still produce failures. Direct control oscillations fell from 53 to 27 in 4099 paths after damping. Blocked straight exits rose from 14 to 20. All could leave in another direction. Nose and tail clipping remain open.
 
 Run the portable player with the Nahlaot map and `solidPlayer` for direct input, or `solid` for the original assisted policy. The movement test covers a held approach and a separate press at each level at 20, 30, 60, 90 and 120 Hz. In the simulator use CATHOUR=15.3 and CATPOS=5.5,0,6.8,0,5.55,0.18,6.07,5.5,0.17,6.59,37 for a portrait. For the bench use CATPOS=6.23,0,5.34,-1.508 and CATKEYS=up*4,jump*0.18. Direct controller input and the portrait were inspected on the simulator. No hardware gameplay or frame capture.
-
-Codex, January 2. Preview 21 portrait. Regenerated cat.body with a nasal patch anchored to the head. Compared two simulator passes and softened the mouth. Fixture and Debug build passed. Next fit the scarf to the cape.
-
-Codex, January 2. Compared the folded cloth twice from three sides. Reduced gloss and tuned clearance at the hem. Body fixture and Debug passed. Existing steps.things had five baseline geometry check failures with decorative surfaces. Next separate those from the structural climb.
-
-Codex, January 2. Preview 21 courtyard pass. Simulator build and check-models passed, including solid foliage and landing clearance. Next check evening fur and signed build.
-
-Codex, January 2. Evening portrait compared in simulator. Release and Debug built. Next review race controls and route readability.
-
-Codex, January 2. Race camera verification. Twelve margin misses across two recordings before aim correction, zero after across all 36 portrait replays. Event streams and scores match. Next verify all course loads and install.
 
 ## January 2 ledger
 
