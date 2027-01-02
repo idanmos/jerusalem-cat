@@ -283,7 +283,7 @@ struct ResultView: View {
                 .monospacedDigit().foregroundStyle(Color.lamp).lineLimit(1).minimumScaleFactor(0.6)
             if r.best && !r.first {
                 Label("new record", systemImage: "trophy.fill").foregroundStyle(Color.lamp)
-            } else if let best = game.save.sprintTimes[sprint.number] {
+            } else if let best = game.save.sprintBest(sprint.number) {
                 Label { Text("Personal best") + Text(verbatim: "  " + sprintClock(best)) } icon: { Image(systemName: "stopwatch") }
                     .font(.of(.callout)).monospacedDigit()
             }

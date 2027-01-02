@@ -83,7 +83,7 @@ struct MapScreen: View {
             }
             if !room.low {
                 Text(objective(pin)).font(.of(.body)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if let best = game.raceFormat == .sprint ? game.save.sprintTimes[pin.number] : game.save.places[pin.number]?.time {
+                if let best = game.raceFormat == .sprint ? game.save.sprintBest(pin.number) : game.save.places[pin.number]?.time {
                     Label { Text("Personal best") + Text(verbatim: "  " + sprintClock(best)) } icon: { Image(systemName: "stopwatch") }
                 }
             }

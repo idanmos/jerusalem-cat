@@ -2,7 +2,14 @@ import Foundation
 
 /// Short races share the full course physics but have independent finish rules and records.
 struct Sprint {
-    /// Jaffa Road rewards a transfer. Other sprints finish on solid ground past the first fifth.
+    /// The daytime market uses its first cable crossing as the finish landmark.
+    static let market = 0
+    /// Approximate endpoint for the simplified map path. Scoring uses the actual cable.
+    static let marketMapFraction = 0.38
+    enum MarketCue { case awnings, board, ride, land }
+    private(set) var marketCue: MarketCue?
+    private let marketLanding: Double?
+    /// Stable course identifier.
     let number: Int
     private var start: Double?
     private var firstTrain: ObjectIdentifier?
@@ -26,21 +33,64 @@ struct Sprint {
         return local.x < 0 ? .right : .left
     }
 
-    /// - Parameter number: Stable course identifier from City.json.
-    init(number: Int) { self.number = number }
+    /// Resolve the first receiving roof from the course path once at the start.
+    /// - Parameters:
+    ///   - number: Stable identifier from City.json.
+    ///   - course: Loaded collision and cable data.
+    init(number: Int, course: Course) {
+        self.number = number
+        if number == Self.market, let exit = course.ropes.first?.b {
+            marketLanding = course.way.min { a, b in
+                hypot(a.p.x - exit.x, a.p.z - exit.z) < hypot(b.p.x - exit.x, b.p.z - exit.z)
+            }?.s
+            marketCue = .awnings
+        } else {
+            marketLanding = nil
+        }
+    }
+
+    /// Credit a complete ride only once. A rescue before landing cancels the credit.
+    /// - Parameters:
+    ///   - cat: Current runner.
+    ///   - landing: Along-route position of the receiving roof.
+    ///   - firstEvent: First event from this physics step.
+    private mutating func crossMarket(_ cat: Runner, landing: Double, firstEvent: Int) {
+        let cable = cat.course.ropes.first
+        for event in cat.events.dropFirst(firstEvent) {
+            switch event {
+            case .fling(let rope) where rope === cable: bonus = 2
+            case .lift, .fall, .splash, .set: bonus = 0
+            default: break
+            }
+        }
+        progress = min(99, Int(clamp(cat.s / max(1, landing)) * 100))
+        if cat.state == .line, cat.rope === cable {
+            marketCue = .ride
+        } else if cat.s >= landing - (cable?.length ?? 0) + 1 {
+            marketCue = .land
+        } else {
+            marketCue = progress < 68 ? .awnings : .board
+        }
+        guard cat.state == .ground, cat.s >= landing,
+              cat.on?.kind == .roof || cat.on?.kind == .crate else { return }
+        finish = max(0, elapsed - Double(bonus))
+    }
 
     /// Count only distinct trains under the paws. A jump over a car is not a transfer.
     /// - Parameters:
     ///   - cat: Runner after the current physics step.
     ///   - golden: Whether the optional side roof prize was collected.
-    mutating func advance(_ cat: Runner, golden: Bool) {
+    ///   - firstEvent: Start of the new events in the frame buffer.
+    mutating func advance(_ cat: Runner, golden: Bool, firstEvent: Int) {
         guard finish == nil else { return }
         if start == nil, hypot(cat.v.x, cat.v.z) > 0.1 || cat.v.y > 0.1 { start = cat.time }
         guard let start else { return }
         elapsed = cat.time - start
         let fraction = clamp(cat.s / cat.course.long)
         let grounded = cat.state == .ground && cat.on != nil
-        if number == 4 {
+        if let marketLanding {
+            crossMarket(cat, landing: marketLanding, firstEvent: firstEvent)
+        } else if number == 4 {
             bonus = golden ? 5 : 0
             detour = direction(cat)
             if let train = cat.car?.train {
@@ -67,7 +117,7 @@ final class Score {
 
     /// Select short scoring before the first step.
     /// - Parameter number: Stable course identifier.
-    func startSprint(number: Int) { sprint = Sprint(number: number) }
+    func startSprint(number: Int) { sprint = Sprint(number: number, course: course) }
 
     private(set) var poms = 0, flow = 0, hearts = 3, lanterns = 0, kittens = 0, golden = false
     private(set) var home: Double?               // the time of the run, once the cat is home
@@ -115,7 +165,7 @@ final class Score {
         if cat.state != .carry, cat.state != .line, cat.car?.train?.solo != true { left -= dt }
         if left <= 0 { if flow >= 4 { news.append(.streakLost) }; flow = 0 }
         if sprint != nil {
-            sprint?.advance(cat, golden: golden)
+            sprint?.advance(cat, golden: golden, firstEvent: firstEvent)
             home = sprint?.finish
             // Reaching the full finish without the required transfer cannot earn a short record.
             if home == nil, cat.state == .ground, cat.on === course.goal { lost = true }

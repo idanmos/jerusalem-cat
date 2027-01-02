@@ -47,6 +47,15 @@ struct Save: Codable, Equatable {
 
     /// Short times never unlock full-course rewards or displace long records.
     private(set) var sprintTimes: [Int: Double] = [:]
+    /// The old market record covered only 20% and remains in sprintTimes for compatibility.
+    private var marketBasketTime: Double?
+
+    /// - Parameter number: Course identifier.
+    /// - Returns: Best time recorded under the current finish rules.
+    func sprintBest(_ number: Int) -> Double? {
+        number == Sprint.market ? marketBasketTime : sprintTimes[number]
+    }
+
     var places: [Int: Place] = [:]
     var steering = Steering.stick
     var muted = false, taught: Set<Steering> = []
@@ -61,6 +70,7 @@ struct Save: Codable, Equatable {
     /// field short, still opens with everything else kept.
     init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
+        marketBasketTime = try box.decodeIfPresent(Double.self, forKey: .marketBasketTime)
         sprintTimes = try box.decodeIfPresent([Int: Double].self, forKey: .sprintTimes) ?? [:]
         places = try box.decodeIfPresent([Int: Place].self, forKey: .places) ?? [:]
         steering = try box.decodeIfPresent(Steering.self, forKey: .steering) ?? .stick
@@ -83,8 +93,10 @@ struct Save: Codable, Equatable {
         guard let time = score.home else { return (false, false) }
         if let sprint = score.sprint {
             guard sprint.number == place else { return (false, false) }
-            let previous = sprintTimes[place]
-            sprintTimes[place] = min(previous ?? time, time)
+            let previous = sprintBest(place)
+            let fastest = min(previous ?? time, time)
+            if place == Sprint.market { marketBasketTime = fastest }
+            else { sprintTimes[place] = fastest }
             return (previous == nil, previous.map { time < $0 } ?? true)
         }
         var p = places[place] ?? Place()

@@ -221,14 +221,23 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
                 runner.events.removeAll()
                 short.news.removeAll()
             }
-            var records = try JSONDecoder().decode(Save.self, from: Data("{}".utf8))
+            let legacy = r.course == Sprint.market ? #"{"sprintTimes":{"0":9.2,"4":25.1}}"# : "{}"
+            var records = try JSONDecoder().decode(Save.self, from: Data(legacy.utf8))
             let first = records.home(r.course, short), tie = records.home(r.course, short)
             let restored = try JSONDecoder().decode(Save.self, from: JSONEncoder().encode(records))
             if !first.first || tie.best || records != restored || records.places.count != 0 ||
-                records.sprintTimes[r.course] != short.home || short.sprint?.progress != 100 ||
+                records.sprintBest(r.course) != short.home || short.sprint?.progress != 100 ||
                 runner.state != .ground || (r.course == 4 && trains.count != 2) {
                 failed = true
                 print("FAIL sprint", file, runner.s, trains.count)
+            }
+            if r.course == Sprint.market, let sprint = short.sprint {
+                if records.sprintTimes[0] != 9.2 || restored.sprintBest(4) != 25.1 ||
+                    sprint.bonus != 2 || sprint.marketCue != .land || runner.s < 248 ||
+                    abs((short.home ?? 0) + 2 - sprint.elapsed) > 0.0001 {
+                    failed = true
+                    print("FAIL market crossing", file, runner.s, sprint.elapsed, sprint.bonus)
+                }
             }
             if detour, let sprint = short.sprint {
                 if !signaled || !landed || !returned || carried || !short.golden || sprint.bonus != 5 ||
