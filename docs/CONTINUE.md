@@ -6,6 +6,8 @@ Explore Nahlaot as an orange cat and bring three kittens home. Default free expl
 
 Codex, January 2. The owner prioritizes continuous free exploration wherever built streets meet. Connect Agrippas and the market first. Pace.swift now saves the build and ten-second scene interval percentiles locally on pause. Simulator Debug built. Swift 6 checks covered empty, single and reversed 100-sample windows. Use pace.sh privately after play. Sustained device performance is unverified.
 
+Codex, January 2. Prepared rectangular light sampling in Surfaces.metal and shop visibility in World.swift (64 m in, 80 m out). connect-market.py combines the street from cbee1b3 with the full bake and contact shapes from b357038. Debug built. Portable linux/main.swift seam now walks both ways. The combined fixture passed 36/36, zero wall depth, up to 6.5 cm of floor difference. Next verify the packaged scene and device load.
+
 Preview 34, January 2. Codex installed the signed Release from fc7433e after confirming the game was closed. The bundle was verified without launch. The owner opens the game. Use local Courtyard34.html for simulator comparisons and Jaffa34.png for the Hebrew sprint cue.
 
 The hero has directional coat detail, shaded ear interiors and eye contours, eased blinks and transient ear turns. Courtyard paving has angle-dependent sky fill and contact shading. Residents sample visibility every 0.16 seconds during attention, tested across the modelled corner at (8.1, 6). Thin geometry may be missed. This checks occlusion only. Street details remain artistic estimates.

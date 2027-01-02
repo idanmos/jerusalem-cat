@@ -160,13 +160,22 @@ final class World {
     /// The sky is around the eye, wherever in the city it is. Far leaf, bark and grass
     /// chunks (Mount Scopus and the zoo are mostly trees) sleep beyond 220 m with
     /// hysteresis, so their cost is not paid across the whole place; near chunks and
-    /// everything else always draw. Re-checked only after the eye moves 10 m.
+    /// market details use distance to the nearest point of each cell.
+    /// - Parameter eye: Camera position in world metres.
     func look(from eye: V3) {
         sky.position = eye
         guard site != .city else { return }
         if simd_length(eye - openedAt) > 1 { openedAt = eye; letOpen(near: eye) }
         guard simd_length(eye - culledAt) > 10 else { return }
         culledAt = eye
+        if site == .roaming {
+            for model in models where model.entity.name.contains(".near.shop") {
+                let delta = simd_max(simd_abs(eye - model.middle) - model.half, .zero)
+                let distance = simd_length_squared(delta)
+                if model.entity.isEnabled, distance > 80 * 80 { model.entity.isEnabled = false }
+                else if !model.entity.isEnabled, distance < 64 * 64 { model.entity.isEnabled = true }
+            }
+        }
         for m in models where m.far && ["leaf", "bark", "bark.whole", "grass"].contains(m.material) {
             let away = simd_length(V2(m.middle.x - eye.x, m.middle.z - eye.z))
             if m.entity.isEnabled, away > 240 { m.entity.isEnabled = false }

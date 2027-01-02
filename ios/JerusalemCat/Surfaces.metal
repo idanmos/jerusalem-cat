@@ -509,9 +509,11 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     float wide = 0.03 + 0.6 * f;
     float road = smoothstep(0.5 - wide, 0.5 + wide, k.r), blue = smoothstep(0.72 - wide, 0.72 + wide, k.b) * (1.0 - road), green = smoothstep(0.6 - wide, 0.6 + wide, k.g) * (1.0 - road);
     float park = min(blue, green), soil = green - park, paved = blue - park, rest = 1.0 - road - soil - paved - park;
-    float2 there = q / 124.0 + 0.5;
+    // The city bake includes an eight-metre apron around the walkable rectangle.
+    bool connected = p.textures().roughness().get_width() != p.textures().roughness().get_height();
+    float2 there = connected ? (q + float2(166.0, 298.0)) / float2(224.0, 354.0) : q / 124.0 + 0.5;
     float4 light = float4(p.textures().roughness().sample(framed, there));
-    float here = step(max(abs(q.x), abs(q.y)), 61.5), around = float(p.textures().roughness().sample(framed, there, level(2.6)).r); // the same light a metre wide: it falls beside a wall
+    float here = connected ? 1.0 : step(max(abs(q.x), abs(q.y)), 61.5), around = float(p.textures().roughness().sample(framed, there, level(2.6)).r); // the same light a metre wide: it falls beside a wall
     Floor s;
     s.color = float3(0.0); s.rough = 0.0;
     auto add = [&](Floor one, float share, bool turned = false) { s.color += one.color * share; s.lean += (turned ? one.lean.yx : one.lean) * share; s.rough += one.rough * share; };
