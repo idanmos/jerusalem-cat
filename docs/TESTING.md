@@ -24,6 +24,10 @@ sh ios/tools/linux/run.sh "$work"
 "$work/play" ios/Data/Nahlaot.json camera "$work"
 ```
 
+## Ground contact in the whole visit
+
+Use `GROUND_RUNS=20 zsh ios/tools/scenarios.sh "$(mktemp -d)" kitten seam` to repeat whole visit 20 Hz, full stick, sweep seed 0 (Trip seed 2010). Every run uses a new crowd and the original player inputs, trail, calls and pass criteria. The summary reports the closest found kitten to (15.0054, −0.1488, 13.0288) anywhere in the visit and the longest idle timer within a metre. The first delay prints up to eight seconds of prior half-second samples plus the fault frame. Inspect the trail index, follower state, heading, positions, nearby bodies and wall correction. The trace is diagnostic and does not reconstruct crowd randomness from a seed. Keep the full sweep separate.
+
 ## Follower contact near the park
 
 Preview 42 adds parkDescent to both kitten modes. A stationary leader at the recorded position alone allowed an immediate descent. A synthetic second cat at (−5.36, 0.58, −37.38) reproduced a switch of direction on every step as each cat blocked the other side. The original trace did not record that second position. Run the same follower from the roof at (−6, 6.319, −37.07) at 20, 30, 60 and 120 Hz. Require actual wall contact, no six-second stall, supported ground, clearance from both cats and no rescue. The pre-fix player failed all four rates. The corrected Swift 6 fixture passed twelve repeats at each rate.

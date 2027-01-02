@@ -77,6 +77,18 @@ func kitten(_ place: Place, _ file: String) throws -> Bool {
     guard !place.blocked(beside.position + [0, Place.tall, 0]),
           simd_length(beside.position - cabinet) <= 0.151 else { print("FAIL cabinet correction", beside.position); return false }
     let ways = Ways(place)
+    // The first whole visit in the sweep uses seed 2010. Each run starts with a fresh crowd.
+    if let count = ProcessInfo.processInfo.environment["GROUND_RUNS"].flatMap(Int.init), count > 0 {
+        for run in 1...count {
+            var trip = Trip(try Life(data, place: place), ways, hz: 20, pace: 1, down: .steps, seed: 2010, calls: true)
+            trip.recordGround = true
+            let ended = trip.play() && trip.everything() && trip.home(with: [0, 1, 2])
+            print("Ground visit", run, "finished", ended, "closest metres", trip.closestGround,
+                  "longest local idle", trip.groundIdle, trip.note)
+            if !ended || !trip.faults.isEmpty { return false }
+        }
+        return true
+    }
     // Repeat the same player inputs with fresh pedestrians and street cats on each visit.
     if let count = ProcessInfo.processInfo.environment["LANDING_RUNS"].flatMap(Int.init), count > 0 {
         for run in 1...count {
@@ -237,6 +249,13 @@ struct Trip {
     private(set) var landing = ""
     private var nearest: Float = .infinity
 
+    /// Sample eight seconds of the approach only in the focused whole-visit scenario.
+    fileprivate var recordGround = false
+    private var history = [[String]](repeating: [], count: 3)
+    private var sampleFrame = 0
+    private(set) var closestGround: Float = .infinity
+    private(set) var groundIdle: Float = 0
+
     /// Capture the contact geometry without applying the wall correction to the live walker.
     /// - Parameter index: Follower in the current visit.
     /// - Returns: Positions in world metres and contact state for one simulation frame.
@@ -247,7 +266,7 @@ struct Trip {
         let floor = walker.place.walkingFloor([at.x, at.z], below: at.y + 0.1)
         let bodies = life.people.filter(\.isOut).map(\.position) + life.cats.map(\.walker.position)
         let nearby = bodies.filter { simd_length($0 - at) < 3 }
-        return "t=\(time) kitten=\(index) \(walker.state) clings=\(kitten.clings) idle=\(idle[index]) alone=\(alone[index]) floor=\(floor) wall=\(wall) push=\(corrected - at) hero=\(hero.position) kittens=\(life.kittens.map(\.walker.position)) nearby=\(nearby)"
+        return "t=\(time) trail=\(kitten.at) leads=\(kitten.leads) yaw=\(walker.yaw) kitten=\(index) \(walker.state) clings=\(kitten.clings) idle=\(idle[index]) alone=\(alone[index]) floor=\(floor) wall=\(wall) push=\(corrected - at) hero=\(hero.position) kittens=\(life.kittens.map(\.walker.position)) nearby=\(nearby)"
     }
 
     private(set) var longest: Float = 0          // that he waited for the kitten
@@ -271,6 +290,15 @@ struct Trip {
 
     /// One picture, with what the thumbs ask, and every rule the kitten must keep.
     mutating func frame(_ stick: V2, jump: Bool = false, held: Bool = false) {
+        if recordGround {
+            if sampleFrame % 10 == 0 {
+                for i in life.kittens.indices where life.kittens[i].found {
+                    if history[i].count == 16 { history[i].removeFirst() }
+                    history[i].append(contact(i))
+                }
+            }
+            sampleFrame += 1
+        }
         life.update(dt, hero: &hero, wish: stick, press: jump, held: held)
         life.tickCourtyard(dt)
         time += dt
@@ -305,6 +333,11 @@ struct Trip {
             // he stands and waits: it stands somewhere else, or is under way for longer than any way round takes
             if still == 0 || simd_length(c.position - hero.position) < 3.2 && c.state == .ground && !k.clings { alone[i] = 0 } else { alone[i] += dt; longest = max(longest, alone[i]) }
             if simd_length(c.position - spot[i]) > 1 || alone[i] == 0 { idle[i] = 0; spot[i] = c.position } else { idle[i] += dt }
+            if recordGround {
+                let distance = simd_length(c.position - V3(15.0054, -0.1488, 13.0288))
+                closestGround = min(closestGround, distance)
+                if distance < 1 { groundIdle = max(groundIdle, idle[i]) }
+            }
             if eyes != nil, abs(time - 503.10) <= 5 {
                 let distance = simd_length(c.position - V3(-5.40, 1.36, -37.05))
                 if distance < nearest {
@@ -315,7 +348,10 @@ struct Trip {
             if idle[i] > 6 || alone[i] > 45 {
                 let first = faults["left behind"] == nil
                 fault("left behind")
-                if first { note += " | " + contact(i) }
+                if first {
+                    if recordGround { note += "\n" + history[i].joined(separator: "\n") + "\n" }
+                    note += " | " + contact(i)
+                }
                 alone[i] = -60
                 idle[i] = -60
             }
