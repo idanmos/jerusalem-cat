@@ -265,7 +265,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             }
             print("Sprint", r.course, r.how, short.home ?? -1, trains.count)
         }
-        // Measure the visible body after the pickup, excluding the initial drop below a roof.
+        // Include the pickup from the first frame, even before the dove grips the scarf.
         var rescueFrames = 0, obstructed = 0
         var terminal: RaceEnd?
         // Use the same visual correction and guide targets as Run.show, including post-rescue landings.
@@ -295,7 +295,7 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "run" {
             for e in cat.events { if case .land(let v, _) = e { camera.land(v) }; if case .glide = e { camera.glide(lane: pilot.lane) } }
             camera.update(1 / 60, cat, pilot, shown: cat.p + offset)
             let visible = cat.p + offset
-            if cat.rescueGrip == 1 {
+            if cat.state == .carry {
                 let center = visible + [0, 0.5, 0]
                 rescueFrames += 1
                 if CourseCamera.clearFraction(center, camera.position - center, roofs: cat.course.roofs, plats: cat.course.plats) < 1 {

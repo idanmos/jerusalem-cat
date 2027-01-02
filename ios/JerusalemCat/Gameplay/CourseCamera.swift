@@ -63,9 +63,16 @@ struct CourseCamera {
         push += (-kick * 90 - push * 17) * min(dt, 1 / 30); kick += push * dt // sinks and comes back, never at once
         position.y -= kick
         // Clip the final boom, including the landing motion. Retract immediately, ease back out.
-        let pivot = p + D3(0, 1.6, 0)
+        // During a fall the head can clear a parapet while the body is still hidden.
+        // Keep the higher pivot in gaps too narrow for a camera beside the body.
+        let airborne = cat.state == .air || cat.state == .carry
+        var pivot = p + D3(0, airborne ? 0.5 : 1.6, 0)
+        var limit = Self.clearFraction(pivot, position - pivot, roofs: cat.course.roofs, plats: cat.course.plats)
+        if airborne && limit * distance < 1.8 {
+            pivot.y = p.y + 1.6
+            limit = Self.clearFraction(pivot, position - pivot, roofs: cat.course.roofs, plats: cat.course.plats)
+        }
         let boom = position - pivot
-        let limit = Self.clearFraction(pivot, boom, roofs: cat.course.roofs, plats: cat.course.plats)
         pulled = min(limit, lerp(pulled, limit, ease(3, dt)))
         position = pivot + boom * pulled
         // A close camera must aim at the cat, not five metres past it.

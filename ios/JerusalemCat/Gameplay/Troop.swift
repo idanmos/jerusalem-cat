@@ -42,11 +42,38 @@ struct CourseCat: Mover {
     ///   - dt: Step duration in seconds.
     /// - Returns: Offset from the recorded position in course units.
     static func ease(_ slack: D3, from: D3, to cat: Runner, speed: Double, _ dt: Double) -> D3 {
-        if cat.state == .carry { return cat.rescueOffset }
         if cat.events.contains(where: { if case .set = $0 { true } else { false } }) { return .zero }
         let d = cat.p - from, long = hypot3(d.x, d.y, d.z), most = max(speed, hypot3(cat.v.x, cat.v.y, cat.v.z)) * dt + 0.12
         let more = long > most ? d * (1 - most / long) : .zero
-        return (slack - more) * exp(-dt * 9)
+        let offset = cat.state == .carry ? cat.rescueOffset : (slack - more) * exp(-dt * 9)
+        guard cat.state == .air || cat.state == .carry else { return offset }
+
+        var foot = cat.p + offset
+        let start = D3(from.x + slack.x, foot.y, from.z + slack.z)
+        let path = foot - start
+        let length = hypot(path.x, path.z)
+        if length > 0.0001 {
+            var reach = length
+            if cat.state == .carry && cat.rescueRelease == 0 {
+                // Rejoin the arc progressively when the paws clear the parapet.
+                reach = min(reach, max(15 * dt, 1.6 * hypot(d.x, d.z)))
+            }
+            if cat.state == .air || cat.rescueGrip < 1 {
+                // Sweep the body ahead of the paws so a missed roof still has a solid side.
+                let nose = 0.7
+                let sweep = path * (1 + nose / length)
+                let limit = CourseCamera.clearFraction(start, sweep, roofs: cat.course.roofs, plats: [])
+                if limit < 1 {
+                    reach = min(reach, max(0, limit * (length + nose) - nose))
+                }
+            }
+            if reach < length { foot = start + path * (reach / length) }
+        }
+        // The course can register a fall below the rendered street.
+        if !cat.course.open && !cat.course.street && cat.course.water(foot.x, foot.z) == nil {
+            foot.y = max(foot.y, cat.course.height(foot.x, foot.z) + 0.08)
+        }
+        return foot - cat.p
     }
     /// Any other cat of the course: a kitten that waits, or goes along.
     mutating func show(_ p: D3, velocity v: D3, yaw: Double, state: Walker.State, ground: Double, sits: Bool = false, swing: Double = 0) {
