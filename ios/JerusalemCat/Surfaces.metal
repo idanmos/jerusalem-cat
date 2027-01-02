@@ -527,6 +527,7 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     s.lean += (grain.rg - grain.gb - float2(0.284, 0.205)) * 0.5 * near;
     // Moisture gathers unevenly in the courtyard paving. Keep gradients defined outside the branch.
     float2 yard = q - float2(5.6, 5.8);
+    float3 reflected = float3(0.0);
     float courtyard = fall(6.25, 24.0, dot(yard, yard)) * saturate(rest + paved) * near;
     if (courtyard > 0.0) {
         auto flecks = [&](float scale, float2 shift) {
@@ -536,13 +537,30 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
         float2 chips = flecks(0.24, float2(0.21, 0.35));
         float2 pores = flecks(2.31, float2(0.67, 0.15));
         float pool = 0.67 * small.y + 0.33 * cloud.x + 0.16 * (chips.y - 0.5) + 0.16 * crumb;
-        float wet = smoothstep(0.47, 0.61, pool) * courtyard;
+        float worn = fall(0.12, 0.54, length(s.lean));
+        float wet = smoothstep(0.395, 0.58, pool) * courtyard * worn;
         float pits = fall(0.12, 0.32, pores.x + 0.25 * crumb);
         float mineral = 1.0 + (chips.y - 0.5) * 0.46 + (pores.y - 0.5) * 0.42 - pits * 0.18;
         s.color *= mix(float3(1.0), float3(1.10, 0.97, 0.81) * mineral, courtyard);
         s.color *= 1.0 - 0.49 * wet;
         s.lean += (pores - 0.5) * (0.22 * courtyard - 0.14 * wet);
-        s.rough = mix(s.rough, 0.19 + chips.y * 0.15, wet);
+        // Water on smooth limestone catches the open sky at grazing angles.
+        // The baked light map attenuates reflections beneath the bench and along the wall.
+        float3 view = normalize(p.geometry().view_direction());
+        float3 surface = normalize(float3(s.lean.x * 0.48, 1.0, s.lean.y * 0.48));
+        float incidence = saturate(dot(view, surface));
+        float sheen = 0.033 + 0.64 * fifth(1.0 - incidence);
+        float sky = smoothstep(0.06, 0.58, reflect(-view, surface).y);
+        float3 bounce = mix(float3(0.65, 0.43, 0.24), float3(0.49, 0.65, 0.86), sky);
+        reflected = bounce * (wet * sheen * light.r * day(p) * 1.35);
+        s.rough = mix(s.rough, 0.16 + chips.y * 0.15, wet);
+        // Use the courtyard facade axis and the bench footprint from CourtyardLedges.
+        float2 local = q - float2(8.1, 6.0);
+        float2 facade = float2(dot(local, float2(-0.063, -0.998)), dot(local, float2(-0.998, 0.063)));
+        float2 bench = max(abs(facade - float2(0.78, 0.42)) - float2(0.67, 0.42), 0.0);
+        float shelter = 0.52 * exp(-length(bench) * 7.0) + 0.38 * exp(-abs(facade.y) * 5.0);
+        s.color *= (1.0 - courtyard * shelter) * mix(float3(1.0), float3(0.96, 0.88, 0.78), courtyard);
+        reflected *= 1.0 - shelter;
     }
     Skin skin;
     skin.color = s.color;
@@ -550,6 +568,7 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     skin.rough = s.rough;
     skin.sky = mix(0.85, light.r * light.r, here);
     skin.back = mix(0.08, light.g * light.g, here);
+    skin.glow += reflected;
     skin.floor = true;
     inShade(p, skin);
     return skin;
@@ -1309,6 +1328,9 @@ static Skin leather(float3 rest) {
     if (h < -0.5) { finish(p, eye(p, rest, c, day(p))); return; }
     bool hero = h >= 2.0;
     if (hero) h -= 2.0;
+    // Keep fine shafts on the skin while the camera moves. Fade grain below pixel size.
+    float footprint = max(length(dfdx(rest)), length(dfdy(rest)));
+    float detail = fall(0.006, 0.027, footprint);
     float FINE = hero ? 100.0 : 46.0; // finer hair clumps on the player only
     float3 q = rest * FINE, cell = floor(q);
     if (h > 0.0) { // most dots of a layer are the air between hairs, so the cheapest question comes first
@@ -1319,18 +1341,42 @@ static Skin leather(float3 rest) {
         if (length(fract(q) - 0.5 - jitter * 0.45) > mix(0.68, 0.2, along)) { discard_fragment(); return; }
     }
     float fiber = chance(cell);
-    if (hero && fur > 0.02) c = tabby(c, rest, fiber, fur);
-    // A peach inner ear with a ginger margin and pale hairs around its base.
-    if (hero && rest.y > 3.21 && rest.z < -1.78 && fur > 0.02) {
-        float height = (rest.y - 3.21) / 0.47;
-        float inset = abs(abs(rest.x) - (0.289 + 0.105 * height));
-        float width = 0.163 * (1.0 - height);
-        float edge = smoothstep(-0.021, 0.013, width - inset + 0.023 * (fiber - 0.5));
-        float facing = fall(-2.09, -1.945, rest.z);
-        float base = smoothstep(0.045, 0.34, height);
-        float3 rose = mix(float3(0.33, 0.082, 0.051), float3(0.75, 0.305, 0.19), height);
-        c = mix(c, rose, edge * facing * base * 0.84);
-        c = mix(c, float3(0.92, 0.69, 0.45), edge * facing * (1.0 - base) * h * 0.65);
+    if (hero && fur > 0.02) {
+        float x = abs(rest.x), y = rest.y, z = rest.z;
+        float head = fall(-1.96, -1.44, z);
+        // Clumps flow away from the muzzle and down the flank. The broad markings
+        // and the pale guard hairs share the same unposed coordinates on all layers.
+        float2 cheek = float2(x + 0.17 * (y - 3.0), y - 0.32 * x - 0.38 * z);
+        float2 flank = float2(z - 0.26 * y, y + 0.47 * z + 0.7 * x);
+        float2 flow = mix(flank, cheek, head);
+        float lock = noise(flow * float2(13.0, 43.0));
+        float strand = noise(flow * float2(29.0, 155.0) + lock * 1.6);
+        float texture = mix(lock, strand, detail * 0.65);
+        c = tabby(c, rest, mix(texture, fiber, 0.25 * detail), fur);
+        c *= float3(0.98, 1.05, 1.12) * (0.72 + texture * 0.56);
+        float pale = smoothstep(0.52, 0.93, texture + h * 0.15) * smoothstep(0.05, 0.38, fur);
+        c = mix(c, float3(1.0, 0.76, 0.48), 0.28 * pale);
+
+        // Trace the fur around the eye socket, leaving the cornea and whiskers intact.
+        if (z < -2.2 && y < 3.23) {
+            float2 socket = float2(x - 0.18, y - 2.965 - 0.14 * (x - 0.18));
+            float radius = length(socket * float2(0.89, 1.14));
+            float liner = fall(0.089, 0.128, radius) * fall(-2.38, -2.20, z);
+            float brow = fall(0.0, 0.044, abs(radius - 0.151)) * smoothstep(0.045, 0.105, socket.y);
+            c *= 1.0 - liner * 0.64;
+            c = mix(c, float3(0.98, 0.70, 0.42), brow * (0.20 + texture * 0.30));
+        }
+        // The rose pigment in the mesh separates the concave pinna from its ginger back.
+        if (y > 3.21 && z < -1.78) {
+            float inner = smoothstep(0.23, 0.40, coat.b) * smoothstep(3.23, 3.37, y);
+            float height = saturate((y - 3.26) / 0.42);
+            float across = (x - 0.28 - 0.087 * height) / max(0.05, 0.235 - height * 0.17);
+            float ridge = abs(across + 0.48 - 0.42 * height + 0.06 * (fiber - 0.5));
+            float bowl = fall(0.12, 0.85, abs(across)) * fall(0.28, 0.93, height);
+            float3 rose = mix(float3(0.34, 0.072, 0.052), float3(0.92, 0.35, 0.215), height);
+            rose *= (1.0 - 0.58 * bowl + 0.48 * fall(0.01, 0.15, ridge)) * (0.84 + texture * 0.32);
+            c = mix(c, rose, inner);
+        }
     }
     if (hero && rest.z < -2.28 && rest.y < 3.15 && fur > 0.005) {
         float x = abs(rest.x), y = rest.y;
@@ -1346,7 +1392,8 @@ static Skin leather(float3 rest) {
     }
     float deep = mix(1.0, mix(0.52, 1.18, h), smoothstep(0.02, 0.3, fur)); // darker near the skin
     Skin s;
-    s.color = c * (0.77 + 0.46 * fiber) * (0.9 + 0.2 * chance(floor(q * 2.7))) * deep;
+    float variation = (0.77 + 0.46 * fiber) * (0.9 + 0.2 * chance(floor(q * 2.7)));
+    s.color = c * mix(1.0, variation, hero ? detail * 0.68 : 1.0) * deep;
     s.rough = mix(0.46, 0.72, smoothstep(0.0, 0.08, fur));
     s.sky = mix(0.55, 1.0, h);
     s.back = mix(0.16, 0.05, lamps(p)); // at night the lamps of the lanes fall on the cat; the uniform wash steps back
@@ -1370,5 +1417,5 @@ static Skin leather(float3 rest) {
     float2 delta = (p.geometry().uv0() - 0.5) * float2(3.4, 2.08);
     float d = dot(delta, delta);
     p.surface().set_emissive_color(half3(0));
-    p.surface().set_opacity(half(0.64 * exp(-3.1 * d) * fall(0.72, 1.0, d)));
+    p.surface().set_opacity(half((0.45 * exp(-1.95 * d) + 0.38 * exp(-7.0 * d)) * fall(0.65, 1.0, d)));
 }
