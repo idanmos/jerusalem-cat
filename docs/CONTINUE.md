@@ -20,6 +20,8 @@ Codex, January 2. Preview 21 courtyard pass. Simulator build and check-models pa
 
 Codex, January 2. Evening portrait compared in simulator. Release and Debug built. Next review race controls and route readability.
 
+Codex, January 2. Race camera verification. Twelve margin misses across two recordings before aim correction, zero after across all 36 portrait replays. Event streams and scores match. Next verify all course loads and install.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

@@ -20,15 +20,21 @@ struct CourseCamera {
         update(0, cat, pilot)
     }
 
-    /// a landing is felt in the picture
-    mutating func land(_ v: Double) { push = min(2.6, v * 0.14) }
+    /// Damp impact without pushing the landing out of view.
+    /// - Parameter v: Speed at ground contact.
+    mutating func land(_ v: Double) { push = min(0.48, v * 0.025) }
     /// A glide changes nothing about the view: behind and above, always (Idan, Dec 31:
     /// seeing the cat hover from the side is just annoying).
     mutating func glide(lane: Double) {}
 
     private func heading(_ cat: Runner) -> Double { let a = cat.along(cat.s - 1.5), b = cat.along(cat.s + 11); return atan2(a.x - b.x, a.z - b.z) }
 
-    /// `shown`: where the cat is seen, when that is not where the rules have it
+    /// Tracks the route with a near-level horizon and little lens movement.
+    /// - Parameters:
+    ///   - dt: Frame duration in seconds.
+    ///   - cat: Runner supplying ground height and route heading.
+    ///   - pilot: Player steering offset.
+    ///   - shown: Visible position during pose correction.
     mutating func update(_ dt: Double, _ cat: Runner, _ pilot: Pilot, shown: D3? = nil) {
         tall = lerp(tall, upright(aspect), ease(7, dt)); wide = lerp(wide, Self.field(aspect), ease(7, dt))
         let p = shown ?? cat.p, d = (heading(cat) - yaw).remainder(dividingBy: 2 * .pi)
@@ -39,7 +45,7 @@ struct CourseCamera {
         let jumps = cat.state == .air && !cat.climbing && !cat.gliding && p.y > cat.ground - 1 && p.y < cat.ground + 3.4
         let goal = jumps ? cat.ground + (p.y - cat.ground) * 0.35 : p.y, haste = p.y < cat.ground - 1 ? 9.0 : 6.0
         for _ in 0..<2 { climb += (haste * haste * (goal - height) - 2 * haste * climb) * dt / 2; height += climb * dt / 2 } // starts and stops softly, also where the next roof is a storey higher
-        distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.9 : 0) + cat.gather * 0.75 + (cat.gliding ? 0.8 : 0), ease(2, dt))
+        distance = lerp(distance, lerp(9.8, 12, tall) + (cat.boost > 0 ? 0.25 : 0) + cat.gather * 0.22 + (cat.gliding ? 0.35 : 0), ease(2, dt))
         lift = lerp(lift, cat.state == .line ? 1.7 : 0, ease(2.6, dt))
         let s = sin(yaw), c = cos(yaw)
         off = lerp(off, pilot.side?.off ?? 0, ease(22, dt)); middle = lerp(middle, off * 0.38, ease(5, dt))
@@ -65,8 +71,15 @@ struct CourseCamera {
             let focus = p + D3(-s * 0.04, 0.5, -c * 0.04)
             target = focus + (target - focus) * (pulled / 0.65)
         }
-        tilt = -lean * 0.014 - turning * 0.035
-        field = wide * (1 + 0.09 * rush)
+        tilt = -lean * 0.002 - turning * 0.004
+        field = wide * (1 + 0.015 * rush)
+        // Keep the normal aim intact until a sharp turn threatens the safe margin.
+        let center = p + D3(0, 0.4, 0)
+        if aspect > 0, let projected = seen(center, aspect: aspect) {
+            let edge = max(abs(projected.x), abs(projected.y))
+            let correction = Double(smooth(0.72, 1.10, Float(edge)))
+            target += (center - target) * (0.36 * correction)
+        }
     }
 
     /// Intersect a camera segment with roof prisms and rotated platforms. Both endpoints
