@@ -509,7 +509,7 @@ final class Place {
                     let normal = l > 1e-5 ? d / l : V2(1, 0)
                     p.x += normal.x * out; p.z += normal.y * out; moved = true; hit = hit ?? Wall(normal: normal, top: p.y) }
             }
-            if cat { for t in props where t.kind.fixed && p.y > t.at.y - 0.3 && p.y < t.at.y + t.kind.height - min(step, 0.05) {
+            if cat { for t in props where t.kind.fixed && p.y > t.at.y - 0.3 && p.y < t.at.y + t.kind.height - step {
                 let d = V2(p.x - t.at.x, p.z - t.at.z), l = simd_length(d), out = t.reach + radius - l
                 if out > 0 {
                     let normal = l > 1e-5 ? d / l : V2(1, 0)

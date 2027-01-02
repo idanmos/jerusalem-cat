@@ -109,12 +109,37 @@ struct Kitten {
             let d = walker.position - before.position, l = simd_length(d)
             if l > 3 * dt { walker = before; walker.shift(by: d * (3 * dt / l)) }
             if walker.floor([walker.position.x, walker.position.z], below: before.position.y + 0.1) < before.position.y - 0.1 { walker = before }
+            yieldSpace(dt, beside: hero.position)
         }
         let far = simd_length(hero.position - walker.position)
         if let goal = retriedGoal, far < 1 || simd_length(hero.position - goal) > 6 { retriedGoal = nil }
         if far > 3.5, clock > 4 { clock = .random(in: 0...1.5); calls = true; pose.meow() } // wait for me
         if walker.gliding { pose.update(dt, Body(place: walker.place, position: walker.position, velocity: walker.velocity, yaw: walker.yaw, state: .air)); return }
         pose.update(dt, walker, act: .init(glad: true), gaze: moving ? nil : hero.position + [0, 0.25, 0])
+    }
+
+    /// When pinned against a wall, sidestep on the same support instead of pushing through the hero.
+    /// - Parameters:
+    ///   - dt: Simulation step in seconds.
+    ///   - hero: World position of the leading cat.
+    private mutating func yieldSpace(_ dt: Float, beside hero: V3) {
+        let p = walker.position
+        let separation = V2(p.x - hero.x, p.z - hero.z)
+        let distance = simd_length(separation)
+        guard distance < 0.25, abs(p.y - hero.y) < 0.28 else { return }
+        let away = distance > 0.001 ? separation / distance : V2(cos(walker.yaw), -sin(walker.yaw))
+        let side = V2(-away.y, away.x)
+        for axis in [away, away * 0.6 + side * 0.8, away * 0.6 - side * 0.8, side, -side] {
+            let offset = axis * min(1.6 * dt, 0.27 - distance)
+            let next = p + V3(offset.x, 0, offset.y)
+            let floor = walker.floor([next.x, next.z], below: p.y + 0.06)
+            guard abs(floor - p.y) < 0.06 else { continue }
+            var test = next
+            walker.place.push(&test, radius: 0.09, step: Walker.step, cat: true)
+            guard simd_length(test - next) < 0.002 else { continue }
+            walker.shift(by: next - p)
+            break
+        }
     }
 
     /// Along the hero's way as far as there is room beside him. False if it stands.
@@ -358,6 +383,16 @@ struct Kitten {
         func slit(_ p: V2) -> Bool { (0..<8).filter { let a = Float($0) * .pi / 4; return place.open(from: p, to: p + V2(sin(a), cos(a)) * 1.2, wide: 0.13) }.count < 3 } // between a wall and a parked car nothing leads on
         let walls = place.walls(round: here, turned: turned, by: { simd_length($0 - V2(here.x, here.z)) + simd_length($0 - V2(goal.x, goal.z)) * 0.5 + (slit($0) ? 20 : 0) })
         for stage in [false, true] { for (foot, wall) in walls { // onto a lower roof only if none leads all the way
+            // A cornice can catch the centre ray but leave both forepaws over a long drop.
+            // Require room for the release and first stride before committing to a high landing.
+            let base = V2(foot.x, foot.z)
+            if foot.y > place.ground(base) + Trail.deep {
+                let side = V2(-wall.normal.y, wall.normal.x)
+                let release = base + wall.normal * 0.20
+                guard [release, release + side * 0.12, release - side * 0.12, release + wall.normal * 0.18]
+                    .allSatisfy({ abs(walker.floor($0, below: foot.y + Walker.step) - foot.y) <= Walker.step })
+                else { continue }
+            }
             let brink = V2(foot.x, foot.z) - wall.normal * 0.6, top = walker.floor(brink, below: here.y + 0.3), way = brink - V2(here.x, here.z), l = simd_length(way)
             var cat = walker
             if here.y < walker.position.y { // first it hops off the tank it stands on
@@ -404,7 +439,23 @@ struct Kitten {
                 let back = V3(sin(yaw), 0, cos(yaw)), far = [Float(0.2), 0.35, 0.5].first { walker.place.open([p.x + back.x * $0, p.z + back.z * $0], wide: 0.2) } ?? 0.2
                 p += back * far * smooth(0.6, 0, p.y - d.floor)
             }
-            if p.y < d.floor + 0.02 { walker = Walker(place: walker.place, on: [p.x, d.floor, p.z], yaw: yaw); drop = nil; onAgain(); return nil }
+            if p.y < d.floor + 0.02 {
+                // The wall foot can end on a narrow ledge. Verify the actual landing after stepping outward.
+                let floor = walker.floor([p.x, p.z], below: d.floor + 0.10)
+                if floor < d.floor - 0.14 {
+                    p.x = d.edge.x
+                    p.z = d.edge.z
+                }
+                let support = walker.floor([p.x, p.z], below: d.floor + 0.10)
+                if support < d.floor - 0.14 {
+                    drop?.floor = support
+                } else {
+                    stand([p.x, support, p.z], yaw)
+                    drop = nil
+                    onAgain()
+                    return nil
+                }
+            }
         }
         stand(p, yaw); clings = true
         return Body(place: walker.place, position: p, velocity: (p - before) / max(dt, 1e-4), yaw: yaw, state: t < 1 ? .air : .climb)

@@ -22,6 +22,8 @@ Codex, January 2. Simulator comparison passed for the localized limestone treatm
 
 Codex, January 2. Added solidPlayer alongside solid. Same 4099 approaches produced 53 oscillations before damping and 27 after, 20 straight exits blocked versus 14 before, zero trapped in every direction. Nose penetration persists. Debug build and controller approach then jump passed. Next review follower checks.
 
+Codex, January 2. Reset stale supports and restored original tank step. A shallow landing at the wall near (-11.7, 16.3) failed in repeated descents. Require support for both forepaws and the first stride. After rebuild the isolated route passed 36 repeats. Kitten, home, feel, courtyard and solidPlayer passed. Simulator and signed Release builds succeeded. Next install without launching.
+
 ## January 2 ledger
 
 | Source | Codex delivery | Evidence |

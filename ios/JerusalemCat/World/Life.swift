@@ -43,6 +43,8 @@ struct Life {
     init(_ data: Data, place: Place, known: [Int] = [], secrets: Set<String> = []) throws {
         self.secrets = secrets
         let file = try JSONDecoder().decode(File.self, from: data)
+        // A new visit must not inherit the previous positions of chairs or crates.
+        place.setSupports([])
         start = file.start
         rooftopKitten = file.kittens.indices.filter { file.kittens[$0].y > file.start.y + 2 }.min {
             simd_length(file.kittens[$0] - file.start) < simd_length(file.kittens[$1] - file.start)
@@ -56,6 +58,7 @@ struct Life {
         let dress = Loose.roamingDressing(place) // what hangs and what tips, first in the roaming (TASKS Next 5)
         loose = Loose(lying.filter { place.open($0.1, wide: 0.15) }.map { Loose.Ball($0.0, [$0.1.x, place.ground($0.1), $0.1.y]) },
                       things: dress.things, hanging: dress.hanging, cloths: dress.lines.flatMap(\.washing), lines: dress.lines)
+        place.setSupports(loose.things)
         // people and street cats start in the streets, not on top of each other
         let home = V2(file.start.x, file.start.z)
         var free = place.streets.filter { simd_length($0) < Place.reach - 4 && simd_length($0 - home) > 4 && !Life.seen($0) && place.open($0, wide: 0.45) }.shuffled()
