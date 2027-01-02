@@ -62,6 +62,8 @@ Codex, January 2. Added a following kitten to the seam scenario in linux/main.sw
 
 Codex, January 2. Walker and OtherCat now restore a grounded kitten’s paw height after lateral contact, limited to an ordinary step and available headroom. Added the park step to linux/kitten.swift at 20, 30, 60 and 120 Hz. Debug and signed Release 38 built. Kitten, bench, courtyard, home, feel and seam passed. A temporary pointed Trip.newcomer 15 probe passed 32/32 with the new code. Random crowds still vary. Investigate three followers drifting 12.1 m behind at Agrippas.
 
+Codex, January 2. Added the walking route to CityView, CityMap and MapScreen. Game exposes the paused cat location. The seam test shares the same street coordinates. Simulator Debug built. Checked Hebrew and English portraits, plus a paused Hebrew market visit with a position dot. The map simulation kept all points in frame for both directions and four aspect ratios. The audit found 226 bilingual entries. Check group spacing next.
+
 ## Next
 
 1. Follower contact. Repeat the pointed ten minute Trip.newcomer 15 from ios/tools/linux/kitten.swift at 20 Hz. Record walker support, stepping state and nearby props at X 0.56 and Z −30.6. Also check the blocked descent at X −5.55 and Z −31.17. Preserve the six second idle and 0.11 second support limits.

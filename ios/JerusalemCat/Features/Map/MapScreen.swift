@@ -119,12 +119,13 @@ struct MapScreen: View {
                 .frame(width: 46, height: 46).background(Color.night.opacity(0.94), in: Circle())
         }.buttonStyle(Bare()).accessibilityLabel("Back").padding(.horizontal, room.big ? 0 : -8)
     }
+    /// Shows the two connected destinations and how to reach the market.
     private var words: some View {
         VStack(alignment: .leading, spacing: room.low ? 8 : 12) {
             Group {
                 Text("City map").kicker()
                 Text("Nahlaot").titled(room.size.height < 700 ? 42 : 54).lineLimit(1).minimumScaleFactor(0.6).padding(.vertical, -8).accessibilityAddTraits(.isHeader)
-                Text("Explore the courtyards and rooftops at your own pace").font(.of(.body)).fixedSize(horizontal: false, vertical: true)
+                Text("Follow the gold path across Agrippas to Mahane Yehuda").font(.of(.body)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(Dusk.ink).allowsHitTesting(false) // a finger on the words moves the city as well
             Button { game.take(.enter) } label: { Label(game.goesOn ? "Back to the lanes" : "Into the lanes", systemImage: "pawprint.fill") }.buttonStyle(Big(picked: game.isPicked(.enter)))
@@ -155,11 +156,27 @@ struct MapScreen: View {
                         .padding(8).background(Color.night, in: Circle()).accessibilityHidden(true)
                         .position(preview.currentPoint ?? finish)
                 }
-            } else if game.race == nil, let at = game.pins[-1] {
+            } else if game.race == nil, let at = game.pins[-1], let map = game.city {
+                let points = City.marketWalk.compactMap { map.camera.seen(map.city.streetPoint($0)) }
+                    .map { CGPoint(x: CGFloat($0.x) * size.width, y: CGFloat($0.y) * size.height) }
+                if points.count == City.marketWalk.count, let end = points.last {
+                    let walk = Path { path in path.addLines(points) }
+                    walk.stroke(Color.night, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                    walk.stroke(Color.lamp, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    Image(systemName: "basket.fill").font(.body.bold()).foregroundStyle(Color.lamp)
+                        .padding(9).background(Color.night, in: Circle()).position(end)
+                        .accessibilityLabel("Mahane Yehuda")
+                }
                 Button { game.choose(.roaming) } label: { Image(systemName: "pawprint.fill") }
                     .buttonStyle(Round(on: true)).disabled(Machine.isTV)
                     .accessibilityLabel("Nahlaot")
                     .position(x: CGFloat(at.x) * size.width, y: CGFloat(at.y) * size.height)
+                if let local = game.pausedStreetPoint, let here = map.camera.seen(map.city.streetPoint(local)) {
+                    Circle().fill(Color.lamp).frame(width: 13, height: 13)
+                        .overlay(Circle().stroke(Color.night, lineWidth: 3))
+                        .position(x: CGFloat(here.x) * size.width, y: CGFloat(here.y) * size.height)
+                        .allowsHitTesting(false).accessibilityLabel("Your cat")
+                }
             }
         }
         .ignoresSafeArea()

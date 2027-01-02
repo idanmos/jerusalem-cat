@@ -19,7 +19,7 @@ final class CityMap: Stage {
         place = site
         camera = CityCamera(city.at(site), far: aspect > 1 ? 28 : 40, aspect: aspect) // from high above, down to the place
         camera.mirrored = Bundle.main.preferredLocalizations.first == "he"
-        camera.go(to: city.at(site))
+        go(to: site)
         tools.feel.birds(at: [])
     }
 
@@ -32,7 +32,13 @@ final class CityMap: Stage {
 
     func pan(_ part: V2) { camera.pan(part) }
     func zoom(_ k: Float, from: V2) { camera.zoom(k, from: from) }
-    func go(to site: World.Site) { place = site; camera.go(to: city.at(site)) }
+    /// Frames the walk in exploration or restores the selected race overview.
+    /// - Parameter site: The map selection.
+    func go(to site: World.Site) {
+        place = site
+        if site == .roaming { camera.frameWalk(city) }
+        else { camera.go(to: city.at(site)) }
+    }
 
     /// Where the pins are on the screen. The free roaming is -1
     var pins: [Int: V2] {

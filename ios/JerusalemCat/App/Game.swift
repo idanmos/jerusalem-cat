@@ -302,6 +302,12 @@ final class Game {
             } catch { screen = .failed("\(error)") }
         }
     }
+    /// Local map coordinates of the cat during a paused exploration visit.
+    var pausedStreetPoint: V2? {
+        guard goesOn, let at = lanes?.stage.heroAt else { return nil }
+        return V2(at.x, at.z)
+    }
+
     var goesOn: Bool { lanes?.screen == .paused }
     /// Back from the map to where one was, and nothing loads. `on`: past the opening or the pause, straight into the lanes.
     func leaveMap(on: Bool) {

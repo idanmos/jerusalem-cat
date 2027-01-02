@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Your cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מיקום החתול שלכם"
+          }
+        }
+      }
+    },
     "Easy course" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -999,13 +1010,13 @@
         }
       }
     },
-    "Explore the courtyards and rooftops at your own pace" : {
+    "Follow the gold path across Agrippas to Mahane Yehuda" : {
       "extractionState" : "manual",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "גלו את החצרות והגגות בקצב שלכם"
+            "value" : "עקבו אחרי הקו הזהוב דרך אגריפס לשוק מחנה יהודה"
           }
         }
       }

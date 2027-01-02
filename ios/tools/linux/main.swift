@@ -11,6 +11,19 @@ let shape = cameraShape ?? 0.46
 if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "map" {
     let city = try JSONDecoder().decode(City.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     let tall: Float = 852, wide = tall * Float(shape)
+    for mirrored in [false, true] {
+        var view = CityCamera(city.roaming, far: 40, aspect: wide / tall)
+        view.mirrored = mirrored
+        view.frameWalk(city)
+        for _ in 0..<240 { view.update(1 / 60, held: false) }
+        for point in City.marketWalk {
+            guard let pin = view.seen(city.streetPoint(point)),
+                  (0.05...0.95).contains(pin.x), (0.1...0.7).contains(pin.y) else {
+                print("FAIL walk projection", mirrored, point)
+                exit(1)
+            }
+        }
+    }
     for n in [4, 7, 1] {
         let home = city.courses.first { $0.number == n }!
         var c = CityCamera(home.at, far: 34, aspect: wide / tall)
@@ -834,7 +847,7 @@ let start = V2(-4, 6)
 // north over Agrippas Street and in by Etz Hayim Street, with no loading screen: the same Walker,
 // the same Place. Waypoints are the seam of tools/export.js, less the middle of Nahlaot (100, 232).
 if CommandLine.arguments[2] == "seam" {
-    let outbound: [V2] = [[0, 0], [-3, -36], [-3, -72], [-2, -82], [-3, -91], [-23, -93], [-21, -105], [-23, -116], [-48, -122], [-56.5, -125.5], [-70.5, -177.5], [-72, -190], [-76, -192.3], [-86.4, -191.7], [-98.3, -191], [-110.3, -190.3], [-122.5, -189.7], [-124, -221], [-127, -282]]
+    let outbound = City.marketWalk
     // Keep the same walker on the way back, including velocity through the turn.
     let seam = outbound + outbound.dropLast().reversed()
     _ = try prepareCameraWatch(place, CommandLine.arguments[1])

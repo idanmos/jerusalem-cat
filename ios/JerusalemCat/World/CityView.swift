@@ -9,6 +9,16 @@ struct City: Decodable {
         var id: Int { number }
     }
     let courses: [Pin], roaming: V3
+
+    /// The same outbound street coordinates used by the continuous round-trip simulation.
+    static let marketWalk: [V2] = [[0, 0], [-3, -36], [-3, -72], [-2, -82], [-3, -91], [-23, -93], [-21, -105], [-23, -116], [-48, -122], [-56.5, -125.5], [-70.5, -177.5], [-72, -190], [-76, -192.3], [-86.4, -191.7], [-98.3, -191], [-110.3, -190.3], [-122.5, -189.7], [-124, -221], [-127, -282]]
+
+    /// Projects local ground metres into the miniature city, using the street plane for icons.
+    /// - Parameter metres: Local X and Z relative to the street export origin (100, 232).
+    /// - Returns: Position in hundred-metre city units.
+    func streetPoint(_ metres: V2) -> V3 {
+        V3(1 + metres.x / 100, roaming.y, 2.32 + metres.y / 100)
+    }
 }
 
 /// A camera above the city. One finger moves it, two bring it closer, and it glides to where it is sent.
@@ -43,6 +53,13 @@ struct CityCamera {
         goalFar = to
     }
     mutating func go(to at: V3) { goalFar = usual; goal = at - aside } // a new place is seen from the usual height, not wherever a pinch left it
+
+    /// Frames the walk between the tabs and the map card while preserving manual pan and zoom.
+    /// - Parameter city: City whose street plane carries the route.
+    mutating func frameWalk(_ city: City) {
+        goalFar = aspect > 1 ? 11 : 13
+        goal = city.streetPoint([-63, -141]) - aside
+    }
 
     /// It has arrived: nothing moves, so the map screen can rest and draw less
     var settled: Bool { target == goal && far == goalFar }
