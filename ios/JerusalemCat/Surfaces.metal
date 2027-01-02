@@ -570,6 +570,12 @@ static Skin street(realitykit::surface_parameters p, float3 at) {
     skin.rough = s.rough;
     skin.sky = mix(0.85, light.r * light.r, here);
     skin.back = mix(0.08, light.g * light.g, here);
+    // Outside the local lamp texture, the rectangular street bake stores
+    // square-root lantern irradiance in blue. Fade in beyond the shared apron.
+    if (connected) {
+        float outside = smoothstep(61.0, 65.0, max(abs(q.x), abs(q.y)));
+        skin.glow += skin.color * LAMPWARM * (light.b * light.b * 0.30 * lamps(p) * outside);
+    }
     skin.glow += reflected;
     skin.floor = true;
     inShade(p, skin);
@@ -819,6 +825,19 @@ static Skin wool(realitykit::surface_parameters p, float yarn, float folds) {
     return s;
 }
 
+// Sample the same four-texels-per-metre lantern bake on moving fur and wool.
+// The upper coat catches direct light. Reduce spill above the stalls.
+static float3 marketLamp(realitykit::surface_parameters p) {
+    float3 at = p.geometry().world_position();
+    float factor = lanesLit(p.uniforms().custom_parameter()) *
+        smoothstep(61.0, 65.0, max(abs(at.x), abs(at.z))) * (1.0 - smoothstep(3.0, 6.0, at.y));
+    if (factor <= 0.0) return float3(0.0);
+    float2 uv = (at.xz + float2(166.0, 298.0)) / float2(224.0, 354.0);
+    float strength = float(p.textures().roughness().sample(framed, uv, level(0.5)).b);
+    float facing = smoothstep(-0.7, 0.85, p.geometry().normal().y);
+    return LAMPWARM * (factor * strength * strength * (0.14 + 0.39 * facing));
+}
+
 // the hero's cape: red wool with a golden hem
 [[visible]] void capeSurface(realitykit::surface_parameters p) {
     float2 uv = p.geometry().uv0();
@@ -834,6 +853,7 @@ static Skin wool(realitykit::surface_parameters p, float yarn, float folds) {
     float stitch = 0.61 + 0.28 * visibility * sin(uv.y * 174.0 + uv.x * 105.0);
     s.color = mix(s.color, float3(0.68, 0.26, 0.048) * weave, hem * stitch);
     s.rough = mix(s.rough, 0.61, hem);
+    s.glow += s.color * marketLamp(p);
     finish(p, s);
 }
 [[visible]] void clothWind(realitykit::geometry_parameters p) {
@@ -1409,7 +1429,7 @@ static Skin leather(float3 rest) {
     float skyFill = lamps(p) * smoothstep(-0.72, 0.62, normal.y);
     float tips = edge * smoothstep(0.02, 0.2, fur);
     s.glow = s.color * (tips * (float3(0.5, 0.4, 0.3) + float3(0.63, 0.41, 0.22) * sunward)
-                      + float3(0.125, 0.165, 0.235) * skyFill);
+                      + float3(0.125, 0.165, 0.235) * skyFill + marketLamp(p));
     finish(p, s);
 }
 

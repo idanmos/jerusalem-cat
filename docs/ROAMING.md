@@ -12,6 +12,12 @@ Rebuild in isolation with prepare-export.sh on the original cbee1b3 street. Take
 
 The shared map follows g/c0.json and the original terrain. [Market notes and references](https://github.com/idanmos/jerusalem-cat/blob/b357038/docs/market.md) explain the shop types and artistic estimates. The 750 meshes include 388 detail groups eligible for distance culling. All load at startup. Check memory, boundary joins, roof edges, lighting after dark, vendors, stall undersides and rare camera occlusion before release. This supersedes the single-district restriction below.
 
+## Market after sunset
+
+The [original joined bake](https://github.com/idanmos/jerusalem-cat/blob/b357038/ios/tools/bake.cpp) stores square-root lantern irradiance divided by the square root of three in ground_light.png blue. World.swift binds that texture to the ground, fur and cape. Surfaces.metal fades in its contribution between 61 and 65 m from the centre along either axis. The local lamp atlas still supplies the courtyard. Warmth, height falloff and exposure are artistic estimates. Ground light on the coat is an approximation and can spill onto low elevated surfaces.
+
+Run `python3 ios/tools/lamps.py --check` with the existing asset environment. Compare simulator captures at CATPOS=-98,0.15,-191,1.57 with NOHUD=1 and CATHOUR=14 then 21. Check the shadow between stalls, tile detail and readability of the cat. The extra night texture sample on moving fur and wool needs device timing.
+
 ## Earlier design record
 
 31 December 2026. Start with [AGENTS](../AGENTS.md) and [TASKS](../TASKS.md). This file supersedes the course recommendations in [the earlier review](GAME_DIRECTION.md). The original analysis remains available for comparison. Code milestone [fd1ac64](https://github.com/idanmos/jerusalem-cat/commit/fd1ac64994926978c117abbfda5d15de77820cbd).

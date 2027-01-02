@@ -230,6 +230,8 @@ final class World {
         for name in site == .roaming ? ["sign"] : ["cloth", "sign", "city"] { if var m = materials[name] as? CustomMaterial { m.baseColor = .init(tint: .white, texture: picture); materials[name] = m } } // its washing has colours of its own
     }
 
+    /// Shares the ground light texture with fur and cape to sample market lamps after sunset.
+    /// - Parameter look: Lighting for the current scene.
     private func makeMaterials(_ look: Look) async {
         struct Pictures { var base = "", normal = "", roughness = "", metallic = "", emissive = "", shade = "", custom = "" }
         let list: [(name: String, shader: String, pictures: Pictures)] = [
@@ -252,14 +254,14 @@ final class World {
             ("plume", "plumageSurface", Pictures()), ("plume.whole", "plumageWhole", Pictures()),
             ("water", "waterSurface", Pictures(custom: "clouds")),
             ("grass", "grassSurface", Pictures()),
-            ("fur", "furSurface", Pictures()),
+            ("fur", "furSurface", Pictures(roughness: "ground_light")),
             ("sky", "skySurface", Pictures(emissive: "sky0")),
             ("shade", "shadeSurface", Pictures()),
             ("person", "personSurface", Pictures()),
             ("gazelle", "gazelleSurface", Pictures()),
             ("beast", "beastSurface", Pictures()),
             ("cloth", "clothSurface", Pictures()),
-            ("cape", "capeSurface", Pictures()),
+            ("cape", "capeSurface", Pictures(roughness: "ground_light")),
             ("sign", "signSurface", Pictures()),
             ("glow", "glowSurface", Pictures()),
             ("city", "citySurface", Pictures()),

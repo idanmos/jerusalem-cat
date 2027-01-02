@@ -70,6 +70,8 @@ Preview 39, January 2. Codex installed signed Release e3e0ed7 and verified the i
 
 Codex, January 2. The wider SEEDS=2 kitten sweep finished 120/120 trips, 64/64 solo returns and 12/12 whole visits but failed one idle limit for newcomer 19 at 503.10 s near (−5.40, 1.36, −37.05). Investigate a blocked landing. Simulator 39 returned from all twelve races with the album intact. The 21:00 market capture was dark. Corrected the rectangular ground dimensions in lamps.py and separated imported baked light from local park emitters using the origin tags in connect-market.py. The historical b357038 bake.cpp writes continuous lantern irradiance to imported vertices. lamps.py --check verified 1,098,780 imported samples and the local fixtures. Next restore use of the ground bake at night.
 
+Codex, January 2. World.swift and Surfaces.metal share the existing rectangular light texture with fur and wool. The ground and coat sample lantern intensity from the blue channel beyond the Nahlaot square. Source and capture protocol in ROAMING.md. Simulator and iOS Debug, signed Release 40, strict signature and Swift native regressions passed. A temporary Trip.newcomer 19 probe passed 20/20. The earlier delay is unresolved. Verify installation next.
+
 ## Next
 
 1. Follower contact. Run the wider crowd sweep with SEEDS=2 and the kitten scenario. Trace any remaining unsupported descent or recovery around the park cabinet. Keep the park step and cabinet regressions, solo and group market tests, and the original idle and collision limits. Capture the first failure before changing movement.
