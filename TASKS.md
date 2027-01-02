@@ -1,6 +1,6 @@
 # Jerusalem Cat | Native work queue
 
-**Working now:** Codex, January 2. Measure and protect the landing view in sprint races.
+**Working now:** nobody.
 
 [Current handoff](docs/CONTINUE.md) · [Rules](AGENTS.md) · [Integration](docs/INTEGRATION_REPORT.md) · [Archive](docs/QUEUE_SNAPSHOT.md)
 
@@ -18,10 +18,12 @@ Preview 23, January 2. Codex installed and verified signed Release `611774e` wit
 
 Preview 24, January 2. Codex moved the Mahane Yehuda daytime sprint finish to the roof beyond the first cable. The existing market course and its recorded physics determine the crossing. A full basket ride saves two seconds. Leaving early preserves a valid landing. The old short record is retained separately. Hebrew map, HUD and results checked in Simulator. Signed Release prepared only. Preview 23 remains on the phone.
 
+Preview 25, January 2. Codex adjusted guide flight using the recorded race trajectories and existing rescue physics. A portrait replay check found 542 frames within one course unit of the cat sightline across 21 recordings before the change and zero across all 36 after it. This measures the guide center outside rescues. No change to camera input. Signed Release staged. Preview 23 remains on the phone.
+
 ## Next
 
 1. Owner and QA. Validate preview 23 using [the device matrix](docs/TESTING.md). Ten minutes of exploration, camera, vibration, folded cape, rescue, map, race and return. Save private frame traces. Compare p95 with 16.7 ms before adding rendering work.
-2. Check camera continuity and the landing view in the market sprint. The bird can overlap the basket in the recorded swipe run. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
+2. Review the full race loss banner and camera on Old City swipe frames 1116–1160. The Hebrew heart message can overlap the cat during the rescue. Investigate the Nahlaot swipe replay past its third fall in the simulator. Preserve free look and avoid automatic camera movement. Check the short market prompts at small widths, then test the optional Jaffa detour with tilt and stick.
    Art and UX. Capture the face, paws at landing and folded cape in motion. Test the courtyard icons on device, smaller screens and controller focus. Check contact shadows, fur and cloth against the courtyard study before extending the treatment to the map and album.
 3. Gameplay. Track 27 oscillations and 20 blocked straight exits on the new player paths, 34 oscillations and 18 blocked straight exits on assisted paths, nose and tail penetration, tile overlap, camera cuts and rare kitten fallback with controlled crowd seeds. Complete the rate and support matrix in TESTING. No weakened thresholds.
 4. Research playtest. Five uncoached players, four independent rescues. Compare the direct roof route and plausible intermediate steps. Verify six uncertain stone facades and balcony clearances before enabling experiments.

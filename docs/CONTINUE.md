@@ -1,8 +1,16 @@
 # Jerusalem Cat | Native handoff
 
-Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `bdd54fc`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
+Codex, 2 January 2027. Native home is `claude/native-ios-game`. Open `ios/JerusalemCat.xcodeproj`, scheme JerusalemCat. Latest playable source is `fbdda86`. Read [AGENTS](../AGENTS.md) and claim work in [TASKS](../TASKS.md), the only active queue. Check the current branch and upstream before editing. Leave owner metadata in place.
 
 Explore Nahlaot as an orange cat and bring three kittens home. Default free exploration has no timer. Optional races live on the map. Work through the [testing guide](TESTING.md) and [integration decisions](INTEGRATION_REPORT.md). The [art review](ART_DIRECTION.md) separates the prototype from future work. The owner launches physical installs personally.
+
+Preview 25, January 2. Codex staged signed Release `fbdda86`. Preview 23 remains installed. Birds.swift leads the guide by up to six course units, anticipates takeoff and gradually leaves a kitten behind as the player passes. Rescue flight retains its own spring. No changes to camera, collision, scoring or controls. The guide is a fictional mechanic tuned to the recorded jumps.
+
+The previous market overlap did not recur when flight and physics used the same clock. Old City did show the dove alongside the tail at frame 1024. With the current visual position correction, the old guide center passed within one course unit of the eye-to-cat segment in 542 non-carry frames across 21 of 36 portrait recordings. The new count is zero. This is a proximity test, not a pixel test for wing tips. The portable ios/tools/linux/main.swift run check now fails on this condition and includes birds in its timing.
+
+Codex ran xcodebuild Debug and signed Release, strict codesign verification of a copy without Finder attributes, audit.py, check-fixtures.py, native-regressions.py --swift, portable run (36 matches, 40 sprints), birds and lesson. Matched simulator captures used a temporary fixed-clock replay of 7-swipe on the full course and 0-swipe on the sprint. Local Sightline25 comparison stays outside Git. The restored Debug app reopened the Hebrew race map. No hardware interaction.
+
+Next reproduce the loss banner over the cat on 7-swipe around step 1140. An exploratory accelerated 1-swipe simulator replay ended before step 3296 despite a complete portable run. Verify steering and restart timing at normal speed before attributing it to gameplay. Hardware acceptance remains open.
 
 Preview 24, January 2. Codex prepared signed Release `bdd54fc`. Preview 23 remains installed. No device operations overnight. The daytime Mahane Yehuda sprint now ends on solid ground beyond the first cable (about 38% of the course). A natural basket release saves two seconds. An early jump can still finish at full time. Rescue cancels the credit. This uses the existing course 0 geometry and Runner events. The basket is game fiction. Full routes and free exploration are unchanged.
 
@@ -36,6 +44,7 @@ Run the portable player with the Nahlaot map and `solidPlayer` for direct input,
 
 | Source | Codex delivery | Evidence |
 |---|---|---|
+| fbdda86 | Guide flight over jumps and sightline regression | Preview 25 staged, 542 to zero near crossings, Old City and market simulator captures |
 | 317e2c9, bdd54fc | Market basket sprint, separate best, Hebrew route and time credit | Signed preview 24 staged, 40 sprints including three early exits and 12 simulator loads |
 | bc43765, 0672d80, 611774e | Bonus guide, course-scale cape contacts and shorter pickup trails | Preview 23 verified on phone, 36 cloth checks and 37 sprint runs |
 | 1fbfadc, 9164f23, cb7dee7 | Sprint scoring, race interface, map and timed transfer | Preview 22 verified on phone, 72 recorded runs passed |
